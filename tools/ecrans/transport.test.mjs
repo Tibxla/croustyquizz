@@ -5,6 +5,26 @@ import { creerTransport } from '../../src/main/resources/static/js/transport.mjs
 const json = new Headers({ 'Content-Type': 'application/json' });
 const probleme = new Headers({ 'Content-Type': 'application/problem+json;charset=UTF-8' });
 
+test('la Console peut obtenir son jeton CSRF sans AbortSignal.any ni AbortSignal.timeout', async t => {
+	for (const methode of ['any', 'timeout']) {
+		const originale = Object.getOwnPropertyDescriptor(AbortSignal, methode);
+		Object.defineProperty(AbortSignal, methode, { configurable: true, value: undefined });
+		t.after(() => Object.defineProperty(AbortSignal, methode, originale));
+	}
+	let connexion;
+	const transport = creerTransport({ sessionAnimateur: true }, {
+		adresse: 'https://exemple.test/console.html',
+		Client: class {
+			activate() { connexion = this.beforeConnect().then(() => this.connectHeaders); }
+			deactivate() {}
+		},
+		requete: async () => new Response('{"token":"csrf-session"}', { headers: json }),
+	});
+	const suivi = transport.ouvrir({});
+	t.after(suivi.fermer);
+	assert.deepEqual(await connexion, { 'X-CSRF-TOKEN': 'csrf-session' });
+});
+
 test('la Console relit le jeton de la session avant chaque CONNECT, y compris après une reconnexion dans un autre onglet', async () => {
 	const echanges = [];
 	let jeton = 'session-initiale';
