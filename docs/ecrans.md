@@ -234,9 +234,10 @@ depuis une Manette, avec des notes différentes pour départager les rangs. Fair
    pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
    un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
    ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
-   1280 × 720 que les Interprètes tiennent sur une ligne terminée par « … », que chaque ligne du
-   Palmarès garde la hauteur qu’elle a avec des noms courts, et que le talon d’accès reste entier
-   à l’écran. Avec un lecteur d’écran, vérifier que chaque ligne annonce les noms complets.
+   1280 × 720 que les Interprètes tiennent sur deux lignes au plus et qu’on voit au moins le début
+   de chaque pseudo. Vérifier que « Élodie Ângström » s’affiche avec ses accents et ses jambages
+   entiers, que le talon d’accès reste entier et que l’écran ne défile pas. Avec un lecteur d’écran,
+   vérifier que chaque ligne annonce les noms complets.
 
 ### Musique d'attente (#140)
 

@@ -23,7 +23,7 @@ function decrireLignePalmares({ numero, rang, chanson, interpretes, nombreVotes,
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
-	return { numero, rang, titre: chanson.titre, interpretes: pseudos, moyenne, votes,
+	return { numero, rang, titre: chanson.titre, interpretes: pseudos, nombreInterpretes: interpretes.length, moyenne, votes,
 		texte: `${position} · ${chanson.titre} · ${pseudos} · ${resultat}` };
 }
 
