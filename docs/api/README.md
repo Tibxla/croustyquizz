@@ -14,6 +14,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [exemples/parcours-vote-karaoke.yaml](exemples/parcours-vote-karaoke.yaml) | Vote du public, pause, refus, rejeu et reconnexion de la Manette |
 | [exemples/parcours-pilotage-automatique.yaml](exemples/parcours-pilotage-automatique.yaml) | Capture, reconnexion, appel et saut d’un Passage en Pilotage Automatique |
 | [exemples/parcours-blindtest.yaml](exemples/parcours-blindtest.yaml) | Blind test : extrait, Buzz, brouillon et Proposition de titre, partie trouvée, blocage, Révélation, refus, confidentialité et reconnexion de la salle |
+| [exemples/parcours-delegation.yaml](exemples/parcours-delegation.yaml) | Délégation : attribution, commandes du Joueur délégué, commande périmée de l’Animateur, refus hors pouvoir, retrait et confidentialité |
 
 Les opérations HTTP sont identifiées par leur `operationId` : les exemples utilisent ces identifiants pour rester vérifiables lorsque les routes évoluent. OpenAPI 3.1 et AsyncAPI 3.1 sont retenus ; les schémas partagés sont compatibles avec JSON Schema 2020-12. Les références de schéma restent locales au dépôt.
 
@@ -153,7 +154,7 @@ Les règles sont celles de l’[ADR 0009](../adr/0009-deroulement-du-blind-test.
 
 **Buzz.** Pendant une Manche de Blind test, `envoyerBuzz` exige `mancheId` et l’`etapeId` du Morceau visé (`400 REQUETE_INVALIDE` sinon) et transmet le Buzz au déroulement de la Manche. Le premier Buzz accepté d’un Joueur ni bloqué ni déjà jugé sur ce Morceau, en phase `EXTRAIT`, lui donne la main : l’extrait se met en pause, `main` porte son échéance de saisie (20 s), puis `buzz-recu`. `rang` est l’ordre du Buzz parmi les Buzz acceptés du Morceau, et `dernierBuzz` reprend le Buzz qui a pris la main. Une cible qui n’est plus la Manche ou le Morceau courant reçoit `409 COMMANDE_PERIMEE`, distinct des refus de jeu : Joueur bloqué ou déjà jugé sur ce Morceau (même débloqué par un arbitrage), main déjà prise ou phase autre que `EXTRAIT` donnent `409 BUZZ_NON_AUTORISE`. Le même envoi rend son reçu initial, même après la fin du Morceau.
 
-**Proposition de titre.** Le Joueur qui a la main dépose son brouillon par `deposerBrouillonProposition` au fil de la saisie : chaque envoi porte un `numero` croissant, à partir de 1 pour chaque main, et remplace le brouillon retenu (`204`, sans reçu). La vue est alors republiée à sa seule Manette (`brouillon-depose`) : après un rechargement, la capture rend `monBrouillon`, et la Manette reprend la numérotation depuis son `numero`. Un brouillon dont le `numero` ne dépasse pas celui du brouillon retenu est ignoré sans publication, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent ; c’est l’idempotence du brouillon, sans `Idempotency-Key`. `validerProposition` est dédupliquée par l’`envoiId` du corps, comme le Buzz. `validerProposition` fait juger aussitôt ; à l’échéance comptée par le serveur, le dernier brouillon reçu est jugé de la même façon. Seuls les champs encore demandés sont jugés ; une partie déjà trouvée vaut `NON_DEMANDE`. Un champ est juste s’il égale le titre court Deezer ou le nom de l’artiste, sans tenir compte de la casse, des accents ni des blancs répétés ; la tolérance aux articles et aux fautes de frappe viendra avec #18. Le titre rapporte 70 points, l’artiste 30, au premier qui trouve chaque partie, sans point négatif. Une partie trouvée apparaît aussitôt dans `partiesTrouvees` ; un champ demandé faux ou vide bloque le Joueur jusqu’au Morceau suivant, l’extrait reprend et le Buzz se rouvre. L’accusé porte le verdict de chaque champ et les points gagnés. Chaque jugement publie une seule vue : `proposition-jugee`, ou `morceau-revele` quand il termine le Morceau. Les refus d’un dépôt ou d’une validation suivent cet ordre : un Morceau qui n’est plus le Morceau affiché reçoit `409 COMMANDE_PERIMEE` (un Morceau révélé reste affiché jusqu’au suivant) ; un Joueur déjà jugé sur ce Morceau, ou dont l’échéance est atteinte même si le serveur ne l’a pas encore jugé, `409 HORS_DELAI` ; un Joueur sans la main `409 ETAT_INCOMPATIBLE`. Un Buzz reçu quand l’extrait a atteint 30 s reçoit `409 BUZZ_NON_AUTORISE`, même avant la Révélation.
+**Proposition de titre.** Le Joueur qui a la main dépose son brouillon par `deposerBrouillonProposition` au fil de la saisie : chaque envoi porte un `numero` croissant, à partir de 1 pour chaque main, et remplace le brouillon retenu (`204`, sans reçu). La vue est alors republiée à sa seule Manette (`brouillon-depose`) : après un rechargement, la capture rend `monBrouillon`, et la Manette reprend la numérotation depuis son `numero`. Un brouillon dont le `numero` ne dépasse pas celui du brouillon retenu est ignoré sans publication, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent ; c’est l’idempotence du brouillon, sans `Idempotency-Key`. `validerProposition` est dédupliquée par l’`envoiId` du corps, comme le Buzz. `validerProposition` fait juger aussitôt ; à l’échéance comptée par le serveur, le dernier brouillon reçu est jugé de la même façon. Seuls les champs encore demandés sont jugés ; une partie déjà trouvée vaut `NON_DEMANDE`. Un champ est juste s’il est assez proche du titre court Deezer ou du nom de l’artiste : casse, accents, ponctuation, espaces et article de tête ignorés, « & », « et » et « and » équivalents, puis quelques fautes de frappe selon la longueur (ADR 0009, point 7). Le titre rapporte 70 points, l’artiste 30, au premier qui trouve chaque partie, sans point négatif. Une partie trouvée apparaît aussitôt dans `partiesTrouvees` ; un champ demandé faux ou vide bloque le Joueur jusqu’au Morceau suivant, l’extrait reprend et le Buzz se rouvre. L’accusé porte le verdict de chaque champ et les points gagnés. Chaque jugement publie une seule vue : `proposition-jugee`, ou `morceau-revele` quand il termine le Morceau. Les refus d’un dépôt ou d’une validation suivent cet ordre : un Morceau qui n’est plus le Morceau affiché reçoit `409 COMMANDE_PERIMEE` (un Morceau révélé reste affiché jusqu’au suivant) ; un Joueur déjà jugé sur ce Morceau, ou dont l’échéance est atteinte même si le serveur ne l’a pas encore jugé, `409 HORS_DELAI` ; un Joueur sans la main `409 ETAT_INCOMPATIBLE`. Un Buzz reçu quand l’extrait a atteint 30 s reçoit `409 BUZZ_NON_AUTORISE`, même avant la Révélation.
 
 **Fin et suite.** La Révélation arrive quand les deux parties sont trouvées, quand les 30 s sont écoulées ou quand plus aucun Joueur ne peut buzzer (`morceau-revele`). En Pilotage Automatique, le Morceau suivant est préparé 8 s après (`morceau-en-preparation`), puis lu (`morceau-ouvert`). En Manuel, un premier `PASSER_ETAPE` sur un Morceau en cours, en préparation compris, le termine et le révèle ; seul un `PASSER_ETAPE` pendant la Révélation passe au suivant, ou termine la Manche après le dernier Morceau. Il nomme toujours l’`etapeId` du Morceau affiché (`409 ETAPE_INACTIVE` sinon), si bien qu’un envoi destiné au Morceau 1 ne révèle jamais le Morceau 2.
 
@@ -169,7 +170,7 @@ Le contrat fixe la recherche de Chansons, l’inscription personnelle, la gestio
 
 ### Rotation et cycle
 
-Le nouvel inscrit rejoint la fin du Tour ouvert s’il n’y a pas chanté, sinon le suivant. Son deuxième Passage vient après le premier de chacun des autres. L’Animateur place un Passage dans son Tour ; pour le faire passer juste après le courant, il pose une priorité unique, qui compte comme le Tour de l’Interprète. La priorité conserve l’ordre normal sous-jacent ; le retirer ou le remplacer restaure cet ordre. `true` remplace la priorité, `false` retire celle de la cible ou reste sans effet. Seuls les Passages affectés changent de compteur.
+Le nouvel inscrit rejoint la fin du Tour ouvert s’il n’y a pas chanté, sinon le suivant. Son deuxième Passage vient après le premier de chacun des autres. L’Animateur ou le Joueur délégué place un Passage dans son Tour. Pour le faire passer juste après le courant, il pose une priorité unique, qui compte comme le Tour de l’Interprète. La priorité conserve l’ordre normal sous-jacent ; le retirer ou le remplacer restaure cet ordre. `true` remplace la priorité, `false` retire celle de la cible ou reste sans effet. Seuls les Passages affectés changent de compteur.
 
 La limite, de 1 à 20, porte sur les Passages `EN_ATTENTE` de chaque Interprète. La baisser ne retire rien. Une désinscription suivie d’une réinscription rejoint la fin du Tour admissible. Pas de doublon de Chanson personnel en attente ; deux Joueurs peuvent choisir la même Chanson. Un retardataire présent peut s’inscrire ; sa vue porte `eligiblePourMancheActive: true`, mais ce champ n’est jamais une garde de l’inscription.
 
@@ -191,7 +192,7 @@ L’inscription suit accès, reçu et état, consulte la source hors verrou, pui
 
 ### Commandes, compteurs et reçus
 
-L’identité et la portée proviennent du Bearer Joueur ou de la session Animateur, jamais du corps ; hors Soirée/Lieu autorisé : 404. Pour la File d’attente, l’Écran de salle ne lit que la capture salle ; ses seules commandes sont celles de son lecteur, sans action de jeu (« Passage : appel, lecture et calage »). Les commandes n’acceptent ni acteur, ni pseudo, URL, paroles, date client ou Révision. Les mutations Animateur exigent session, `X-CSRF-TOKEN` et `Idempotency-Key` UUID ; les mutations Joueur exigent Bearer et `envoiId` JSON. Aucun header `Location` n’est ajouté. Succès en `application/json`, refus `Probleme` en `application/problem+json`, tous avec `Cache-Control:no-store`.
+L’identité et la portée proviennent du Bearer Joueur ou de la session Animateur, jamais du corps ; hors Soirée/Lieu autorisé : 404. Pour la File d’attente, l’Écran de salle ne lit que la capture salle ; ses seules commandes sont celles de son lecteur, sans action de jeu (« Passage : appel, lecture et calage »). Les commandes n’acceptent ni acteur, ni pseudo, URL, paroles, date client ou Révision. Les mutations Animateur exigent session, `X-CSRF-TOKEN` et `Idempotency-Key` UUID. Les Joueurs s’authentifient par Bearer et mettent leur `envoiId` dans le corps JSON. Pour une commande de Délégation, le Joueur transmet la clé dans l’en-tête `Idempotency-Key`. Aucun header `Location` n’est ajouté. Succès en `application/json`, refus `Probleme` en `application/problem+json`, tous avec `Cache-Control:no-store`.
 
 Pour les nouvelles mutations, la clé est acteur(type/id) + route concrète + `envoiId` ; l’empreinte est méthode + JSON canonique. Après validation du schéma et de l’accès, consulter le reçu avant le métier : même contenu, statut et corps initiaux, même après retrait ou fin ; contenu différent, `ENVOI_REUTILISE`. Succès et refus définitifs sont conservés jusqu’à expiration de l’accès, au minimum jusqu’à la fin de la Soirée ; expiration inconnue : conserver. **Accès refusé, 503 et 409 `ETAPE_INACTIVE` sont sans reçu**, car cette dernière est transitoire : la Manche peut redevenir active. Réessayer avec la même clé et le même contenu. Un reçu retrouvé reste distinct de la vue courante.
 
@@ -224,8 +225,8 @@ Une transaction unique enregistre la mutation. Après validation de cette transa
 | POST `M/passages` | `inscrirePassage` | J, `InscriptionPassage` | 201 `AccusePassage` | N,V,X,D,T,S ; 409 `PASSAGE_DEJA_INSCRIT`/`LIMITE_ATTEINTE` ; 422 `CHANSON_INDISPONIBLE` |
 | POST `M/passages/{passageId}/desinscription` | `desinscrirePassage` | J, `DesinscriptionPassage` | 200 `AccusePassage` | N,V,X,D,T,P |
 | POST `M/passages/{passageId}/retrait` | `retirerPassage` | A, `RetraitPassage` | 200 `AccusePassage` | N,V,X,D,T,P,C |
-| PUT `M/passages/{passageId}/placement` | `deplacerPassage` | A, `PlacementPassage` | 200 `AccusePassage` | N,V,X,D,T,P,C ; 409 `ROTATION_PROTEGEE` ; 422 `DONNEES_INVALIDES` |
-| PUT `M/file-attente/priorite` | `definirPrioritePassage` | A, `PrioritePassage` | 200 `AccuseFileAttente` | N,V,X,D,T,P,C |
+| PUT `M/passages/{passageId}/placement` | `deplacerPassage` | A ou Joueur délégué avec `FILE_ATTENTE`, `PlacementPassage` | 200 `AccusePassage` | N,V,X,D,T,P,C ; 409 `ROTATION_PROTEGEE` ; 422 `DONNEES_INVALIDES` |
+| PUT `M/file-attente/priorite` | `definirPrioritePassage` | A ou Joueur délégué avec `FILE_ATTENTE`, `PrioritePassage` | 200 `AccuseFileAttente` | N,V,X,D,T,P,C |
 | PUT `M/file-attente/limite` | `reglerLimitePassages` | A, `LimitePassages` (1 à 20) | 200 `AccuseFileAttente` | N,V,X,D,T,C ; aucune garde P |
 
 Les paramètres de chemin et de requête sont des schémas en ligne dans OpenAPI pour être compilés seuls par le vérificateur ; `RechercheChanson` sert aussi dans `ResultatsChansons`. Les autres opérations Soirée/Quiz gardent leur contrat du socle #78, exercé sans extension, sauf `preparerQuestions` : sur une Manche de Karaoké, `409 ETAT_INCOMPATIBLE`.
@@ -246,9 +247,9 @@ La Manette propose recherche, fiche, inscription/retrait personnels et tickets ;
 
 ### Passage : appel, lecture et calage
 
-Tranche de contrat de #22 (#98), selon l’[ADR 0007](../adr/0007-source-audio-du-karaoke.md) : la musique vient d’un fichier local choisi sur l’ordinateur de l’Écran de salle et trouvé par son nom ; sans fichier ou avec plusieurs, le Passage se joue en paroles seules. Le serveur ne reçoit aucun son, seulement le nom, la taille et la durée du fichier. La Manette confirme, la Console pilote et cale, l’Écran de salle lit. En Pilotage Manuel, la Console appelle le Passage suivant. En Pilotage Automatique, le serveur l’appelle. L’appel dure trente secondes. Un Passage sauté ou annulé garde son Tour. L’Animateur n’a ni volume, ni démarrage forcé, ni déplacement dans le son ; une capture ne relance ni musique ni animation.
+L’Écran de salle cherche d’abord un fichier local unique parmi ceux du Lieu (ADR 0007). S’il ne peut pas le préparer, il essaie le fichier de la Bibliothèque de base (ADR 0011). Le Passage se joue en paroles seules si aucun fichier n’est prêt. Le serveur ne reçoit aucun son, seulement le nom, la taille et la durée du fichier. La Manette confirme, la Console pilote et cale, l’Écran de salle lit. En Pilotage Manuel, l’Animateur ou un Joueur délégué avec `FILE_ATTENTE` appelle le Passage suivant. En Pilotage Automatique, le serveur l’appelle. L’appel dure trente secondes. Un Passage sauté ou annulé garde son Tour. L’Animateur n’a ni volume, ni démarrage forcé, ni déplacement dans le son ; une capture ne relance ni musique ni animation.
 
-L’identité vient du résolveur d’acteur (`jetonJoueur`, `cleEcran`, `sessionAnimateur` avec `X-CSRF-TOKEN`), jamais d’un corps. Le Joueur met son `envoiId` dans le corps ; l’Animateur et l’Écran envoient l’en-tête `Idempotency-Key`. Les reçus de « Commandes, compteurs et reçus » s’appliquent : un refus métier, « Manche en pause » et `409 LECTEUR_NON_DESIGNE` compris, est conservé comme reçu.
+L’identité vient du résolveur d’acteur (`jetonJoueur`, `cleEcran`, `sessionAnimateur` avec `X-CSRF-TOKEN`), jamais d’un corps. L’Animateur, l’Écran et le Joueur qui exerce une Délégation envoient l’en-tête `Idempotency-Key`. Le Joueur qui confirme sa présence met son `envoiId` dans le corps. Les reçus de « Commandes, compteurs et reçus » s’appliquent : un refus métier, « Manche en pause » et `409 LECTEUR_NON_DESIGNE` compris, est conservé comme reçu.
 
 **Courant.** Le courant actif est un courant non nul `APPELE`, `EN_COURS` ou `EN_PAUSE`. Le courant affiché, valeur de `courant`, est le courant actif, sinon le dernier Passage `TERMINE` ou `SAUTE` jusqu’au prochain appel, sinon `null`. Le serveur crée l’`etapeId` à l’appel ; `piloterManche` exige l’`etapeId` du courant actif s’il existe, sinon l’omet. `calculeLe` est l’instant où le serveur a projeté la vue lors de la mutation : une capture de même Révision rend la même vue, sans événement par seconde.
 
@@ -287,7 +288,7 @@ Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE
 
 | Méthode et route | operationId | Acteur et entrée | Succès | Codes propres, dans l’ordre |
 |---|---|---|---|---|
-| POST `P/appel` | `appelerPassage` | A, `AppelPassage` | `AccuseCyclePassage` | `ETAT_INCOMPATIBLE` : Manche en pause, puis Pilotage Automatique (« En Pilotage Automatique, le Passage suivant est appelé seul. »), puis courant actif ; `COMMANDE_PERIMEE` : compteur, Passage sorti de l’attente ou plus en position 1 |
+| POST `P/appel` | `appelerPassage` | A ou Joueur délégué avec `FILE_ATTENTE`, `AppelPassage` | `AccuseCyclePassage` | `ETAT_INCOMPATIBLE` : Manche en pause, puis Pilotage Automatique (« En Pilotage Automatique, le Passage suivant est appelé seul. »), puis courant actif ; `COMMANDE_PERIMEE` : compteur, Passage sorti de l’attente ou plus en position 1 |
 | POST `P/presence` | `confirmerPresencePassage` | J Interprète, `ConfirmationPresencePassage` | `AccuseCyclePassage` | 404 : Joueur non Interprète, avant tout reçu ; `ETAT_INCOMPATIBLE` : Manche en pause ; `COMMANDE_PERIMEE` : compteur, étape ou état autre que `APPELE` ; `HORS_DELAI` : en Pilotage Automatique, confirmation reçue à l’échéance ou après |
 | PUT `M/lecteur` | `designerLecteurChanson` | Écran, `DesignationLecteur` | `AccuseLectureChanson` | Aucun ; le lecteur déjà désigné réussit sans effet |
 | POST `P/lecture` | `declarerLectureChanson` | Écran lecteur, `DeclarationLectureChanson` | `AccuseLectureChanson`, nouveau `lectureId` | `COMMANDE_PERIMEE` : Passage non `APPELE`, compteur ou étape ; `LECTEUR_NON_DESIGNE` : autre `lecteurId` que le désigné ; jamais `SOURCE_PAROLES_INDISPONIBLE` |
@@ -481,6 +482,55 @@ démarre avant la fin des huit secondes, la photo retourne en tête de file
 et aura huit secondes consécutives au prochain créneau. Une Manche en pause
 occupe toujours la scène. Couper les envois laisse les deux files intactes.
 Un Écran de salle ne peut télécharger que le JPEG à l'affiche. Aucun Joueur
-n'a accès au téléchargement. Les octets ne figurent dans aucune vue.
+n'a accès au téléchargement, sauf un Joueur délégué avec le pouvoir `PHOTOS`
+(voir « Délégation »), pour juger la photo. Les octets ne figurent dans aucune vue.
 
 Voir [le parcours complet](exemples/parcours-photos.yaml).
+
+## Délégation (#67)
+
+Pendant une Soirée ouverte ou en cours, l’Animateur confie à un Joueur présent une Délégation : un ensemble
+de pouvoirs pris dans une liste fermée (`Pouvoir`). `attribuerDelegation` remplace cet ensemble,
+`retirerDelegation` l’efface. Il y a au plus une Délégation par Joueur et plusieurs Joueurs peuvent en avoir
+une. Elle ne crée aucun compte. Elle est conservée en base avec la Soirée et effacée à sa fin. Un Joueur
+exclu perd son jeton, donc sa Délégation. Les deux routes sont réglées par valeur, sans `Idempotency-Key` :
+un ensemble déjà en vigueur réussit sans publication. Seules les Soirées enregistrées acceptent une
+Délégation, car seul un vrai Joueur la reçoit.
+
+| Pouvoir | Opérations ouvertes au Joueur délégué |
+|---|---|
+| `FILE_ATTENTE` | `deplacerPassage`, `definirPrioritePassage`, `appelerPassage`, et `piloterManche` pour la seule action `PASSER_ETAPE` d’une Manche de Karaoké |
+| `MUSIQUE_ATTENTE` | `reglerMusiqueDAttente` |
+| `PHOTOS` | `modererPhoto`, et `consulterPhoto` pour voir la photo avant de la juger |
+
+Le Joueur délégué envoie les mêmes commandes que l’Animateur, sur les mêmes routes, avec son jeton de
+Joueur, sans `X-CSRF-TOKEN` puisqu’il n’a pas de session. Le serveur vérifie le pouvoir à chaque commande,
+sous le verrou de la Soirée qui sérialise aussi l’attribution et le retrait : un retrait vaut dès la commande
+suivante. Un pouvoir absent donne `403 ACCES_REFUSE`, avec un `detail` affichable et sans reçu : la même
+clé réussira si le pouvoir est rendu. Le retrait d’un Passage, la limite de la File d’attente, le calage, la
+reprise en paroles seules, la pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée, le
+programme, les réglages des photos, l’Exclusion, l’Avertissement et l’invitation d’Animateurs restent à
+l’Animateur. En Pilotage Automatique, un saut délégué peut déclencher la fin de la Manche selon les
+conditions de File d’attente et de Vote du public décrites ci-dessus.
+
+Les deux pilotes agissent sur les mêmes cibles et les mêmes versions : une commande décidée sur une vue
+dépassée est refusée comme pour deux Animateurs, sans effet (`409 COMMANDE_PERIMEE`, ou `ETAPE_INACTIVE`
+pour un `etapeId` qui n’est plus courant). Le parcours d’exemple montre l’Animateur appeler un Passage
+qu’Alizé, déléguée, vient d’appeler puis de passer.
+
+La Manette d’un Joueur délégué porte `delegation` : ses pouvoirs, puis seulement les données qu’ils
+demandent. `fileAttente` (File d’attente complète, courant et son `etapeId`, droits `peutAppeler` et
+`peutPasser`) n’existe qu’avec `FILE_ATTENTE`, et vaut `null` hors Manche de Karaoké. Ses Chansons ont le
+même `ResumeChanson` que dans la Console, avec l’origine et les données publiques de la Bibliothèque de base.
+La Manette reçoit `photos` (photos en attente, sans JPEG) avec `PHOTOS` et `musiqueAttente` avec
+`MUSIQUE_ATTENTE`. Aucune réponse de Quiz
+ou de Blind test, aucune clé d’Écran, aucun jeton, ni lecture, paroles ou fichier local. Les autres Manettes
+reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations`, la liste des Délégations en
+cours des Joueurs présents.
+
+L’attribution, la modification et le retrait publient `delegation-modifiee` sur la Console et la seule
+Manette concernée. Chaque publication vers la Console atteint aussi les Manettes déléguées, avec la même
+cause : leurs données restent à jour sans règle par pouvoir. Le délégué ne s’abonne jamais au canal de la
+Console.
+
+Voir [le parcours complet](exemples/parcours-delegation.yaml).

@@ -18,10 +18,14 @@ public class ConfigurationKaraoke {
     @Bean ServiceKaraoke serviceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance, SocleDeManche socle,
             PorteeDePassage portee, ParticipantsDePassage participants, PersistancePassageJpa passages,
             SourceDeParoles source, CatalogueDeBase catalogue, ProprietesKaraoke proprietes,
-            ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages) {
-        // Le catalogue passe avant LRCLIB ; le choix de version, propre à LRCLIB, garde la source externe seule.
+            ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages,
+            PouvoirsDelegues pouvoirs) {
+        // Le catalogue passe avant LRCLIB. Le choix de version reste propre à LRCLIB.
         return new ServiceKaraoke(fabrique, persistance, socle, portee, participants, passages,
-                new SourcesDeChansons(catalogue, source), proprietes, proprietesSource, choixParoles, calages);
+                new SourcesDeChansons(catalogue, source), proprietes, proprietesSource, choixParoles, calages, pouvoirs);
+    }
+    @Bean FileAttenteDelegueeKaraoke fileAttenteDelegueeKaraoke(FournisseurDeBlocKaraoke bloc) {
+        return new FileAttenteDelegueeKaraoke(bloc);
     }
     @Bean ChoixDeVersionParoles choixDeVersionParoles(SourceDeParoles source, ProprietesSourceKaraoke proprietes) {
         return new ChoixDeVersionParoles(source, proprietes);

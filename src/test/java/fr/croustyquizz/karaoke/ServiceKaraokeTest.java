@@ -812,7 +812,8 @@ class ServiceKaraokeTest {
                 }
             };
             service = new ServiceKaraoke(fabrique, persistance, socle, ports, ports, passages,
-                    new SourcesDeChansons(CATALOGUE, source), PROPRIETES, SOURCE, new ChoixDeVersionParoles(source, SOURCE), calages);
+                    new SourcesDeChansons(CATALOGUE, source), PROPRIETES, SOURCE, new ChoixDeVersionParoles(source, SOURCE),
+                    calages, PouvoirsDelegues.ANIMATEUR_SEUL);
             beans.addBean("service", service);
         }
         @Override protected Object doGetTransaction() { return new Object(); }
