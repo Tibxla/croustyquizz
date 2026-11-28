@@ -108,6 +108,60 @@ class CorrecteurTolerantTest {
 		assertThat(correcteur.estJuste(saisie, attendu)).isFalse();
 	}
 
+	@ParameterizedTest(name = "« {0} » est juste pour le titre Deezer « {1} »")
+	@CsvSource(delimiter = '|', value = {
+		// Titre allégé (#291) : parenthèses et crochets retirés, où qu'ils soient.
+		"Get Lucky | Get Lucky (feat. Pharrell Williams)",
+		"Uptown Funk | Uptown Funk (feat. Bruno Mars)",
+		"Old Town Road | Old Town Road (Remix)",
+		"Satisfaction | (I Can't Get No) Satisfaction",
+		"Mambo No. 5 | Mambo No. 5 (A Little Bit of...)",
+		"Ca | Ça (C'est vraiment toi)",
+		"Stay With Me | Stay With Me [Live]",
+		// Ce qui suit un tiret entouré d'espaces.
+		"Lose Yourself | Lose Yourself - From \"8 Mile\" Soundtrack",
+		"Despacito | Despacito – Remix",
+		"Hey Jude | Hey Jude — Remastered 2015",
+		// Le titre allégé garde son propre budget de fautes : « Get Lucky » a 8 lettres.
+		"Get Lucy | Get Lucky (feat. Pharrell Williams)",
+		// Le titre complet reste juste.
+		"Get Lucky feat Pharrell Williams | Get Lucky (feat. Pharrell Williams)",
+		"I Cant Get No Satisfaction | (I Can't Get No) Satisfaction",
+		// Un tiret collé ne coupe pas le titre.
+		"Jay-Z | Jay-Z",
+		// Un titre fait d'une parenthèse garde son titre complet.
+		"Intro | (Intro)",
+		// Une parenthèse que Deezer n'a pas refermée.
+		"Get Lucky | Get Lucky (feat. Pharrell",
+	})
+	void accepteLeTitreAllege(String saisie, String attendu) {
+		assertThat(correcteur.estJusteTitre(saisie, attendu)).isTrue();
+	}
+
+	@ParameterizedTest(name = "« {0} » est faux pour le titre Deezer « {1} »")
+	@CsvSource(delimiter = '|', value = {
+		"Get | Get Lucky (feat. Pharrell Williams)",
+		"Pharrell Williams | Get Lucky (feat. Pharrell Williams)",
+		"Remix | Old Town Road (Remix)",
+		// La règle des nombres vaut pour chaque forme.
+		"Mambo No. 4 | Mambo No. 5 (A Little Bit of...)",
+		"Hey Jude 2016 | Hey Jude — Remastered 2015",
+		// Un titre vide une fois allégé : seule la saisie du titre complet compte.
+		"'' | (Intro)",
+		// Le tiret collé n'allège pas : « Jay » n'est pas « Jay-Z ».
+		"Jay | Jay-Z",
+	})
+	void refuseUnePartieDuTitreAllege(String saisie, String attendu) {
+		assertThat(correcteur.estJusteTitre(saisie, attendu)).isFalse();
+	}
+
+	/** L'artiste n'est jamais allégé : ses featurings relèvent de #292. */
+	@Test
+	void lArtisteNEstPasAllege() {
+		assertThat(correcteur.estJuste("Mark Ronson", "Mark Ronson (feat. Bruno Mars)")).isFalse();
+		assertThat(correcteur.estJusteTitre("Mark Ronson", "Mark Ronson (feat. Bruno Mars)")).isTrue();
+	}
+
 	@Test
 	void refuseUnChampAbsent() {
 		assertThat(correcteur.estJuste(null, "Halo")).isFalse();
@@ -159,6 +213,8 @@ class CorrecteurTolerantTest {
 				.containsAnyElementsOf(CorrecteurTolerant.formesExactes("Cure"));
 		assertThat(CorrecteurTolerant.formesExactes("Halo"))
 				.doesNotContainAnyElementsOf(CorrecteurTolerant.formesExactes("Hello"));
+		assertThat(CorrecteurTolerant.formesExactesDuTitre("Get Lucky (feat. Pharrell Williams)"))
+				.containsAnyElementsOf(CorrecteurTolerant.formesExactesDuTitre("Get Lucky (Radio Edit)"));
 	}
 
 }
