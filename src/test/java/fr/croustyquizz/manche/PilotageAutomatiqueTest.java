@@ -2,6 +2,7 @@ package fr.croustyquizz.manche;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -9,9 +10,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -66,7 +73,28 @@ class PilotageAutomatiqueTest {
 		pannes.demarrage.set(false);
 		pannes.enregistrement.set(false);
 		pannes.arret.set(false);
-		horloge.avancer(Duration.ofNanos(1_000_000_000L - horloge.maintenant().getNano()));
+		horloge.oublierLesMinuteurs();
+		int nanos = horloge.maintenant().getNano();
+		if (nanos != 0) {
+			horloge.avancer(Duration.ofNanos(1_000_000_000L - nanos));
+		}
+	}
+
+	@Test
+	void retablirLaSecondeRondeOublieLesMinuteursSansAvancerSiElleEstDejaAtteinte() {
+		Instant secondeRonde = horloge.maintenant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).plusSeconds(1);
+		var rappels = new AtomicInteger();
+		horloge.programmer(Duration.ofNanos(1), rappels::incrementAndGet);
+
+		retablir();
+		Instant apresRealignement = horloge.maintenant();
+		retablir();
+
+		assertSoftly(verification -> {
+			verification.assertThat(rappels).as("les minuteurs sont oubliés").hasValue(0);
+			verification.assertThat(apresRealignement).isEqualTo(secondeRonde);
+			verification.assertThat(horloge.maintenant()).as("la seconde ronde est conservée").isEqualTo(secondeRonde);
+		});
 	}
 
 	@Test
@@ -104,6 +132,46 @@ class PilotageAutomatiqueTest {
 			assertThat(vue.path("transitionManche").isNull()).isTrue();
 		}
 		assertThat(transitions(banc)).isZero();
+	}
+
+	@Test
+	void uneSuppressionEnEchecApresLaFinDeSoireeNeRepubliePasLaFinDeManche() throws Exception {
+		var banc = soiree(Pilotage.AUTOMATIQUE, 10);
+		piloterSoiree(banc, "LANCER", 200);
+		horloge.avancer(Duration.ofSeconds(10));
+		long revision = capturer(banc, "console").path("revision").asLong();
+
+		// La séquence avance même si le premier DELETE est annulé.
+		jdbc.execute("create sequence essai_suppression_transition");
+		jdbc.execute("""
+				create function refuser_premiere_suppression_transition() returns trigger language plpgsql as $$
+				begin
+					if nextval('essai_suppression_transition') = 1 then
+						raise exception 'Suppression de transition temporairement indisponible';
+					end if;
+					return old;
+				end;
+				$$
+				""");
+		try {
+			jdbc.execute("""
+					create trigger refuser_premiere_suppression_transition before delete on manche_transition
+					for each row when (old.soiree_id = '%s') execute function refuser_premiere_suppression_transition()
+					""".formatted(banc.soiree()));
+			horloge.avancer(TRANSITION);
+			var console = capturer(banc, "console");
+			assertThat(console.at("/vue/soiree/etat").asString()).isEqualTo("TERMINEE");
+			assertThat(console.at("/vue/transitionManche").isNull()).isTrue();
+			assertThat(console.path("revision").asLong()).as("seule la fin de Soirée est publiée").isEqualTo(revision + 1);
+			assertThat(transitions(banc)).isOne();
+
+			horloge.avancer(Duration.ofSeconds(5));
+			assertThat(transitions(banc)).isZero();
+			assertThat(capturer(banc, "console").path("revision").asLong()).isEqualTo(revision + 1);
+		} finally {
+			jdbc.execute("drop function refuser_premiere_suppression_transition() cascade");
+			jdbc.execute("drop sequence essai_suppression_transition");
+		}
 	}
 
 	@Test
@@ -356,7 +424,7 @@ class PilotageAutomatiqueTest {
 	}
 
 	@Test
-	void apresLaDerniereMancheDUneSoireeDeDemonstrationLaTransitionDisparait() throws Exception {
+	void apresLaDerniereMancheDUneSoireeDeDemonstrationLaTransitionDisparaitEtLeRefusEstJournalise() throws Exception {
 		UUID soiree = UUID.randomUUID();
 		pilotageDemonstration.choisir(soiree, true);
 		UUID seule = service.creer(soiree, new ModeFacticeDuSocle.Reglages(1, 10));
@@ -366,9 +434,24 @@ class PilotageAutomatiqueTest {
 		String jeton = "demo:ANIMATEUR:" + soiree + ":" + UUID.randomUUID();
 		assertThat(lire(soiree, "/etat/console", jeton, "retrouverEtatConsole").at("/vue/transitionManche/modeSuivant")
 				.isNull()).isTrue();
-		horloge.avancer(TRANSITION);
+		Logger journal = (Logger) LoggerFactory.getLogger(PilotageAutomatique.class);
+		var lignes = new ListAppender<ILoggingEvent>();
+		lignes.start();
+		journal.addAppender(lignes);
+		try {
+			horloge.avancer(TRANSITION);
+		} finally {
+			journal.detachAppender(lignes);
+			lignes.stop();
+		}
 		assertThat(lire(soiree, "/etat/console", jeton, "retrouverEtatConsole").at("/vue/transitionManche").isNull()).isTrue();
 		assertThat(transitions(soiree)).isZero();
+		assertThat(lignes.list).singleElement().satisfies(ligne -> {
+			assertThat(ligne.getLevel()).isEqualTo(Level.INFO);
+			assertThat(ligne.getThrowableProxy()).isNull();
+			assertThat(ligne.getFormattedMessage()).contains(soiree.toString(), "ETAT_INCOMPATIBLE",
+					"Une Soirée de démonstration ne se termine pas.");
+		});
 	}
 
 	private Instant echeance() {
