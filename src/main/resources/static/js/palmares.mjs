@@ -42,7 +42,9 @@ export function resumerPalmaresDeSalle(palmares) {
 	return { lignes, texteAutres: lignes.length > 0 && autres > 0 ? texteAutresPassages(autres) : '' };
 }
 
-export function afficherPalmaresDeSalle(document, { liste, suite, vide }, palmares) {
+export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares) {
+	zone.hidden = palmares === null;
+	zone.parentNode.classList.toggle('salle__principal--palmares', !zone.hidden);
 	const { lignes, texteAutres } = resumerPalmaresDeSalle(palmares ?? []);
 	liste.replaceChildren(...lignes.map(ligne => creerLignePalmaresSalle(document, ligne)));
 	suite.textContent = texteAutres;

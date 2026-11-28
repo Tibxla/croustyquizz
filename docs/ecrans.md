@@ -234,10 +234,32 @@ depuis une Manette, avec des notes différentes pour départager les rangs. Fair
    pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
    un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
    ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
-   1280 × 720 que les Interprètes tiennent sur deux lignes au plus et qu’on voit au moins le début
-   de chaque pseudo. Vérifier que « Élodie Ângström » s’affiche avec ses accents et ses jambages
-   entiers, que le talon d’accès reste entier et que l’écran ne défile pas. Avec un lecteur d’écran,
-   vérifier que chaque ligne annonce les noms complets.
+   1280 × 720 que les noms occupent une ligne pour un solo et deux au plus pour un duo ou un trio.
+   La hauteur d’un ticket dépend du nombre de lignes occupées. Les solos gardent un corps de
+   2,15 vw. Les duos et trios, même courts, utilisent 1,6 vw pour donner plus de place à chaque
+   pseudo et garantir une taille stable d’un Passage à l’autre au sein de ces groupes. Avec les
+   pseudos de la recette, vérifier qu’on voit au moins le début de chaque nom. Vérifier que
+   « Élodie Ângström » s’affiche avec ses accents et ses jambages entiers. Avec un lecteur d’écran,
+   vérifier que chaque ticket annonce les noms complets.
+8. **Palmarès avec bandeaux et son bloqué (#259).** Aux deux résolutions, afficher trois trios
+   de pseudos longs et « et 2 autres Passages ». Refaire la mesure avec le bandeau de coupure,
+   puis avec un bandeau d’envoi visible. Pour chaque bandeau, faire aussi la mesure avec les
+   commandes de son et le message « Son bloqué » affichés. Vérifier que le talon d’accès reste
+   entier, puis lancer ce contrôle dans la console du navigateur. Les trois résultats doivent
+   être vrais et la marge doit être positive.
+
+   ```js
+   const dernierPassage = document.querySelector('[data-palmares] > :last-child');
+   const suite = document.querySelector('[data-palmares-suite]');
+   const pied = document.querySelector('.salle__pied').getBoundingClientRect();
+   const marge = pied.top - (suite.hidden ? dernierPassage : suite).getBoundingClientRect().bottom;
+   console.table({
+     sansDefilement: document.documentElement.scrollHeight === innerHeight,
+     palmaresAuDessusDuPied: marge > 0,
+     piedDansLEcran: pied.bottom <= innerHeight,
+     margeEnPixels: marge,
+   });
+   ```
 
 ### Musique d'attente (#140)
 

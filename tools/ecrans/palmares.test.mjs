@@ -151,9 +151,26 @@ test('les Passages sans vote restent hors de la salle mais comptent parmi les au
 
 function zonesPalmares() {
 	const document = creerDocument();
-	const zones = { liste: document.createElement('ul'), suite: document.createElement('p'), vide: document.createElement('p') };
-	return { document, zones };
+	const principal = document.createElement('section');
+	const zones = { zone: document.createElement('section'), liste: document.createElement('ul'),
+		suite: document.createElement('p'), vide: document.createElement('p') };
+	principal.append(zones.zone);
+	zones.zone.append(zones.liste, zones.suite, zones.vide);
+	return { document, principal, zones };
 }
+
+test('la colonne principale adopte la disposition du Palmarès même vide, puis la quitte quand il disparaît', () => {
+	const { document, principal, zones } = zonesPalmares();
+	const disposition = 'salle__principal--palmares';
+
+	afficherPalmaresDeSalle(document, zones, []);
+	assert.equal(principal.classList.contains(disposition), true);
+	assert.equal(zones.zone.hidden, false);
+
+	afficherPalmaresDeSalle(document, zones, null);
+	assert.equal(principal.classList.contains(disposition), false);
+	assert.equal(zones.zone.hidden, true);
+});
 
 test('l’Écran de salle remplit la liste, la ligne « et N autres Passages » et le texte du Palmarès vide', () => {
 	const { document, zones } = zonesPalmares();
