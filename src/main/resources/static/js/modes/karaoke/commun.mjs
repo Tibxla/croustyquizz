@@ -286,7 +286,6 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		if (erreur.hidden) champ.removeAttribute('aria-invalid'); else champ.setAttribute('aria-invalid', 'true');
 		etatLecture.textContent = !recherche ? '' : recherche.etat === 'chargement' ? 'Recherche en cours…' :
 			recherche.etat === 'vide' ? 'Aucune Chanson trouvée.' : recherche.etat === 'erreur' && erreur.hidden ? (recherche.detail ?? 'La recherche est indisponible.') : '';
-		const lignes = [];
 		lignesResultats = new Map();
 		for (const chanson of recherche?.donnees?.chansons ?? []) {
 			const ligne = e(inscrire ? 'li' : 'tr');
@@ -296,8 +295,10 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			cellule.append(ouvrir, e('p', 'artiste', chanson.artiste));
 			if (chanson.album) cellule.append(e('p', '', chanson.album));
 			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
-			if (!inscrire) ligne.append(cellule); lignes.push(ligne); lignesResultats.set(chanson.chansonId, ligne);
+			if (!inscrire) ligne.append(cellule);
+			lignesResultats.set(chanson.chansonId, ligne);
 		}
+		const lignes = inscrire ? [...lignesResultats.values()] : lignesParFavori();
 		if (recherche?.origineErreur === 'delai') {
 			const ligne = e(inscrire ? 'li' : 'tr'), cellule = inscrire ? ligne : e('td');
 			cellule.append(bouton('Réessayer', () => { void machine.chercher(champ.value, contexteLecture()); }));
@@ -305,13 +306,16 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		}
 		ui.remplacerListe(resultats, lignes, titre);
 	}
-	// L'ordre d'insertion des lignes est celui de la réponse de recherche.
-	function trierResultatsAffiches() {
+	function lignesParFavori() {
 		const favorites = [], autres = [];
-		for (const [chansonId, ligne] of lignesResultats) {
-			(estFavorite(chansonId) ? favorites : autres).push(ligne);
+		const ordrePertinence = recherche?.donnees?.ordrePertinence ?? lignesResultats.keys();
+		for (const chansonId of ordrePertinence) {
+			(estFavorite(chansonId) ? favorites : autres).push(lignesResultats.get(chansonId));
 		}
-		const triees = [...favorites, ...autres];
+		return [...favorites, ...autres];
+	}
+	function trierResultatsAffiches() {
+		const triees = lignesParFavori();
 		if (triees.every((ligne, i) => ligne === resultats.children[i])) return;
 		ui.remplacerListe(resultats, triees, titre);
 	}
