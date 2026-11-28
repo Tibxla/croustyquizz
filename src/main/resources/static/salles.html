@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Salles du Lieu · CroustyQuizz</title>
+	<link rel="stylesheet" href="/css/croustyquizz.css">
+	<link rel="stylesheet" href="/css/compte.css">
+	<script type="module" src="/js/salles-du-lieu.mjs"></script>
+</head>
+<body>
+	<header class="entete">
+		<a class="marque" href="/" aria-label="CroustyQuizz, accueil">Crousty<span class="marque__accent">Quizz</span></a>
+		<div data-menu-compte></div>
+	</header>
+
+	<main class="compte compte--large">
+		<a class="compte__retour" href="/soirees.html"><span class="icone icone--retour" aria-hidden="true"></span>Soirées du Lieu</a>
+		<section class="panneau" aria-labelledby="titre">
+			<div class="salles__entete">
+				<h1 id="titre">Salles du Lieu</h1>
+				<button id="ajouter-salle" type="button" class="bouton bouton--action" hidden><span class="icone icone--ajouter" aria-hidden="true"></span>Déclarer une Salle</button>
+			</div>
+			<p id="salles-statut" class="envoi" role="status">Chargement des Salles…</p>
+
+			<form id="formulaire-salle" class="compte__formulaire salles__formulaire" aria-labelledby="saisie-titre" hidden>
+				<h2 id="saisie-titre"></h2>
+				<div class="champ">
+					<label for="nom-salle">Nom de la Salle</label>
+					<input id="nom-salle" type="text" required maxlength="120" placeholder="Box 1" aria-describedby="saisie-erreur">
+					<p id="saisie-erreur" class="champ--erreur" role="alert" hidden></p>
+				</div>
+				<div class="salles__actions">
+					<button id="valider-salle" type="submit" class="bouton bouton--action">Enregistrer</button>
+					<button id="annuler-saisie" type="button" class="bouton">Annuler</button>
+				</div>
+			</form>
+
+			<ul id="liste-salles" class="salles__liste" role="list" aria-label="Salles déclarées" hidden></ul>
+			<noscript>Active JavaScript pour gérer les Salles du Lieu.</noscript>
+		</section>
+	</main>
+
+	<dialog id="confirmation-retrait" class="dialogue" aria-labelledby="retrait-titre" aria-describedby="retrait-consigne">
+		<h2 id="retrait-titre">Retirer la Salle</h2>
+		<p id="retrait-consigne"></p>
+		<p id="retrait-erreur" class="champ--erreur" role="alert" hidden></p>
+		<div class="salles__actions">
+			<button id="annuler-retrait" type="button" class="bouton" autofocus>Annuler</button>
+			<button id="valider-retrait" type="button" class="bouton bouton--retrait">Retirer la Salle</button>
+		</div>
+	</dialog>
+</body>
+</html>
