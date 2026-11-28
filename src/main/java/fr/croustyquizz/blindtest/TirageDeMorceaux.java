@@ -114,11 +114,12 @@ public final class TirageDeMorceaux {
 
 	/**
 	 * Couples titre et artiste que la correction accepte sans faute de frappe : deux Morceaux qui en partagent un ne
-	 * se distinguent pas, comme « The Cure » et « Cure » du même artiste, et forment un doublon.
+	 * se distinguent pas, comme « The Cure » et « Cure », ou « Get Lucky (feat. Pharrell Williams) » et « Get Lucky
+	 * (Radio Edit) », du même artiste, et forment un doublon.
 	 */
 	private static Set<String> formes(Morceau morceau) {
 		Set<String> formes = new HashSet<>();
-		for (String titre : CorrecteurTolerant.formesExactes(morceau.titre())) {
+		for (String titre : CorrecteurTolerant.formesExactesDuTitre(morceau.titre())) {
 			for (String artiste : CorrecteurTolerant.formesExactes(morceau.artiste())) {
 				formes.add(titre + "\n" + artiste);
 			}
