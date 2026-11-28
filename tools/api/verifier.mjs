@@ -326,7 +326,7 @@ for (const { nom, exemples } of parcours) {
 
   // Valider les échanges puis les livrer au vrai module ES de Vue synchronisée.
   const synchro = exemples.resynchronisation;
-  if (synchro || exemples.evenements.length > 0) {
+  if (synchro) {
     const canalSynchro = synchro.destination.endsWith('/salle') ? 'salle'
       : synchro.destination.endsWith('/console') ? 'console' : 'joueur';
     const [schemaEtat, schemaEvenement] = {
@@ -344,6 +344,8 @@ for (const { nom, exemples } of parcours) {
       assert.equal(evenement.soireeId, synchro.etat.vue.soiree.id);
     }
     await rejouerReconnexion(synchro);
+  } else {
+    assert.equal(exemples.evenements.length, 0, `Parcours ${nom} : les événements exigent une resynchronisation.`);
   }
 
   // Les captures HTTP et événements d'une même destination décrivent une seule
