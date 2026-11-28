@@ -4,6 +4,7 @@ import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.passage.*;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -17,7 +18,7 @@ public final class VuesFreestyle {
     private VuesFreestyle() { }
 
     public static Optional<Map<String, Object>> projeter(InstantaneFreestyle instantane, Destination destination,
-            Map<UUID, String> pseudos, List<Instrumentale> disponibles, Instant maintenant) {
+            Map<UUID, String> pseudos, List<Instrumentale> disponibles, Instant maintenant, Duration dureeAffichageMoyenne) {
         EtatManche etatManche = instantane.etatManche();
         if (etatManche == EtatManche.PRETE || etatManche == EtatManche.TERMINEE) { return Optional.empty(); }
         if (destination.type() == Destination.Type.TOUTES_LES_MANETTES) {
@@ -29,7 +30,7 @@ public final class VuesFreestyle {
         }
 
         var projection = new Projection(instantane, pseudos, maintenant);
-        return Optional.of(projection.bloc(destination, disponibles));
+        return Optional.of(projection.bloc(destination, disponibles, dureeAffichageMoyenne));
     }
 
     private static final class Projection {
@@ -49,7 +50,7 @@ public final class VuesFreestyle {
             this.cycle = CycleDePassage.projeter(instantane.etat().file(), instantane.etat().cycle(), enPause, maintenant);
         }
 
-        private Map<String, Object> bloc(Destination destination, List<Instrumentale> disponibles) {
+        private Map<String, Object> bloc(Destination destination, List<Instrumentale> disponibles, Duration dureeAffichageMoyenne) {
             var etat = instantane.etat().file();
             var difficulte = instantane.reglages().difficulte();
             var ordre = file.ordreEffectif();
@@ -69,6 +70,9 @@ public final class VuesFreestyle {
             bloc.put("passagePrioritaireId", etat.passagePrioritaireId());
             bloc.put("votes", VoteDuPublic.visibles(instantane.etat().voteDuPublic(), file).stream()
                     .map(vote -> vote(vote, destination.joueurId())).toList());
+            if (destination.joueurId() == null) {
+                bloc.put("configurationInterface", Map.of("dureeAffichageMoyenneMs", dureeAffichageMoyenne.toMillis()));
+            }
             if (pourConsole) {
                 bloc.put("instrumentales", List.copyOf(disponibles));
                 bloc.put("peutAppeler", !enPause && !instantane.pilotageAutomatique() && !cycle.actif() && !ordre.isEmpty());
@@ -125,6 +129,8 @@ public final class VuesFreestyle {
             donnees.put("clotureLe", projection.clotureLe());
             if (joueur == null) {
                 donnees.put("nombreVotes", projection.nombreVotes());
+                donnees.put("moyenneDixiemes", projection.moyenneDixiemes());
+                donnees.put("suivantDemarre", projection.suivantDemarre());
             } else {
                 Integer maNote = vote.votes().stream().filter(recu -> joueur.equals(recu.joueurId()))
                         .map(VoteRecu::note).findFirst().orElse(null);

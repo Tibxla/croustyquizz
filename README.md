@@ -38,7 +38,7 @@ Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
 
 Une Soirée enchaîne plusieurs Manches, du même mode ou non. À la fin, un Podium final récompense les meilleurs joueurs de toute la soirée.
 
-> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 0.3.0.
+> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 1.0.0.
 
 ## Pensé pour un vrai bar
 

@@ -65,7 +65,7 @@ public final class PublicationDeVues {
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
 		}
-		// Les Manettes déléguées suivent la Console, sauf pour le catalogue ou la Délégation d'un autre Joueur.
+		// Le catalogue cible la Console. Un changement de Délégation cible la Console et la Manette concernée.
 		if (destinations.contains(Destination.CONSOLE) && !DIFFUSION_CIBLEE.contains(typeEvenement)) {
 			var deleguees = delegues.apply(soireeId);
 			if (!deleguees.isEmpty()) {
