@@ -1,12 +1,17 @@
 package fr.croustyquizz.tempsreel;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
@@ -17,16 +22,34 @@ import fr.croustyquizz.manche.Destination;
 @Component
 public final class PublicationDeVues {
 	private static final String SOIREE_TERMINEE = "soiree-terminee";
+	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT,
+			"suggestions-chansons-modifiees", "favoris-chansons-modifies");
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PublicationDeVues.class);
 	private final AssembleurDeVues assembleur;
 	private final FournisseurPartieCommune commun;
 	private final PublicationApresCommit apresCommit;
 	private final DiffuseurTempsReel diffuseur;
 	private final ApplicationEventPublisher evenements;
+	private final Function<UUID, Collection<UUID>> delegues;
 	public PublicationDeVues(AssembleurDeVues assembleur, FournisseurPartieCommune commun,
 			PublicationApresCommit apresCommit, DiffuseurTempsReel diffuseur, ApplicationEventPublisher evenements) {
+		this(assembleur, commun, apresCommit, diffuseur, evenements, soireeId -> List.of());
+	}
+	@Autowired
+	PublicationDeVues(AssembleurDeVues assembleur, FournisseurPartieCommune commun, PublicationApresCommit apresCommit,
+			DiffuseurTempsReel diffuseur, ApplicationEventPublisher evenements, ObjectProvider<ControleDesDelegations> delegations) {
+		this(assembleur, commun, apresCommit, diffuseur, evenements,
+				soireeId -> {
+					// Un contexte partiel sans Délégations ne publie qu'aux destinations demandées.
+					var controle = delegations.getIfAvailable();
+					return controle == null ? List.of() : controle.deLaSoiree(soireeId).keySet();
+				});
+	}
+	private PublicationDeVues(AssembleurDeVues assembleur, FournisseurPartieCommune commun,
+			PublicationApresCommit apresCommit, DiffuseurTempsReel diffuseur, ApplicationEventPublisher evenements,
+			Function<UUID, Collection<UUID>> delegues) {
 		this.assembleur = assembleur; this.commun = commun; this.apresCommit = apresCommit; this.diffuseur = diffuseur;
-		this.evenements = evenements;
+		this.evenements = evenements; this.delegues = delegues;
 	}
 	public void publier(UUID soireeId, Accepte resultat) {
 		publier(soireeId, resultat, false);
@@ -41,6 +64,14 @@ public final class PublicationDeVues {
 		Set<Destination> destinations = new LinkedHashSet<>(aRepublier);
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
+		}
+		// Les Manettes déléguées suivent la Console, sauf pour le catalogue ou la Délégation d'un autre Joueur.
+		if (destinations.contains(Destination.CONSOLE) && !DIFFUSION_CIBLEE.contains(typeEvenement)) {
+			var deleguees = delegues.apply(soireeId);
+			if (!deleguees.isEmpty()) {
+				var presents = Set.copyOf(commun.joueurs(soireeId));
+				deleguees.stream().filter(presents::contains).forEach(id -> destinations.add(Destination.joueur(id)));
+			}
 		}
 		var captures = new LinkedHashMap<>(assembleur.assembler(soireeId, destinations, typeEvenement));
 		if (classementModifie) {
