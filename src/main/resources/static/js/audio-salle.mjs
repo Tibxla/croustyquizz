@@ -110,7 +110,8 @@ export function monterAudioSalle(zone, soireeId, titrePodium) {
 	});
 	audio.surChangement(({ fichiers, morceauxDisponibles, sonDebloque }) => {
 		if (sonDebloque && document.activeElement === activer) {
-			(choisir.hidden ? titrePodium : choisir).focus();
+			if (choisir.hidden) titrePodium?.focus();
+			else choisir.focus();
 		}
 		alerte.hidden = activer.hidden = sonDebloque;
 		const nombre = fichiers?.length;
@@ -124,7 +125,7 @@ export function monterAudioSalle(zone, soireeId, titrePodium) {
 	return {
 		...audio,
 		masquerChoix(masquer) {
-			if (masquer && document.activeElement === choisir) titrePodium.focus();
+			if (masquer && document.activeElement === choisir) titrePodium?.focus();
 			choisir.hidden = masquer;
 		},
 	};

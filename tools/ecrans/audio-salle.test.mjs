@@ -401,6 +401,17 @@ function ecranDeSalle(t, ouverteA, { verrous = navigator.locks, soireeId = 'soir
 	});
 }
 
+test('l’Écran de salle masque les commandes audio au Podium sans titre fourni', async t => {
+	const { salle, choisir, activer } = ecranDeSalle(t, 100, { verrous: null });
+	choisir.focus();
+	salle.masquerChoix(true);
+	assert.equal(choisir.hidden, true);
+
+	activer.focus();
+	await salle.activerSon();
+	assert.equal(activer.hidden, true);
+});
+
 test('deux Soirées du même navigateur signalent chacune la disponibilité de leurs morceaux', { timeout: 3000 }, async t => {
 	const soireeA = 'ed44a21d-dc1c-4245-8bc3-ec7e91594210', soireeB = 'ed44a21d-dc1c-4245-8bc3-ec7e91594211';
 	const envois = [];

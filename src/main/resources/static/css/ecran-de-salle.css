@@ -437,8 +437,8 @@
 .salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
 
-/* Un titre ne reçoit le focus que pour ne pas le perdre quand un bouton disparaît : pas de cadre sur la télé. */
-.salle [tabindex="-1"]:focus { outline: none; }
+/* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
+#titre-classement:focus { outline: none; }
 
 .salle--coquille .palmares h2 {
   margin: 0 0 1vw;

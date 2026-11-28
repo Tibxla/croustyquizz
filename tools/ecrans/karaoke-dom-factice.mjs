@@ -22,6 +22,8 @@ export function creerDocument() {
 		appendChild(e) { this.append(e); return e; }
 		insertBefore(e, repere) {
 			if (repere === null) return this.appendChild(e);
+			if (!this.children.includes(repere)) throw new DOMException('Le repère n’est pas un enfant.', 'NotFoundError');
+			if (e === repere) return e;
 			e.remove();
 			this.children.splice(this.children.indexOf(repere), 0, e);
 			e.parentNode = this;

@@ -21,6 +21,14 @@ const zoneErreur = element('erreur');
 const zones = { principale: element('principale'), ...(element('laterale') ? { laterale: element('laterale') } : {}) };
 const boutonReprise = element('reprise');
 
+function afficherEtatConnexion(etat) {
+	if (ecran === 'ecran') etatConnexion.className = etat === 'synchronisee' ? 'coupure coupure--synchronisee' : 'coupure';
+	etatConnexion.textContent = {
+		synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
+		coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
+		refusee: 'Connexion refusée.', indisponible: 'Connexion indisponible',
+	}[etat];
+}
 function afficherErreur(message) {
 	zoneErreur.hidden = false;
 	zoneErreur.textContent = message;
@@ -149,16 +157,12 @@ async function demarrer() {
 			changerEtat(etat);
 			if (etat === 'coupure' && connexionRefusee) return;
 			connexionRefusee = false;
-			if (ecran === 'ecran') etatConnexion.className = etat === 'synchronisee' ? 'coupure coupure--synchronisee' : 'coupure';
-			etatConnexion.textContent = {
-				synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
-				coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
-			}[etat];
+			afficherEtatConnexion(etat);
 		},
 		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
 		surRefus(motif) {
 			connexionRefusee = true;
-			etatConnexion.textContent = 'Connexion refusée.';
+			afficherEtatConnexion('refusee');
 			afficherErreur(motif);
 		},
 	}, { transport });
@@ -179,6 +183,6 @@ async function demarrer() {
 }
 
 demarrer().catch(erreur => {
-	etatConnexion.textContent = 'Connexion indisponible';
+	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });
