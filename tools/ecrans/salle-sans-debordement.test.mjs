@@ -28,16 +28,18 @@ test('la scène tient dans la fenêtre : une seule rangée bornée, rien ne l’
 	assert.match(regle(css, '.salle--coquille .salle__principal > .photos--affiche'), /flex:\s*1 1 0/);
 });
 
-test('le pied suit la zone du mode et garde une place tronquée pour un crédit de Chanson', async () => {
+test('le pied suit la zone du mode et seul le titre du crédit de Chanson s’abrège', async () => {
 	const css = await lireStatique('css/ecran-de-salle.css');
 	const pied = regle(css, '.salle--coquille .salle__principal > .salle__pied');
 	assert.match(pied, /position:\s*static/);
 	assert.match(pied, /margin-top:\s*auto/);
 	assert.match(regle(css, '.salle--coquille .salle__pied'), /grid-template-columns:\s*auto minmax\(0, 1fr\) auto/);
-	const credit = regle(css, '.salle--coquille .salle__pied > :not(.marque)');
-	for (const propriete of [/min-width:\s*0/, /overflow:\s*hidden/, /text-overflow:\s*ellipsis/, /white-space:\s*nowrap/]) {
-		assert.match(credit, propriete);
+	const titre = regle(css, '.salle__credit-titre');
+	for (const propriete of [/min-width:\s*0/, /overflow:\s*hidden/, /text-overflow:\s*ellipsis/]) {
+		assert.match(titre, propriete);
 	}
+	assert.match(regle(css, '.salle__credit'), /white-space:\s*nowrap/);
+	assert.match(regle(css, '.salle__credit-licence'), /flex:\s*none/);
 });
 
 test('la colonne fige le talon en bas et coupe le rouleau et les Joueurs avant lui', async () => {

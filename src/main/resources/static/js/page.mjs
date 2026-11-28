@@ -17,6 +17,7 @@ import { monterTalonSalle } from './talon-salle.mjs';
 import { memoire } from './api.js';
 import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
+import { monterTransition } from './transition.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -121,10 +122,11 @@ async function demarrer() {
 	const zoneTalon = element('talon');
 	// Salle : hors Manche, le talon passe au centre avec les arrivées ; en Manche, il revient en bas de colonne (#281).
 	const accueil = element('accueil');
-	const arrivees = accueil ? creerArrivees(element('arrivees')) : null;
+	const listeArrivees = element('arrivees');
+	const arrivees = listeArrivees ? creerArrivees(listeArrivees) : null;
 	// Les arrivées ne montrent que des rangées complètes : leur nombre suit la hauteur de l'écran (#281, M9).
 	function afficherArrivees(joueurs, origine) {
-		const liste = element('arrivees'), colonne = liste.parentNode;
+		const liste = listeArrivees, colonne = liste.parentNode;
 		if (accueil.hidden) { arrivees.afficher(joueurs, origine); return; }
 		const sonde = document.createElement('li');
 		sonde.className = 'arrivee';
@@ -157,7 +159,7 @@ async function demarrer() {
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
 	const audioSalle = zoneAudio
-		? monterAudioSalle(zoneAudio, acces.soireeId, document.getElementById('titre-classement')) : null;
+		? monterAudioSalle(zoneAudio, acces.soireeId, { titrePodium: document.getElementById('titre-classement') }) : null;
 	let suivi;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
@@ -174,7 +176,8 @@ async function demarrer() {
 	});
 	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte,
 		element('etat-instrumentales'), element('redeclarer-instrumentales')) : null;
-	if (audioSalle) Object.assign(contexte, { audioSalle, catalogueInstrumentales, signalerSonDeManche: audioSalle.signalerSonDeManche });
+	if (audioSalle) Object.assign(contexte, { audioSalle, catalogueInstrumentales, signalerSonDeManche: audioSalle.signalerSonDeManche,
+		crediterSonDeManche: audioSalle.crediterSonDeManche });
 	const boutonMusique = element('musique-attente');
 	const musiqueConsole = boutonMusique
 		? monterMusiqueDAttenteConsole(boutonMusique, element('musique-attente-statut'), contexte) : null;
@@ -191,8 +194,11 @@ async function demarrer() {
 	const photos = zonePhotos ? (await import(`./photos/${ecran}.mjs`))
 		.monter(zonePhotos, { ...contexte, chargerImage: transport.chargerImage }) : null;
 	let derniereVue;
-	// Une autre taille d'écran change le nombre de rangées d'arrivées.
-	if (accueil) addEventListener('resize', () => { if (derniereVue && !accueil.hidden) afficherArrivees(derniereVue.joueurs, null); });
+	// La place des arrivées change avec la fenêtre et avec les messages ou les crédits du pied de salle.
+	const suivrePlaceArrivees = listeArrivees ? new ResizeObserver(() => {
+		if (derniereVue && !accueil.hidden) afficherArrivees(derniereVue.joueurs, null);
+	}) : null;
+	suivrePlaceArrivees?.observe(listeArrivees.parentNode);
 	// Une photo de la salle s'affiche une fois décodée, après la vue : l'accueil se réévalue à ce moment-là.
 	if (accueil && zonePhotos) new MutationObserver(() => { if (derniereVue) afficherScene(derniereVue, null); })
 		.observe(zonePhotos, { attributes: true, attributeFilter: ['hidden'] });
@@ -204,12 +210,16 @@ async function demarrer() {
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte, { raison: element('raison-lancer') }) : null;
 	const menu = element('menu-bouton') ? monterMenu(element('menu-bouton'), element('menu')) : null;
+	const zoneTransition = element('zone-transition');
+	const transition = zoneTransition
+		? monterTransition(zoneTransition, { ecran, maintenantServeur: contexte.maintenantServeur }) : null;
 	let connexionRefusee = false;
 	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
 	suivi = suivreVue({ ...acces,
 		surVue(vue, origine) {
 			afficherCommun(vue, origine);
+			transition?.afficher(vue);
 			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
@@ -241,9 +251,10 @@ async function demarrer() {
 	addEventListener('pagehide', evenement => {
 		if (evenement.persisted) { audioSalle?.suspendre(true); return; }
 		talon?.demonter(); annonceBuzz?.demonter();
+		suivrePlaceArrivees?.disconnect();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		delegation?.demonter();
-		pilotage?.demonter(); menu?.demonter();
+		pilotage?.demonter(); menu?.demonter(); transition?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter(); catalogueInstrumentales?.demonter();
 		signalSon?.demonter();
 		void audioSalle?.detruire();

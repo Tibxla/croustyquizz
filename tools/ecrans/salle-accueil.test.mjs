@@ -19,6 +19,9 @@ test('hors Manche, Soirée ouverte ou en cours, sans Palmarès ni classement ni 
 	assert.equal(estAccueil({ ...base, soiree: { etat: 'TERMINEE' } }), false);
 	assert.equal(estAccueil({ ...base, soiree: { etat: 'PREPARATION' } }), false);
 	assert.equal(estAccueil(base, { photo: true }), false);
+	assert.equal(estAccueil({ ...base, soiree: { etat: 'EN_COURS' },
+		transitionManche: { modeSuivant: 'FREESTYLE', finPrevueLe: '2026-11-25T20:30:15Z' } }), false,
+		'la transition prend la scène même sans Palmarès ni classement');
 });
 
 test('les arrivées s’ajoutent une par une ; seul un événement les anime', () => {

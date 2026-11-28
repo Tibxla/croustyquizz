@@ -1,9 +1,9 @@
 const route = soireeId => `/api/soirees/${soireeId}/musique-attente`;
 
 export function decrireMusique({ etat, morceauxDisponibles } = {}) {
-	if (morceauxDisponibles === false) return 'Aucun morceau dans le dossier Attente de l’Écran de salle';
-	if (!morceauxDisponibles) return 'Choisis le dossier de musique sur l’Écran de salle';
-	return etat === 'COUPEE' ? 'Musique d’attente coupée' : 'La musique d’attente joue entre les Manches';
+	if (morceauxDisponibles === false) return 'Aucun morceau de Musique d’attente disponible';
+	if (!morceauxDisponibles) return 'En attente de la musique de l’Écran de salle';
+	return etat === 'COUPEE' ? 'Musique d’attente coupée' : 'La musique d’attente joue entre les Passages et les Manches';
 }
 
 export function monterMusiqueDAttenteConsole(bouton, statut, contexte) {
@@ -92,8 +92,9 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 	}
 
 	const retirerDossier = audio.surChangement(({ fichiers, morceauxDisponibles }) => {
-		// Le même dossier peut perdre ses morceaux quand la Musique d'attente les écarte comme illisibles.
-		if (fichiers === null || (fichiers === dernierDossier && morceauxDisponibles === dernierSignal)) return;
+		// Le même dossier peut perdre ses morceaux quand la Musique d'attente les écarte comme illisibles. Sans dossier,
+		// la Bibliothèque de base suffit à signaler des morceaux ; sans l'un ni l'autre, la fenêtre ne signale rien (ADR 0011).
+		if (morceauxDisponibles == null || (fichiers === dernierDossier && morceauxDisponibles === dernierSignal)) return;
 		dernierDossier = fichiers;
 		dernierSignal = morceauxDisponibles;
 		absenceEnAttente?.abort();

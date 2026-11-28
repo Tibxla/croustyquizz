@@ -17,10 +17,12 @@ public class ConfigurationKaraoke {
     }
     @Bean ServiceKaraoke serviceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance, SocleDeManche socle,
             PorteeDePassage portee, ParticipantsDePassage participants, PersistancePassageJpa passages,
-            SourceDeParoles source, ProprietesKaraoke proprietes, ProprietesSourceKaraoke proprietesSource,
-            ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages, PouvoirsDelegues pouvoirs) {
-        return new ServiceKaraoke(fabrique, persistance, socle, portee, participants, passages, source, proprietes,
-                proprietesSource, choixParoles, calages, pouvoirs);
+            SourceDeParoles source, CatalogueDeBase catalogue, ProprietesKaraoke proprietes,
+            ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages,
+            PouvoirsDelegues pouvoirs) {
+        // Le catalogue passe avant LRCLIB. Le choix de version reste propre à LRCLIB.
+        return new ServiceKaraoke(fabrique, persistance, socle, portee, participants, passages,
+                new SourcesDeChansons(catalogue, source), proprietes, proprietesSource, choixParoles, calages, pouvoirs);
     }
     @Bean FileAttenteDelegueeKaraoke fileAttenteDelegueeKaraoke(FournisseurDeBlocKaraoke bloc) {
         return new FileAttenteDelegueeKaraoke(bloc);
@@ -29,8 +31,9 @@ public class ConfigurationKaraoke {
         return new ChoixDeVersionParoles(source, proprietes);
     }
     @Bean FournisseurDeBlocKaraoke fournisseurDeBlocKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service,
-            ParticipantsDePassage participants, ProprietesKaraoke proprietes, ProprietesSourceKaraoke proprietesSource) {
-        return new FournisseurDeBlocKaraoke(depot, service, participants, proprietes, proprietesSource);
+            ParticipantsDePassage participants, ProprietesKaraoke proprietes, ProprietesSourceKaraoke proprietesSource,
+            CatalogueDeBase catalogue) {
+        return new FournisseurDeBlocKaraoke(depot, service, participants, proprietes, proprietesSource, catalogue);
     }
     @Bean FournisseurPalmaresKaraoke fournisseurPalmaresKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service) {
         return new FournisseurPalmaresKaraoke(depot, service);

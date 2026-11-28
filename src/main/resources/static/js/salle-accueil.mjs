@@ -2,10 +2,11 @@
 // Aucune règle de jeu : tout vient de la vue synchronisée ; seul un événement anime.
 import { decrireClassementDeSalle, decrirePalmaresDeSalle } from './vue-commune.mjs';
 
-/** Hors Manche, quand rien d'autre ne tient la scène (Palmarès, classement, photo), la salle accueille les arrivées. */
+/** Hors Manche, quand la scène est libre, la salle accueille les arrivées. */
 export function estAccueil(vue, { photo = false } = {}) {
 	const ouverte = vue.soiree.etat === 'OUVERTE' || vue.soiree.etat === 'EN_COURS';
-	return ouverte && !vue.modeEnCours && !photo && decrirePalmaresDeSalle(vue) === null && decrireClassementDeSalle(vue) === null;
+	return ouverte && !vue.modeEnCours && !vue.transitionManche && !photo
+		&& decrirePalmaresDeSalle(vue) === null && decrireClassementDeSalle(vue) === null;
 }
 
 /**

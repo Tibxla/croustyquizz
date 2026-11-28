@@ -75,6 +75,13 @@ test('Délégation : absente, la section reste cachée ; reçue, elle présente 
 	assert.match(zone.textContent, /Rien à gérer hors d’une Manche de Karaoké/);
 });
 
+test('Délégation : la File d’attente énumère les Interprètes à la française', () => {
+	const { zone, module } = banc();
+	const trio = passage('a', 1, { interpretes: ['Alizé', 'Basile', 'Chloé'].map(pseudo => ({ pseudo })) });
+	module.afficher(vue({ pouvoirs: ['FILE_ATTENTE'], fileAttente: file({ passagesEnAttente: [trio] }) }));
+	assert.match(zone.textContent, /Alizé, Basile et Chloé/);
+});
+
 test('Délégation : une commande part avec sa clé, sans succès anticipé, et une seule fois à la fois', async () => {
 	const { zone, envois, module, connecter } = banc();
 	module.afficher(vue({ pouvoirs: ['FILE_ATTENTE'], fileAttente: file() }));
@@ -120,7 +127,7 @@ test('Délégation : Passer cite l’étape du courant, la musique et les photos
 	assert.deepEqual(envois[2].args.slice(0, 3), ['POST', '/api/soirees/s/photos/p1/moderation', { acceptee: true }]);
 	module.afficher(vue({ pouvoirs: ['MUSIQUE_ATTENTE'], musiqueAttente: { etat: 'JOUE', morceauxDisponibles: false } }));
 	assert.equal(zone.querySelector('[data-cible="musique"]').disabled, true);
-	assert.match(zone.textContent, /Aucun morceau dans le dossier Attente de l’Écran de salle/);
+	assert.match(zone.textContent, /Aucun morceau de Musique d’attente disponible/);
 });
 
 test('Délégation : au retrait, la section disparaît et le focus va au refuge', () => {
