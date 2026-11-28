@@ -95,7 +95,14 @@ async function demarrer() {
 		? memoire.lire('croustyquizz.cleEcran') : null;
 	const memorise = memoire.lire('croustyquizz.jeton');
 	// La Console n'emploie le jeton de démonstration que pour sa Soirée ; sinon, la session Animateur.
-	const demoConsole = memorise?.startsWith('demo:ANIMATEUR:') && memorise.split(':')[2] === soireeId;
+	let demoConsole = ecran === 'console' && memorise?.startsWith('demo:ANIMATEUR:') && memorise.split(':')[2] === soireeId;
+	if (demoConsole) {
+		const capture = await appeler('GET', `/api/soirees/${encodeURIComponent(soireeId)}/etat/console`, { secret: memorise });
+		if (capture.statut === 401) {
+			memoire.oublier('croustyquizz.jeton');
+			demoConsole = false;
+		}
+	}
 	const jetonEnMemoire = accesManette?.jeton ?? cleEnMemoire ?? (ecran === 'console' && !demoConsole ? null : memorise);
 	const consoleConnectee = ecran === 'console' && !jetonEnMemoire;
 	let identite;
