@@ -12,8 +12,8 @@ create table campagne_sms (
 create index campagne_sms_lieu on campagne_sms (lieu_id, demandee_le desc, id desc);
 create index campagne_sms_a_traiter on campagne_sms (envoi_prevu_le, id) where etat <> 'TERMINEE';
 
--- Une ligne sans résultat réserve un Contact du public retenu à la création.
--- À l’envoi, elle reçoit le résultat ou disparaît si le Contact n’est plus éligible.
+-- Une ligne sans statut réserve un Contact du Lieu retenu à la création.
+-- Elle passe en cours avant l’appel au prestataire ou disparaît si le Contact n’est plus éligible.
 create table campagne_sms_envoi (
 	campagne_id             uuid not null references campagne_sms (id) on delete cascade,
 	contact_id              uuid not null,
@@ -25,8 +25,9 @@ create table campagne_sms_envoi (
 	check (
 		(statut is null and envoye_le is null and motif is null and identifiant_prestataire is null)
 		or (statut is not null and envoye_le is not null and (
-			(statut = 'ENVOYE' and motif is null and identifiant_prestataire is not null)
-			or (statut = 'ECHOUE' and motif is not null and identifiant_prestataire is null)
+			(statut = 'EN_COURS' and motif is null and identifiant_prestataire is null)
+			or (statut = 'ENVOYE' and motif is null and identifiant_prestataire is not null)
+			or (statut in ('ECHOUE', 'CONFIRMATION_INCONNUE') and motif is not null and identifiant_prestataire is null)
 		))
 	)
 );

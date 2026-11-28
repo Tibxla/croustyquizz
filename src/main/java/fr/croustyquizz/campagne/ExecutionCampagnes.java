@@ -17,6 +17,13 @@ class ExecutionCampagnes {
 	private static final Logger JOURNAL = LoggerFactory.getLogger(ExecutionCampagnes.class);
 	private static final List<Long> DELAIS_REPRISE_SECONDES = List.of(30L, 60L, 120L, 120L);
 
+	private record Tentative(String texte, ContactsDuLieu.Contact contact) { }
+
+	private record Etape(boolean continuer, Tentative tentative) {
+		private static final Etape ARRET = new Etape(false, null);
+		private static final Etape CONTACT_ECARTE = new Etape(true, null);
+	}
+
 	private final DepotCampagnesSms depot;
 	private final ContactsDuLieu contacts;
 	private final EnvoiDeSms sms;
@@ -38,13 +45,31 @@ class ExecutionCampagnes {
 
 	private void executerSousVerrou(UUID id) {
 		try {
-			while (!Thread.currentThread().isInterrupted()
-					&& Boolean.TRUE.equals(transactions.execute(transaction -> traiterUnContact(id)))) {
-				// Chaque résultat est validé avant de traiter le Contact suivant.
-			}
+			traiterContacts(id);
 		} catch (RuntimeException panne) {
 			JOURNAL.warn("Exécution interrompue pour la Campagne SMS {}", id, panne);
 			transactions.executeWithoutResult(transaction -> reporterApresErreur(id));
+		}
+	}
+
+	private void traiterContacts(UUID id) {
+		boolean reprise = true;
+		while (!Thread.currentThread().isInterrupted()) {
+			var etape = preparerDansTransaction(id, reprise);
+			if (!etape.continuer() || Thread.currentThread().isInterrupted()) {
+				return;
+			}
+			var tentative = etape.tentative();
+			if (tentative != null) {
+				// La tentative est validée avant l’appel au prestataire, qui s’exécute hors transaction.
+				var resultat = envoyer(tentative.texte(), tentative.contact());
+				transactions.executeWithoutResult(transaction -> {
+					depot.enregistrer(id, tentative.contact().id(), resultat);
+					// Un Contact traité interrompt la série d’erreurs d’exécution.
+					depot.reinitialiserErreursExecution(id);
+				});
+			}
+			reprise = false;
 		}
 	}
 
@@ -56,6 +81,7 @@ class ExecutionCampagnes {
 		}
 		int erreurs = plan.erreursExecution();
 		if (erreurs >= DELAIS_REPRISE_SECONDES.size()) {
+			depot.classerTentativesInterrompues(id);
 			depot.enregistrerErreurExecution(id, CampagneSms.Etat.ECHOUEE, plan.envoiPrevuLe());
 		} else {
 			Instant reprise = CreneauxSms.prochain(maintenant.plusSeconds(DELAIS_REPRISE_SECONDES.get(erreurs)));
@@ -63,38 +89,44 @@ class ExecutionCampagnes {
 		}
 	}
 
-	private boolean traiterUnContact(UUID id) {
+	private Etape preparerDansTransaction(UUID id, boolean reprise) {
+		return transactions.execute(transaction -> preparer(id, reprise));
+	}
+
+	private Etape preparer(UUID id, boolean reprise) {
 		var plan = depot.verrouiller(id);
 		Instant maintenant = horloge.maintenant();
 		if (!plan.aTraiter(maintenant)) {
-			return false;
+			return Etape.ARRET;
+		}
+		if (reprise) {
+			depot.classerTentativesInterrompues(id);
 		}
 		var contactId = depot.prochainContact(id);
 		if (contactId.isEmpty()) {
 			depot.changerEtat(id, CampagneSms.Etat.TERMINEE);
-			return false;
+			return Etape.ARRET;
 		}
 		if (reporterHorsCreneau(id, maintenant)) {
-			return false;
+			return Etape.ARRET;
 		}
 		var contact = contacts.eligible(plan.lieuId(), contactId.get());
 		Instant tentative = horloge.maintenant();
 		if (reporterHorsCreneau(id, tentative)) {
-			return false;
+			return Etape.ARRET;
 		}
 		if (plan.etat() == CampagneSms.Etat.PROGRAMMEE) {
 			depot.changerEtat(id, CampagneSms.Etat.EN_COURS);
 		}
 		if (contact.isPresent()) {
-			var resultat = envoyer(plan.texte(), contact.get());
-			depot.enregistrer(id, contactId.get(), resultat, tentative);
-		} else {
-			depot.ecarter(id, contactId.get());
+			depot.commencerTentative(id, contactId.get(), tentative);
+			return new Etape(true, new Tentative(plan.texte(), contact.get()));
 		}
 		if (plan.erreursExecution() > 0) {
 			depot.reinitialiserErreursExecution(id);
 		}
-		return true;
+		depot.ecarter(id, contactId.get());
+		return Etape.CONTACT_ECARTE;
 	}
 
 	private boolean reporterHorsCreneau(UUID id, Instant instant) {
@@ -116,7 +148,7 @@ class ExecutionCampagnes {
 		try {
 			return sms.envoyer(complet, contact.numeroInternational());
 		} catch (RuntimeException erreur) {
-			return new EnvoiDeSms.Echec("L’envoi du SMS n’a pas pu être confirmé.");
+			return new EnvoiDeSms.ConfirmationInconnue("L’envoi du SMS n’a pas pu être confirmé.");
 		}
 	}
 }

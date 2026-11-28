@@ -1,6 +1,7 @@
 package fr.croustyquizz.campagne;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -16,6 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,8 +30,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
 import fr.croustyquizz.ContratApi;
@@ -71,7 +76,11 @@ class CampagnesSmsHttpTest {
 	@Autowired
 	private DepotCampagnesSms depot;
 	@Autowired
+	private JdbcClient jdbc;
+	@Autowired
 	private PlatformTransactionManager gestionnaire;
+	@Autowired
+	private DataSource sourceDeDonnees;
 
 	@BeforeEach
 	void viderLesTentatives() {
@@ -97,6 +106,8 @@ class CampagnesSmsHttpTest {
 				var creation = demande.get(2, TimeUnit.SECONDS);
 				assertThat(creation.path("etat").asString()).isEqualTo("EN_COURS");
 				assertThat(creation.path("envoyes").asInt()).isZero();
+				assertThat(creation.path("confirmationsInconnues").asInt()).isZero();
+				assertThat(detail(lieu, creation.path("id").asString()).path("envois").isEmpty()).isTrue();
 			} finally {
 				libererPrestataire.countDown();
 			}
@@ -127,7 +138,8 @@ class CampagnesSmsHttpTest {
 			var reveil = fils.submit(() -> horloge.avancer(Duration.between(horloge.maintenant(), LUNDI_8H)));
 			try {
 				assertThat(appelCommence.await(5, TimeUnit.SECONDS)).isTrue();
-				fils.submit(() -> autreInstance.executer(UUID.fromString(id))).get(2, TimeUnit.SECONDS);
+				assertThat(fils.submit(() -> autreInstance.executer(UUID.fromString(id)))
+						.get(2, TimeUnit.SECONDS)).isFalse();
 				reveil.get(2, TimeUnit.SECONDS);
 				horloge.avancer(Duration.ofHours(12));
 			} finally {
@@ -224,6 +236,7 @@ class CampagnesSmsHttpTest {
 		var lieu = SessionAnimateurHttp.ouvrir(port, json);
 		var apercu = appeler(HttpMethod.POST, ROUTE + "/apercu", APERCU, lieu.entetes(), MESSAGE, 200);
 		assertThat(apercu.path("destinataires").asInt()).isZero();
+		assertThat(apercu.path("modeEnvoi").asString()).isEqualTo("SIMULE");
 		assertThat(apercu.path("coutEstimeCentimes").asInt()).isZero();
 		assertThat(apercu.path("exemple").asString()).isEqualTo(MESSAGE + "\nSTOP : https://croustyquizz.invalid/stop/exemple");
 
@@ -234,6 +247,7 @@ class CampagnesSmsHttpTest {
 		var liste = appeler(HttpMethod.GET, ROUTE, LISTER, lieu.entetes(), null, 200);
 		assertThat(liste.path("campagnes").size()).isZero();
 		assertThat(liste.path("destinatairesEligibles").asInt()).isZero();
+		assertThat(liste.path("modeEnvoi").asString()).isEqualTo("SIMULE");
 	}
 
 	@Test
@@ -329,6 +343,107 @@ class CampagnesSmsHttpTest {
 		var campagnes = appeler(HttpMethod.GET, ROUTE, LISTER, lieu.entetes(), null, 200).path("campagnes");
 		assertThat(campagnes.valueStream().map(campagne -> campagne.path("id").asString()).toList())
 				.containsExactly(idReprise, id, idImmediat);
+	}
+
+	@Test
+	void reprendApresUnCommitDuResultatRefuseSansRenvoyerLeSms() throws Exception {
+		var lieu = SessionAnimateurHttp.ouvrir(port, json);
+		UUID id = campagneDue(lieu, List.of(contactPour(1, NUMERO_1)));
+		var tentatives = new CopyOnWriteArrayList<String>();
+		var horlogeExecution = new HorlogeFactice(LUNDI_8H);
+		var execution = executionAvec(horlogeExecution, (texte, numero) -> {
+			tentatives.add(numero);
+			return new EnvoiDeSms.Envoye("sms-simule");
+		});
+		jdbc.sql("""
+				create function refuser_le_resultat_sms() returns trigger language plpgsql as $$
+				begin
+					raise exception 'Échec de commit simulé';
+				end;
+				$$
+				""").update();
+		try {
+			jdbc.sql("""
+					create constraint trigger resultat_sms_refuse after update on campagne_sms_envoi
+					deferrable initially deferred for each row
+					when (new.campagne_id = '%s' and new.statut = 'ENVOYE')
+					execute function refuser_le_resultat_sms()
+					""".formatted(id)).update();
+			assertThat(execution.executer(id)).isTrue();
+		} finally {
+			jdbc.sql("drop trigger if exists resultat_sms_refuse on campagne_sms_envoi").update();
+			jdbc.sql("drop function refuser_le_resultat_sms()").update();
+		}
+		var apresLaPanne = detail(lieu, id.toString());
+		assertThat(apresLaPanne.path("campagne").path("etat").asString()).isEqualTo("EN_COURS");
+		assertThat(apresLaPanne.path("campagne").path("envoiPrevuLe").asString())
+				.isEqualTo(LUNDI_8H.plusSeconds(30).toString());
+		assertThat(apresLaPanne.path("envois").isEmpty()).isTrue();
+
+		execution.executer(id);
+		assertThat(detail(lieu, id.toString()).path("envois").isEmpty()).isTrue();
+		horlogeExecution.avancer(Duration.ofSeconds(30));
+		execution.executer(id);
+
+		assertThat(tentatives).containsExactly(NUMERO_1);
+		verifierConfirmationInconnue(lieu, id, 0);
+	}
+
+	@Test
+	void reprendUneTentativeInterrompueEtEnvoieAuContactSuivantHorsTransaction() throws Exception {
+		var lieu = SessionAnimateurHttp.ouvrir(port, json);
+		UUID id = campagneDue(lieu, List.of(contactPour(1, NUMERO_1), contactPour(2, NUMERO_2)));
+		var tentatives = new CopyOnWriteArrayList<String>();
+		var appelsAvecConnexion = new CopyOnWriteArrayList<Boolean>();
+		var horlogeExecution = new HorlogeFactice(LUNDI_8H);
+		var interruption = executionAvec(horlogeExecution, (texte, numero) -> {
+			tentatives.add(numero);
+			throw new AssertionError("Arrêt simulé pendant l’envoi");
+		});
+		assertThatThrownBy(() -> interruption.executer(id)).isInstanceOf(AssertionError.class);
+
+		executionAvec(horlogeExecution, (texte, numero) -> {
+			tentatives.add(numero);
+			appelsAvecConnexion.add(TransactionSynchronizationManager.isActualTransactionActive()
+					|| TransactionSynchronizationManager.hasResource(sourceDeDonnees));
+			return new EnvoiDeSms.Envoye("sms-simule");
+		}).executer(id);
+
+		assertThat(tentatives).containsExactly(NUMERO_1, NUMERO_2);
+		assertThat(appelsAvecConnexion).containsExactly(false);
+		verifierConfirmationInconnue(lieu, id, 1);
+	}
+
+	private ExecutionCampagnes executionAvec(HorlogeFactice horlogeExecution, EnvoiDeSms prestataire) {
+		return new ExecutionCampagnes(depot, contacts, prestataire, horlogeExecution, gestionnaire);
+	}
+
+	private UUID campagneDue(SessionAnimateurHttp lieu, List<ContactsDuLieu.Contact> destinataires) throws Exception {
+		UUID lieuId = lieuId(lieu);
+		contacts.parLieu.put(lieuId, destinataires);
+		UUID id = UUID.randomUUID();
+		depot.creer(lieuId, UUID.randomUUID(), new CampagneSms(id, MESSAGE, LUNDI_8H, LUNDI_8H,
+				CampagneSms.Etat.PROGRAMMEE, 0, 0, 0), destinataires.stream().map(ContactsDuLieu.Contact::id).toList());
+		return id;
+	}
+
+	private static ContactsDuLieu.Contact contactPour(int ordre, String numero) {
+		return new ContactsDuLieu.Contact(new UUID(0, ordre), numero, LIEN + ordre);
+	}
+
+	private void verifierConfirmationInconnue(SessionAnimateurHttp lieu, UUID id, int envoyes) throws Exception {
+		var detail = appeler(HttpMethod.GET, ROUTE + "/" + id, CONSULTER, lieu.entetes(), null, 200);
+		var campagne = detail.path("campagne");
+		assertThat(campagne.path("etat").asString()).isEqualTo("TERMINEE");
+		assertThat(campagne.path("confirmationsInconnues").asInt()).isEqualTo(1);
+		assertThat(campagne.path("echoues").asInt()).isZero();
+		assertThat(campagne.path("envoyes").asInt()).isEqualTo(envoyes);
+		assertThat(detail.path("envois").valueStream().filter(envoi ->
+				"CONFIRMATION_INCONNUE".equals(envoi.path("statut").asString())).toList())
+				.singleElement().satisfies(envoi -> {
+					assertThat(envoi.path("contactId").asString()).isEqualTo(contactPour(1, NUMERO_1).id().toString());
+					assertThat(envoi.path("motif").asString()).isNotBlank();
+				});
 	}
 
 	private void verifierTerminee(SessionAnimateurHttp lieu, String id, UUID contactId) throws Exception {
