@@ -11,6 +11,15 @@ public class PersistancePassageJpa {
     private static final String PARAMETRE_MANCHE = "manche";
     private final EntityManager entites;
     public PersistancePassageJpa(EntityManager entites) { this.entites = entites; }
+    public boolean estInterprete(UUID mancheId, UUID passageId, UUID joueurId) {
+        return !entites.createQuery("""
+                select i.passageId from InterpretePersistant i
+                join PassagePersistant p on p.id = i.passageId
+                where p.mancheId = :manche and i.passageId = :passage and i.joueurId = :joueur
+                """, UUID.class).setParameter(PARAMETRE_MANCHE, mancheId)
+                .setParameter("passage", passageId).setParameter("joueur", joueurId)
+                .setMaxResults(1).getResultList().isEmpty();
+    }
     public EtatFileAttente charger(UUID mancheId) {
         var file = entites.find(FileAttentePersistante.class, mancheId);
         if (file == null) { return null; }
