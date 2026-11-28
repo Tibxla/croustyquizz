@@ -52,6 +52,41 @@ class TirageDeMorceauxTest {
 	}
 
 	@Test
+	void unTitreAvecOuSansArticleEstUnDoublon() {
+		FauxCatalogueMusical catalogue = new FauxCatalogueMusical().avecPlaylist(7,
+				new Morceau(10, "The Cure", "Groupe fictif", null), new Morceau(11, "Cure", "Groupe fictif", null));
+		TirageDeMorceaux tirage = new TirageDeMorceaux(catalogue, new Random(7));
+
+		assertThat(tirage.tirer(reglages(SourceDeMorceaux.Type.PLAYLIST, 7, 1))).hasSize(1);
+		assertThatThrownBy(() -> tirage.tirer(reglages(SourceDeMorceaux.Type.PLAYLIST, 7, 2)))
+				.isInstanceOf(SourceMusicaleInvalide.class);
+	}
+
+	/** #291 : deux versions d'un titre que seul l'allègement distingue sont un doublon. */
+	@Test
+	void deuxTitresDeMemeFormeAllegeeSontUnDoublon() {
+		FauxCatalogueMusical catalogue = new FauxCatalogueMusical().avecPlaylist(7,
+				new Morceau(30, "Get Lucky (feat. Pharrell Williams)", "Daft Punk", null),
+				new Morceau(31, "Get Lucky (Radio Edit)", "Daft Punk", null));
+		TirageDeMorceaux tirage = new TirageDeMorceaux(catalogue, new Random(7));
+
+		assertThatThrownBy(() -> tirage.tirer(reglages(SourceDeMorceaux.Type.PLAYLIST, 7, 2)))
+				.isInstanceOf(SourceMusicaleInvalide.class);
+	}
+
+	/** Approbation de #293 : « A-ha » recouvre « Ha » et « Aha », qui ne se recouvrent pas entre eux. */
+	@Test
+	void ecarteLeMoinsDeMorceauxPossibleQuandLesDoublonsSeChevauchent() {
+		FauxCatalogueMusical catalogue = new FauxCatalogueMusical().avecPlaylist(7,
+				new Morceau(20, "A-ha", "Groupe fictif", null), new Morceau(21, "Ha", "Groupe fictif", null),
+				new Morceau(22, "Aha", "Groupe fictif", null));
+		TirageDeMorceaux tirage = new TirageDeMorceaux(catalogue, new Random(7));
+
+		assertThat(tirage.tirer(reglages(SourceDeMorceaux.Type.PLAYLIST, 7, 2))).extracting(Morceau::titre)
+				.containsExactlyInAnyOrder("Ha", "Aha");
+	}
+
+	@Test
 	void refuseUneSourceSansAssezDeMorceauxJouables() {
 		TirageDeMorceaux tirage = new TirageDeMorceaux(catalogue, new Random(4));
 

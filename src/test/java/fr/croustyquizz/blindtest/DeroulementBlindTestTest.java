@@ -44,12 +44,13 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	private static final UUID RETARDATAIRE = UUID.fromString("00000000-0000-0000-0000-00000000a009");
 
 	private final Set<UUID> presents = new HashSet<>(Set.of(LEA, SAM, NOE));
+	private List<Morceau> selection = SELECTION;
 	private int etapesTirees;
 	private long numeroBrouillon;
 	private DeroulementBlindTest blindTest;
 
 	private FabriqueBlindTest fabrique() {
-		return new FabriqueBlindTest(mancheId -> SELECTION, soireeId -> Set.copyOf(presents),
+		return new FabriqueBlindTest(mancheId -> selection, soireeId -> Set.copyOf(presents),
 				() -> new UUID(0xb1d, ++etapesTirees));
 	}
 
@@ -147,6 +148,43 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant().lecture()).isEqualTo(new LectureExtrait(2000, horloge.maintenant()));
 		assertThat(fabrique().typeEvenementMinuteur(blindTest)).isEqualTo("proposition-jugee");
 		assertThat(blindTest.points()).isEmpty();
+	}
+
+	@Test
+	void uneFauteDeFrappeEtUnArticleNEmpechentPasDeTrouver() {
+		demarrer();
+		horloge.avancer(Duration.ofSeconds(4));
+		buzz(LEA);
+
+		ResultatDeCommande resultat = valider(LEA, "halo", "la Beyonse");
+
+		assertThat(resultat).isInstanceOfSatisfying(Accepte.class, accepte -> {
+			AccuseProposition accuse = (AccuseProposition) accepte.accuse();
+			assertThat(accuse.titre()).isEqualTo(VerdictChamp.JUSTE);
+			assertThat(accuse.artiste()).isEqualTo(VerdictChamp.JUSTE);
+			assertThat(accuse.pointsGagnes()).isEqualTo(100);
+		});
+	}
+
+	/** #291 : le titre allégé rapporte les points, et la salle voit le titre complet Deezer. */
+	@Test
+	void leTitreSansSonFeaturingSuffitEtLaSalleVoitLeTitreComplet() {
+		Morceau getLuckyFeat = new Morceau(67238735, "Get Lucky (feat. Pharrell Williams)", "Daft Punk", null);
+		selection = List.of(getLuckyFeat, HALO, RESPECT);
+		blindTest = fabrique().creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> { }), REGLAGES);
+		demarrer();
+		horloge.avancer(Duration.ofSeconds(4));
+		buzz(LEA);
+
+		ResultatDeCommande resultat = valider(LEA, "get lucky", "Daft Punk");
+
+		assertThat(resultat).isInstanceOfSatisfying(Accepte.class, accepte -> {
+			AccuseProposition accuse = (AccuseProposition) accepte.accuse();
+			assertThat(accuse.titre()).isEqualTo(VerdictChamp.JUSTE);
+			assertThat(accuse.pointsGagnes()).isEqualTo(100);
+		});
+		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::valeur)
+				.containsExactly("Get Lucky (feat. Pharrell Williams)", "Daft Punk");
 	}
 
 	@Test
@@ -612,7 +650,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		demarrer();
 		horloge.avancer(Duration.ofSeconds(4));
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		assertThat(courant().bloques()).containsExactly(LEA);
 
 		ResultatDeCommande resultat = arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE);
@@ -629,7 +667,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 				.containsExactly(PartieDuMorceau.TITRE, PartieDuMorceau.ARTISTE);
 		assertThat(courant.arbitrage())
 				.isEqualTo(new ArbitrageMorceau(PartieDuMorceau.ARTISTE, LEA, "Léa", VerdictChamp.JUSTE));
-		assertThat(courant.propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Beyonse", VerdictChamp.JUSTE, true));
+		assertThat(courant.propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Queen B", VerdictChamp.JUSTE, true));
 		assertThat(blindTest.points())
 				.containsExactly(new AttributionDePoints(LEA, 100, "Titre et artiste trouvés", true, 4000));
 	}
@@ -677,12 +715,12 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void revenirAuVerdictDeLaCorrectionEffaceLaMarqueDArbitrage() {
 		demarrer();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE);
 
 		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.FAUX);
 
-		assertThat(courant().propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Beyonse", VerdictChamp.FAUX, false));
+		assertThat(courant().propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Queen B", VerdictChamp.FAUX, false));
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
 		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 70, "Titre trouvé", true, 0));
 	}
@@ -707,7 +745,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void accorderUnePartieTrouveeDepuisParUnAutreJoueurEstRefuseSansMutation() {
 		demarrer();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		buzz(SAM);
 		valider(SAM, "", "Beyoncé");
 		InstantaneBlindTest avant = blindTest.instantane();
@@ -737,7 +775,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void enPilotageAutomatiqueLeVerdictDeLaCorrectionEstDefinitif() {
 		demarrerAutomatique();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		InstantaneBlindTest avant = blindTest.instantane();
 
 		refusAttendu(arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE), "ETAT_INCOMPATIBLE");
@@ -829,7 +867,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void unePartieAccordeePendantLaSaisieNEstPlusJugee() {
 		demarrer();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		buzz(SAM);
 
 		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE);
@@ -842,7 +880,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void lArbitrageResteOuvertPendantLaPause() {
 		demarrer();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		blindTest.mettreEnPause(pilotage());
 
 		assertThat(arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE)).isInstanceOf(Accepte.class);
@@ -854,7 +892,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	void laRestaurationApresUnArbitrageRendLesMemesPoints() {
 		demarrer();
 		buzz(LEA);
-		valider(LEA, "Halo", "Beyonse");
+		valider(LEA, "Halo", "Queen B");
 		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE);
 		blindTest.passerEtape(pilotage());
 		InstantaneBlindTest avant = blindTest.instantane();

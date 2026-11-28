@@ -62,13 +62,14 @@ test('l’adapter réel abonne STOMP avant HTTP avec le même UUID et arrête se
 	assert.equal(requetes[0].options.signal.aborted, true);
 });
 
-test('la coquille annonce le refus du CONNECT sans annoncer de reconnexion', async (t) => {
+test('la coquille réaffiche le statut lors d’un refus de connexion pendant le Podium', async (t) => {
 	const soiree = '00000000-0000-0000-0000-000000000001';
 	const annonces = [];
+	const connexion = { set textContent(message) { annonces.push(message); } };
 	const erreur = { hidden: true };
 	const reprise = new EventTarget();
 	const elements = {
-		'[data-connexion]': { set textContent(message) { annonces.push(message); } },
+		'[data-connexion]': connexion,
 		'[data-erreur]': erreur,
 		'[data-reprise]': reprise,
 		'[data-principale]': { replaceChildren() {} },
@@ -91,9 +92,12 @@ test('la coquille annonce le refus du CONNECT sans annoncer de reconnexion', asy
 
 	await import('../../src/main/resources/static/js/page.mjs');
 	const motif = 'Cette Soirée n’accepte pas d’Écran de démonstration.';
+	// Le statut porte la classe qui le masque pendant le Podium.
+	connexion.className = 'coupure coupure--synchronisee';
 	connexions[0].onStompError({ headers: { message: motif } });
 
 	assert.deepEqual(annonces, ['Synchronisation…', 'Connexion refusée.']);
+	assert.equal(connexion.className, 'coupure');
 	assert.deepEqual(erreur, { hidden: false, textContent: motif });
 	reprise.dispatchEvent(new Event('click'));
 	connexions[1].onWebSocketClose();
@@ -131,4 +135,20 @@ test('la Console vérifie sa session si le serveur refuse son ancien jeton de d�
 	assert.deepEqual(appels, [[`/api/soirees/${soiree}/etat/console`, `Bearer ${jeton}`], ['/api/animateurs/session', undefined]]);
 	assert.equal(stockage.has('croustyquizz.jeton'), false);
 	assert.deepEqual(redirections, [`/connexion.html?${new URLSearchParams({ retour: destination })}`]);
+});
+
+test('la coquille réaffiche le statut lors d’un échec au démarrage', async (t) => {
+	const connexion = { className: 'coupure coupure--synchronisee' };
+	const erreur = { hidden: true };
+	const elements = { '[data-connexion]': connexion, '[data-erreur]': erreur };
+	remplacerGlobal(t, 'document', {
+		body: { dataset: { ecran: 'ecran' } },
+		querySelector: selecteur => elements[selecteur] ?? null,
+	});
+	remplacerGlobal(t, 'location', new URL('https://exemple.test/ecran.html'));
+
+	await import('../../src/main/resources/static/js/page.mjs?echec');
+	assert.deepEqual(connexion, { className: 'coupure', textContent: 'Connexion indisponible' });
+	assert.equal(erreur.hidden, false);
+	assert.match(erreur.textContent, /une Soirée valide est requise/);
 });
