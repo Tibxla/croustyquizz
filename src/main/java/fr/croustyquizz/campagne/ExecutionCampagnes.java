@@ -63,8 +63,11 @@ class ExecutionCampagnes {
 			if (tentative != null) {
 				// La tentative est validée avant l’appel au prestataire, qui s’exécute hors transaction.
 				var resultat = envoyer(tentative.texte(), tentative.contact());
-				transactions.executeWithoutResult(transaction ->
-						depot.enregistrer(id, tentative.contact().id(), resultat));
+				transactions.executeWithoutResult(transaction -> {
+					depot.enregistrer(id, tentative.contact().id(), resultat);
+					// Un Contact traité interrompt la série d’erreurs d’exécution.
+					depot.reinitialiserErreursExecution(id);
+				});
 			}
 			reprise = false;
 		}
@@ -118,6 +121,9 @@ class ExecutionCampagnes {
 		if (contact.isPresent()) {
 			depot.commencerTentative(id, contactId.get(), tentative);
 			return new Etape(true, new Tentative(plan.texte(), contact.get()));
+		}
+		if (plan.erreursExecution() > 0) {
+			depot.reinitialiserErreursExecution(id);
 		}
 		depot.ecarter(id, contactId.get());
 		return Etape.CONTACT_ECARTE;

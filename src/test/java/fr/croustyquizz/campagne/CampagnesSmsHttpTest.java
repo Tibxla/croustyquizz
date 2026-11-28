@@ -15,6 +15,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
@@ -196,6 +197,38 @@ class CampagnesSmsHttpTest {
 		assertThat(tentatives).containsExactly(LUNDI_8H, LUNDI_8H.plusSeconds(30), LUNDI_8H.plusSeconds(90),
 				LUNDI_8H.plusSeconds(210), LUNDI_8H.plusSeconds(330));
 		assertThat(detail(lieuEnPanne, idEnPanne).path("envois").isEmpty()).isTrue();
+	}
+
+	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+	void reprendApresDeuxSeriesDePannesSepareesParUnEnvoi() throws Exception {
+		var lieu = SessionAnimateurHttp.ouvrir(port, json);
+		UUID lieuId = lieuId(lieu);
+		var premier = new ContactsDuLieu.Contact(new UUID(0, 1), NUMERO_1, LIEN + "premier");
+		var second = new ContactsDuLieu.Contact(new UUID(0, 2), NUMERO_3, LIEN + "second");
+		contacts.parLieu.put(lieuId, List.of(premier, second));
+		var tentatives = new AtomicInteger();
+		contacts.actions.put(lieuId, () -> {
+			int tentative = tentatives.incrementAndGet();
+			if (tentative <= 4 || (tentative >= 6 && tentative <= 9)) {
+				throw new IllegalStateException("Lecture des Contacts indisponible.");
+			}
+		});
+		horloge.avancer(Duration.ofMinutes(1));
+		String id = appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieu), MESSAGE, 201).path("id").asString();
+		attendreMinuteur();
+		horloge.avancer(Duration.between(horloge.maintenant(), LUNDI_8H));
+		for (int secondes : List.of(30, 60, 120, 120, 30, 60, 120, 120)) {
+			Instant reprise = horloge.maintenant().plusSeconds(secondes);
+			var campagne = await().until(() -> detail(lieu, id).path("campagne"),
+					vue -> reprise.toString().equals(vue.path("envoiPrevuLe").asString())
+							|| "ECHOUEE".equals(vue.path("etat").asString()));
+			assertThat(campagne.path("etat").asString()).isNotEqualTo("ECHOUEE");
+			attendreMinuteur();
+			horloge.avancer(Duration.ofSeconds(secondes));
+		}
+		var detail = attendreEtat(lieu, id, "TERMINEE");
+		assertThat(detail.path("campagne").path("envoyes").asInt()).isEqualTo(2);
 	}
 
 	@Test

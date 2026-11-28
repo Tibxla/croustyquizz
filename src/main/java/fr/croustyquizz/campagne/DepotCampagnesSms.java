@@ -166,6 +166,11 @@ class DepotCampagnesSms {
 				""").param(CAMPAGNE, id).param(ETAT, etat.name()).param("prevision", avecFuseau(prevision)).update();
 	}
 
+	void reinitialiserErreursExecution(UUID id) {
+		jdbc.sql("update campagne_sms set erreurs_execution = 0 where id = :campagne and erreurs_execution > 0")
+				.param(CAMPAGNE, id).update();
+	}
+
 	void changerEtat(UUID id, CampagneSms.Etat etat) {
 		jdbc.sql("update campagne_sms set etat = :etat where id = :campagne")
 				.param(CAMPAGNE, id).param(ETAT, etat.name()).update();
