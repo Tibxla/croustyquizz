@@ -64,11 +64,11 @@ class ComptesAnimateur {
 		return new Refuse(409, "EMAIL_DEJA_UTILISE", "Cet e-mail est déjà utilisé.");
 	}
 
-	IdentiteAnimateur reconnaitre(SaisiesAnimateur.Connexion saisie) {
+	IdentiteAnimateur reconnaitre(String emailNormalise, String motDePasse) {
 		var compte = jdbc.sql("""
 				select id, nom, lieu_id, mot_de_passe_hache from animateur where lower(email) = :email
 				""")
-				.param("email", normaliser(saisie.email()))
+				.param("email", emailNormalise)
 				.query((ligne, numero) -> new Compte(
 						new IdentiteAnimateur(ligne.getObject("id", UUID.class), ligne.getString("nom"),
 								ligne.getObject("lieu_id", UUID.class)),
@@ -76,7 +76,7 @@ class ComptesAnimateur {
 				.optional();
 		// Un e-mail inconnu passe lui aussi par une vérification BCrypt.
 		String hachage = compte.map(Compte::hachage).orElse(hachageSansCompte);
-		boolean correspond = encodeur.matches(empreinte(saisie.motDePasse()), hachage);
+		boolean correspond = encodeur.matches(empreinte(motDePasse), hachage);
 		if (!correspond || compte.isEmpty()) {
 			throw new Refuse(401, "IDENTIFIANTS_INVALIDES", "L’e-mail ou le mot de passe est invalide.").exception();
 		}

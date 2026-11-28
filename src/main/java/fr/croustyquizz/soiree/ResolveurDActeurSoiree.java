@@ -89,7 +89,8 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 	}
 
 	private static String extraireSecret(String autorisation) {
-		return autorisation != null && autorisation.startsWith(PREFIXE) ? autorisation.substring(PREFIXE.length()) : null;
+		return autorisation != null && autorisation.regionMatches(true, 0, PREFIXE, 0, PREFIXE.length())
+				? autorisation.substring(PREFIXE.length()) : null;
 	}
 
 	private Optional<Acteur> reconnaitre(String secret) {

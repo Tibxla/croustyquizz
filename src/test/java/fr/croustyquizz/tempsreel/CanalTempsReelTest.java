@@ -40,6 +40,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompDecoder;
@@ -51,6 +53,7 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -61,6 +64,7 @@ import org.springframework.web.socket.WebSocketHttpHeaders;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.Acteur;
@@ -177,6 +181,11 @@ class CanalTempsReelTest {
 	}
 
 	private String motifDuConnectRefuse(WebSocketHttpHeaders entetes, String enteteStomp) throws Exception {
+		return motifDuConnectRefuse(entetes, enteteStomp, null);
+	}
+
+	private String motifDuConnectRefuse(WebSocketHttpHeaders entetes, String enteteStomp,
+			SessionAnimateurHttp sessionAFermer) throws Exception {
 		BlockingQueue<String> trames = new ArrayBlockingQueue<>(4);
 		CompletableFuture<CloseStatus> fermeture = new CompletableFuture<>();
 		entetes.setSecWebSocketProtocol("v12.stomp");
@@ -193,6 +202,12 @@ class CanalTempsReelTest {
 		}, entetes, URI.create("ws://localhost:" + port + ConfigurationTempsReel.POINT_DE_CONNEXION))
 				.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 		try {
+			if (sessionAFermer != null) {
+				var sortie = RestClient.create("http://localhost:" + port).delete().uri("/api/animateurs/session")
+						.headers(requete -> requete.addAll(sessionAFermer.entetes())).retrieve().toEntity(String.class);
+				ContratApi.verifier("docs/api/openapi.yaml", "deconnecterAnimateur", sortie);
+				assertThat(sortie.getStatusCode().value()).isEqualTo(204);
+			}
 			connexion.sendMessage(new TextMessage("CONNECT\naccept-version:1.2\nhost:localhost\n" + enteteStomp + "\n\n\0"));
 
 			String trame = trames.poll(PLAFOND_SECONDES, TimeUnit.SECONDS);
@@ -219,6 +234,31 @@ class CanalTempsReelTest {
 		diffuseur.diffuserSalle(soiree, new EvenementDeTest("Vue de la Soirée enregistrée"));
 
 		assertThat(ecran.poll(PLAFOND_SECONDES, TimeUnit.SECONDS)).isNotNull().containsEntry("soireeId", soiree.toString());
+	}
+
+	@Test
+	void uneCleDEcranAccepteLeSchemaBearerEnMinusculesEnHttpEtEnStomp() throws Exception {
+		UUID soiree = soirees.creer("Soirée avec Écran", Format.SOLO, Pilotage.MANUEL).getId();
+		String autorisation = "bearer " + acces.ouvrirEcran(soiree).cle();
+		var capture = demanderLaSalle(soiree + "/etat/salle", autorisation);
+		ContratApi.verifier("docs/api/openapi.yaml", "retrouverEtatSalle", capture);
+		assertThat(capture.getStatusCode().value()).isEqualTo(200);
+		assertThat(abonner(connecterAvecAutorisation(autorisation), Canaux.salle(soiree))).isNotNull();
+	}
+
+	@Test
+	void unCheminRejeteParLePareFeuHttpRepondAvecUnProblemeSurUneRouteBearer() throws Exception {
+		var capture = demanderLaSalle(UUID.randomUUID() + "/etat/salle;format=json", "Bearer exemple");
+		ContratApi.verifier("docs/api/openapi.yaml", "retrouverEtatSalle", capture);
+		assertThat(capture.getStatusCode().value()).isEqualTo(400);
+		assertThat(capture.getHeaders().getCacheControl()).isEqualTo("no-store");
+		assertThat(json.readTree(capture.getBody()).path("code").asString()).isEqualTo("REQUETE_INVALIDE");
+	}
+
+	private ResponseEntity<String> demanderLaSalle(String chemin, String autorisation) {
+		return RestClient.create("http://localhost:" + port).get().uri("/api/soirees/" + chemin)
+				.header(HttpHeaders.AUTHORIZATION, autorisation).retrieve()
+				.onStatus(statut -> statut.isError(), (requete, reponse) -> { }).toEntity(String.class);
 	}
 
 	@Test
@@ -362,6 +402,19 @@ class CanalTempsReelTest {
 				.isEqualTo("Le jeton CSRF est absent ou invalide. Resynchronise la Console d’animation.");
 	}
 
+	@Test
+	void uneDeconnexionEntreLeHandshakeEtConnectDonneUneTrameErrorPuisLaFermeture() throws Exception {
+		var animateur = SessionAnimateurHttp.ouvrir(port, json);
+		assertThat(motifDuConnectRefuse(animateur.poigneeDeMain(), "X-CSRF-TOKEN:" + animateur.csrf(), animateur))
+				.isEqualTo("La session Animateur ne peut pas être utilisée sur cette connexion. Resynchronise la Console d’animation.");
+	}
+
+	@Test
+	void unConnectAvecCsrfMaisSansSessionAnimateurDonneUneTrameErrorPuisLaFermeture() throws Exception {
+		assertThat(motifDuConnectRefuse(new WebSocketHttpHeaders(), "X-CSRF-TOKEN:ancien"))
+				.isEqualTo("La session Animateur n’est plus active. Reconnecte-toi.");
+	}
+
 	private StompSession connecterAvecCookie(SessionAnimateurHttp animateur, StompHeaders entetes) throws Exception {
 		WebSocketStompClient client = new WebSocketStompClient(clientWebSocket());
 		clients.add(client);
@@ -401,12 +454,16 @@ class CanalTempsReelTest {
 	}
 
 	private StompSession connecterAvecJeton(String jeton) throws Exception {
+		return connecterAvecAutorisation(jeton == null ? null : "Bearer " + jeton);
+	}
+
+	private StompSession connecterAvecAutorisation(String autorisation) throws Exception {
 		WebSocketStompClient client = new WebSocketStompClient(clientWebSocket());
 		clients.add(client);
 		client.setMessageConverter(new JacksonJsonMessageConverter());
 		StompHeaders entetes = new StompHeaders();
-		if (jeton != null) {
-			entetes.set("Authorization", "Bearer " + jeton);
+		if (autorisation != null) {
+			entetes.set(HttpHeaders.AUTHORIZATION, autorisation);
 		}
 		StompSession session = client
 				.connectAsync("ws://localhost:" + port + ConfigurationTempsReel.POINT_DE_CONNEXION,
