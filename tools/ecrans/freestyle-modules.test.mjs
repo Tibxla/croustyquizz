@@ -161,7 +161,7 @@ test('l’identifiant opaque ne dépend ni du dossier choisi, ni de la casse, ni
 	assert.notEqual(await identifiant('Musique/Instrumentales/Nuit [93 bpm].mp3'), reference);
 });
 
-function creerSalle({ lecteurId = 'l', position = 0 } = {}) {
+function creerSalle({ lecteurId = 'l', position = 0, autoriser = () => true } = {}) {
 	const appels = [], rappels = {};
 	const captureLe = Date.parse('2026-11-24T20:00:06Z');
 	let horloge = captureLe, positionLecteur = position;
@@ -175,9 +175,10 @@ function creerSalle({ lecteurId = 'l', position = 0 } = {}) {
 	};
 	const banc = creerBanc((zones, contexte) => {
 		zones.principale.ownerDocument.defaultView = { requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
-		contexte.audioSalle = { lecteurId, etat: () => ({ sonDebloque: true }), lecteur: media, surChangement: () => () => {} };
+		contexte.audioSalle = { lecteurId, etat: () => ({ sonDebloque: true }), lecteur: media,
+			surChangement: rappel => { rappels.audio = rappel; return () => { delete rappels.audio; }; } };
 		contexte.catalogueInstrumentales = { fichier: () => ({ name: 'Lumière.mp3' }), surChangement: () => () => {} };
-		contexte.signalerSonDeManche = async actif => { appels.push(actif); return actif; };
+		contexte.signalerSonDeManche = async actif => { appels.push(actif); return actif && autoriser(rappels.audio); };
 		contexte.maintenantServeur = () => horloge;
 		return monterSalle(zones, contexte);
 	}, 'ECRAN');
@@ -187,6 +188,24 @@ function creerSalle({ lecteurId = 'l', position = 0 } = {}) {
 		texte: classe => banc.principale.querySelector(`.${classe}`).textContent,
 		motActif: () => banc.principale.querySelector('.freestyle__mot').classList.contains('freestyle__mot--actif') };
 }
+
+test('la Salle attend son autorisation quand l’arrêt de la Musique d’attente retire le crédit', async () => {
+	const attente = Promise.withResolvers();
+	const salle = creerSalle({ autoriser(rappelAudio) {
+		rappelAudio();
+		return attente.promise;
+	} });
+	const { banc, appels } = salle;
+	try {
+		banc.connecter('synchronisee');
+		banc.module.afficher(vue({ courant: salle.courant(), grille, lecteurDesigneId: 'l' }), capture);
+		await terminerMicrotaches();
+		assert.deepEqual(appels, [true]);
+		attente.resolve(true);
+		await terminerMicrotaches();
+		assert.deepEqual(appels, [true, 'charger', 'lire']);
+	} finally { banc.module.demonter(); }
+});
 
 test('une coupure pendant un Passage laisse jouer l’Instrumentale, que la capture suivante recale sans pause', async () => {
 	const salle = creerSalle();
