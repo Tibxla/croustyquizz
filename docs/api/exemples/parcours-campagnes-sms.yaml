@@ -43,11 +43,12 @@ http:
     etat: PROGRAMMEE
     envoyes: 0
     echoues: 0
+    confirmationsInconnues: 0
 - nom: La liste reflète l’état des envois après le créneau
   operationId: listerCampagnesSms
   statut: 200
   reponse:
-    destinatairesEligibles: 2
+    destinatairesEligibles: 3
     modeEnvoi: SIMULE
     campagnes:
     - &terminee
@@ -55,6 +56,7 @@ http:
       etat: TERMINEE
       envoyes: 1
       echoues: 1
+      confirmationsInconnues: 1
 - nom: La répétition de la demande renvoie la même Campagne avec son état courant
   operationId: creerCampagneSms
   parametres: { Idempotency-Key: 33000000-0000-4000-8000-000000000001 }
@@ -89,6 +91,11 @@ http:
       statut: ECHOUE
       envoyeLe: *envoiPrevu
       motif: Échec de l’envoi.
+      identifiantPrestataire: null
+    - contactId: 33000000-0000-4000-8000-000000000006
+      statut: CONFIRMATION_INCONNUE
+      envoyeLe: *envoiPrevu
+      motif: Twilio n’a pas répondu à temps.
       identifiantPrestataire: null
 evenements: []
 cases:

@@ -6,13 +6,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
+@ExtendWith(OutputCaptureExtension.class)
 class ConfigurationEnvoiDeSmsTest {
 	private static final String PRESTATAIRE = "CROUSTYQUIZZ_CAMPAGNES_PRESTATAIRE";
 	private static final String COMPTE = "TWILIO_ACCOUNT_SID";
@@ -26,27 +30,34 @@ class ConfigurationEnvoiDeSmsTest {
 			EXPEDITEUR, "+12025550123");
 
 	@Test
-	void simuleSansVariables() {
+	void simuleSansVariables(CapturedOutput sortie) {
 		contexte(Map.of()).run(contexte -> {
 			assertThat(contexte).hasSingleBean(EnvoiDeSms.class);
 			assertThat(contexte.getBean(EnvoiDeSms.class)).isInstanceOf(EnvoiDeSmsFactice.class);
 		});
+		assertThat(sortie.getAll()).doesNotContain("Variables Twilio manquantes");
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {PRESTATAIRE, COMPTE, JETON, EXPEDITEUR})
-	void simuleSiUneVariableEstVide(String variable) {
+	@ValueSource(strings = {COMPTE, JETON, EXPEDITEUR})
+	void signaleLaVariableVideSansJournaliserLesValeurs(String variable, CapturedOutput sortie) {
 		var variables = new HashMap<>(VARIABLES);
+		variables.put(PRESTATAIRE, " TwIlIo ");
 		variables.put(variable, " ");
 		contexte(variables).run(contexte -> {
 			assertThat(contexte).hasSingleBean(EnvoiDeSms.class);
 			assertThat(contexte.getBean(EnvoiDeSms.class)).isInstanceOf(EnvoiDeSmsFactice.class);
 		});
+		assertThat(sortie.getAll()).contains("WARN", "Envois SMS simulés", variable)
+				.doesNotContain(VARIABLES.get(COMPTE).toString(), VARIABLES.get(JETON).toString(),
+						VARIABLES.get(EXPEDITEUR).toString());
 	}
 
 	@Test
 	void choisitTwilioEnEssaiParDefautQuandLesIdentifiantsSontRenseignes() {
-		contexte(VARIABLES).run(contexte -> {
+		var variables = new HashMap<>(VARIABLES);
+		variables.put(PRESTATAIRE, " TwIlIo ");
+		contexte(variables).run(contexte -> {
 			assertThat(contexte).hasSingleBean(EnvoiDeSms.class);
 			assertThat(contexte.getBean(EnvoiDeSms.class).mode()).isEqualTo(EnvoiDeSms.Mode.TWILIO_ESSAI);
 			assertThat(contexte.getEnvironment().getProperty("croustyquizz.campagnes.twilio.modele-essai"))

@@ -21,7 +21,8 @@ class DepotCampagnesSms {
 
 	private static final String COMPTEURS = """
 			select c.*, count(*) filter (where e.statut = 'ENVOYE') as envoyes,
-				count(*) filter (where e.statut = 'ECHOUE') as echoues
+				count(*) filter (where e.statut = 'ECHOUE') as echoues,
+				count(*) filter (where e.statut = 'CONFIRMATION_INCONNUE') as confirmations_inconnues
 			from campagne_sms c left join campagne_sms_envoi e on e.campagne_id = c.id
 			where c.lieu_id = :lieu
 			""";
@@ -29,6 +30,8 @@ class DepotCampagnesSms {
 	record Plan(UUID id, UUID lieuId, String texte, Instant envoiPrevuLe, CampagneSms.Etat etat) { }
 
 	record Echeance(UUID id, Instant envoiPrevuLe) { }
+
+	private record Issue(String statut, String motif, String identifiant) { }
 
 	private final JdbcClient jdbc;
 
@@ -72,7 +75,7 @@ class DepotCampagnesSms {
 	List<CampagneSms.Envoi> envois(UUID id) {
 		return jdbc.sql("""
 				select contact_id, statut, envoye_le, motif, identifiant_prestataire
-				from campagne_sms_envoi where campagne_id = :campagne and statut is not null
+				from campagne_sms_envoi where campagne_id = :campagne and statut <> 'EN_COURS'
 				order by envoye_le, contact_id
 				""").param(CAMPAGNE, id).query((ligne, numero) -> new CampagneSms.Envoi(
 				ligne.getObject("contact_id", UUID.class), ligne.getString("statut"), instant(ligne, "envoye_le"),
@@ -116,24 +119,38 @@ class DepotCampagnesSms {
 				.param(CAMPAGNE, id).param(CONTACT, contactId).update();
 	}
 
-	void enregistrer(UUID id, UUID contactId, EnvoiDeSms.Resultat resultat, Instant date) {
-		CampagneSms.Envoi envoi = switch (resultat) {
-			case EnvoiDeSms.Envoye envoye -> new CampagneSms.Envoi(contactId, "ENVOYE", date, null, envoye.identifiantPrestataire());
-			case EnvoiDeSms.Echec echec -> new CampagneSms.Envoi(contactId, "ECHOUE", date, echec.motif(), null);
+	void commencerTentative(UUID id, UUID contactId, Instant date) {
+		jdbc.sql("""
+				update campagne_sms_envoi set statut = 'EN_COURS', envoye_le = :date
+				where campagne_id = :campagne and contact_id = :contact and statut is null
+				""").param(CAMPAGNE, id).param(CONTACT, contactId).param("date", avecFuseau(date)).update();
+	}
+
+	void classerTentativesInterrompues(UUID id) {
+		jdbc.sql("""
+				update campagne_sms_envoi set statut = 'CONFIRMATION_INCONNUE', motif = :motif
+				where campagne_id = :campagne and statut = 'EN_COURS'
+				""").param(CAMPAGNE, id).param("motif", "La tentative a été interrompue avant l’enregistrement du résultat.")
+				.update();
+	}
+
+	void enregistrer(UUID id, UUID contactId, EnvoiDeSms.Resultat resultat) {
+		var issue = switch (resultat) {
+			case EnvoiDeSms.Envoye envoye -> new Issue("ENVOYE", null, envoye.identifiantPrestataire());
+			case EnvoiDeSms.Echec echec -> new Issue("ECHOUE", echec.motif(), null);
+			case EnvoiDeSms.ConfirmationInconnue inconnue -> new Issue("CONFIRMATION_INCONNUE", inconnue.motif(), null);
 		};
 		jdbc.sql("""
-				update campagne_sms_envoi set statut = :statut, envoye_le = :date,
-					motif = :motif, identifiant_prestataire = :identifiant
-				where campagne_id = :campagne and contact_id = :contact
-				""").param(CAMPAGNE, id).param(CONTACT, envoi.contactId()).param("statut", envoi.statut())
-				.param("date", avecFuseau(envoi.envoyeLe())).param("motif", envoi.motif())
-				.param("identifiant", envoi.identifiantPrestataire()).update();
+				update campagne_sms_envoi set statut = :statut, motif = :motif, identifiant_prestataire = :identifiant
+				where campagne_id = :campagne and contact_id = :contact and statut = 'EN_COURS'
+				""").param(CAMPAGNE, id).param(CONTACT, contactId).param("statut", issue.statut())
+				.param("motif", issue.motif()).param("identifiant", issue.identifiant()).update();
 	}
 
 	private static CampagneSms lireCampagne(ResultSet ligne) throws SQLException {
 		return new CampagneSms(ligne.getObject("id", UUID.class), ligne.getString("texte"),
 				instant(ligne, "demandee_le"), instant(ligne, ENVOI_PREVU), CampagneSms.Etat.valueOf(ligne.getString("etat")),
-				ligne.getLong("envoyes"), ligne.getLong("echoues"));
+				ligne.getLong("envoyes"), ligne.getLong("echoues"), ligne.getLong("confirmations_inconnues"));
 	}
 
 	private static OffsetDateTime avecFuseau(Instant instant) {

@@ -86,7 +86,7 @@ class ServiceCampagnesSms {
 			throw new Refuse(409, "AUCUN_CONTACT_ELIGIBLE", "Ton Lieu n’a encore aucun Contact éligible.").exception();
 		}
 		var campagne = new CampagneSms(UUID.randomUUID(), texte, demande, apercu.envoiPrevuLe(),
-				CampagneSms.Etat.PROGRAMMEE, 0, 0);
+				CampagneSms.Etat.PROGRAMMEE, 0, 0, 0);
 		depot.creer(lieuId, cle, campagne, destinataires.stream().map(ContactsDuLieu.Contact::id).toList());
 		return new Creation(campagne, true);
 	}

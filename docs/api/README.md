@@ -519,8 +519,11 @@ La création retient les identifiants des Contacts éligibles à cet instant. Le
 au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
 L’aperçu reste une estimation, le nombre de destinataires étant susceptible d’évoluer.
 
-La liste affiche les Campagnes programmées, en cours et terminées avec les compteurs d’envois
-réussis et échoués. Elle fournit aussi le nombre courant de Contacts éligibles du Lieu. Avec Twilio,
-un envoi `ENVOYE` correspond à l’acceptation du SMS par l’API et son `identifiantPrestataire` contient
-le SID du message. La réception sur le téléphone se vérifie séparément. Les erreurs d’envoi ont un
-motif sans donnée de Contact.
+La liste affiche les Campagnes programmées, en cours et terminées avec les compteurs `envoyes`,
+`echoues` et `confirmationsInconnues`. Elle fournit aussi le nombre courant de Contacts éligibles du Lieu.
+Avec Twilio, un envoi `ENVOYE` correspond à l’acceptation du SMS par l’API et son
+`identifiantPrestataire` contient le SID du message. La réception sur le téléphone se vérifie séparément.
+Le détail expose les résultats enregistrés. `CONFIRMATION_INCONNUE` indique une réponse interrompue,
+un délai de lecture dépassé ou une tentative retrouvée en cours à la reprise. Le Contact peut avoir reçu
+le SMS. Cette tentative compte uniquement dans `confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et
+`CONFIRMATION_INCONNUE`, le motif ne contient aucune donnée de Contact.

@@ -108,11 +108,33 @@ class EnvoiDeSmsTwilioTest {
 	}
 
 	@Test
-	void rendUnEchecQuandLaLectureDepasseLeDelai() {
+	void distingueUnRefusDAuthentificationDUnePanneReseau() {
+		serveur.createContext(ROUTE, echange -> {
+			try (echange) {
+				echange.getResponseHeaders().set("WWW-Authenticate", "Basic realm=\"Twilio\"");
+				repondre(echange, 401, "{\"code\":20003,\"message\":\"Identifiants invalides\"}");
+			}
+		});
+
+		assertThat(adaptateur(Duration.ofSeconds(2)).envoyer("Quiz jeudi !", DESTINATAIRE))
+				.isEqualTo(new EnvoiDeSms.Echec("Twilio a refusé l'authentification (HTTP 401)"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"false, Twilio n’a pas répondu à temps.",
+		"true, La réponse de Twilio n’a pas pu être lue intégralement."
+	})
+	void rendUneConfirmationInconnueQuandLaLectureDepasseLeDelai(boolean entetesRecues, String motif) {
 		var liberation = new CountDownLatch(1);
 		serveur.createContext(ROUTE, echange -> {
 			try (echange) {
-				echange.sendResponseHeaders(201, 100);
+				echange.getRequestBody().readAllBytes();
+				if (entetesRecues) {
+					echange.sendResponseHeaders(201, 100);
+					echange.getResponseBody().write('{');
+					echange.getResponseBody().flush();
+				}
 				try {
 					liberation.await();
 				} catch (InterruptedException interruption) {
@@ -123,8 +145,8 @@ class EnvoiDeSmsTwilioTest {
 
 		try {
 			assertTimeoutPreemptively(Duration.ofSeconds(4), () ->
-					assertThat(adaptateur(Duration.ofMillis(250)).envoyer("Quiz jeudi !", DESTINATAIRE))
-							.isEqualTo(new EnvoiDeSms.Echec("Twilio n’a pas répondu à temps.")));
+					assertThat(adaptateur(Duration.ofMillis(750)).envoyer("Quiz jeudi !", DESTINATAIRE))
+							.isEqualTo(new EnvoiDeSms.ConfirmationInconnue(motif)));
 		} finally {
 			liberation.countDown();
 		}

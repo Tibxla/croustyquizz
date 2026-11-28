@@ -27,8 +27,15 @@ function horsGsm(caractere) {
 	return !GSM.includes(caractere) && !EXTENSION_GSM.includes(caractere);
 }
 
-export function remplacerCaracteresSpeciaux(texte) {
-	return Array.from(texte, caractere => PONCTUATION_GSM[caractere] ?? caractere).join('');
+export function remplacerCaracteresSpeciaux(texte, longueurMax = Infinity) {
+	let marge = Math.max(0, longueurMax - texte.length);
+	return Array.from(texte, caractere => {
+		const remplacement = PONCTUATION_GSM[caractere] ?? caractere;
+		const ajout = remplacement.length - caractere.length;
+		if (ajout > marge) return caractere;
+		marge -= ajout;
+		return remplacement;
+	}).join('');
 }
 
 export function compterSegments(texte) {
@@ -90,7 +97,11 @@ function afficherHistorique(zone, vide, campagnes) {
 		texte.textContent = campagne.texte;
 		const detail = document.createElement('small');
 		const date = calendrier.format(new Date(campagne.envoiPrevuLe));
-		const compteurs = `${quantite(campagne.envoyes, 'envoyé')} · ${quantite(campagne.echoues, 'échec')}`;
+		const inconnues = campagne.confirmationsInconnues ?? 0;
+		const compteurs = [
+			quantite(campagne.envoyes, 'envoyé'), quantite(campagne.echoues, 'échec'),
+			`${inconnues} ${inconnues > 1 ? 'confirmations inconnues' : 'confirmation inconnue'}`,
+		].join(' · ');
 		detail.textContent = `${libelleEtat(campagne.etat)} · ${date} · ${compteurs}`;
 		contenu.append(texte, detail);
 		ligne.append(contenu);
@@ -129,7 +140,7 @@ export async function monterCampagnesSms(document) {
 		compteur.textContent = `${quantite(brouillon.caracteres, 'caractère')} · ${quantite(brouillon.segments, 'segment')}`;
 		compteur.toggleAttribute('data-hors-limite', brouillon.segments > 6);
 		conseilEncodage.hidden = !brouillon.unicode;
-		boutonRemplacer.hidden = !brouillon.unicode || remplacerCaracteresSpeciaux(texte.value) === texte.value;
+		boutonRemplacer.hidden = !brouillon.unicode || remplacerCaracteresSpeciaux(texte.value, texte.maxLength) === texte.value;
 		boutonRemplacer.disabled = creationEnCours;
 		boutonApercu.disabled = !brouillon.valide || previsualisationEnCours || creationEnCours;
 		boutonApercu.classList.toggle('bouton--action', !apercu?.possible);
@@ -167,7 +178,7 @@ export async function monterCampagnesSms(document) {
 
 	texte.addEventListener('input', modifierBrouillon);
 	boutonRemplacer.addEventListener('click', () => {
-		texte.value = remplacerCaracteresSpeciaux(texte.value);
+		texte.value = remplacerCaracteresSpeciaux(texte.value, texte.maxLength);
 		texte.focus();
 		modifierBrouillon();
 	});

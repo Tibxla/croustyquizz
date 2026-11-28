@@ -74,7 +74,9 @@ class PlanificationCampagnes {
 
 	private void executer(UUID id) {
 		try {
-			execution.executer(id);
+			if (!execution.executer(id)) {
+				return;
+			}
 		} catch (RuntimeException panne) {
 			JOURNAL.warn("Exécution interrompue pour la Campagne SMS {}", id, panne);
 			recharger(DELAI_REPRISE);

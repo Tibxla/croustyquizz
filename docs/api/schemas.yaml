@@ -3942,7 +3942,7 @@ $defs:
   CampagneSms:
     type: object
     additionalProperties: false
-    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues]
+    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues, confirmationsInconnues]
     properties:
       id: { type: string, format: uuid }
       texte: { type: string, minLength: 1 }
@@ -3951,6 +3951,7 @@ $defs:
       etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE] }
       envoyes: { type: integer, minimum: 0 }
       echoues: { type: integer, minimum: 0 }
+      confirmationsInconnues: { type: integer, minimum: 0 }
   ListeCampagnesSms:
     type: object
     additionalProperties: false
@@ -3980,8 +3981,8 @@ $defs:
     required: [contactId, statut, envoyeLe, motif, identifiantPrestataire]
     properties:
       contactId: { type: string, format: uuid }
-      statut: { type: string, enum: [ENVOYE, ECHOUE] }
-      envoyeLe: { type: string, format: date-time }
+      statut: { type: string, enum: [ENVOYE, ECHOUE, CONFIRMATION_INCONNUE] }
+      envoyeLe: { type: string, format: date-time, description: Date de la tentative d’envoi. }
       motif: { type: [string, 'null'] }
       identifiantPrestataire: { type: [string, 'null'] }
     oneOf:
@@ -3990,6 +3991,6 @@ $defs:
         motif: { type: 'null' }
         identifiantPrestataire: { type: string, minLength: 1 }
     - properties:
-        statut: { const: ECHOUE }
+        statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
         motif: { type: string, minLength: 1 }
         identifiantPrestataire: { type: 'null' }

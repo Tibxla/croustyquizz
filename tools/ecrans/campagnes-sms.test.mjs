@@ -36,6 +36,12 @@ test('le remplacement adapte la ponctuation et conserve les autres caractères',
 	assert.equal(decrireBrouillon("C'est jeudi ! {Quiz} à 5 €").unicode, false);
 });
 
+test('le remplacement respecte la longueur maximale du champ et conserve la fin du brouillon', () => {
+	const debut = '🎤' + 'a'.repeat(911);
+	assert.equal(remplacerCaracteresSpeciaux(`${debut}…’…`, 918), `${debut}...'…`);
+	assert.equal(remplacerCaracteresSpeciaux(`${debut}…’…`, 916), `${debut}…'…`);
+});
+
 test('la confirmation reprend le nombre de destinataires, le coût et le créneau de Paris', () => {
 	const apercu = {
 		destinataires: 3, coutEstimeCentimes: 15, immediat: false, envoiPrevuLe: '2026-11-30T07:00:00Z',

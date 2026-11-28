@@ -514,7 +514,7 @@ paths:
         schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Campagne avec les résultats individuels.
+          description: Campagne avec les résultats individuels enregistrés, y compris les confirmations inconnues.
           headers:
             Cache-Control:
               schema: { type: string, const: no-store }

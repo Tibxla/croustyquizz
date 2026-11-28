@@ -1,18 +1,21 @@
 package fr.croustyquizz.campagne;
 
 import java.io.IOException;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import tools.jackson.core.JacksonException;
@@ -34,8 +37,8 @@ final class EnvoiDeSmsTwilio implements EnvoiDeSms {
 	private final String modeleEssai;
 
 	EnvoiDeSmsTwilio(URI adresse, String compte, String jeton, String expediteur, String modeleEssai, Duration lecture) {
-		var http = new SimpleClientHttpRequestFactory();
-		http.setConnectTimeout(Duration.ofSeconds(2));
+		var http = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+				.connectTimeout(Duration.ofSeconds(2)).build());
 		http.setReadTimeout(lecture);
 		this.client = RestClient.builder().baseUrl(adresse.toString()).requestFactory(http)
 				.defaultHeaders(entetes -> entetes.setBasicAuth(compte, jeton))
@@ -63,18 +66,32 @@ final class EnvoiDeSmsTwilio implements EnvoiDeSms {
 					.body(sortie -> sortie.write(formulaire))
 					.exchange((requete, reponse) -> lireResultat(reponse));
 		} catch (ResourceAccessException erreur) {
-			resultat = erreur.contains(SocketTimeoutException.class)
-					? new Echec("Twilio n’a pas répondu à temps.") : new Echec("Twilio est injoignable.");
+			resultat = erreur.contains(HttpTimeoutException.class) && !erreur.contains(HttpConnectTimeoutException.class)
+					? new ConfirmationInconnue("Twilio n’a pas répondu à temps.") : new Echec("Twilio est injoignable.");
 		}
-		if (resultat instanceof Echec echec && JOURNAL.isWarnEnabled()) {
-			JOURNAL.warn("SMS vers {} : {}", masquer(numeroInternational), echec.motif());
+		String motif = switch (resultat) {
+			case Envoye envoye -> null;
+			case Echec echec -> echec.motif();
+			case ConfirmationInconnue inconnue -> inconnue.motif();
+		};
+		if (motif != null && JOURNAL.isWarnEnabled()) {
+			JOURNAL.warn("SMS vers {} : {}", masquer(numeroInternational), motif);
 		}
 		return resultat;
 	}
 
 	private Resultat lireResultat(ClientHttpResponse reponse) throws IOException {
 		var statut = reponse.getStatusCode();
-		JsonNode corps = lireJson(reponse);
+		if (statut.isSameCodeAs(HttpStatus.UNAUTHORIZED)) {
+			return new Echec("Twilio a refusé l'authentification (HTTP 401)");
+		}
+		JsonNode corps;
+		try {
+			corps = lireJson(reponse);
+		} catch (IOException lectureInterrompue) {
+			// La fabrique JDK ferme aussi le flux lorsque le délai expire pendant la lecture du corps.
+			return new ConfirmationInconnue("La réponse de Twilio n’a pas pu être lue intégralement.");
+		}
 		if (statut.is2xxSuccessful()) {
 			String sid = corps.path("sid").asText("");
 			return SID_MESSAGE.matcher(sid).matches() ? new Envoye(sid)
