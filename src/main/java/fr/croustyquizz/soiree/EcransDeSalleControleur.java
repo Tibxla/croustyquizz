@@ -22,9 +22,11 @@ import fr.croustyquizz.manche.Refuse;
 class EcransDeSalleControleur {
 
 	private final ServiceEcransDeSalle ecrans;
+	private final ServiceDesAcces acces;
 
-	EcransDeSalleControleur(ServiceEcransDeSalle ecrans) {
+	EcransDeSalleControleur(ServiceEcransDeSalle ecrans, ServiceDesAcces acces) {
 		this.ecrans = ecrans;
+		this.acces = acces;
 	}
 
 	@GetMapping("/api/salles/ecrans")
@@ -58,10 +60,31 @@ class EcransDeSalleControleur {
 		if (jeton == null) {
 			throw ServiceEcransDeSalle.jetonInvalide().exception();
 		}
+		verifierLecteur(lecteur);
+		return sansCache(ecrans.suivre(jeton, lecteur));
+	}
+
+	@GetMapping("/api/soirees/{soireeId}/suivi-ecrans")
+	ResponseEntity<ListeEcransParCle> listerParCle(AnimateurConnecte animateur, @PathVariable UUID soireeId) {
+		return sansCache(new ListeEcransParCle(acces.ecransParCle(animateur.lieuId(), soireeId)));
+	}
+
+	@PutMapping("/api/soirees/{soireeId}/suivi-ecrans")
+	ResponseEntity<Void> signalerParCle(@PathVariable UUID soireeId,
+			@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String autorisation,
+			@RequestBody EcranDeSalle.EtatLecteur lecteur) {
+		verifierLecteur(lecteur);
+		acces.signalerEcran(soireeId, ResolveurDActeurSoiree.extraireSecret(autorisation), lecteur);
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
+	private static void verifierLecteur(EcranDeSalle.EtatLecteur lecteur) {
 		if (lecteur.sonAutorise() == null || lecteur.sourceMusique() == null) {
 			throw new Refuse(400, "REQUETE_INVALIDE", "L’état du son et la source de musique sont obligatoires.").exception();
 		}
-		return sansCache(ecrans.suivre(jeton, lecteur));
+		if (lecteur.instrumentalesDeclarees() != null && lecteur.instrumentalesDeclarees() < 0) {
+			throw new Refuse(400, "REQUETE_INVALIDE", "Le nombre d’Instrumentales doit être positif ou nul.").exception();
+		}
 	}
 
 	private static <T> ResponseEntity<T> sansCache(T corps) {
@@ -69,6 +92,8 @@ class EcransDeSalleControleur {
 	}
 
 	record ListeEcrans(List<ServiceEcransDeSalle.EtatEcran> ecrans) { }
+
+	record ListeEcransParCle(List<ServiceDesAcces.EtatEcranParCle> ecrans) { }
 
 	record DemandeAppairage(String cle) {
 		@Override

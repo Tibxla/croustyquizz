@@ -159,6 +159,41 @@ class EcransDesSallesHttpTest {
 		return envoyer(GET, SALLES + "/ecrans", null, "listerEcransDesSalles", 200).path("ecrans").get(0);
 	}
 
+	@Test
+	void laConsoleDuLieuVoitLesIncidentsDesDeuxTypesDEcran() throws Exception {
+		String salle = salles().get(0).path("id").asString();
+		String soiree = ouvrirSoiree(salle);
+		String suivi = SOIREES + "/" + soiree + "/suivi-ecrans";
+		String lire = "listerEcransParCleDeSoiree";
+		String signaler = "signalerLecteurParCleDeSoiree";
+		var informe = Map.of("sonAutorise", false, "sourceMusique", "DOSSIER_DU_LIEU",
+				"etatDossier", "ATTENTE_ILLISIBLE", "incidentManche", "AUTRE_LECTEUR_INSTRUMENTALE",
+				"instrumentalesDeclarees", 3);
+		String cle = envoyer(POST, SOIREES + "/" + soiree + "/acces-ecran", null, "creerAccesEcran", 200)
+				.path("cleEcran").asString();
+		var parCle = new HttpHeaders();
+		parCle.setBearerAuth(cle);
+		assertThat(envoyer(GET, suivi, null, lire, 200).path("ecrans").isEmpty()).isTrue();
+		envoyer(HttpMethod.PUT, suivi, informe, parCle, signaler, 204);
+		envoyer(GET, suivi, null, parCle, lire, 401);
+		var lecteur = envoyer(GET, suivi, null, lire, 200).path("ecrans").get(0).path("lecteur");
+		assertThat(lecteur).isEqualTo(json.valueToTree(informe));
+		var installe = new HttpHeaders();
+		String appairage = envoyer(POST, SALLES + "/" + salle + "/ecran/appairage", null, "creerAppairageEcranDeSalle", 200)
+				.path("cle").asString();
+		installe.setBearerAuth(appairer(appairage, 200).path("jeton").asString());
+		envoyer(HttpMethod.PUT, "/api/ecrans-de-salle/suivi", informe, installe, "suivreSalleInstallee", 200);
+		assertThat(etatEcran().path("lecteur")).isEqualTo(lecteur);
+		envoyer(HttpMethod.PUT, suivi, informe, installe, signaler, 401);
+		suivre(installe, 200);
+		assertThat(etatEcran().path("lecteur").path("incidentManche").isNull()).isTrue();
+
+		session = SessionAnimateurHttp.ouvrir(port, json);
+		String autre = ouvrirSoiree(salles().get(0).path("id").asString());
+		envoyer(GET, suivi, null, lire, 404);
+		envoyer(HttpMethod.PUT, SOIREES + "/" + autre + "/suivi-ecrans", informe, parCle, signaler, 404);
+	}
+
 	private JsonNode appairer(String cle, int statut) throws Exception {
 		return envoyer(POST, "/api/ecrans-de-salle/appairage", Map.of("cle", cle), new HttpHeaders(),
 				"appairerEcranDeSalle", statut);
