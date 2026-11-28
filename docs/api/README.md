@@ -70,6 +70,8 @@ Pendant la transition, les vues de la salle, de la Console et de chaque Manette 
 
 À l’échéance, le serveur fait l’équivalent de `MANCHE_SUIVANTE` : il démarre la Manche suivante (`manche-demarree`), ou termine la Soirée si le programme est épuisé (`soiree-terminee`). Ces deux vues portent `transitionManche` nul. L’Animateur peut abréger la transition par `MANCHE_SUIVANTE`, qui l’efface au démarrage de la Manche, ou terminer la Soirée par `TERMINER` ; l’échéance ne fait alors plus rien. Aucune pause n’existe pendant la transition, faute de Manche active. Si l’enchaînement échoue, le serveur republie les trois vues par `manche-terminee`, `transitionManche` nul, et l’Animateur garde `MANCHE_SUIVANTE`. Si la base est indisponible à l’échéance, le serveur réessaie toutes les cinq secondes : d’ici là, les vues gardent la transition échue.
 
+Après un enchaînement réussi, si la suppression de la transition échoue, le serveur réessaie uniquement cette suppression toutes les cinq secondes, sans publier de nouvel événement.
+
 La transition est enregistrée, et n’est effacée qu’avec la Manche qu’elle démarre ou après la fin de la Soirée : après un redémarrage, même survenu pendant l’enchaînement, le serveur la reprend pour le temps qui restait, ou aussitôt si l’échéance est passée. Une Soirée qui n’est plus en Pilotage Automatique au redémarrage (Soirée de démonstration) perd sa transition. En Pilotage Manuel, rien ne change : `transitionManche` reste `null` et l’Animateur enchaîne les Manches.
 
 ## Vues par blocs

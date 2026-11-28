@@ -32,7 +32,7 @@ import fr.croustyquizz.tempsreel.VerrousSoiree;
 @Component
 public final class PilotageAutomatique implements ObservateurDeFinDeManche, FournisseurDeChampCommun {
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PilotageAutomatique.class);
-	/** Délai avant de rejouer une échéance quand la base n'a pu ni enchaîner ni effacer la transition. */
+	/** Délai avant de réessayer une lecture ou une suppression de la transition. */
 	static final Duration NOUVEL_ESSAI = Duration.ofSeconds(5);
 	private static final Set<Destination> TOUT = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
 	private final PilotageDeSoiree pilotage;
@@ -88,22 +88,50 @@ public final class PilotageAutomatique implements ObservateurDeFinDeManche, Four
 	 */
 	void echoir(UUID soireeId, Instant finPrevueLe) {
 		verrous.executer(soireeId, () -> {
+			UUID terminee;
 			try {
-				UUID terminee = lecture.execute(statut -> aEnchainer(soireeId, finPrevueLe));
-				if (terminee != null) {
-					enchainement.getObject().mancheSuivante(soireeId, terminee);
-				}
-				ecriture.execute(statut -> supprimer(soireeId, finPrevueLe));
+				terminee = lecture.execute(statut -> aEnchainer(soireeId, finPrevueLe));
 			} catch (RuntimeException erreur) {
-				JOURNAL.error("Échec de l'enchaînement automatique de la Soirée {}", soireeId, erreur);
+				JOURNAL.error("Échec de la lecture de la transition de la Soirée {}, nouvel essai programmé", soireeId,
+						erreur);
+				programmer(soireeId, NOUVEL_ESSAI, finPrevueLe);
+				return null;
+			}
+			if (terminee != null && !enchainer(soireeId, terminee)) {
 				if (effacer(soireeId, finPrevueLe)) {
 					republier(soireeId);
 				} else {
 					programmer(soireeId, NOUVEL_ESSAI, finPrevueLe);
 				}
+			} else {
+				nettoyer(soireeId, finPrevueLe);
 			}
 			return null;
 		});
+	}
+
+	private boolean enchainer(UUID soireeId, UUID mancheTermineeId) {
+		try {
+			enchainement.getObject().mancheSuivante(soireeId, mancheTermineeId);
+			return true;
+		} catch (RefusDeCommande refus) {
+			if (JOURNAL.isInfoEnabled()) {
+				JOURNAL.info("Enchaînement automatique refusé pour la Soirée {} ({}) : {}", soireeId,
+						refus.refus().code(), refus.getMessage());
+			}
+			return false;
+		} catch (RuntimeException erreur) {
+			JOURNAL.error("Échec de l'enchaînement automatique de la Soirée {}", soireeId, erreur);
+			return false;
+		}
+	}
+
+	/** Après un enchaînement réussi, les essais suivants ne font que supprimer la transition. */
+	private Void nettoyer(UUID soireeId, Instant finPrevueLe) {
+		if (!effacer(soireeId, finPrevueLe)) {
+			horloge.programmer(NOUVEL_ESSAI, () -> verrous.executer(soireeId, () -> nettoyer(soireeId, finPrevueLe)));
+		}
+		return null;
 	}
 
 	/** Le démarrage d'une Manche, automatique ou demandé par l'Animateur, clôt la transition dans sa transaction. */
@@ -201,10 +229,7 @@ public final class PilotageAutomatique implements ObservateurDeFinDeManche, Four
 		return null;
 	}
 
-	/**
-	 * Après un échec, la ligne échue ne doit plus apparaître dans la vue republiée. Si la base ne répond pas non
-	 * plus, la ligne reste et l'échéance est rejouée après {@link #NOUVEL_ESSAI}.
-	 */
+	/** Tente de supprimer la transition échue. L'appelant programme un nouvel essai si la base échoue. */
 	private boolean effacer(UUID soireeId, Instant finPrevueLe) {
 		try {
 			ecriture.execute(statut -> supprimer(soireeId, finPrevueLe));

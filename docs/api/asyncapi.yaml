@@ -52,6 +52,7 @@ channels:
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
       manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
       après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees au changement d’affiche ; le bloc photos est nul sans affiche,
       sinon limité à l’UUID de la photo et à son échéance."
     parameters:
@@ -90,6 +91,7 @@ channels:
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
       manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
       après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees à l’arrivée, à la modération, au changement de réglage et à l’oubli
       des photos après douze heures d’inactivité. Le bloc photos indique le réglage et les photos en
       attente dans l’ordre d’arrivée. Délégation (#67) : delegation-modifiee après attribution,
@@ -129,6 +131,7 @@ channels:
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
       manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
       après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees au changement de réglage ; le bloc photos indique
       seulement si les envois sont ouverts. Délégation (#67) : delegation-modifiee atteint la Manette
       concernée après attribution, modification ou retrait, y compris lorsque delegation devient null.
