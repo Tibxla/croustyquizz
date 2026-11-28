@@ -30,8 +30,9 @@ channels:
       Soirée. musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
       délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
       y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription,
-      réponse à une Invitation (la vue n’en porte aucune), retrait, placement ou
-      priorité ; limite-passages-modifiee après changement utile de limite ; passage-appele,
+      réponse à une Invitation (la vue n’en porte aucune), départ d’un Interprète en attente
+      (prévu pour l’Exclusion, #11), retrait, placement ou priorité ; limite-passages-modifiee
+      après changement utile de limite ; passage-appele,
       passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
       En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
       fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE, une clôture
@@ -53,8 +54,9 @@ channels:
       Photos : photos-modifiees au changement d’affiche ; le bloc photos est nul sans affiche,
       sinon limité à l’UUID de la photo et à son échéance.
       Freestyle : les causes de File d’attente, de cycle et de Vote du public sont
-      partagées avec le Karaoké. En Pilotage Automatique, la Manche de Freestyle reste ouverte quand
-      la File est vide et que tous les votes sont clos. La salle reçoit la Grille masquée du Passage démarré et le lecteur désigné ; une
+      partagées avec le Karaoké, y compris file-attente-modifiee lors d’un Départ qui change la File (#242).
+      En Pilotage Automatique, la Manche de Freestyle reste ouverte quand la File est vide et que tous les votes sont clos.
+      La salle reçoit la Grille masquée du Passage démarré et le lecteur désigné ; une
       déclaration venant d’une autre fenêtre d’Écran de salle pendant une Manche active publie
       instrumentales-modifiees. Pour un Passage à plusieurs (#74), couplet-annonce paraît une mesure
       avant chaque changement de Couplet et couplet-commence au changement, calculés par l’Horloge du
@@ -72,7 +74,8 @@ channels:
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
       ou un Joueur délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
       par l’Écran de salle, y compris hors Manche. Karaoké :
-      file-attente-modifiee après inscription, désinscription, réponse à une Invitation,
+      file-attente-modifiee après inscription, désinscription, réponse à une Invitation, départ d’un
+      Interprète en attente (prévu pour l’Exclusion, #11),
       retrait, placement ou priorité ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute pour le cycle du Passage.
@@ -97,10 +100,11 @@ channels:
       des photos après douze heures d’inactivité. Le bloc photos indique le réglage et les photos en
       attente dans l’ordre d’arrivée.
       Freestyle : les causes de File d’attente, de cycle et de Vote du public sont
-      partagées avec le Karaoké. En Pilotage Automatique, la Manche de Freestyle reste ouverte quand
-      la File est vide et que tous les votes sont clos. La Console reçoit la Grille complète du Passage démarré. La déclaration des fiches
-      publie instrumentales-modifiees sur la Console si la déclaration change. Voir le canal Joueur
-      pour les destinations Manette.
+      partagées avec le Karaoké, y compris file-attente-modifiee lors d’un Départ qui change la File (#242).
+      En Pilotage Automatique, la Manche de Freestyle reste ouverte quand la File est vide et que tous les votes sont clos.
+      La Console reçoit la Grille complète du Passage démarré. La déclaration des fiches
+      publie instrumentales-modifiees sur la Console si le catalogue change.
+      Voir le canal Joueur pour les destinations Manette.
       couplet-annonce et couplet-commence rythment les Couplets d’un Passage à plusieurs (#74), avec les
       invitations en suspens comme au Karaoké.
       Délégation (#67) : delegation-modifiee après attribution,
@@ -116,7 +120,9 @@ channels:
     description: "Joueur correspondant au jeton uniquement ; connaître un UUID ne donne aucun droit.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier. Une révision est
       propre à cette destination et à cette Soirée. Karaoké : file-attente-modifiee après
-      inscription, désinscription, réponse à une Invitation, retrait, placement ou priorité ;
+      inscription, désinscription, réponse à une Invitation, départ d’un Interprète en attente
+      (prévu pour l’Exclusion, #11), retrait, placement ou
+      priorité ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre, passage-termine et passage-saute
       pour le cycle du Passage. En Pilotage Automatique, passage-appele est aussi l’unique cause si
       une inscription, une fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE,
@@ -134,14 +140,16 @@ channels:
       vote-clos apporte la moyenne à la salle, à la Console et à toutes les Manettes.
       vote-enregistre atteint la salle, la Console, la Manette du votant et les Manettes déléguées.
       Vue complète avec bloc karaoke
-      (BlocKaraokeManette : courant, trois prochains Passages, ses Passages en attente, « Je suis prêt »
+      (BlocKaraokeManette : courant, trois prochains Passages, ses Passages en attente, « Je suis prêt »,
       ses votes, ses Invitations reçues en suspens et l’état de ses Invitations émises), sans lecture,
       paroles, fichier local, Invitation d’autrui ni secret ;
       pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle, chaque Joueur recevant sa propre vue ; brouillon-depose uniquement à la Manette de l’auteur d’un brouillon retenu ; bloc blindtest (BlocBlindTestManette : main, blocage, champs encore demandés et brouillon de son seul auteur), sans lien d’extrait ni réponse avant la Révélation.
       Photos : photos-modifiees au changement de réglage ; le bloc photos indique
       seulement si les envois sont ouverts.
-      Freestyle : les causes de File d’attente, de cycle et de Vote du public sont partagées.
+      Freestyle : les causes de File d’attente, de cycle et de Vote du public sont partagées avec le Karaoké,
+      y compris file-attente-modifiee lors d’un Départ qui change la File (#242).
+      En Pilotage Automatique, la Manche de Freestyle reste ouverte quand la File est vide et que tous les votes sont clos.
       La Manette reçoit la Grille masquée du Passage démarré, les fiches sélectionnées et disponibles,
       ses Passages et ses votes personnels. Une déclaration modifiant les fiches de sa sélection publie
       instrumentales-modifiees. Pour un Passage à plusieurs (#74), chaque Manette reçoit couplet-annonce
