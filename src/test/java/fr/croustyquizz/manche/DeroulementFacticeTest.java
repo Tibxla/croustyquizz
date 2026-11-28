@@ -29,6 +29,12 @@ class DeroulementFacticeTest extends ContratDeroulementDeManche {
 		horloge.avancer(Duration.ofMinutes(5));
 		assertThat(deroulement.estTerminee()).isTrue();
 		assertThat(finsSignalees).isEqualTo(1);
+		assertThat(deroulement.phaseCourante()).isNull();
+	}
+
+	@Test
+	void aucunePhaseAvantLaPremiereEtape() {
+		assertThat(deroulement.phaseCourante()).isNull();
 	}
 
 	@Test

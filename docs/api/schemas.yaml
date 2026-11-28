@@ -734,6 +734,13 @@ $defs:
       etapeId:
         type: string
         format: uuid
+      phase:
+        type: [string, 'null']
+        minLength: 1
+        pattern: '[^\s\p{Z}\u0085\uFEFF]'
+        description: Phase affichée par la Console au clic pour PASSER_ETAPE. METTRE_EN_PAUSE, REPRENDRE
+          et TERMINER ignorent la phase lors du pilotage. Une valeur null équivaut à l’omission du champ,
+          y compris pour l’empreinte d’idempotence. Toute chaîne contient au moins un caractère non blanc.
     required:
     - action
     description: etapeId désigne l’étape courante et doit alors lui correspondre, sinon 409 ETAPE_INACTIVE. Pour
