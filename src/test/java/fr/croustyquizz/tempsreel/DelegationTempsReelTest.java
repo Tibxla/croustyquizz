@@ -66,7 +66,8 @@ import tools.jackson.databind.json.JsonMapper;
  * pilotes agissent sur la même File d'attente : l'Animateur (identité de démonstration, en attendant #5) et
  * Alizé, Joueuse déléguée avec son vrai jeton de reconnexion. Exige Docker.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "croustyquizz.bibliotheque.racine=classpath:bibliotheque-essai/")
 @ActiveProfiles("recette")
 @Import({TestcontainersConfiguration.class, DelegationTempsReelTest.SourceLocale.class})
 class DelegationTempsReelTest {
@@ -121,8 +122,9 @@ class DelegationTempsReelTest {
 
 	@Test void leDelegueEtLAnimateurPilotentLaMemeFileEtLeRetraitVautDesLaCommandeSuivante() throws Exception {
 		String manche = lancerKaraoke();
-		String passageBasile = inscrire(manche, basile, 1);
-		String passageAlize = inscrire(manche, alize, 2);
+		String chansonBibliotheque = IdentifiantsChanson.encoderBibliotheque(1);
+		String passageBasile = inscrire(manche, basile, chansonBibliotheque);
+		String passageAlize = inscrire(manche, alize, IdentifiantsChanson.encoder(2));
 		var console = abonner(animateur, Canaux.console(UUID.fromString(soiree)), "console");
 		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
 		var manetteBasile = abonner(jeton(basile), Canaux.joueur(id(basile)), "manette");
@@ -140,6 +142,15 @@ class DelegationTempsReelTest {
 		// La Manette n'appelle que le Passage en position 1, que le serveur numérote comme pour la Console.
 		assertThat(recue.at("/delegation/fileAttente/passagesEnAttente/0/position").asInt()).isEqualTo(1);
 		assertThat(recue.at("/delegation/fileAttente/passagesEnAttente/0/passageId").asString()).isEqualTo(passageBasile);
+		var chansonsDeleguees = recue.at("/delegation/fileAttente/passagesEnAttente");
+		var chansonBasile = chansonsDeleguees.get(0).path("chanson");
+		assertThat(chansonBasile).isEqualTo(vueAnimateur.at("/karaoke/passagesEnAttente/0/chanson"));
+		assertThat(chansonBasile.path("chansonId").asString()).isEqualTo(chansonBibliotheque);
+		assertThat(chansonBasile.path("origine").asString()).isEqualTo("BIBLIOTHEQUE");
+		assertThat(chansonBasile.at("/bibliotheque/fichier").asString())
+				.isEqualTo("/bibliotheque/chansons/les-lucioles-la-lanterne.wav");
+		assertThat(chansonsDeleguees.at("/1/chanson/origine").asString()).isEqualTo("LRCLIB");
+		assertThat(chansonsDeleguees.at("/1/chanson/bibliotheque").isNull()).isTrue();
 		assertThat(recue.at("/delegation/fileAttente/peutAppeler").asBoolean()).isTrue();
 		assertThat(recue.at("/delegation/photos/enAttente")).isEmpty();
 		assertThat(recue.path("delegation").has("musiqueAttente")).isFalse();
@@ -211,7 +222,7 @@ class DelegationTempsReelTest {
 
 	@Test void deuxPilotesConcurrentsNeFontQuUnAppel() throws Exception {
 		String manche = lancerKaraoke();
-		String passage = inscrire(manche, basile, 1);
+		String passage = inscrire(manche, basile, IdentifiantsChanson.encoder(1));
 		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), animateur,
 				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
 		var depart = new CountDownLatch(1);
@@ -329,9 +340,9 @@ class DelegationTempsReelTest {
 		return creation.path("id").asString();
 	}
 
-	String inscrire(String manche, JsonNode joueur, long chanson) throws Exception {
+	String inscrire(String manche, JsonNode joueur, String chansonId) throws Exception {
 		return verifier("inscrirePassage", 201, envoyer(HttpMethod.POST, routeManche(manche) + "/passages", jeton(joueur),
-				Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(chanson)), null))
+				Map.of("envoiId", UUID.randomUUID(), "chansonId", chansonId), null))
 				.path("passageId").asString();
 	}
 
