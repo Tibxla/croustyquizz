@@ -115,7 +115,7 @@ public class PassagesControleur {
             @Valid @RequestBody CorpsPassage.PlacementPassage corps,
             @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
             Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+        AccesAuxVues.verifier(acteur, soireeId, acteur.type() == Acteur.Type.JOUEUR ? null : Acteur.Type.ANIMATEUR);
         String route = passage(soireeId, mancheId, passageId) + "/placement";
         var envoi = new EnvoiDeCommande(acteur, route, envoiId,
                 new CorpsPassage.EmpreinteHttp(HttpMethod.PUT.name(), corps));
@@ -126,7 +126,7 @@ public class PassagesControleur {
             @Valid @RequestBody CorpsPassage.PrioritePassage corps,
             @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
             Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+        AccesAuxVues.verifier(acteur, soireeId, acteur.type() == Acteur.Type.JOUEUR ? null : Acteur.Type.ANIMATEUR);
         String route = racine(soireeId, mancheId) + "/file-attente/priorite";
         var envoi = new EnvoiDeCommande(acteur, route, envoiId,
                 new CorpsPassage.EmpreinteHttp(HttpMethod.PUT.name(), corps));
@@ -149,7 +149,7 @@ public class PassagesControleur {
             @Valid @RequestBody CorpsPassage.AppelPassage corps,
             @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
             Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+        AccesAuxVues.verifier(acteur, soireeId, acteur.type() == Acteur.Type.JOUEUR ? null : Acteur.Type.ANIMATEUR);
         String route = passage(soireeId, mancheId, passageId) + "/appel";
         var envoi = new EnvoiDeCommande(acteur, route, envoiId, new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(), corps));
         return ReponsesDeCommande.http(service(soireeId, mancheId).appelerPassage(mancheId, passageId, envoi, corps), route);

@@ -83,5 +83,5 @@ const morceaux = n => `${n} morceau${n > 1 ? 'x' : ''}`;
 /** Le panneau d'installation tant que le son n'est pas activé, puis une simple pastille dans le pied (#281, I8). */
 export function decrireSon({ fichiers, sonDebloque }) {
 	if (!sonDebloque) return { etat: 'installation', pastille: 'Son coupé' };
-	return { etat: 'pret', pastille: fichiers?.length ? `Son activé · ${morceaux(fichiers.length)}` : 'Paroles seules' };
+	return { etat: 'pret', pastille: fichiers?.length ? `Son activé · ${morceaux(fichiers.length)}` : 'Son activé' };
 }

@@ -31,10 +31,11 @@
     <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
       <h2 id="titre-palmares" data-titre-palmares></h2>
       <ul data-palmares role="list"></ul>
+      <p class="palmares__suite" data-palmares-suite hidden></p>
       <p data-palmares-vide hidden>Aucun Passage noté.</p>
     </section>
     <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
-      <h2 id="titre-classement">Classement général</h2>
+      <h2 id="titre-classement" tabindex="-1">Classement général</h2>
       <ol class="commun__liste" role="list"></ol>
       <p hidden>Aucun point attribué.</p>
     </section>
@@ -57,7 +58,7 @@
           <p class="salle__aide-son" data-aide-son role="status"></p>
           <p data-etat-instrumentales role="status"></p>
           <button class="bouton" type="button" data-redeclarer-instrumentales hidden>Réessayer la déclaration des Instrumentales</button>
-          <p class="connexion salle__son" data-son-etat>Son coupé</p>
+          <p class="connexion salle__son" data-son-etat tabindex="-1">Son coupé</p>
         </div>
         <p class="connexion" role="status" data-connexion>Connexion…</p>
       </div>

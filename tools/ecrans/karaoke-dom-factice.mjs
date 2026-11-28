@@ -5,7 +5,7 @@ export function creerDocument() {
 			this.tagName = tag.toUpperCase();
 			// Liens vers le haut non énumérables : un message d'échec d'assert ne parcourt que les enfants (18 Go le 24/11, #120).
 			Object.defineProperties(this, { ownerDocument: { value: document, writable: true }, parentNode: { value: null, writable: true } });
-			this.children = []; this.attributes = new Map();
+			this.children = []; this.attributes = new Map(); this.dataset = {};
 			this.ecouteurs = new Map(); this.hidden = false; this.disabled = false; this.value = ''; this.open = false; this.texte = '';
 			const proprietes = new Map(); this.style = { setProperty: (k, v) => proprietes.set(k, v), getPropertyValue: k => proprietes.get(k) ?? '' };
 			this.classList = { contains: c => this.className.split(/\s+/).includes(c), add: c => { if (!this.classList.contains(c)) this.className += ` ${c}`; }, remove: c => { this.className = this.className.split(/\s+/).filter(x => x !== c).join(' '); }, toggle: (c, force) => { const ajouter = force ?? !this.classList.contains(c); this.classList[ajouter ? 'add' : 'remove'](c); return ajouter; } };
@@ -20,6 +20,15 @@ export function creerDocument() {
 		removeAttribute(k) { this.attributes.delete(k); }
 		append(...enfants) { for (const e of enfants) { e.remove(); this.children.push(e); e.parentNode = this; } }
 		appendChild(e) { this.append(e); return e; }
+		insertBefore(e, repere) {
+			if (repere === null) return this.appendChild(e);
+			if (!this.children.includes(repere)) throw new DOMException('Le repère n’est pas un enfant.', 'NotFoundError');
+			if (e === repere) return e;
+			e.remove();
+			this.children.splice(this.children.indexOf(repere), 0, e);
+			e.parentNode = this;
+			return e;
+		}
 		replaceChildren(...enfants) { for (const e of this.children) e.parentNode = null; this.children = []; this.texte = ''; this.append(...enfants); }
 		remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; }
 		contains(cible) { return this === cible || this.children.some(e => e.contains(cible)); }

@@ -30,7 +30,8 @@ function bancLecteur() {
 	const audioSalle = creerAudioSalle({ lecteur, lecteurId: 'lecteur',
 		sonde: { charger: async () => ({ dureeMs: 2000 }), detruire() {} },
 		coordonner: () => ({ activer() {}, signalerSonDeManche: actif => sonsDeManche.push(actif),
-			attendreSonDeManche: async () => sonsDeManche.at(-1), detruire() {} }),
+			attendreSonDeManche: async () => sonsDeManche.at(-1), annoncerMorceaux() {}, attendreAucunMorceauAilleurs: async () => {},
+			detruire() {} }),
 	});
 	return { audioSalle, appels, sonsDeManche, trames,
 		dependances: { requestAnimationFrame(f) { trames.set(++numero, f); return numero; },
@@ -325,8 +326,9 @@ test('salle : le premier Passage en grand, seulement les suivants dans « Ensuit
 	b.module.demonter(); assert.equal(b.principale.childElementCount, 0); assert.equal(b.document.head.childElementCount, 0);
 });
 
-test('la coupure bloque les mutations mais permet le catalogue ; une panne de lecture ne pose pas de verrou local', async () => {
+test('la coupure bloque les mutations mais permet le catalogue ; une panne de lecture ne pose pas de verrou local', async t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR'); b.module.afficher(vue({ passagesEnAttente: [passage()] }), capture); b.connecter('synchronisee');
+	t.after(() => b.module.demonter());
 	// Un seul bandeau de coupure, celui de la coquille (#279) : le module ne le répète pas.
 	b.connecter('coupure'); assert.doesNotMatch(b.principale.textContent, /Connexion perdue/);
 	assert.equal(bouton(b.principale, 'Appliquer').disabled, true); assert.equal(bouton(b.laterale, 'Chercher').disabled, false);
@@ -334,7 +336,6 @@ test('la coupure bloque les mutations mais permet le catalogue ; une panne de le
 	b.connecter('synchronisee'); b.appels[0].resolve({ statut: 503, corps: { code: 'SOURCE_PAROLES_INDISPONIBLE', detail: 'Source indisponible.' } }); await terminerMicrotaches();
 	assert.equal(b.captures(), 1); assert.match(b.laterale.textContent, /Source indisponible/);
 	assert.doesNotMatch(b.laterale.textContent, /Aucune Chanson trouvée/); assert.equal(bouton(b.principale, 'Appliquer').disabled, false);
-	b.module.demonter();
 });
 
 test('changer de Manche ou démonter annule les lectures et ignore toute réponse tardive', async () => {
@@ -413,7 +414,7 @@ test('Manette : l’appel personnel garde son ticket et permet la confirmation t
 	const b = creerBanc(manette);
 	t.after(() => b.module.demonter());
 	b.contexte.maintenantServeur = () => heureAppel + 31000;
-	const v = vue({ courant: courant(), peutConfirmerPresence: true });
+	const v = { ...vue({ courant: courant(), peutConfirmerPresence: true }), soiree: { pilotage: 'MANUEL' } };
 	b.connecter('synchronisee');
 	b.module.afficher(v, { source: 'evenement', type: 'passage-appele' });
 	const ticket = b.principale.querySelector('.mon-ticket--appele');
@@ -439,6 +440,78 @@ test('Manette : l’appel personnel garde son ticket et permet la confirmation t
 	b.module.afficher(vue({ courant: courant('SAUTE', { interpretes: [{ joueurId: 'autre', pseudo: 'Alizé' }] }) }), capture);
 	assert.ok(b.principale.querySelector('.ticket--bleu'));
 	assert.ok(bouton(b.principale, 'Je suis prêt') === undefined);
+});
+
+test('Manette : en Automatique, le décompte retire « Je suis prêt » à zéro puis la vue annonce le saut', t => {
+	t.mock.timers.enable({ apis: ['setInterval'] });
+	const b = creerBanc(manette);
+	t.after(() => b.module.demonter());
+	let maintenant = heureAppel + 29_000;
+	b.contexte.maintenantServeur = () => maintenant;
+	const soiree = { pilotage: 'AUTOMATIQUE' };
+	b.connecter('synchronisee');
+	b.module.afficher({ ...vue({ courant: courant(), peutConfirmerPresence: true }), soiree }, capture);
+	const confirmation = bouton(b.principale, 'Je suis prêt');
+	assert.equal(confirmation.hidden, false);
+	confirmation.focus();
+
+	maintenant += 1000;
+	t.mock.timers.tick(1000);
+	assert.equal(confirmation.hidden, true);
+	assert.equal(b.document.activeElement.textContent, 'En scène');
+	assert.equal(b.principale.querySelector('.mon-ticket__etiquette').textContent, 'Le temps est écoulé.');
+
+	b.module.afficher({ ...vue({ courant: courant('SAUTE') }), soiree }, { source: 'evenement', type: 'passage-saute' });
+	assert.equal(b.principale.querySelector('.mon-ticket__etiquette').textContent, 'Passage sauté');
+	assert.ok(bouton(b.principale, 'Je suis prêt') === undefined);
+});
+
+test('Manette : en Automatique, l’échéance retire aussi le réessai d’une confirmation perdue', async t => {
+	t.mock.timers.enable({ apis: ['setInterval'] });
+	const b = creerBanc(manette);
+	t.after(() => b.module.demonter());
+	let maintenant = heureAppel + 28_000;
+	b.contexte.maintenantServeur = () => maintenant;
+	const v = { ...vue({ courant: courant(), peutConfirmerPresence: true }), soiree: { pilotage: 'AUTOMATIQUE' } };
+	b.connecter('synchronisee');
+	b.module.afficher(v, capture);
+	bouton(b.principale, 'Je suis prêt').click();
+	b.appels[0].reject(new Error('coupure'));
+	await terminerMicrotaches();
+	b.module.afficher(v, capture);
+	maintenant += 1000;
+	t.mock.timers.tick(1000);
+	const reessai = bouton(b.principale, 'Réessayer le même envoi');
+	assert.equal(reessai.hidden, false);
+	reessai.focus();
+
+	maintenant += 1000;
+	t.mock.timers.tick(1000);
+	assert.equal(reessai.hidden, true);
+	assert.equal(b.document.activeElement.textContent, 'En scène');
+	b.module.afficher(v, capture);
+	assert.equal(bouton(b.principale, 'Réessayer le même envoi').hidden, true);
+});
+
+test('Manette : le refus HORS_DELAI affiche le détail et libère la clé de confirmation', async t => {
+	const b = creerBanc(manette);
+	t.after(() => b.module.demonter());
+	// Le serveur peut atteindre l’échéance avant l’horloge estimée par la Manette.
+	b.contexte.maintenantServeur = () => heureAppel + 29_999;
+	b.connecter('synchronisee');
+	b.module.afficher({ ...vue({ courant: courant(), peutConfirmerPresence: true }), soiree: { pilotage: 'AUTOMATIQUE' } }, capture);
+	const ticket = b.principale.querySelector('.mon-ticket--appele');
+	const confirmation = bouton(ticket, 'Je suis prêt');
+	confirmation.click();
+	const detail = 'Le temps pour confirmer est écoulé.';
+	b.appels[0].resolve({ statut: 409, corps: { code: 'HORS_DELAI', detail } });
+	await terminerMicrotaches();
+
+	assert.equal(ticket.querySelector('.envoi--refuse').textContent, detail);
+	assert.equal(bouton(ticket, 'Réessayer le même envoi').hidden, true);
+	confirmation.click();
+	assert.equal(b.appels.length, 2);
+	assert.notEqual(b.appels[1].args[2].envoiId, b.appels[0].args[2].envoiId);
 });
 
 test('Console : capacités et corps du Passage, calage affiché uniquement après la vue', async t => {
@@ -748,6 +821,40 @@ test('Manette : après un refus définitif le détail est visible et une nouvell
 	assert.notEqual(b.appels[1].args[2].envoiId, b.appels[0].args[2].envoiId);
 });
 
+test('Console : la note de fin automatique suit la File, l’état du Passage et les votes ouverts', t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	const afficher = (pilotage, bloc) => b.module.afficher({ ...vue(bloc), soiree: { pilotage } }, capture);
+	const noteVisible = () => {
+		const note = b.principale.querySelector('.karaoke__passage-courant').querySelector('.console__note');
+		return note && !note.hidden ? note.textContent : '';
+	};
+	const texte = "File d'attente vide : la Manche se terminera après ce Passage et son vote.";
+	const vote = { ...voteDuPublic(), nombreVotes: 0 };
+
+	afficher('AUTOMATIQUE', {});
+	assert.equal(noteVisible(), '');
+	afficher('AUTOMATIQUE', { courant: courant('EN_COURS') });
+	assert.equal(noteVisible(), texte);
+	afficher('AUTOMATIQUE', { courant: courant('EN_COURS'), passagesEnAttente: [passage('suivant')] });
+	assert.equal(noteVisible(), '');
+	afficher('AUTOMATIQUE', { courant: courant('EN_PAUSE') });
+	assert.equal(noteVisible(), texte);
+	afficher('AUTOMATIQUE', { courant: courant('TERMINE'), votes: [vote] });
+	assert.equal(noteVisible(), "File d'attente vide : la Manche se terminera à la clôture du vote en cours.");
+	afficher('AUTOMATIQUE', { courant: courant('SAUTE'), votes: [vote] });
+	assert.equal(noteVisible(), "File d'attente vide : la Manche se terminera à la clôture du vote en cours.");
+	afficher('AUTOMATIQUE', { courant: courant('TERMINE'), votes: [voteClos(vote)] });
+	assert.equal(noteVisible(), '');
+	afficher('AUTOMATIQUE', { courant: courant('APPELE') });
+	assert.equal(noteVisible(), "File d'attente vide : la Manche se terminera après ce Passage, puis son vote s'il est chanté.");
+	afficher('AUTOMATIQUE', { courant: courant('APPELE'), votes: [vote] });
+	assert.equal(noteVisible(),
+		"File d'attente vide : la Manche se terminera après ce Passage et le vote en cours, puis son vote s'il est chanté.");
+	afficher('MANUEL', { courant: courant('EN_COURS'), votes: [vote] });
+	assert.equal(noteVisible(), '');
+});
+
 test('Console : les votes et le délai figurent sous le Passage courant, le délai est remplacé en pause', t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
 	t.after(() => b.module.demonter());
@@ -874,7 +981,33 @@ test('salle : un Passage à plusieurs montre tous ses Interprètes et aucune Inv
 	const b = creerBanc(ecran, 'ECRAN');
 	const groupe = { ...passage('groupe', 18), interpretes: [{ joueurId: 'j', pseudo: 'Jo' }, { joueurId: 'b', pseudo: 'Basile' }] };
 	b.module.afficher(vue({ prochainsPassages: [groupe], invitationsEnAttente: [{ passageId: 'groupe', invite: { joueurId: 'c', pseudo: 'Célia' } }] }), capture);
-	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo, Basile');
+	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo et Basile');
 	assert.doesNotMatch(b.principale.textContent + b.laterale.textContent, /Célia/);
 	b.module.demonter();
+});
+
+test('les trois écrans énumèrent les Interprètes à la française, tickets, Passage en cours et votes compris', t => {
+	const trio = [{ joueurId: 'a', pseudo: 'Alizé' }, { joueurId: 'b', pseudo: 'Basile' }, { joueurId: 'c', pseudo: 'Chloé' }];
+	const enumeres = 'Alizé, Basile et Chloé';
+	const enCours = courant('EN_COURS', { interpretes: trio });
+	const suivant = { ...passage('q', 15), interpretes: trio };
+	const v = vue({ courant: enCours, prochainsPassages: [suivant], passagesEnAttente: [{ ...suivant, position: 1 }],
+		mesPassagesEnAttente: [{ ...passage('m', 16), interpretes: [{ joueurId: 'j', pseudo: 'Jo' }, ...trio.slice(0, 1)] }],
+		votes: [{ ...voteDuPublic('v', 13), interpretes: trio }] });
+	for (const [monter, type] of [[manette, 'JOUEUR'], [consoleKaraoke, 'ANIMATEUR'], [ecran, 'ECRAN']]) {
+		const b = creerBanc(monter, type);
+		t.after(() => b.module.demonter());
+		b.connecter('synchronisee');
+		b.module.afficher(v, capture);
+		const zones = [b.principale, b.laterale];
+		const noms = zones.flatMap(zone => [...zone.querySelectorAll('[aria-label]')]).map(element => element.getAttribute('aria-label'))
+			.filter(nom => nom.startsWith('Passage '));
+		assert.ok(noms.length > 0, type);
+		for (const nom of noms) assert.match(nom, /^Passage \d+ · (Alizé, Basile et Chloé|Jo et Alizé) · /, type);
+		const texte = zones.map(zone => zone.textContent).join(' ');
+		assert.match(texte, new RegExp(enumeres), type);
+		if (type === 'JOUEUR') assert.match(texte, /Jo et Alizé/);
+		assert.doesNotMatch(texte, /Basile, Chloé|Jo, Alizé/, type);
+		if (type === 'ANIMATEUR') assert.match(b.principale.textContent, new RegExp(`N° 14 · ${enumeres} · `));
+	}
 });

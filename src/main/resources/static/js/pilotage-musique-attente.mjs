@@ -1,6 +1,6 @@
 const route = soireeId => `/api/soirees/${soireeId}/musique-attente`;
 
-function decrireMusique({ etat, morceauxDisponibles }) {
+export function decrireMusique({ etat, morceauxDisponibles } = {}) {
 	if (morceauxDisponibles === false) return 'Aucun morceau dans le dossier Attente de l’Écran de salle';
 	if (!morceauxDisponibles) return 'Choisis le dossier de musique sur l’Écran de salle';
 	return etat === 'COUPEE' ? 'Musique d’attente coupée' : 'La musique d’attente joue entre les Manches';
@@ -54,7 +54,7 @@ export function monterMusiqueDAttenteConsole(bouton, statut, contexte) {
 
 export function monterMusiqueDAttenteSalle(audio, contexte) {
 	const fin = new AbortController();
-	let synchronisee = false, affichage, dernierDossier, aSignaler, enCours = false;
+	let synchronisee = false, affichage, dernierDossier, dernierSignal, aSignaler, enCours = false, absenceEnAttente;
 
 	function actualiserLecture() {
 		const courant = affichage;
@@ -69,14 +69,22 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 
 	async function signaler() {
 		if (fin.signal.aborted || !synchronisee || enCours || aSignaler === undefined) return;
-		const morceauxDisponibles = aSignaler;
+		const morceauxDisponibles = aSignaler, absence = absenceEnAttente;
 		aSignaler = undefined;
 		enCours = true;
 		try {
-			await contexte.envoyer('PUT', route(contexte.soireeId) + '/disponibilite', { morceauxDisponibles },
-				{ signal: fin.signal, annoncer: false });
+			const signal = absence?.signal ?? fin.signal;
+			await audio.publierDisponibilite(morceauxDisponibles, signal, () => {
+				signal.throwIfAborted();
+				if (!synchronisee) {
+					aSignaler ??= morceauxDisponibles;
+					return;
+				}
+				return contexte.envoyer('PUT', route(contexte.soireeId) + '/disponibilite', { morceauxDisponibles },
+					{ signal: fin.signal, annoncer: false });
+			});
 		} catch {
-			// Un prochain choix de dossier donnera lieu à un nouveau signal.
+			// Un signal perdu n'est pas renvoyé : le prochain changement du dossier ou de ses morceaux en donnera un nouveau.
 		} finally {
 			enCours = false;
 			void signaler();
@@ -84,8 +92,12 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 	}
 
 	const retirerDossier = audio.surChangement(({ fichiers, morceauxDisponibles }) => {
-		if (fichiers === null || fichiers === dernierDossier) return;
+		// Le même dossier peut perdre ses morceaux quand la Musique d'attente les écarte comme illisibles.
+		if (fichiers === null || (fichiers === dernierDossier && morceauxDisponibles === dernierSignal)) return;
 		dernierDossier = fichiers;
+		dernierSignal = morceauxDisponibles;
+		absenceEnAttente?.abort();
+		absenceEnAttente = morceauxDisponibles ? undefined : new AbortController();
 		aSignaler = morceauxDisponibles;
 		void signaler();
 	});
@@ -101,6 +113,6 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 			affichage = { etat: vue.musiqueAttente?.etat, modeAffiche };
 			actualiserLecture();
 		},
-		demonter() { fin.abort(); retirerDossier(); seDesabonner(); },
+		demonter() { fin.abort(); absenceEnAttente?.abort(); retirerDossier(); seDesabonner(); },
 	};
 }

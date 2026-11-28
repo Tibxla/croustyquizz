@@ -18,12 +18,23 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
     private final ProprietesSourceKaraoke proprietesSource;
     private final ChoixDeVersionParoles choixParoles;
     private final MemoireDeCalageJpa calages;
+    private final PouvoirsDelegues pouvoirs;
 
     public ServiceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance,
             SocleDeManche socle, PorteeDePassage portee, ParticipantsDePassage participants,
             PersistancePassageJpa passages, SourceDeParoles source, ProprietesKaraoke proprietes,
             ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages) {
+        this(fabrique, persistance, socle, portee, participants, passages, source, proprietes, proprietesSource,
+                choixParoles, calages, PouvoirsDelegues.ANIMATEUR_SEUL);
+    }
+
+    public ServiceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance,
+            SocleDeManche socle, PorteeDePassage portee, ParticipantsDePassage participants,
+            PersistancePassageJpa passages, SourceDeParoles source, ProprietesKaraoke proprietes,
+            ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages,
+            PouvoirsDelegues pouvoirs) {
         super(fabrique, persistance, socle, portee, participants, passages);
+        this.pouvoirs = pouvoirs;
         this.persistance = persistance;
         this.source = source; this.proprietes = proprietes; this.proprietesSource = proprietesSource;
         this.choixParoles = choixParoles; this.calages = calages;
@@ -69,6 +80,18 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
             });
         });
     }
+    @Override
+    protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
+        Acteur acteur = envoi.acteur();
+        UUID soireeId = acteur.soireeId();
+        AccesAuxVues.verifier(acteur, soireeId, null);
+        return socle.verrous().executer(soireeId, () -> {
+            pouvoirs.autoriser(acteur, Pouvoir.FILE_ATTENTE);
+            verifierAcces(acteur, soireeId, mancheId);
+            return commande.get();
+        });
+    }
+
     public ResultatDeCommande designerLecteurChanson(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.DesignationLecteur corps) {
         return commander(mancheId, envoi, Acteur.Type.ECRAN, maintenant -> new DesignerLecteurChanson(
                 envoi.acteur(), maintenant, envoi.envoiId(), corps.lecteurId()));

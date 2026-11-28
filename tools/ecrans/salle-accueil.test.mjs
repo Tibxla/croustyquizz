@@ -72,8 +72,8 @@ test('le Buzz s’annonce en grand sur un événement, puis s’efface ; une cap
 test('la mise en route du son est un panneau d’installation, puis une pastille (#281, I8)', () => {
 	assert.deepEqual(decrireSon({ fichiers: null, sonDebloque: false }), { etat: 'installation', pastille: 'Son coupé' });
 	assert.deepEqual(decrireSon({ fichiers: [{}, {}], sonDebloque: false }), { etat: 'installation', pastille: 'Son coupé' });
-	assert.deepEqual(decrireSon({ fichiers: null, sonDebloque: true }), { etat: 'pret', pastille: 'Paroles seules' });
-	assert.deepEqual(decrireSon({ fichiers: [], sonDebloque: true }), { etat: 'pret', pastille: 'Paroles seules' });
+	assert.deepEqual(decrireSon({ fichiers: null, sonDebloque: true }), { etat: 'pret', pastille: 'Son activé' });
+	assert.deepEqual(decrireSon({ fichiers: [], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé' });
 	assert.deepEqual(decrireSon({ fichiers: [{}], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé · 1 morceau' });
 	assert.deepEqual(decrireSon({ fichiers: [{}, {}, {}], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé · 3 morceaux' });
 });

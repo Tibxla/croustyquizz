@@ -12,19 +12,24 @@ export function monter(zones, contexte) {
 	const identite = e('p');
 	const instructions = e('p');
 	const couplets = e('p');
+	const fiche = e('section', 'karaoke__passage-courant');
+	fiche.append(titre, identite, instructions, couplets);
+	const barre = e('div', 'karaoke__barre-passage');
 	const commandes = e('div', 'karaoke__commandes');
+	commandes.setAttribute('role', 'group');
+	commandes.setAttribute('aria-label', 'Pilotage du Passage');
 	const appeler = bouton('Appeler le suivant', () => appelerSuivant(ui, commande), 'bouton bouton--action');
 	const pause = bouton('Pause', () => piloter(ui, commande, ui.bloc.etat === 'EN_PAUSE' ? 'REPRENDRE' : 'METTRE_EN_PAUSE'));
 	const passer = bouton('Passer', () => piloter(ui, commande, 'PASSER_ETAPE'));
 	const terminer = bouton('Terminer la Manche', () => {
 		const mancheId = ui.bloc.mancheId;
-		const dialogue = ui.dialogue({ titre: 'Terminer la Manche', declencheur: terminer,
+		const dialogue = ui.dialogue({ titre: 'Terminer la Manche ?', declencheur: terminer,
 			valide: () => ui.bloc.mancheId === mancheId,
 			confirmation: { libelle: 'Terminer la Manche', permise: () => ui.mutationsPermises,
 				executer: () => piloter(ui, commande, 'TERMINER') } });
 		dialogue.contenu.append(e('p', '', 'Le Palmarès s’affiche sur l’Écran de salle.'));
 	});
-	commandes.append(appeler, pause, passer, terminer);
+	commandes.append(pause, passer, terminer, appeler);
 	const statut = e('p'); statut.setAttribute('role', 'status');
 	const message = e('p');
 	const reessayer = bouton('Réessayer le même envoi', () => ui.reessayer(ui.dernierEchec(() => true)?.cle));
@@ -35,7 +40,8 @@ export function monter(zones, contexte) {
 	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
 	const invitations = e('ul', 'karaoke__etat-invitations');
 	invitations.setAttribute('aria-label', 'Invitations en attente');
-	ui.principale.append(titre, identite, instructions, couplets, commandes, statut, message, reessayer,
+	barre.append(commandes, statut, message, reessayer);
+	ui.principale.append(fiche, barre,
 		e('h2', '', 'File d’attente'), file, vide, invitations, zoneVotes);
 
 	ui.messageInvalidation = () => { message.textContent = 'Le Passage a changé, vérifie avant de recommencer.'; };

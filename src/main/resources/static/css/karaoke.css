@@ -137,7 +137,7 @@ ul.karaoke__resultats > li { padding: 0; border: 0; }
 }
 .karaoke .mon-ticket .bouton:disabled { opacity: 0.65; }
 .karaoke__scene-manette { display: grid; gap: var(--espace-3); }
-.karaoke__scene-manette .mon-ticket--appele { margin-bottom: var(--espace-5); }
+.karaoke__scene-manette .mon-ticket--appele { margin-bottom: var(--espace-7); }
 .karaoke__scene-manette .mon-ticket__etiquette { max-width: 24ch; line-height: 1.15; text-align: right; }
 .karaoke__scene-manette .mon-ticket__etiquette--texte {
   font: 700 1rem/1.15 var(--police-texte); /* 16 px au moins sur la Manette (#280, M1). */

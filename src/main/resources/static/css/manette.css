@@ -39,7 +39,7 @@
 .manette__menu-bouton { flex: none; gap: var(--espace-2); padding-inline: var(--espace-3); }
 .manette__menu-bouton[aria-expanded="true"] { background: var(--fond-3); border-color: var(--texte-3); }
 
-/* Menu de la Manette : Joueurs, classement, photo, resynchronisation, sous l'en-tête. */
+/* Le menu regroupe les actions secondaires sous l'en-tête. */
 .menu--manette {
   display: grid;
   gap: var(--espace-3);
@@ -163,3 +163,29 @@
 .karaoke__invites legend { padding: 0; font-weight: 700; }
 .karaoke__invite { display: flex; gap: var(--espace-2); align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .karaoke__invite input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--citron); }
+
+/* Ta Délégation (#67) : les pouvoirs confiés par l'Animateur, au-dessus de la vue de jeu.
+   Un panneau comme ceux de la Console, en boutons ordinaires : le citron reste à l'action du jeu. */
+.delegation { overflow-wrap: anywhere; }
+.delegation__corps { padding-block: var(--espace-2); }
+.delegation__corps,
+.delegation__bloc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+.delegation__bloc + .delegation__bloc {
+  padding-top: var(--espace-4);
+  border-top: 3px dotted var(--fond-4);
+}
+.delegation__bloc h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+/* Deux classes : photos.css, chargée après, donne à .photos__ligne une colonne de vignette. Ici, le texte du Passage
+   prend toute la largeur et ses boutons passent dessous, au lieu de l'écraser sur un téléphone. */
+.delegation .delegation__passage {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--espace-2);
+}
+.delegation__passage strong { font-variant-numeric: tabular-nums; }

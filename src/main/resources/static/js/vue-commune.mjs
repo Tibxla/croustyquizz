@@ -1,8 +1,14 @@
 const modes = { QUIZ: 'Quiz', BLIND_TEST: 'Blind test', KARAOKE: 'Karaoké', FREESTYLE: 'Freestyle' };
 const etats = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours',
 	EN_PAUSE: 'En pause', TERMINEE: 'Terminée', EN_ATTENTE: 'En attente' };
+const pouvoirs = { FILE_ATTENTE: 'File d’attente', MUSIQUE_ATTENTE: 'Musique d’attente', PHOTOS: 'Photos' };
 const libellePoints = points => `${points} ${points === 1 ? 'point' : 'points'}`;
 const decrireLigne = ligne => `${ligne.rang}. ${ligne.nom} · ${libellePoints(ligne.points)}`;
+const maximumParMarche = 3;
+const contenusDesMarches = new WeakMap();
+const finsDEntree = new WeakMap();
+const classeEntree = 'salle__classement--entree';
+const classeMarcheEnEntree = 'salle__podium-marche--entree';
 
 export function decrireManche(manche) {
 	return `${manche.ordre + 1}. ${modes[manche.mode] ?? manche.mode} · ${etats[manche.etat] ?? manche.etat}`;
@@ -14,6 +20,11 @@ export const formaterMoyenne = moyenneDixiemes => formaterNote(formaterValeurMoy
 export const formaterNombreVotes = nombre => nombre === 0 ? 'Aucun vote' : `${nombre} vote${nombre > 1 ? 's' : ''}`;
 
 const listeInterpretes = new Intl.ListFormat('fr', { type: 'conjunction' });
+// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé ») ; à employer partout où ils sont listés (#237).
+export const enumererInterpretes = interpretes => listeInterpretes.format(interpretes.map(interprete => interprete.pseudo));
+
+export const partiesDesInterpretes = interpretes => listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+
 const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 
 // Palmarès du Freestyle (#74) : un Interprète des Passages à plusieurs, classé par victoires.
@@ -29,7 +40,7 @@ function decrireLignePalmares(ligne) {
 	const { numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes } = ligne;
 	const titre = (chanson ?? instrumentale).titre;
 	const position = rang === null ? `n° ${numero}` : `${rang}. n° ${numero}`;
-	const pseudos = listeInterpretes.format((interpretes ?? [interprete]).map(i => i.pseudo));
+	const pseudos = enumererInterpretes(interpretes ?? [interprete]);
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
@@ -50,6 +61,8 @@ function decrireRangPersonnel(vue) {
 
 /** L'état de connexion ne prend la parole qu'en cas de coupure ; sinon, une pastille discrète (#279). */
 export function decrireConnexion(etat) {
+	if (etat === 'refusee') return { texte: 'Connexion refusée.', coupure: true };
+	if (etat === 'indisponible') return { texte: 'Connexion indisponible', coupure: true };
 	if (etat === 'coupure') return { texte: 'Connexion perdue, on se reconnecte…', coupure: true };
 	return { texte: etat === 'synchronisee' ? 'En direct' : 'Connexion…', coupure: false };
 }
@@ -74,6 +87,8 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 		// Le Buzz ne sert qu'entre deux Manches : pendant une Manche, il se tait (#281).
 		buzz: vue.dernierBuzz && !vue.modeEnCours ? `Dernier Buzz : ${vue.dernierBuzz.pseudo}` : '',
 		programme: (vue.programme ?? []).map(decrireManche),
+		// Lecture seule (#67) : l'écran qui attribue et retire une Délégation relève de la Console (animateur).
+		delegations: (vue.delegations ?? []).map(d => `${d.pseudo} · ${d.pouvoirs.map(p => pouvoirs[p] ?? p).join(', ')}`),
 		pseudo: joueur?.pseudo ?? '',
 		// Le pseudo est dans l'en-tête de la Manette (#280) : la ligne personnelle ne dit que ce qui change.
 		personnel: joueur ? [decrireRangPersonnel(vue), vue.mancheActive && !vue.eligiblePourMancheActive ?
@@ -91,26 +106,117 @@ export const decrirePalmaresDeSalle = vue => podiumFinal(vue) ? null : decrirePa
 // sauf devant le Podium final.
 export function decrireClassementDeSalle(vue) {
 	if (podiumFinal(vue)) {
-		return { titre: 'Podium final', podium: true, lignes: vue.classement.filter(ligne => ligne.rang <= 3).map(decrireLigne) };
+		const marches = [1, 2, 3]
+			.map(rang => ({ rang, concurrents: vue.classement.filter(ligne => ligne.rang === rang) }))
+			.filter(marche => marche.concurrents.length > 0);
+		return { titre: 'Podium final', podium: true, marches };
 	}
 	if (vue.palmaresKaraoke != null || vue.palmaresFreestyle != null) return null;
 	if (vue.mancheActive || vue.classement.length === 0) return null;
 	return { titre: 'Classement général · Top 10', podium: false, lignes: vue.classement.slice(0, 10).map(decrireLigne) };
 }
 
-export function afficherClassementDeSalle(zone, vue) {
+function creerMarche(document, rang) {
+	const marche = document.createElement('li');
+	marche.className = 'salle__podium-marche';
+	marche.setAttribute('data-rang', rang);
+	const numero = document.createElement('h3');
+	numero.className = 'salle__podium-rang';
+	numero.textContent = rang;
+	numero.setAttribute('aria-label', `Rang ${rang}`);
+	const liste = document.createElement('ul');
+	liste.className = 'salle__podium-concurrents';
+	liste.setAttribute('role', 'list');
+	marche.append(numero, liste);
+	return marche;
+}
+
+function actualiserMarche(marche, concurrents) {
+	const visibles = concurrents.slice(0, maximumParMarche);
+	const contenu = JSON.stringify([concurrents.length, visibles.map(({ nom, points }) => [nom, points])]);
+	if (contenusDesMarches.get(marche) === contenu) return;
+	contenusDesMarches.set(marche, contenu);
+	marche.setAttribute('data-nombre', concurrents.length);
+	const document = marche.ownerDocument;
+	const lignes = visibles.map(concurrent => {
+		const ligne = document.createElement('li');
+		const nom = document.createElement('span');
+		nom.className = 'salle__podium-nom';
+		nom.textContent = concurrent.nom;
+		const points = document.createElement('span');
+		points.className = 'salle__podium-points';
+		points.textContent = libellePoints(concurrent.points);
+		ligne.append(nom, points);
+		return ligne;
+	});
+	const restants = concurrents.length - visibles.length;
+	if (restants > 0) {
+		const ligne = document.createElement('li');
+		ligne.className = 'salle__podium-restants';
+		ligne.textContent = `et ${restants} ${restants === 1 ? 'autre' : 'autres'}`;
+		lignes.push(ligne);
+	}
+	marche.querySelector('ul').replaceChildren(...lignes);
+}
+
+function afficherMarches(liste, marches) {
+	const enPlace = new Map(Array.from(liste.children, marche => [Number(marche.getAttribute('data-rang')), marche]));
+	for (const [rang, marche] of enPlace) {
+		if (!marches.some(description => description.rang === rang)) marche.remove();
+	}
+	marches.forEach(({ rang, concurrents }, index) => {
+		const marche = enPlace.get(rang) ?? creerMarche(liste.ownerDocument, rang);
+		actualiserMarche(marche, concurrents);
+		if (!enPlace.has(rang)) liste.insertBefore(marche, liste.children[index] ?? null);
+	});
+}
+
+function lancerEntree(zone, liste) {
+	if (!liste.children.length || zone.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+	for (const marche of liste.children) marche.classList.add(classeMarcheEnEntree);
+	zone.classList.add(classeEntree);
+
+	function terminer() {
+		zone.classList.remove(classeEntree);
+		liste.removeEventListener('animationend', finirMarche);
+		liste.removeEventListener('animationcancel', finirMarche);
+		finsDEntree.delete(zone);
+	}
+	function finirMarche(evenement) {
+		if (evenement.animationName !== 'entree-marche' || evenement.target.parentNode !== liste) return;
+		evenement.target.classList.remove(classeMarcheEnEntree);
+		if (!liste.querySelector(`.${classeMarcheEnEntree}`)) terminer();
+	}
+	finsDEntree.set(zone, terminer);
+	liste.addEventListener('animationend', finirMarche);
+	liste.addEventListener('animationcancel', finirMarche);
+}
+
+export function afficherClassementDeSalle(zone, vue, origine) {
 	const classement = decrireClassementDeSalle(vue);
+	const podium = classement?.podium ?? false;
+	const etaitPodium = zone.classList.contains('salle__classement--podium');
 	zone.hidden = classement === null;
+	zone.classList.toggle('salle__classement--podium', podium);
+	if (!podium) finsDEntree.get(zone)?.();
 	if (!classement) return false;
-	zone.classList.toggle('salle__classement--podium', classement.podium);
-	zone.querySelector('h2').textContent = classement.titre;
-	zone.querySelector('p').hidden = classement.lignes.length > 0;
+	const titre = zone.querySelector('h2');
+	if (titre.textContent !== classement.titre) titre.textContent = classement.titre;
 	const liste = zone.querySelector('ol');
-	liste.replaceChildren(...classement.lignes.map(texte => {
-		const li = liste.ownerDocument.createElement('li');
-		li.textContent = texte;
-		return li;
-	}));
+	if (podium) {
+		if (!etaitPodium) liste.replaceChildren();
+		afficherMarches(liste, classement.marches);
+		if (!liste.querySelector(`.${classeMarcheEnEntree}`)) finsDEntree.get(zone)?.();
+		if (!etaitPodium && origine?.source === 'evenement') lancerEntree(zone, liste);
+	} else {
+		liste.replaceChildren(...classement.lignes.map(texte => {
+			const li = liste.ownerDocument.createElement('li');
+			li.textContent = texte;
+			return li;
+		}));
+	}
+	liste.hidden = liste.childElementCount === 0;
+	zone.querySelector('p').hidden = !liste.hidden;
 	return true;
 }
 
