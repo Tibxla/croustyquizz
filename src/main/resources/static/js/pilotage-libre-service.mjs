@@ -23,8 +23,8 @@ export function commandesLibreService(vue, racine) {
 		return commandes;
 	}
 
-	const passage = vue.karaoke?.courant;
-	const passageActif = modeEnCours === 'KARAOKE' && PASSAGE_ACTIF.includes(passage?.etat);
+	const passage = modeEnCours === 'FREESTYLE' ? vue.freestyle?.courant : vue.karaoke?.courant;
+	const passageActif = ['KARAOKE', 'FREESTYLE'].includes(modeEnCours) && PASSAGE_ACTIF.includes(passage?.etat);
 	const etapeId = passageActif ? passage.etapeId : vue.blindtest?.etapeId;
 	const intervention = action => ({ methode: 'POST', chemin: `${racine}/manches/${mancheActive.id}/commandes`,
 		corps: { action, ...(etapeId ? { etapeId } : {}) }, confirmation: CONFIRMATIONS[action] });

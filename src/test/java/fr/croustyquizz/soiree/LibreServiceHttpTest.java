@@ -76,6 +76,9 @@ class LibreServiceHttpTest {
 		String derniere = ajouter(chemin, tom);
 		piloter(chemin, lea, "LANCER", premiere, 200);
 		intervenir(chemin, premiere, lea, Map.of("action", "TERMINER"), 200);
+		var entreManches = manette(chemin, lea);
+		assertThat(entreManches.path("transitionManche").isNull()).isTrue();
+		assertThat(entreManches.at("/libreService/prochaineMancheId").asString()).isEqualTo(suivante);
 
 		var depart = new CountDownLatch(1);
 		try (var executeur = Executors.newVirtualThreadPerTaskExecutor()) {

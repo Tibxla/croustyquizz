@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -13,6 +14,8 @@ import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EnvoiDeCommande;
 import fr.croustyquizz.manche.EtatDeSoiree;
+import fr.croustyquizz.manche.Pouvoir;
+import fr.croustyquizz.manche.PouvoirsDelegues;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.SocleDeManche;
@@ -24,8 +27,11 @@ class ServiceMusiqueDAttente {
 	private final EtatDeSoiree etatDeSoiree;
 	private final SocleDeManche socle;
 	private final TransactionTemplate transaction;
+	private final PouvoirsDelegues pouvoirs;
 
-	ServiceMusiqueDAttente(DepotMusiqueDAttente depot, EtatDeSoiree etatDeSoiree, SocleDeManche socle) {
+	ServiceMusiqueDAttente(DepotMusiqueDAttente depot, EtatDeSoiree etatDeSoiree, SocleDeManche socle,
+			ObjectProvider<PouvoirsDelegues> pouvoirs) {
+		this.pouvoirs = pouvoirs.getIfAvailable(() -> PouvoirsDelegues.ANIMATEUR_SEUL);
 		this.depot = depot;
 		this.etatDeSoiree = etatDeSoiree;
 		this.socle = socle;
@@ -36,8 +42,13 @@ class ServiceMusiqueDAttente {
 	ResultatDeCommande regler(Acteur acteur, MusiqueDAttenteControleur.Reglage reglage, EnvoiDeCommande envoi) {
 		UUID soireeId = acteur.soireeId();
 		return socle.verrous().executer(soireeId, () -> transaction.execute(statut -> {
-			AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
-			if (acteur.type() == Acteur.Type.JOUEUR && (envoi == null || reglage.etatAttendu() == null)) {
+			boolean libreService = socle.pilotage().estLibreService(soireeId);
+			if (libreService) {
+				AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
+			} else {
+				pouvoirs.autoriser(acteur, Pouvoir.MUSIQUE_ATTENTE);
+			}
+			if (libreService && acteur.type() == Acteur.Type.JOUEUR && (envoi == null || reglage.etatAttendu() == null)) {
 				return new Refuse(400, "REQUETE_INVALIDE", "Indique l’état affiché de la musique et une clé d’envoi.");
 			}
 			if (envoi != null) {
