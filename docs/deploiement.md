@@ -364,3 +364,55 @@ conteneurs (Render, Koyeb, Cloud Run…) peut prendre la même image s'il fourni
 Vercel et Netlify ne conviennent pas : ils ne font tourner ni conteneur ni JVM, et
 ne gardent pas de connexion WebSocket ouverte. Pour migrer les données, utiliser la
 sauvegarde `pg_dump` ci-dessus et la restaurer sur la nouvelle base.
+
+## Installer l’Écran de salle sur la machine de la télé
+
+Dans la Console, ouvre « Écrans des Salles », puis « Installer l’Écran de cette
+Salle ». La page « Salles du Lieu » propose la même action. Le lien est valable
+15 minutes et sert une seule fois. Ouvre-le dans Chrome sur la machine reliée à
+la télé. Le profil Chrome de l’Écran conserve son accès pour les Soirées
+suivantes.
+
+La Bibliothèque de base est sélectionnée par défaut pour la Musique d’attente.
+Pour utiliser les fichiers du Lieu, choisis leur dossier sur cette machine
+pendant l’installation. Chrome peut mémoriser ce dossier et sa permission de
+lecture. Si le dossier ne peut pas être relu au prochain lancement, l’Écran
+reprend la Bibliothèque de base. Un nouvel appairage permet de choisir le
+dossier à nouveau. Le dernier état du lecteur est visible dans la Console et
+sur la page « Salles du Lieu ».
+
+Crée un raccourci pour chaque profil d’Écran. Remplace l’adresse d’exemple
+par l’origine HTTPS de ton Lieu, suivie de `/ecran.html`. Ferme la fenêtre de
+ce profil avant d’utiliser le raccourci afin que Chrome applique les options.
+
+**Windows, PowerShell**
+
+```powershell
+& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" `
+  "--user-data-dir=$env:LOCALAPPDATA\CroustyQuizzEcran" `
+  --autoplay-policy=no-user-gesture-required --kiosk https://animation.example/ecran.html
+```
+
+**Linux**
+
+```bash
+google-chrome --user-data-dir="$HOME/.config/croustyquizz-ecran" \
+  --autoplay-policy=no-user-gesture-required --kiosk https://animation.example/ecran.html
+```
+
+Pour ouvrir le lien d’appairage, démarre avec le même profil, remplace
+l’adresse par le lien et retire temporairement `--kiosk`. Termine
+l’installation, puis rouvre la page fixe avec le raccourci. Si tu n’utilises
+pas ce raccourci, clique sur « Activer le son » quand l’installation le
+demande. Au redémarrage, la Console indique si Chrome bloque le son.
+
+Sur un PC relié à une télé en second écran, règle l’affichage sur « Étendre ».
+Lance Chrome sans `--kiosk`, déplace sa fenêtre sur la télé, puis presse F11.
+Sous Windows, `Win+Maj+←` ou `Win+Maj+→` déplace la fenêtre vers l’autre
+écran. Choisis la sortie audio HDMI ou l’enceinte dans les réglages système.
+Pour un démarrage sans intervention en mode kiosque, place la télé en écran
+principal.
+
+En cas de changement de machine, « Révoquer l’Écran » coupe l’accès depuis
+la Console. Installe ensuite l’Écran dans le profil Chrome de la nouvelle
+machine.

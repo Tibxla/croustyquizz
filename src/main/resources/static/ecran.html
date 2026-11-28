@@ -11,7 +11,28 @@
   <script type="module" src="/js/page.mjs"></script>
 </head>
 <body class="salle salle--coquille" data-ecran="ecran">
-<main class="salle__scene">
+<main class="salle__accueil" data-salle-accueil hidden>
+  <div class="salle__accueil-contenu">
+    <h1 data-nom-lieu-installe></h1>
+    <p data-salle-message role="status">On se connecte…</p>
+    <p data-installation-avertissement hidden>Ce navigateur ne peut pas mémoriser l’installation.</p>
+    <section class="salle__installation panneau" data-installation-ecran hidden aria-labelledby="titre-installation">
+      <h2 id="titre-installation">Installer l’Écran de salle</h2>
+      <p>Autorise le son et choisis la musique sur cette machine avant de terminer.</p>
+      <p data-son-installation-etat role="status">Vérification du son…</p>
+      <div class="salle__installation-actions">
+        <button class="bouton" type="button" data-son-installation>Activer le son</button>
+        <button class="bouton" type="button" data-dossier-installation>Choisir le dossier du Lieu</button>
+        <button class="bouton" type="button" data-bibliotheque-installation hidden>Utiliser la Bibliothèque de base</button>
+        <input type="file" data-fichiers-installation webkitdirectory multiple hidden>
+      </div>
+      <p data-installation-statut role="status">Bibliothèque de base sélectionnée.</p>
+      <button class="bouton bouton--action" type="button" data-terminer-installation>Terminer l’installation</button>
+    </section>
+  </div>
+  <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+</main>
+<main class="salle__scene" data-scene-soiree>
   <section class="salle__principal" aria-label="Soirée et mode en cours">
     <div class="coquille__commun">
       <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>

@@ -24,16 +24,29 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId }) {
 		attenteAutorisee = autorisee;
 		actualiserMusique();
 	});
+	function choisir(selection, morceaux) {
+		fichiers = selection;
+		morceauxDisponibles = morceaux.length > 0;
+		musique.choisirFichiers(morceaux);
+		actualiserCandidature();
+		notifier();
+	}
+
 	return {
 		lecteurId,
 		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche: coordination.attendreSonDeManche }),
 		etat,
 		surChangement(rappel) { abonnes.add(rappel); return () => abonnes.delete(rappel); },
 		choisirDossier(selection) {
-			fichiers = selection.filter(estFichierAudio);
-			const morceaux = fichiersDeMusiqueDAttente(fichiers);
-			morceauxDisponibles = morceaux.length > 0;
-			musique.choisirFichiers(morceaux);
+			const fichiersAudio = selection.filter(estFichierAudio);
+			choisir(fichiersAudio, fichiersDeMusiqueDAttente(fichiersAudio));
+		},
+		choisirBibliotheque(morceaux) {
+			choisir([], morceaux);
+		},
+		signalerBlocage() {
+			if (!sonDebloque) return;
+			sonDebloque = false;
 			actualiserCandidature();
 			notifier();
 		},
@@ -79,8 +92,9 @@ function coordonnerDans(navigateur, id, surAttente) {
 		ouverteA: navigateur.performance.timeOrigin, id, surAttente });
 }
 
-export function monterAudioSalle(zone) {
-	const document = zone.ownerDocument, navigateur = document.defaultView;
+export function monterAudioSalle(zone, { ecranInstalle = false } = {}) {
+	const document = ecranInstalle ? zone : zone.ownerDocument;
+	const navigateur = document.defaultView;
 	const ressources = {
 		document, creerUrl: fichier => navigateur.URL.createObjectURL(fichier), revoquerUrl: url => navigateur.URL.revokeObjectURL(url),
 	};
@@ -89,6 +103,7 @@ export function monterAudioSalle(zone) {
 		// Un élément séparé lit seulement les métadonnées pendant l’appel. Seul l’élément audio joue.
 		sonde: creerLecteurLocal({ ...ressources, type: 'video' }),
 		coordonner: surAttente => coordonnerDans(navigateur, lecteurId, surAttente) });
+	if (ecranInstalle) return audio;
 	const choisir = zone.querySelector('[data-choisir-dossier]');
 	const choix = zone.querySelector('input');
 	const activer = zone.querySelector('[data-activer-son]');

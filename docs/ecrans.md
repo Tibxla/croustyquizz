@@ -2,9 +2,39 @@
 
 Ouvrir `/test/identite.html?soiree=<UUID>` en profil `dev` ou `recette`. Pour ouvrir deux Manettes, charger la page dans deux onglets avec le même UUID de Soirée, choisir le rôle Joueur dans chacun, puis sélectionner « Joueur 1 » dans le premier et « Joueur 2 » dans le second. Quatre Joueurs de démonstration sont disponibles. La page lit l’UUID stable du Joueur choisi dans la vue du serveur. Le jeton `demo:TYPE:soireeId:acteurId` reste dans le `sessionStorage` de l’onglet (`croustyquizz.jeton`), jamais dans l’URL. La page est stockée dans `resources/demonstration/`, hors de `static/`, et servie par un contrôleur `@Profile({"dev", "recette"})`.
 
-Les destinations et captures sont celles de `docs/api/`. Les trois pages lisent `?soiree=<UUID>`. La Console utilise la session Animateur sur une Soirée enregistrée et le Bearer de démonstration sur une Soirée absente de la base en dev/recette. Avec une session, elle récupère `/api/csrf` pour les mutations et la connexion STOMP. Le serveur vérifie le Lieu pour chaque abonnement de l’Animateur. Le formulaire d’identité vérifie le jeton de l’Animateur de démonstration par la capture de la Console. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
+Les destinations et captures sont celles de `docs/api/`. La Console, la Manette et l’Écran ouvert avec une clé de Soirée lisent `?soiree=<UUID>`. Un Écran installé s’ouvre sur `/ecran.html` et suit sa Salle. La Console utilise la session Animateur sur une Soirée enregistrée et le Bearer de démonstration sur une Soirée absente de la base en dev/recette. Avec une session, elle récupère `/api/csrf` pour les mutations et la connexion STOMP. Le serveur vérifie le Lieu pour chaque abonnement de l’Animateur. Le formulaire d’identité vérifie le jeton de l’Animateur de démonstration par la capture de la Console. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
 
 Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les WebJars à chaque chargement (`Cache-Control: no-cache` et `Last-Modified`) : après un déploiement, il ne mélange pas un module ancien et un module neuf (#132). Un fichier inchangé coûte une réponse `304`. La page `/test/identite.html` reste en `no-store`. Cette revalidation repose sur la date des fichiers dans le JAR : ne pas ajouter `project.build.outputTimestamp` au `pom.xml` (builds reproductibles) sans passer à un ETag calculé sur le contenu, sinon tous les fichiers garderaient la même date et le navigateur resservirait d'anciens modules.
+
+## Installer un Écran dans sa Salle (#314)
+
+1. Inscrire un Lieu, puis ouvrir « Salles du Lieu ». La Console propose les
+   mêmes commandes dans « Écrans des Salles », avec la Salle de la Soirée en
+   premier.
+2. Cliquer sur « Installer l’Écran de cette Salle ». Ouvrir le lien dans un
+   deuxième onglet ou sur la machine de la télé. Vérifier que le fragment
+   a disparu, autoriser le son s’il est bloqué et terminer l’installation.
+   Voir les raccourcis Chrome dans le [guide de déploiement](deploiement.md#installer-lécran-de-salle-sur-la-machine-de-la-télé)
+   et la [recette locale](developpement.md#chrome-en-plein-écran-avec-le-son-autorisé).
+3. Vérifier le nom du Lieu et « La prochaine Soirée commence bientôt ». Depuis
+   la Console ou les Salles du Lieu, vérifier « Écran installé », « Connecté »,
+   « Son autorisé » ou « Son bloqué », et la source de musique.
+4. Ouvrir une Soirée dans cette Salle. Vérifier que l’Écran la reprend dans les
+   secondes suivantes, affiche son QR code et lit la Musique d’attente lorsque
+   la Console l’autorise. Vérifier la vue à 1920 × 1080 et 1280 × 720.
+5. Recharger `/ecran.html` dans ce profil. L’accès est conservé. Pour la variante
+   avec un dossier local, sélectionner un dossier qui contient un sous-dossier
+   `Attente` pendant l’installation. Après rechargement, vérifier le dossier
+   mémorisé si Chrome a conservé la permission, ou la Bibliothèque de base
+   dans le cas contraire.
+6. Révoquer l’Écran depuis la Console et vérifier que sa vue disparaît.
+   Rejouer l’installation depuis le lien consommé donne un refus.
+
+La Bibliothèque de base fournie pour la Musique d’attente contient
+« Premières lueurs », une Instrumentale originale CroustyQuizz. Le dossier
+du Lieu peut aussi fournir les fichiers locaux recherchés par le Karaoké.
+Les anciennes clés de Soirée restent utilisables depuis la préparation
+pendant la transition.
 
 ## Recette de bout en bout avant une livraison
 
@@ -12,11 +42,11 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 
 ### Le parcours
 
-1. **Le Lieu.** Créer un compte depuis `/inscription.html` : la session s'ouvre et mène aux Soirées du Lieu. Créer une Soirée, puis « Ouvrir aux Joueurs ». Ouvrir la Console et l'Écran de salle depuis la préparation.
+1. **Le Lieu.** Créer un compte depuis `/inscription.html` : la session s'ouvre et mène aux Soirées du Lieu. Créer une Soirée, puis « Ouvrir aux Joueurs ». Ouvrir la Console depuis la préparation et installer l’Écran dans sa Salle.
 2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et l'Écran de salle, avec le nombre de Joueurs en ligne.
 3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
-4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
-5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Sur un téléphone, chercher et inscrire une Chanson de la Bibliothèque de base, en duo avec l'autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
+4. **La Musique d’attente.** Avec le son autorisé à l’installation, un morceau de la Bibliothèque de base joue. Couper puis relancer la musique depuis la Console. Ouvrir un second onglet de l’Écran dans le même profil : la musique ne se dédouble pas.
+5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Choisir à l’installation un dossier local qui contient le fichier de la Chanson. Sur un téléphone, chercher et inscrire cette Chanson en duo avec l’autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
 7. **La fin.** Terminer la Soirée : le Podium final s'affiche sur l'Écran de salle, puis le Palmarès.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.

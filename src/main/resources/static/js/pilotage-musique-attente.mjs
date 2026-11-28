@@ -81,12 +81,14 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 		}
 	}
 
-	const retirerDossier = audio.surChangement(({ fichiers, morceauxDisponibles }) => {
+	function retenirDossier({ fichiers, morceauxDisponibles }) {
 		if (fichiers === null || fichiers === dernierDossier) return;
 		dernierDossier = fichiers;
 		aSignaler = morceauxDisponibles;
 		void signaler();
-	});
+	}
+	const retirerDossier = audio.surChangement(retenirDossier);
+	retenirDossier(audio.etat?.() ?? { fichiers: null });
 	const seDesabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
 		if (!synchronisee) affichage = undefined;
