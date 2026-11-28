@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
  * attendue passent par la même normalisation : casse et accents ignorés, ponctuation changée en blanc, « & », « et »
  * et « and » équivalents, un article de tête retiré, puis espaces supprimés. Restent permises les fautes de frappe,
  * selon la longueur de la réponse sans son article : aucune jusqu'à 4 lettres, une de 5 à 8, deux au-delà. Les
- * nombres, eux, doivent être identiques : « Mambo No. 4 » est un autre Morceau que « Mambo No. 5 ».
+ * nombres, eux, doivent être identiques : « Mambo No. 4 » est un autre Morceau que « Mambo No. 5 ». Un titre se juge
+ * aussi sous sa forme allégée (#291), sans ses parenthèses, ses crochets ni ce qui suit un tiret entouré d'espaces.
  */
 public final class CorrecteurTolerant {
 
@@ -40,8 +41,24 @@ public final class CorrecteurTolerant {
 			Pattern.UNICODE_CHARACTER_CLASS);
 	private static final Pattern BLANCS = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
 	private static final Pattern NOMBRE = Pattern.compile("\\p{N}+", Pattern.UNICODE_CHARACTER_CLASS);
+	/** Parenthèse ou crochet sans autre parenthèse ni crochet à l'intérieur : retirés du plus profond au plus large. */
+	private static final Pattern PARENTHESE = Pattern.compile("\\([^()\\[\\]]*\\)|\\[[^()\\[\\]]*\\]");
+	/** Une parenthèse que Deezer n'a pas refermée court jusqu'à la fin ; un tiret entouré d'espaces annonce la version. */
+	private static final Pattern SUITE_DE_VERSION = Pattern.compile("[(\\[].*$|\\s[-–—]\\s.*$");
 	private static final int SANS_FAUTE_JUSQUA = 4;
 	private static final int UNE_FAUTE_JUSQUA = 8;
+
+	/**
+	 * Vrai si la saisie est juste pour un titre : assez proche du titre complet, ou de sa forme allégée quand il en a
+	 * une (« Get Lucky » pour « Get Lucky (feat. Pharrell Williams) »). Chaque forme garde son budget de fautes.
+	 */
+	public boolean estJusteTitre(String saisie, String titre) {
+		if (estJuste(saisie, titre)) {
+			return true;
+		}
+		String allege = allege(titre);
+		return allege != null && estJuste(saisie, allege);
+	}
 
 	/** Vrai si la saisie, non vide une fois normalisée, est assez proche de la réponse attendue. */
 	public boolean estJuste(String saisie, String attendu) {
@@ -80,6 +97,35 @@ public final class CorrecteurTolerant {
 	static Set<String> formesExactes(String texte) {
 		Texte lu = Texte.lire(texte);
 		return lu.mots().isEmpty() ? Set.of(simple(texte)) : variantes(lu);
+	}
+
+	/** {@link #formesExactes(String)} d'un titre, augmentées de celles de sa forme allégée. */
+	static Set<String> formesExactesDuTitre(String titre) {
+		Set<String> formes = new LinkedHashSet<>(formesExactes(titre));
+		String allege = allege(titre);
+		if (allege != null) {
+			formes.addAll(formesExactes(allege));
+		}
+		return formes;
+	}
+
+	/**
+	 * Titre sans ses parenthèses ni ses crochets, où qu'ils soient, et sans ce qui suit le premier tiret entouré
+	 * d'espaces (« - », « – », « — ») : « Lose Yourself - From "8 Mile" » donne « Lose Yourself ». Un tiret collé
+	 * (« Jay-Z ») ne coupe pas. Rend {@code null} si rien ne change, ou s'il ne reste rien (« (Intro) »).
+	 */
+	static String allege(String titre) {
+		if (titre == null) {
+			return null;
+		}
+		String allege = titre;
+		String avant;
+		do {
+			avant = allege;
+			allege = PARENTHESE.matcher(avant).replaceAll(" ");
+		} while (!allege.equals(avant));
+		allege = SUITE_DE_VERSION.matcher(allege).replaceFirst("").strip();
+		return allege.isEmpty() || allege.equals(titre.strip()) ? null : allege;
 	}
 
 	/** Fautes de frappe permises pour une réponse attendue de cette longueur, en points de code. */
