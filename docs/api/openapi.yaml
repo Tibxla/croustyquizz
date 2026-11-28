@@ -1697,9 +1697,10 @@ paths:
         Animateur de la Soirée uniquement (#67) ; un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Remplace
         l’ensemble des pouvoirs du Joueur, au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir
         une. Réglée par valeur, sans Idempotency-Key : le même ensemble réussit avec 200, sans publication. Un
-        changement publie delegation-modifiee sur la Console et la seule Manette de ce Joueur, sous le verrou de
-        la Soirée : la commande suivante du Joueur suit déjà le nouvel ensemble. Pouvoir inconnu, ensemble vide
-        ou doublon : 400 REQUETE_INVALIDE. Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
+        changement publie delegation-modifiee sur la Console et les Manettes déléguées, chacune recevant sa propre
+        vue. La publication se fait sous le verrou de la Soirée : la commande suivante du Joueur suit déjà le
+        nouvel ensemble. Pouvoir inconnu, ensemble vide ou doublon : 400 REQUETE_INVALIDE.
+        Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
         ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE. Soirée terminée : 409 ETAT_INCOMPATIBLE. La Délégation
         ne crée aucun compte ; elle est conservée avec la Soirée et effacée à sa fin.
       tags:
@@ -1761,8 +1762,9 @@ paths:
       summary: Retirer la Délégation d’un Joueur
       description: >
         Animateur de la Soirée uniquement (#67). Le retrait vaut dès la commande suivante du Joueur, qui reçoit
-        403 ACCES_REFUSE ; il publie delegation-modifiee sur la Console et la Manette de ce Joueur, dont le champ
-        delegation devient null. Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
+        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console, la Manette de ce Joueur, dont le champ
+        delegation devient null, et les autres Manettes déléguées, chacune avec sa propre vue.
+        Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
         hors portée ou de démonstration, Joueur absent ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
       tags:
       - Délégation
