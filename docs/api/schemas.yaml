@@ -195,6 +195,10 @@ $defs:
         - MANUEL
         - AUTOMATIQUE
         - LIBRE_SERVICE
+      heureFin:
+        description: Heure de fin facultative. Quand elle est renseignée, elle doit être dans le futur.
+        type: [string, 'null']
+        format: date-time
     required:
     - titre
     - format
@@ -209,6 +213,15 @@ $defs:
         maxLength: 150
     required:
     - titre
+  ModificationHeureDeFin:
+    type: object
+    additionalProperties: false
+    properties:
+      heureFin:
+        type: string
+        format: date-time
+    required:
+    - heureFin
   Soiree:
     type: object
     additionalProperties: false
@@ -242,6 +255,10 @@ $defs:
         - type: string
           pattern: ^[A-Z0-9]{6}$
         - type: 'null'
+      heureFin:
+        description: Heure de fin programmée, absente si aucune n’a été fixée.
+        type: string
+        format: date-time
     required:
     - id
     - titre
@@ -1397,6 +1414,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu
@@ -1453,6 +1471,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu
@@ -1509,6 +1528,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu

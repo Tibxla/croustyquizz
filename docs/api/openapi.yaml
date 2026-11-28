@@ -410,7 +410,8 @@ paths:
       description: Le serveur affecte id, Lieu de la session et état PREPARATION ; codeAcces est null jusqu’à ouverture. Format
         SOLO ou EQUIPE, Pilotage MANUEL, AUTOMATIQUE ou LIBRE_SERVICE ; les deux sont enregistrés tels quels, le déroulement en Équipe
         (#26) et l’enchaînement automatique (#25) viennent ensuite. Un titre, un Format ou un Pilotage absent viole le
-        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long donne 422 DONNEES_INVALIDES.
+        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long, ou une heureFin renseignée
+        qui n’est pas dans le futur selon l’Horloge du serveur, donne 422 DONNEES_INVALIDES.
       tags:
       - Soirée
       security:
@@ -1074,14 +1075,82 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/soirees/{soireeId}/heure-fin:
+    put:
+      operationId: modifierHeureDeFin
+      summary: Fixer ou modifier l’Heure de fin de la Soirée
+      description: >
+        Réservé à l’Animateur du Lieu, avec sa session et son jeton CSRF. Un Joueur ou un Écran de salle
+        reçoit 403 ACCES_REFUSE. L’heureFin, exprimée avec un décalage UTC, doit être dans le futur
+        selon l’Horloge du serveur. Une Soirée terminée répond 409 ETAT_INCOMPATIBLE.
+        Un changement est enregistré et publie heure-fin-modifiee aux trois destinations.
+        À l’échéance, même après redémarrage, la Soirée se termine et clôt sa Manche active éventuelle,
+        y compris en pause. Une Soirée encore en préparation ou ouverte se termine aussi.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID de l’envoi. Un rejeu identique renvoie le reçu initial, un autre contenu donne 409 ENVOI_REUTILISE.
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans la session de l’Animateur.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ModificationHeureDeFin
+      responses:
+        '200':
+          description: Heure validée. La Vue synchronisée reste la référence pour l’affichage.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/commandes:
     post:
       operationId: piloterSoiree
       summary: Lancer, enchaîner ou terminer la Soirée
       description: 'En Libre-service, un Joueur présent peut lancer la Soirée et la Manche suivante en nommant
         la première Manche en attente (mancheId). Une cible changée donne 409 COMMANDE_PERIMEE. Un Joueur
-        reçoit 403 ACCES_REFUSE pour TERMINER ou hors Libre-service. En Libre-service, seule la commande
-        TERMINER de l’Animateur clôt la Soirée. LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
+        reçoit 403 ACCES_REFUSE pour TERMINER ou hors Libre-service. En Libre-service, la Soirée se clôt par la commande
+        TERMINER de l’Animateur ou à son Heure de fin. LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
         de Questions prêtes prévu ; les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
         MANCHE_SUIVANTE : en Soirée EN_COURS sans Manche active, démarre la première Manche EN_ATTENTE dans

@@ -5,7 +5,8 @@ info:
   description: 'Application décrite : serveur CroustyQuizz. Contrat cible à relire (#34, #82, #98).
     STOMP 1.2 sur WebSocket, du serveur vers les écrans seulement : toute commande passe par HTTP, celles
     du lecteur de l’Écran de salle comprises. Authentification et barrière d’abonnement décrites dans
-    README.md.'
+    README.md. heure-fin-modifiee diffuse la nouvelle heureFin dans la vue complète aux trois destinations.
+    À l’échéance, soiree-terminee diffuse la vue finale comme lors d’une fin demandée par l’Animateur.'
 defaultContentType: application/json
 servers:
   local:

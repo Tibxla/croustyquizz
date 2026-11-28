@@ -11,6 +11,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [exemples/parcours-karaoke.yaml](exemples/parcours-karaoke.yaml) | Recherche, inscription, File d’attente, refus, reçus et reconnexion du Karaoké |
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
 | [exemples/parcours-pilotage-manuel.yaml](exemples/parcours-pilotage-manuel.yaml) | Lancement, enchaînement des Manches et fin de la Soirée sur les trois écrans |
+| [exemples/parcours-heure-de-fin.yaml](exemples/parcours-heure-de-fin.yaml) | Création, prolongation, refus au Joueur et fin à la nouvelle échéance |
 | [exemples/parcours-vote-karaoke.yaml](exemples/parcours-vote-karaoke.yaml) | Vote du public, pause, refus, rejeu et reconnexion de la Manette |
 | [exemples/parcours-pilotage-automatique.yaml](exemples/parcours-pilotage-automatique.yaml) | Capture et reconnexion de la Console d’une Soirée en Pilotage Automatique |
 | [exemples/parcours-blindtest.yaml](exemples/parcours-blindtest.yaml) | Blind test : extrait, Buzz, brouillon et Proposition de titre, partie trouvée, blocage, Révélation, refus, confidentialité et reconnexion de la salle |
@@ -33,6 +34,14 @@ La Manette ajoute `Idempotency-Key` aux quatre requêtes. Le même acteur et la 
 L’ajout se fait en fin de programme, y compris pendant la Soirée. Le retrait et le réordonnancement restent accessibles à l’Animateur avant le lancement. Quand le programme est épuisé, la Soirée reste en cours. L’Animateur conserve la commande `TERMINER` de Soirée, l’Exclusion, l’Avertissement, les Délégations et les réglages du Lieu. Les Passages du Karaoké et les Morceaux du Blind test s’enchaînent dans leur Manche. Le lancement de chaque Manche reste un geste explicite.
 
 La vue privée d’une Manette porte `libreService` avec `prochaineMancheId` et `musiqueAttente` quand la Soirée est ouverte ou en cours en Libre-service. `programme-modifie` et `musique-attente-modifiee` mettent à jour ce bloc. Les événements de l’Écran de salle peuvent porter `annoncePilotage` avec le pseudo public du Joueur et le geste `LANCER_MANCHE` ou `PASSER_PASSAGE`. Les captures et les rejeux de commande ne réémettent pas l’annonce.
+
+## Heure de fin (#316)
+
+`POST /api/soirees` accepte `heureFin` facultative, au format RFC 3339. L’Animateur peut fixer ou modifier cette heure avec `PUT /api/soirees/{soireeId}/heure-fin` jusqu’à la fin de la Soirée, avec sa session, le CSRF et un `Idempotency-Key`. Un Joueur ou un Écran de salle reçoit `403 ACCES_REFUSE`, y compris en Libre-service. Une heure renseignée doit être dans le futur selon l’Horloge du serveur.
+
+L’heure enregistrée figure dans `soiree.heureFin` dans les captures et les événements des trois destinations. Une modification diffuse `heure-fin-modifiee`. L’Écran de salle et les Manettes affichent « Fin de la Soirée dans 5 minutes » pendant les cinq dernières minutes, en se calant sur l’heure du serveur fournie dans la capture.
+
+Le serveur relit les échéances au démarrage et termine les Soirées échues. À l’échéance, il clôt aussi la Manche active, même en pause, et diffuse `soiree-terminee` avec le Classement général final et sans Manche active. Si la Soirée se termine avant son ouverture, son code d’accès reste nul.
 
 ## Périmètre
 
