@@ -1,5 +1,6 @@
 package fr.croustyquizz.soiree;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,10 @@ interface DepotDeSoirees extends JpaRepository<Soiree, UUID> {
 	boolean existsByIdAndLieuId(UUID id, UUID lieuId);
 
 	boolean existsBySalleIdAndEtatIn(UUID salleId, Collection<EtatSoiree> etats);
+
+	Optional<Soiree> findFirstBySalleIdAndEtatInOrderByOuverteLeDescIdDesc(UUID salleId, Collection<EtatSoiree> etats);
+
+	Optional<Soiree> findFirstBySalleIdAndTermineeLeAfterOrderByTermineeLeDescIdDesc(UUID salleId, Instant borne);
 
 	/** Soirées du Lieu, de la plus récemment créée à la plus ancienne ; l'identifiant départage. */
 	@EntityGraph(attributePaths = "salle")
