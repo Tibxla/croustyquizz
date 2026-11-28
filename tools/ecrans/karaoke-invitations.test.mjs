@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { creerBanc, terminerMicrotaches, chanson, passage, vue } from './karaoke-dom-factice.mjs';
 import { monter as manette } from '../../src/main/resources/static/js/modes/karaoke/manette.mjs';
 import { monter as consoleKaraoke } from '../../src/main/resources/static/js/modes/karaoke/console.mjs';
-import { estInscripteur, joindrePseudos, lignesInvitations, texteDesinscription, texteInvitation }
+import { estInscripteur, lignesInvitations, texteDesinscription, texteInvitation }
 	from '../../src/main/resources/static/js/modes/karaoke/invitations.mjs';
 import { invitesPossibles } from '../../src/main/resources/static/js/modes/karaoke/commun.mjs';
 
@@ -15,11 +15,9 @@ const duo = (interpretes = [jo, basile]) => ({ ...passage('duo', 21), interprete
 const recue = { passage: { passageId: 'invite', numeroModification: 0 }, numero: 22, chanson: { ...chanson, chansonId: 'invite' },
 	inscrivant: basile, interpretes: [basile, celia] };
 
-test('règles pures : inscripteur, pseudos joints, états et confirmations nommant les autres Interprètes', () => {
+test('règles pures : inscripteur, états et confirmations nommant les autres Interprètes', () => {
 	assert.equal(estInscripteur(duo(), 'j'), true);
 	assert.equal(estInscripteur(duo([basile, jo]), 'j'), false);
-	assert.equal(joindrePseudos(['A']), 'A');
-	assert.equal(joindrePseudos(['A', 'B', 'C']), 'A, B et C');
 	assert.deepEqual(lignesInvitations([{ passageId: 'duo', invite: basile, etat: 'ACCEPTEE' },
 		{ passageId: 'duo', invite: celia, etat: 'EN_ATTENTE' }, { passageId: 'autre', invite: celia, etat: 'REFUSEE' }], 'duo'),
 	['Basile : a accepté', 'Célia : pas encore répondu']);
@@ -128,7 +126,7 @@ test('Manette : l’inscripteur voit l’état de chaque Invitation et sa confir
 	b.connecter('synchronisee');
 	assert.deepEqual(b.principale.querySelector('.karaoke__etat-invitations').querySelectorAll('li').map(li => li.textContent),
 		['Basile : a accepté', 'Célia : a refusé']);
-	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo, Basile');
+	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo et Basile');
 	bouton(b.principale, 'Me désinscrire').click();
 	assert.match(b.principale.querySelector('dialog').textContent, /Basile perd aussi ce Passage/);
 	bouton(b.principale, 'Confirmer la désinscription').click();
@@ -218,7 +216,7 @@ test('les pseudos se tronquent un par un et restent tous dans l’aria-label du 
 	b.module.afficher(vue({ mesPassagesEnAttente: [{ ...passage('groupe', 30), interpretes: longs }] }), capture);
 	const ligne = b.principale.querySelector('.karaoke__interpretes');
 	assert.deepEqual(ligne.querySelectorAll('.karaoke__pseudo').map(x => x.getAttribute('title')), longs.map(i => i.pseudo));
-	assert.equal(ligne.textContent, longs.map(i => i.pseudo).join(', '));
+	assert.equal(ligne.textContent, 'Alexandrine-Éléonore, Bartholomé-Maximilien, Clémentine-Apolline et Dieudonné-Marcellin');
 	assert.match(b.principale.querySelector('.mon-ticket').getAttribute('aria-label'), /Dieudonné-Marcellin/);
 });
 

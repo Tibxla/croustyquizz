@@ -1,7 +1,8 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
+	decomposerEnumerationInterpretes, enumererInterpretes } from './presentation.mjs';
 import { creerUuid } from '../../uuid.mjs';
 
 // Réexport pour les modules du Karaoké qui l'importent d'ici.
@@ -219,12 +220,11 @@ function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 // dans son aria-label (#135).
 function lignePseudos(e, classe, interpretes) {
 	const ligne = e('p', classe);
-	interpretes.forEach((interprete, index) => {
-		if (index) ligne.append(e('span', 'karaoke__separateur', ', '));
-		const pseudo = e('span', 'karaoke__pseudo', interprete.pseudo);
-		pseudo.setAttribute('title', interprete.pseudo);
-		ligne.append(pseudo);
-	});
+	for (const { type, value } of decomposerEnumerationInterpretes(interpretes)) {
+		const partie = e('span', type === 'element' ? 'karaoke__pseudo' : 'karaoke__separateur', value);
+		if (type === 'element') partie.setAttribute('title', value);
+		ligne.append(partie);
+	}
 	return ligne;
 }
 
@@ -234,7 +234,7 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
 	ticket.style.setProperty('--teinte', `var(--${teinte})`);
 	ticket.setAttribute('data-passage-id', passage.passageId);
-	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${passage.interpretes.map(i => i.pseudo).join(', ')} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
+	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${enumererInterpretes(passage.interpretes)} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
 	const haut = e(personnel ? 'div' : 'span', personnel ? 'mon-ticket__haut' : 'ticket__numero', personnel ? undefined : passage.numero);
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));
