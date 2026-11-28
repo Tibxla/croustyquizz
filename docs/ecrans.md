@@ -6,6 +6,38 @@ Les destinations et captures sont celles de `docs/api/`. Les trois pages lisent 
 
 Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les WebJars à chaque chargement (`Cache-Control: no-cache` et `Last-Modified`) : après un déploiement, il ne mélange pas un module ancien et un module neuf (#132). Un fichier inchangé coûte une réponse `304`. La page `/test/identite.html` reste en `no-store`. Cette revalidation repose sur la date des fichiers dans le JAR : ne pas ajouter `project.build.outputTimestamp` au `pom.xml` (builds reproductibles) sans passer à un ETag calculé sur le contenu, sinon tous les fichiers garderaient la même date et le navigateur resservirait d'anciens modules.
 
+## Recette de bout en bout avant une livraison
+
+Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et deux téléphones. Compter de 30 à 45 minutes.
+
+### Le parcours
+
+1. **Le Lieu.** Créer un compte depuis `/inscription.html`, se connecter, créer une Soirée, puis « Ouvrir aux Joueurs ». Ouvrir la Console et l'Écran de salle depuis la préparation.
+2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et l'Écran de salle, avec le nombre de Joueurs en ligne.
+3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
+4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
+5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Sur un téléphone, chercher et inscrire une Chanson de la Bibliothèque de base, en duo avec l'autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
+6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
+7. **La fin.** Terminer la Soirée : le Podium final s'affiche sur l'Écran de salle. Si le Palmarès du Karaoké était affiché, il reste visible sur la Console.
+8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
+
+### À vérifier à chaque étape
+
+**Lisibilité et placement**
+- Aucun texte n'est coupé, ne déborde de son cadre et ne chevauche un autre élément. Un texte long, comme un pseudo de 30 caractères ou un titre de Chanson, se termine par « … » ou passe proprement à la ligne.
+- Rien ne demande de défiler sur l'Écran de salle, en 1920 × 1080 comme en 1280 × 720. Le code d'accès et le QR code restent visibles en entier.
+- Sur un téléphone de 390 px de large, aucun défilement horizontal, et les boutons se touchent sans viser.
+- L'Écran de salle se lit à 5 m dans une salle sombre : titres, paroles, notes, Palmarès.
+
+**Compréhension sans explication**
+- Sur chaque écran, on sait ce qui se passe et ce qu'il faut faire ensuite, sans avoir lu de consigne : quel bouton presser, qui doit agir, ce qu'on attend.
+- Les libellés emploient les mots du glossaire et disent l'action (« Je suis prêt », « Appeler le suivant »), jamais un terme technique.
+- Un refus ou une erreur dit ce qui bloque et comment s'en sortir, au bon endroit.
+- Une action n'est jamais annoncée réussie avant la réponse du serveur. Une attente se voit (« Envoi en cours… »).
+- Les trois écrans racontent la même chose au même moment.
+
+Noter chaque écart avec une capture, l'écran, la taille et l'étape, puis ouvrir une issue par écart.
+
 ## Recette du programme de la Soirée (#9)
 
 1. Créer une Soirée dans `/preparer-soiree.html`. Reprendre son UUID dans `/test/identite.html?soiree=<UUID>`, choisir le rôle Animateur, garder le Pilotage actuel et décocher le module factice.
@@ -23,17 +55,24 @@ Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les
 
 Le test `DeroulementSoireeTempsReelTest` exécute le parcours HTTP et STOMP avec PostgreSQL, une Horloge factice et deux Manches factices. Pour vérifier la disposition et les interactions des coquilles, utiliser une Console à 1440 × 900 et 1024 × 768, une Manette à 390 × 844 et un Écran de salle à 1920 × 1080.
 
+## Recette d’un CONNECT refusé (#241)
+
+1. En profil `dev`, créer une Soirée dans `/preparer-soiree.html` et noter son UUID. La page d’identité refuse déjà un Écran ou un Joueur de démonstration sur cette Soirée : déposer le jeton à la main, dans la console du navigateur d’un onglet de l’application, avec `sessionStorage.setItem('croustyquizz.jeton', 'demo:ECRAN:<UUID>:<un autre UUID>')`, puis ouvrir `/ecran.html?soiree=<UUID>` dans ce même onglet.
+2. Vérifier que l’état passe à « Connexion refusée. » et que l’alerte affiche « Cette Soirée n'accepte pas d'Écran de démonstration : ouvre l'Écran de salle avec la clé créée depuis la Console. ». Dans l’onglet réseau, la WebSocket `/ws` reçoit une trame `ERROR`, puis se ferme (code 1002). Attendre trente secondes : aucune nouvelle connexion `/ws` ne part.
+3. Refaire l’essai avec `demo:JOUEUR:<UUID>:<un autre UUID>` et `/manette.html?soiree=<UUID>`. La Manette affiche « Cette Soirée n'accepte pas d'identité de démonstration : rejoins-la avec son code. » et ne se reconnecte pas seule. « Resynchroniser » relance une seule tentative, qui reçoit le même refus.
+4. Ouvrir l’Écran de salle depuis la préparation, avec sa clé : la vue se synchronise. Couper puis rétablir le réseau : la reconnexion automatique reprend comme avant.
+
 ## Accès d'un vrai Joueur (#10)
 
 Un Joueur arrive par `rejoindre.html`, puis `manette.html?soiree=<UUID>`. Son jeton de reconnexion opaque et son UUID sont rangés par Soirée dans `localStorage` (`js/acces-manette.mjs`, clés `croustyquizz.manette.<soireeId>`), jusqu'au vidage du navigateur, comme le veut le PRD : ils survivent à la mise en veille, à la fermeture de l'onglet et à un QR code rescanné. Si `localStorage` est refusé ou plein, l'accès se replie sur `sessionStorage` : il survit au rechargement, pas à la fermeture de l'onglet. Sans aucun stockage, `rejoindre.html` le dit avant de créer le Joueur ; une écriture qui échoue juste après la création est signalée au lieu d'ouvrir une Manette sans accès. Un QR code rescanné reprend le Joueur de cette Soirée, jamais celui d'une autre. Ouverte sans code, `rejoindre.html` ne reprend que la dernière Soirée rejointe depuis moins de 12 heures : un ancien pseudo ne revient pas tout seul des jours plus tard. Seul un refus du jeton (401 ou 404) ou une Soirée terminée l'efface ; une coupure le garde et réessaie. Les identités de démonstration restent dans `sessionStorage`. Une Manette ouverte avant ce stockage durable avait rangé son jeton et sa Soirée dans `sessionStorage` (`croustyquizz.jeton`, `croustyquizz.soiree`) : `rejoindre.html` les reprend, lit l'UUID du Joueur et le code dans la capture, les range dans `localStorage`, puis efface l'ancien emplacement.
 
 ## Module factice
 
-La case « Afficher le module factice » ajoute `factice=1` au lien de l'écran. Cet alias explicite, utilisable avec un jeton de démonstration, charge `modes/factice/<ecran>.mjs` à la place du module réel. Il affiche le contenu du bloc correspondant au vrai `modeEnCours`, sans ajouter de valeur `FACTICE` au contrat HTTP. Sans ce paramètre, les chemins sont exactement `modes/quiz|blindtest|karaoke|freestyle/<ecran>.mjs` ; le Karaoké est livré, les autres modules réels restent hors périmètre.
+La case « Afficher le module factice » ajoute `factice=1` au lien de l'écran. Cet alias explicite, utilisable avec un jeton de démonstration, charge `modes/factice/<ecran>.mjs` à la place du module réel. Il affiche le contenu du bloc correspondant au vrai `modeEnCours`, sans ajouter de valeur `FACTICE` au contrat HTTP. Sans ce paramètre, les chemins sont exactement `modes/quiz|blindtest|karaoke|freestyle/<ecran>.mjs` ; le Karaoké, le Blind test et le Freestyle sont livrés.
 
-Si le bloc du Mode de jeu est absent ou nul, le gestionnaire démonte le module en place et seule la partie commune reste visible. C’est le cas des blocs du Blind test et du Freestyle, qui sont encore réservés. Si le bloc est présent mais que le module ne peut pas être chargé, la coquille affiche un message d’erreur et garde la partie commune visible.
+Si le bloc du Mode de jeu est absent ou nul, le gestionnaire démonte le module en place et seule la partie commune reste visible. Si le bloc est présent mais que le module ne peut pas être chargé, la coquille affiche un message d’erreur et garde la partie commune visible.
 
-Le Karaoké livre désormais ses trois modules de File d'attente (#93), avec recherche, fiche, inscriptions et désinscriptions personnelles, placements, priorité et limite. Les autres modules réels restent hors périmètre ; le mode Java factice du socle n'est installé que dans les tests (`BancDuSocle`, bloc `quiz`). Les routes `/api/test/.../manches` nécessitent un service de mode. Pour une recette navigateur sans base, `node tools/ecrans/servir-recette.mjs` sert les ressources sur le port local 18080, puis `playwright-cli run-code --filename=tools/ecrans/karaoke-recette-navigateur.mjs` simule HTTP et STOMP à la frontière réseau (après `playwright-cli open`). Les vrais HTML, CSS et modules sont servis localement, avec le client STOMP du WebJar extrait de Maven ; aucun accès au catalogue externe. L'ancienne `recette-navigateur.mjs` conserve la recette des coquilles avec le mode factice. Ces recettes ne vérifient pas l'intégration PostgreSQL.
+Le Karaoké livre désormais ses trois modules de File d'attente (#93), avec recherche, fiche, inscriptions et désinscriptions personnelles, placements, priorité et limite. Le mode Java factice du socle n'est installé que dans les tests (`BancDuSocle`, bloc `quiz`). Les routes `/api/test/.../manches` nécessitent un service de mode. Pour une recette navigateur sans base, `node tools/ecrans/servir-recette.mjs` sert les ressources sur le port local 18080, puis `playwright-cli run-code --filename=tools/ecrans/karaoke-recette-navigateur.mjs` simule HTTP et STOMP à la frontière réseau (après `playwright-cli open`). Les vrais HTML, CSS et modules sont servis localement, avec le client STOMP du WebJar extrait de Maven ; aucun accès au catalogue externe. L'ancienne `recette-navigateur.mjs` conserve la recette des coquilles avec le mode factice. Ces recettes ne vérifient pas l'intégration PostgreSQL.
 
 ## Vérification visuelle
 
@@ -70,9 +109,20 @@ Recette exécutée en Chromium sans interface graphique sur le port 18113, avec 
 
 Le test constate le décodage, la progression et la fin du WAV dans Chromium. L’audibilité sur le matériel du Lieu, la lecture à cinq mètres, le tactile physique et l’intégration des routes #99 et #100 restent à vérifier en situation.
 
-**Écran de salle sans débordement (#276).** Ouvrir l’Écran de salle en 1280 × 720 puis en 1920 × 1080 et dérouler un Passage avec une Chanson dont une ligne passe sur deux lignes, puis une ligne de plus de 48 caractères. À chaque étape (appel, paroles, fin, vote), vérifier que la page ne défile pas (`document.documentElement.scrollHeight` égal à la hauteur de la fenêtre), que la ligne chantée est entière, et que le talon (QR code, code, adresse) reste entier en bas de la colonne, même avec trois Passages dans « Ensuite » et un bandeau de vote. Une ligne chantée longue ne garde qu’une voisine avant et une après ; au-delà de deux lignes, elle passe en corps réduit. Le bouton « Choisir le dossier de musique » et le pied restent visibles sous la zone du mode ; un crédit de Chanson placé dans le pied tient sur une ligne, tronqué par « … ». Si la colonne manque de place, elle retire le dernier Buzz, puis la liste des Joueurs, sans couper une ligne.
+### Écran de salle sans débordement (#276)
 
-La même vérification est automatisée sur les vraies feuilles et les vrais modules, sans serveur : `node tools/ecrans/servir-recette.mjs`, `playwright-cli open http://127.0.0.1:18080/index.html`, puis `playwright-cli run-code --filename=tools/ecrans/salle-hauteur-navigateur.mjs`. Le script monte le Karaoké (ligne longue, ligne très longue avec crédit, appel, vote) et le Freestyle (Passage à plusieurs, désignation) à 1280 × 720 et 1920 × 1080, et lève une erreur si la page dépasse la fenêtre ou si la zone principale, le pied, le bouton de dossier ou le talon sont coupés.
+Ouvrir l’Écran de salle en 1280 × 720 puis en 1920 × 1080 et dérouler un Passage avec une Chanson dont une ligne passe sur deux lignes, puis une ligne de plus de 48 caractères. À chaque étape (appel, paroles, fin, vote), vérifier que la page ne défile pas (`document.documentElement.scrollHeight` égal à la hauteur de la fenêtre), que la ligne chantée est entière et que le talon (QR code, code, adresse) reste entier en bas de la colonne, même avec trois Passages dans « Ensuite » et un bandeau de vote. Une ligne chantée longue garde une voisine avant et une après. Au-delà de deux lignes, elle passe en corps réduit. Le bouton « Choisir le dossier de musique » et le pied restent visibles sous la zone du mode. Un crédit de Chanson placé dans le pied tient sur une ligne, tronqué par « … ». Si la colonne manque de place, elle retire le dernier Buzz, puis la liste des Joueurs, sans couper une ligne.
+
+Pour lancer la vérification automatisée sur les feuilles de style et les modules de l’application, exécuter `node tools/ecrans/servir-recette.mjs`, `playwright-cli open http://127.0.0.1:18080/index.html`, puis `playwright-cli run-code --filename=tools/ecrans/salle-hauteur-navigateur.mjs`. Le script monte le Karaoké (ligne longue, ligne très longue avec crédit, appel, vote) et le Freestyle (Passage à plusieurs, désignation) aux deux tailles. Il signale tout débordement de la page et toute coupure dans la zone principale, le pied, le bouton de dossier ou le talon.
+
+### Énumération des Interprètes (#237)
+
+Les trois écrans énumèrent les Interprètes d’un Passage à la française avec `enumererInterpretes` de `vue-commune.mjs`. Selon le nombre d’Interprètes, on lit « Alizé », « Alizé et Basile » ou « Alizé, Basile et Chloé ». Pour reprendre la recette du Passage (#112) avec son réseau simulé, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`. Choisir des `joueurId` distincts de ceux des Manettes simulées pour conserver les vérifications du script, par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`.
+
+1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
+2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
+3. Sur la Manette, vérifier le ticket « En scène », « Tes Passages » et « Ensuite ». Avec un lecteur d’écran, le nom de chaque ticket énumère les Interprètes de la même façon.
+4. Vérifier que le dernier pseudo est précédé de « et » sur chaque écran.
 
 ### Recette du Vote du public (#115)
 
@@ -145,9 +195,9 @@ deux Manettes de la même Soirée de démonstration.
    notes 5, 4, 3, et que le Classement général conserve ses Points. Vérifier que la Manette
    n’affiche pas de Palmarès. Recharger la salle et la Console et contrôler le même résultat.
 3. Refaire le parcours avec un quatrième Passage sans note. Vérifier qu’il figure à la fin de
-   la liste de la Console, sans rang et avec « Aucun vote ». Sur la salle, vérifier que les trois
-   souches prennent la teinte du numéro de leur Passage et que les lignes restent lisibles à
-   1920 × 1080 et à 1280 × 720.
+   la liste de la Console, sans rang et avec « Aucun vote ». Sur la salle, vérifier qu’il n’apparaît
+   pas, que « et 1 autre Passage » suit les trois lignes, que les trois souches prennent la teinte
+   du numéro de leur Passage et que les lignes restent lisibles à 1920 × 1080 et à 1280 × 720.
 4. Démarrer la Manche suivante selon la recette #114. Vérifier que le Palmarès disparaît de
    la salle et de la Console à la réception de la nouvelle vue.
    Tant que le Palmarès est présent, il prend sur la salle la place du Classement général
@@ -167,28 +217,69 @@ Spécification #135, tickets #138 et #139. Reprendre la Soirée de démonstratio
 1. Sur la Manette du Joueur 1, ouvrir la fiche d’une Chanson. Vérifier que « Chanter avec (trois au plus) » liste les autres Joueurs présents, sans le Joueur 1, et qu’une quatrième case se désactive quand trois sont cochées. Cocher les Joueurs 2 et 3, puis « M’inscrire ».
 2. Vérifier que le Passage entre dans la File avec le seul Joueur 1 sur les trois écrans. La Console ajoute « Invités sans réponse : Joueur 2 et Joueur 3 » sous le ticket ; l’Écran de salle ne montre aucune Invitation. Le Joueur 1 voit sous son ticket « Joueur 2 : pas encore répondu » et « Joueur 3 : pas encore répondu ».
 3. Sur la Manette du Joueur 2, vérifier la section « Invitations » : ticket du Passage, « Joueur 1 t’invite à chanter. », « Accepter » et « Refuser ». Inscrire d’abord un Passage seul avec le Joueur 2, puis cliquer sur « Accepter » : le refus « Ta limite de Passages en attente est atteinte. » s’affiche et l’Invitation reste ouverte. Désinscrire ce Passage seul, puis accepter.
-4. Vérifier que le Joueur 2 rejoint le ticket sur les trois écrans (« Joueur 1, Joueur 2 »), que le Passage apparaît dans « Tes Passages » du Joueur 2 avec « Quitter ce Passage », et que le Joueur 1 lit « Joueur 2 : a accepté ».
+4. Vérifier que le Joueur 2 rejoint le ticket sur les trois écrans (« Joueur 1 et Joueur 2 »), que le Passage apparaît dans « Tes Passages » du Joueur 2 avec « Quitter ce Passage », et que le Joueur 1 lit « Joueur 2 : a accepté ».
 5. Refuser l’Invitation sur la Manette du Joueur 3 : elle disparaît, le Joueur 1 lit « Joueur 3 : a refusé » et la Console ne nomme plus d’invité sans réponse.
 6. Sur la Manette du Joueur 1, cliquer sur « Me désinscrire » : la confirmation nomme « Joueur 2 perd aussi ce Passage. ». Annuler. Sur la Manette du Joueur 2, cliquer sur « Quitter ce Passage » : la confirmation dit que le Passage reste pour le Joueur 1. Confirmer et vérifier que le Passage reste dans la File avec le seul Joueur 1.
-7. Inscrire un nouveau Passage du Joueur 1 avec les Joueurs 2 et 3 (désinscrire le précédent d’abord), faire accepter le Joueur 2, laisser le Joueur 3 sans réponse, puis « Appeler le suivant » sur la Console. Vérifier que l’Invitation du Joueur 3 disparaît de sa Manette sans message d’erreur, que l’appel montre « Joueur 1, Joueur 2 », que la Manette du Joueur 2 propose « Je suis prêt » et qu’une seconde confirmation depuis le Joueur 1 est refusée.
+7. Inscrire un nouveau Passage du Joueur 1 avec les Joueurs 2 et 3 (désinscrire le précédent d’abord), faire accepter le Joueur 2, laisser le Joueur 3 sans réponse, puis « Appeler le suivant » sur la Console. Vérifier que l’Invitation du Joueur 3 disparaît de sa Manette sans message d’erreur, que l’appel montre « Joueur 1 et Joueur 2 », que la Manette du Joueur 2 propose « Je suis prêt » et qu’une seconde confirmation depuis le Joueur 1 est refusée.
 8. Après la fin du Passage, vérifier que le Vote du public est proposé au Joueur 3 seulement : les Manettes des Joueurs 1 et 2 affichent « Le public vote pour ton Passage. ».
 9. À 390 × 844, dans une Soirée enregistrée où quatre Joueurs ont rejoint par `rejoindre.html` avec des pseudos longs, former un Passage de quatre Interprètes : les pseudos tiennent sur deux lignes au plus dans le ticket de la Manette, de la Console et de l’Écran de salle, sans déborder, et le lecteur d’écran annonce la liste complète.
 
 Recette exécutée le 25/11/2026 sur l'application réelle (PostgreSQL), dans Chromium sans interface : Écran à 1920 × 1080, Console à 1440 px et trois Manettes de démonstration à 390 × 844. La fiche ne propose que les Joueurs 2, 3 et 4. Le Joueur 2 reçoit « Joueur de démonstration 1 t'invite à chanter » et accepte, le Joueur 3 refuse. L'inscripteur lit « a accepté » et « a refusé ». La Console et l'Écran affichent « Joueur de démonstration 1, Joueur de démonstration 2 », et la salle ne montre aucune Invitation. Après l'appel, l'invitée confirme « Je suis prêt » et le Passage démarre. Aucun écran ne déborde.
 
+### Recette du Palmarès au-delà de trois Passages (#236)
+
+L’Écran de salle reçoit le Palmarès complet, comme la Console, mais n’en montre que les trois
+premiers Passages classés, suivis d’une ligne « et N autres Passages » quand il y en a d’autres.
+N compte aussi les Passages sans vote. La salle ne défile pas et la liste n’a pas de cadre à
+hauteur bornée. La Console garde la liste complète.
+
+Le Palmarès réunit les Passages de toutes les Manches de Karaoké de la Soirée : on obtient 3, 5
+puis 10 Passages notés en enchaînant trois Manches de Karaoké dans la même Soirée de démonstration,
+en Pilotage Manuel, avec la Console, l’Écran de salle et deux Manettes. Noter chaque Passage
+depuis une Manette, avec des notes différentes pour départager les rangs. Faire chaque contrôle
+à 1920 × 1080 puis à 1280 × 720, en rechargeant la salle à chaque résolution.
+
+1. **3 Passages.** Terminer la première Manche après trois Passages notés. Vérifier sur la salle
+   les trois lignes en entier, la troisième comprise, sans ligne « et … autres », sans barre de
+   défilement, et le talon d’accès entièrement visible en bas de l’écran.
+2. **5 Passages.** Démarrer une deuxième Manche de Karaoké, noter deux Passages de plus, puis la
+   terminer. Vérifier sur la salle les trois premiers du Palmarès, puis « et 2 autres Passages »
+   sur une seule ligne, sous la liste. La Console affiche les cinq Passages. Le talon reste
+   visible et rien ne déborde de la colonne principale.
+3. **10 Passages.** Avec une troisième Manche, noter cinq Passages de plus. Vérifier
+   « et 7 autres Passages », la même hauteur de liste qu’à l’étape 2 et les dix Passages sur la
+   Console. Recharger la salle : même affichage, sans animation.
+4. **Passage sans vote.** Dans une quatrième Manche, terminer un Passage sans le noter, puis
+   terminer la Manche. Vérifier « et 8 autres Passages » sur la salle, et le Passage sans rang
+   en fin de liste sur la Console.
+5. **Aucun Passage classé.** Dans une Soirée neuve, terminer une Manche de Karaoké après un ou
+   deux Passages sans note. Vérifier « Aucun Passage noté. » seul sur la salle, sans ligne
+   « et … autres », et les Passages « Aucun vote » sur la Console.
+6. Avec un lecteur d’écran sur la salle, vérifier que la liste annonce trois éléments, chacun lu
+   une seule fois, puis la ligne « et N autres Passages ».
+7. **Noms longs (#259).** Refaire l’étape 2 avec, sur les trois premiers Passages, un duo de
+   pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
+   un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
+   ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
+   1280 × 720 que les Interprètes tiennent sur une ligne terminée par « … », que chaque ligne du
+   Palmarès garde la hauteur qu’elle a avec des noms courts, et que le talon d’accès reste entier
+   à l’écran. Avec un lecteur d’écran, vérifier que chaque ligne annonce les noms complets.
+
 ### Musique d'attente (#140)
 
 Sur `/ecran.html`, choisir le dossier de musique depuis la coquille. Les MP3, M4A, OGG et WAV du sous-dossier `Attente`, y compris dans ses sous-dossiers, alimentent la Musique d'attente. La casse et les accents du nom `Attente` sont ignorés. La recherche locale des Chansons écarte ces fichiers. Le navigateur garde le dossier en mémoire le temps de l'ouverture de la page.
 
+Un morceau est écarté jusqu'au prochain choix de dossier si ses métadonnées ne se chargent pas ou si sa lecture échoue deux fois de suite. Une lecture menée à son terme efface l'erreur précédente du morceau. Si le navigateur exige un geste pour activer le son, ce refus ne compte pas comme une erreur de lecture.
+
 Sur l'Écran de salle, les modules appellent `contexte.signalerSonDeManche(true)` au départ du son de Manche et attendent que la promesse rende `true` avant de démarrer le son. Le signal vaut aussi lors d'une capture en cours de Passage pour faire taire la Musique d'attente. Le module appelle `contexte.signalerSonDeManche(false)` après avoir arrêté son lecteur, à la clôture et au démontage. Le Karaoké garde la Musique d'attente pendant l'appel et la suspend dès le départ du Passage, jusqu'à sa clôture, y compris pendant une pause du Passage.
 
-La coordination locale utilise `BroadcastChannel` et les Web Locks. La fenêtre ouverte le plus récemment parmi celles dont le son est activé prend la main. Un Passage déjà démarré garde son lecteur désigné jusqu'à sa clôture.
+La coordination locale utilise `BroadcastChannel` et les Web Locks. Sans eux (page en `http://` hors `localhost`), chaque fenêtre se croit seule : elle joue dès qu'elle a des morceaux dans `Attente` et signale leur absence sans regarder les autres. La fenêtre ouverte le plus récemment parmi celles dont le son est activé et dont le dossier contient des morceaux dans `Attente` prend la main. Une fenêtre sans dossier, ou dont le dossier n'a rien dans `Attente`, peut activer le son sans faire taire celle qui joue ; son propre son de Manche la fait taire comme ailleurs (#226). Une fenêtre qui a écarté comme illisibles tous les morceaux de son `Attente` fait de même : elle rend la main et n'a plus de morceaux jusqu'au prochain choix de dossier (#250). Le serveur garde un seul signal de disponibilité par Soirée. Dans un même navigateur, les fenêtres de cette Soirée publient ce signal l'une après l'autre. Avant de signaler une absence, une fenêtre vérifie à son tour qu'aucune autre fenêtre de la même Soirée n'a de morceaux, y compris si la dernière qui en avait s'est fermée pendant l'attente (#252). Une fenêtre muette faute de son activé compte aussi : elle a des morceaux. Une fenêtre sans dossier ne signale rien. Un Passage déjà démarré garde son lecteur désigné jusqu'à sa clôture.
 
-Pour la recette, ouvrir deux fenêtres du même profil de navigateur en HTTPS ou sur `localhost`. Choisir dans la première un dossier avec plusieurs morceaux dans `Attente`. Vérifier l'enchaînement puis l'appel d'un Passage de Karaoké. Confirmer le départ, vérifier le silence de la Musique d'attente puis sa reprise à la clôture. Choisir le dossier dans la deuxième fenêtre et vérifier qu'elle prend la main. Fermer la deuxième, puis rouvrir ou recharger l'Écran de salle et choisir à nouveau le dossier. À chaque relais, écouter la fin de la première lecture avant la suivante. Refaire l'essai avec un dossier sans `Attente`, puis avec une Chanson présente uniquement dans `Attente`.
+Pour la recette, ouvrir deux fenêtres du même profil de navigateur en HTTPS ou sur `localhost`. Choisir dans la première un dossier avec plusieurs morceaux dans `Attente`. Vérifier l'enchaînement puis l'appel d'un Passage de Karaoké. Confirmer le départ, vérifier le silence de la Musique d'attente puis sa reprise à la clôture. Choisir le dossier dans la deuxième fenêtre et vérifier qu'elle prend la main. Fermer la deuxième, puis rouvrir ou recharger l'Écran de salle et choisir à nouveau le dossier. À chaque relais, écouter la fin de la première lecture avant la suivante. Ouvrir ensuite une troisième fenêtre, cliquer sur « Choisir le dossier de musique » puis annuler le sélecteur : le son est activé, mais la fenêtre qui joue continue. Choisir dans cette troisième fenêtre un dossier sans `Attente` : la musique continue toujours dans l'autre. Choisir ensuite un dossier dont `Attente` ne contient que des fichiers illisibles (un texte renommé en `.mp3`, par exemple) : la fenêtre qui jouait se tait un instant puis reprend, et la Console affiche toujours que la musique d'attente joue. Choisir enfin un dossier sans `Attente` dans chacune des autres fenêtres, ou les fermer : la Console n'affiche « Aucun morceau dans Attente » qu'après la dernière. Refaire l'essai avec une Chanson présente uniquement dans `Attente`.
 
 ### Pilotage de la Musique d’attente (#141)
 
-La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, y compris sans Manche en cours. La Musique d’attente se tait pendant la resynchronisation puis suit le réglage de la Soirée. La Console affiche « Aucun morceau dans Attente » lorsque le dernier dossier signalé est vide. Le serveur ne reçoit que la présence ou l’absence de morceaux.
+La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, y compris sans Manche en cours. La Musique d’attente se tait pendant la resynchronisation puis suit le réglage de la Soirée. La Console affiche « Aucun morceau dans Attente » lorsqu'aucune fenêtre de salle n'a de morceaux dans `Attente`. Le serveur ne reçoit que la présence ou l’absence de morceaux.
 
 1. En `dev` ou `recette`, utiliser un UUID neuf pour une Soirée de démonstration sans Manche. Ouvrir la Console et l’Écran de salle avec les identités correspondantes. La même recette s’applique à une Soirée enregistrée.
 2. Hors Manche, choisir un dossier avec des morceaux dans `Attente`. Vérifier leur lecture et l’état affiché dans la Console. Couper la musique, recharger l’Écran de salle et choisir de nouveau le dossier. Vérifier le silence, puis relancer depuis la Console.
@@ -203,6 +294,31 @@ La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, 
 4. Sur un autre Passage, confirmer avant que l’Écran ait déclaré une lecture. Vérifier que les paroles défilent et que la Console affiche « Paroles seules : Écran lecteur pas prêt ». Si le chargement finit ensuite, vérifier que le fichier reste silencieux.
 
 L’échéance de l’appel sert de repère. Tant que le Passage est appelé, l’Écran prépare le fichier et déclare le résultat de la recherche et du chargement, même si les métadonnées arrivent après l’échéance.
+
+## Blind test (#178)
+
+Les modules `modes/blindtest/` ne contiennent aucune règle de jeu : ils lisent le bloc `blindtest` (contrat de #174, ADR 0009). `logique.mjs` regroupe les calculs purs (position de l'extrait, comptes à rebours, verdict lu dans la vue, envoi espacé du brouillon) et `lecteur-extrait.mjs` le son de la salle. Le module charge `css/blindtest.css` par un unique `<link data-mode="blindtest">`. Les tests `node --test` sont dans `tools/ecrans/blindtest-*.test.mjs`.
+
+- **Écran de salle.** Le module réserve le son de Manche (`contexte.signalerSonDeManche(true)`) dès qu'une Manche de Blind test est affichée : la Musique d'attente se tait pendant toute la Manche, Révélations comprises, et reprend au démontage, après l'arrêt de l'extrait (`signalerSonDeManche(false)`). C'est un écart avec #178, qui la rendait après chaque Révélation : l'extrait continuant pendant la Révélation, les deux sons se chevaucheraient. Rien ne joue tant que la promesse ne rend pas `true`. Sans dossier de musique, la coquille propose « Activer le son » dès le chargement ; tant que le son n'est pas activé, le module l'indique pendant l'extrait. L'extrait est un `<audio>` propre au module, aligné sur `lecture` (position, instant `depuisLe`, pause) selon `contexte.maintenantServeur()`, sans rien signaler au serveur. Une seule fenêtre de salle le joue : parmi les fenêtres dont le son est activé, la première qui obtient le Web Lock `croustyquizz:son:extrait-blindtest` le garde jusqu'au démontage ; les autres restent muettes, en file d'attente sur le verrou, et la suivante prend la relève dès que l'élue se ferme. Sans Web Locks (`http://` hors `localhost`), chaque fenêtre se croit seule, comme pour la Musique d'attente : deux fenêtres de salle ouvertes joueraient alors toutes les deux. Si le navigateur refuse la lecture (`NotAllowedError`), la salle le dit et propose « Lancer l'extrait », qui appelle `play()` pendant le clic, sur l'élément même de l'extrait : il doit ainsi être débloqué aussi sur un navigateur qui débloque élément par élément, comme Safari (à vérifier en recette). Une autre erreur (lien signé expiré, média illisible) affiche « L'extrait ne peut pas être lu. » jusqu'au Morceau suivant ; une lecture interrompue par un changement de source ne dit rien. Un Morceau sauté faute d'extrait (`morceau-saute`, ADR 0009, point 14) est annoncé pendant la préparation du suivant ; une capture ne le connaît pas et ne l'affiche pas. Pendant la Révélation, quelle qu'en soit la cause, la fenêtre qui jouait laisse l'extrait aller jusqu'à sa fin, d'où il était, pour garder l'ambiance : il suit la pause de la Manche et s'arrête au Morceau suivant. La vue ne portant plus de lecture, une salle rechargée pendant la Révélation reste muette, et un extrait fini ne repart pas. Une capture restaure l'extrait à sa position, sans rejouer d'animation ; seuls `buzz-recu`, `proposition-jugee`, `morceau-revele`, `morceau-saute` et `verdict-renverse` animent leur élément, et une capture retire l'animation en cours.
+- **Manette.** Le bouton Buzz nomme la Manche et le Morceau (`envoyerBuzz`) ; il suit `peutBuzzer` et la connexion, et ne se réessaie qu'à la main, avec le même `envoiId`. Le module annonce lui-même l'envoi puis le reçu (`annoncer: false`), qui s'efface à la vue suivante. Le Joueur qui a la main voit les champs encore demandés, le compte à rebours calé sur l'échéance du serveur et « Valider ». Le brouillon part 500 ms après la dernière frappe, une requête à la fois, sans nouvel essai automatique, et jamais pendant une coupure : la saisie courante part au retour de la synchronisation. Un échec se dit près des champs, avec « Enregistrer ma saisie », qui renvoie la saisie courante avec un numéro supérieur. Après un rechargement, la saisie et la numérotation repartent de `monBrouillon`. Pendant l'envoi de « Valider » et tant que sa confirmation est inconnue, la saisie est figée : un nouvel essai repart avec le même `envoiId` et le même contenu. Quand le formulaire ou le Buzz disparaît avec le focus, le focus passe au titre. Le verdict vient de la vue publiée, jamais de l'accusé.
+- **Console.** La coquille ne porte que les commandes de Soirée : le module pilote sa Manche. Sa barre propose « Pause » ou « Reprendre », « Terminer la Manche » après confirmation, puis l'action citron « Révéler le Morceau », « Morceau suivant » pendant la Révélation, ou « Finir la Manche » après le dernier Morceau. Chaque commande nomme le Morceau affiché (`etapeId`). Le module montre aussi la réponse attendue, l'état de l'extrait, qui a la main avec son temps restant, les parties trouvées et les Joueurs bloqués. En Pilotage Manuel, « Propositions » liste chaque Proposition jugée du Morceau avec le texte saisi : « Accorder » un champ faux non vide, « Refuser » un champ juste (#294, ADR 0009, point 15). La vue publiée apporte les points, les parties et l'annonce de la salle (« L'Animateur accorde l'artiste à Léa. »), que la Manette du Joueur concerné reprend ; le texte saisi ne quitte jamais la Console. En Pilotage Automatique, aucun geste n'est proposé. Le formulaire du programme ajoute une Manche de Blind test avec sa source Deezer (playlist ou genre), son identifiant et son nombre de Morceaux.
+
+### Recette du Blind test
+
+À faire avec l'application lancée en `dev` (`./mvnw spring-boot:run`) et l'accès au catalogue Deezer, l'Écran de salle sur un PC relié à des haut-parleurs et deux Manettes sur des téléphones du même réseau. Le Blind test ne se recette pas avec une Soirée de démonstration (`/test/identite.html`) : le Buzz de Soirée exige une Soirée enregistrée et y répond « Soirée introuvable. ».
+
+1. Créer une Soirée en Pilotage Manuel dans `/preparer-soiree.html`, puis ouvrir sa Console. Dans « Programme », choisir « Blind test », « Playlist », un identifiant de playlist Deezer publique et 3 Morceaux, puis ajouter la Manche. Vérifier « 3 Morceaux · playlist Deezer … » dans le programme. Refaire avec un identifiant inexistant : le refus ne doit rien ajouter.
+2. Ouvrir la Soirée, puis l'Écran de salle depuis la préparation, sur `localhost`. Vérifier que « Activer le son » est proposé sans choisir de dossier. Choisir un dossier qui contient `Attente` : la Musique d'attente joue. Rejoindre la Soirée avec deux téléphones par le QR code (pseudos « Léa » et « Sam »).
+3. Lancer la Soirée. La Musique d'attente se tait, l'Écran de salle passe de « Le Morceau arrive… » à « Écoutez et buzzez ! » et l'extrait démarre avec le temps restant. Les deux Manettes montrent « Buzzer ».
+4. Buzzer avec Léa. L'extrait se met en pause, la salle affiche « Léa a la main » avec le compte à rebours, la Manette de Léa ouvre la saisie avec le focus et celle de Sam affiche « Léa a la main ». Taper l'artiste seul, recharger la Manette de Léa en pleine saisie : la saisie, les champs demandés et le temps restant reviennent. Couper le Wi-Fi du téléphone, modifier la saisie, puis le rétablir : la saisie part au retour de la connexion.
+5. Valider. La salle et les Manettes affichent « Artiste trouvé par Léa : … » ; la Manette de Léa dit « Artiste trouvé, +30 points. Le reste est faux : tu es bloqué sur ce Morceau. » et ne propose plus le Buzz. L'extrait reprend d'où il était.
+6. Recharger l'Écran de salle pendant l'extrait : il reprend à la bonne position après l'activation du son. Le recharger pendant la saisie de Sam : l'extrait reste en pause.
+7. Buzzer avec Sam et laisser passer les 20 s avec un titre juste dans la saisie : le brouillon est jugé, puis la Révélation montre titre, artiste et pochette, et l'extrait continue jusqu'à sa fin. « Morceau suivant » dans la barre du module Console mène au Morceau suivant ; mettre la Manche en pause pendant un extrait, vérifier que la salle et la Manette affichent « Pause » et que « Valider » est désactivé pendant une saisie.
+8. Ouvrir une seconde fenêtre d'Écran de salle dans le même navigateur et y activer le son : une seule fenêtre joue l'extrait. Fermer celle qui joue : l'autre prend la relève aussitôt. Sur Safari (Mac ou iPhone), vérifier que l'extrait joue après « Activer le son », ou après « Lancer l'extrait » si la salle le propose.
+9. Arbitrage (#294) : sur un Morceau, faire proposer à Léa le bon titre et un surnom de l'artiste que la correction refuse (« Queen B » pour Beyoncé). Dans « Propositions » de la Console, cliquer « Accorder » sur l'artiste : la Révélation part, la salle annonce « L'Animateur accorde l'artiste à Léa. », la Manette de Léa le dit et le Classement gagne 30 points. « Refuser » l'artiste : les 30 points repartent et la Révélation reste affichée. Vérifier que le texte saisi n'apparaît ni sur la salle ni sur les Manettes.
+10. Après le dernier Morceau, la Manche se termine : les modules se retirent, la Musique d'attente reprend et le Classement général montre les points de Léa et Sam.
+
+Vérifier aussi la Manette à 390 × 844, la Console à 1440 × 900 et 1024 × 768 et la salle à 1920 × 1080 : focus clavier, textes longs, contraste et mouvement réduit.
 
 ## Recette navigateur du Pilotage de démonstration (#119)
 
@@ -221,6 +337,27 @@ Vérification de #119 dans Chrome, branche lancée en local avec PostgreSQL : le
 4. Confirmer le premier Passage après la préparation de son fichier. À la fin de lecture, vérifier que le Joueur 2 est appelé, que l’Écran de salle prépare son fichier et que le Vote du public du premier Passage s’ouvre sur sa Manette. Confirmer le deuxième Passage une fois préparé et vérifier que le fichier local démarre.
 5. Rejouer avec une pause pendant un Passage alors que le Joueur 2 attend. Cliquer sur « Passer » et vérifier que le Joueur 2 reste en attente jusqu’à « Reprendre ».
 6. Rejouer dans une Soirée neuve en Manuel. Vérifier que « Appeler le suivant » est disponible quand la File d’attente est libre et que l’Animateur doit l’utiliser après la première inscription et après la fin du Passage.
+
+## Recette navigateur du saut à l’échéance de l’appel (#121)
+
+1. Reprendre les étapes 1 à 3 de la recette #120 avec deux Manettes, sans préparer de fichier audio.
+2. Laisser le Joueur 1 attendre sans cliquer sur « Je suis prêt ». À zéro, vérifier que sa Manette retire le bouton et affiche « Le temps est écoulé. » si la vue d’appel est encore affichée. Si un envoi en cours reçoit `HORS_DELAI`, vérifier le détail « Le temps pour confirmer est écoulé. ». Rejouer en coupant le réseau du Joueur 1 juste après « Je suis prêt » vers vingt-huit secondes, puis en le rétablissant : « Réessayer le même envoi » apparaît, puis disparaît à zéro.
+3. Vérifier que le Joueur 2 est appelé, que son décompte démarre à trente secondes et qu’aucun Vote du public ne s’ouvre. Inscrire un troisième Passage, puis laisser expirer l’appel du Joueur 2. Vérifier que le troisième Passage est appelé. Pour un dernier appel sans attente ni vote ouvert, suivre la recette #122.
+4. Rejouer en mettant la Manche en pause lorsqu’il reste dix secondes à l’appel. Attendre plus de trente secondes. Vérifier que le Passage reste appelé et que « Je suis prêt » est indisponible pendant la pause. À la reprise, vérifier que le saut arrive après les dix secondes restantes.
+5. Rejouer en Pilotage Manuel. À zéro, vérifier « Le temps est écoulé, tu peux encore confirmer. », puis confirmer et vérifier que le Passage démarre.
+
+Vérification dans un navigateur à effectuer.
+
+## Recette navigateur de la fin automatique du Karaoké (#122)
+
+1. Ouvrir la Console, l’Écran de salle et deux Manettes dans une Soirée neuve en Pilotage Automatique, puis démarrer une Manche de Karaoké comme dans la recette #120. Vérifier qu’elle reste ouverte avec une File d’attente vide au démarrage.
+2. Confirmer un premier Passage et inscrire le second pendant le chant. Retirer le second depuis la Console. Vérifier que le chant continue et que, sous « Passage courant », la Console affiche « File d'attente vide : la Manche se terminera après ce Passage et son vote. ».
+3. Laisser le premier Passage se terminer, puis voter depuis la Manette du public. Vérifier que la note de la Console devient « File d'attente vide : la Manche se terminera à la clôture du vote en cours. » pendant le vote et que le Karaoké reste affiché. À la clôture du vote, vérifier que le Karaoké se retire des trois écrans comme après « Terminer la Manche », puis recharger les écrans pour vérifier leurs captures.
+4. Rejouer et inscrire un Passage depuis une Manette pendant le dernier vote. Vérifier l’appel immédiat et la poursuite de la Manche à la clôture de ce vote.
+5. Dans une Manche neuve, laisser expirer l’unique appel. Pendant l’appel, vérifier que la Console affiche « File d'attente vide : la Manche se terminera après ce Passage, puis son vote s'il est chanté. ». Vérifier la fin automatique sur les trois écrans. Dans une autre Manche, mettre l’unique appel en pause, cliquer sur « Passer » et vérifier que la Manche reste en pause jusqu’à « Reprendre », qui la termine.
+6. Rejouer le chant et le vote en Pilotage Manuel. Vérifier l’absence de la note sur la Console et la poursuite de la Manche après la clôture du vote.
+
+Vérification dans un navigateur à effectuer.
 
 ## Freestyle (#70)
 
@@ -327,8 +464,7 @@ pause et la reprise, la fin prévue et le Vote. Aucun des quatre écrans ne déb
 à vérifier à l'oreille, sur le matériel du Lieu : le calage du son sur la balle et la
 lisibilité à 5 m.
 
-Les amorces thématiques et les familles de rimes de cette branche sont écrites
-pour la recette. Le dictionnaire issu de Lexique relève de #69.
+Les amorces thématiques et les familles de rimes proviennent du dictionnaire fourni avec le Freestyle (#69).
 
 ### Recette du Freestyle à plusieurs (#74)
 
@@ -404,3 +540,19 @@ de Léa, passe la première sur les deux Écrans, et un Écran rechargé retrouv
 L'affiche se vide après le dernier créneau. Couper les envois retire le champ des Manettes.
 Aucun des écrans ne déborde. Restent l'orientation EXIF, le HEIC, l'appareil photo sur
 téléphone et la lecture à 5 m.
+
+## Délégation (#67)
+
+L’Animateur confie à un Joueur présent une Délégation : `FILE_ATTENTE`, `MUSIQUE_ATTENTE` ou `PHOTOS`, seuls ou ensemble (`docs/api/README.md`, « Délégation (#67) »). La Manette déléguée affiche la section « Ta Délégation » (`js/delegation-manette.mjs`), au-dessus de la vue de jeu, pour rester à portée même quand le catalogue du Karaoké s’allonge. Elle nomme les pouvoirs reçus et présente leurs commandes. Avec la File d’attente : « Appeler le suivant », « Passer », puis « Monter », « Descendre » et « Priorité » sur chaque Passage en attente. Avec la Musique d’attente : couper ou relancer. Avec les photos : chaque photo en attente, sa vignette, puis « Accepter » et « Refuser ». La vue fournit les droits (`peutAppeler`, `peutPasser`, `peutGererFile`). La coquille annonce l’envoi, puis le reçu ou le `detail` du refus, sans succès anticipé ni nouvel essai. Pendant un envoi, le bouton garde le focus avec `aria-disabled`. Les boutons restent ordinaires : l’action citron de la Manette reste celle du jeu. Au retrait, la section disparaît et le focus passe au titre de la Soirée s’il était dans la section. Un pouvoir retiré seul rend le focus au titre « Ta Délégation ». La Console liste les Délégations en cours sous les Joueurs, en lecture seule.
+
+L’écran d’attribution et de retrait relève de la Console (`animateur`). Il appelle `attribuerDelegation` (`PUT /api/soirees/{soireeId}/delegations/{joueurId}`, corps `{ "pouvoirs": [...] }`) et `retirerDelegation` (`DELETE`, même route). Il lit la liste en cours dans le champ `delegations` de la vue de la Console, avec le pseudo de chaque Joueur. En attendant cet écran, la recette passe par la console de développement du navigateur de la Console.
+
+1. En `dev` ou `recette`, créer une Soirée Solo en Pilotage Manuel dans `/preparer-soiree.html`, ajouter un Karaoké, puis l’ouvrir. Ouvrir la Console avec l’identité Animateur de `/test/identite.html?soiree=<UUID>`. Faire arriver Alizé et Basile par `/rejoindre.html`, chacun dans son navigateur, et lancer la Soirée. Chacun inscrit une Chanson.
+2. Dans la console de développement de la Console, lire l’UUID d’Alizé dans `vue.joueurs` de `GET /api/soirees/<UUID>/etat/console` (avec le même en-tête `Authorization`), puis appeler `fetch('/api/soirees/<UUID>/delegations/<joueurId>', { method: 'PUT', headers: { Authorization: 'Bearer <jeton de la Console>', 'Content-Type': 'application/json' }, body: JSON.stringify({ pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] }) })`. Le jeton de la Console est dans `sessionStorage` (`croustyquizz.jeton`).
+3. Vérifier que la Manette d’Alizé affiche « Ta Délégation » et « L’Animateur t’a confié la File d’attente et les photos. », la File d’attente complète et aucune commande de Musique d’attente. La Manette de Basile ne montre rien. La Console liste « Alizé · File d’attente, Photos ».
+4. Depuis la Manette d’Alizé, appeler le Passage en tête puis le passer. Vérifier que la Console et l’Écran de salle suivent. Depuis la Console, sans resynchroniser, rejouer l’appel du même Passage dans la console de développement : le serveur répond `409 COMMANDE_PERIMEE` et rien ne change.
+5. Basile envoie une photo. Vérifier qu’elle apparaît chez Alizé, que « Accepter » reste indisponible jusqu’à l’affichage de la vignette, puis l’accepter.
+6. Placer le focus sur un bouton de la section, puis retirer la Délégation avec `method: 'DELETE'`. La section disparaît, le focus passe au titre de la Soirée et un lecteur d’écran ne lit plus la section. Depuis la console de développement de la Manette d’Alizé, une nouvelle commande de la File d’attente reçoit `403 ACCES_REFUSE`, avec un motif affichable.
+7. Terminer la Soirée et vérifier que la Console n’affiche plus de Délégation.
+
+Le test `DelegationTempsReelTest` exécute ce parcours en HTTP et STOMP sur PostgreSQL, avec les deux pilotes et un appel concurrent ; `tools/ecrans/delegation-manette.test.mjs` couvre la section de la Manette. Restent à vérifier dans un vrai navigateur : la disposition à 390 × 844, le focus au retrait avec un lecteur d’écran, la vignette d’une vraie photo et le bandeau d’un refus.

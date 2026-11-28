@@ -110,5 +110,11 @@ export function monter(zones, contexte) {
 		scene.reinitialiser();
 	};
 	ui.surDestruction = () => clearInterval(decompte);
-	return { afficher: ui.afficher, demonter: ui.demonter };
+	return {
+		afficher(vue, origine) {
+			scene.actualiserPilotage(vue.soiree?.pilotage);
+			ui.afficher(vue, origine);
+		},
+		demonter: ui.demonter,
+	};
 }
