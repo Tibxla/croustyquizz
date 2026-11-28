@@ -37,6 +37,19 @@
 .karaoke__suggestions .bouton, .karaoke__suggestion .bouton { justify-self: start; }
 .karaoke__suggestions li > .bouton { margin-top: var(--espace-2); }
 .karaoke__suggestions .karaoke__reessai-suggestion { text-align: left; white-space: normal; max-width: 100%; }
+/* Chanson de la Bibliothèque de base (ADR 0011) : étiquette imprimée en vert d'eau, sous de l'encre brune ; le texte dit le sens. */
+.karaoke__musique {
+  justify-self: start;
+  width: fit-content;
+  margin-block: var(--espace-1);
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon);
+  background: var(--eau);
+  color: var(--encre);
+  font: 800 0.8125rem/1 var(--police-chiffres);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 .karaoke__commandes {
   display: flex;
   flex-wrap: wrap;
