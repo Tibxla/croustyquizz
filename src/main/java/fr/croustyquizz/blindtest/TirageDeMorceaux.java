@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.random.RandomGenerator;
+import java.util.stream.IntStream;
 
 /**
  * Tire au hasard les Morceaux d'une Manche dans sa source, sans doublon (ADR 0009, point 1). Deux versions d'un même
@@ -60,10 +61,8 @@ public final class TirageDeMorceaux {
 				uniques.add(morceau);
 			}
 		}
-		List<Set<Integer>> doublons = new ArrayList<>();
-		for (int i = 0; i < uniques.size(); i++) {
-			doublons.add(new HashSet<>());
-		}
+		List<Set<Integer>> doublons = IntStream.range(0, uniques.size())
+				.<Set<Integer>>mapToObj(i -> new HashSet<>()).toList();
 		for (List<Integer> partageant : parForme.values()) {
 			for (int i : partageant) {
 				for (int j : partageant) {
