@@ -44,7 +44,7 @@ test('la Console règle le son depuis le pilotage commun et attend une vue pour 
 	assert.equal(bouton.textContent, 'Relancer la musique');
 	assert.match(statut.textContent, /coupée/);
 	console.afficher(vue('COUPEE', false));
-	assert.equal(statut.textContent, 'Aucun morceau dans Attente');
+	assert.equal(statut.textContent, 'Aucun morceau dans Attente. Vérifie le dossier du Lieu.');
 	changerEtat('coupure');
 	assert.equal(bouton.disabled, true);
 	console.demonter();

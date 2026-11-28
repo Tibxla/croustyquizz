@@ -1,7 +1,7 @@
 const route = soireeId => `/api/soirees/${soireeId}/musique-attente`;
 
 function decrireMusique({ etat, morceauxDisponibles }) {
-	if (morceauxDisponibles === false) return 'Aucun morceau dans Attente';
+	if (morceauxDisponibles === false) return 'Aucun morceau dans Attente. Vérifie le dossier du Lieu.';
 	if (etat === 'COUPEE') return 'Musique d’attente coupée';
 	return morceauxDisponibles ? 'La musique d’attente joue entre les sons de Manche' : 'Dossier d’attente pas encore signalé';
 }

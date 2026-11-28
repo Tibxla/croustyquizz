@@ -14,7 +14,7 @@
 <main class="salle__accueil" data-salle-accueil hidden>
   <div class="salle__accueil-contenu">
     <h1 data-nom-lieu-installe></h1>
-    <p data-salle-message role="status">On se connecte…</p>
+    <p data-salle-message role="status" hidden></p>
     <p data-installation-avertissement hidden>Ce navigateur ne peut pas mémoriser l’installation.</p>
     <section class="salle__installation panneau" data-installation-ecran hidden aria-labelledby="titre-installation">
       <h2 id="titre-installation">Installer l’Écran de salle</h2>
@@ -32,7 +32,7 @@
   </div>
   <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
 </main>
-<main class="salle__scene" data-scene-soiree>
+<main class="salle__scene" data-scene-soiree hidden>
   <section class="salle__principal" aria-label="Soirée et mode en cours">
     <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
       <p class="salle__transition-annonce" data-transition-annonce></p>
@@ -42,7 +42,6 @@
       <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
       <p data-manche>En attente de la prochaine Manche</p>
     </div>
-    <p class="coupure" role="status" data-connexion>Synchronisation…</p><p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
     <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
@@ -57,14 +56,7 @@
       <p hidden>Aucun point attribué.</p>
     </section>
     <p class="coquille__note" data-attente>La prochaine Manche s’affichera ici.</p>
-    <div class="salle__audio" data-audio-salle hidden>
-      <button class="bouton" type="button" data-choisir-dossier>Choisir le dossier de musique</button>
-      <input type="file" webkitdirectory multiple hidden>
-      <p data-aide-son role="status"></p>
-      <p data-son-bloque hidden>Son bloqué</p>
-      <button class="bouton" type="button" data-activer-son hidden>Activer le son</button>
-    </div>
-    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><p class="salle__credit" data-credit-salle hidden></p><span><span class="salle__pied-nom">Écran de salle · </span><a class="salle__credits" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a></span></footer>
+    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><p class="salle__credit" data-credit-salle hidden></p><span class="salle__pied-nom">Écran de salle</span></footer>
   </section>
   <aside class="salle__cote" aria-label="La salle">
     <div class="coquille__mode" data-laterale></div>
@@ -79,6 +71,6 @@
     </div>
   </aside>
 </main>
-<noscript>Active JavaScript pour recevoir la Vue synchronisée.</noscript>
+<p class="salle__reconnexion" role="status" data-connexion hidden>On se reconnecte…</p>
 </body>
 </html>

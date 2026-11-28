@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { creerSuiviEcran, lireFichiersDuDossier } from '../../src/main/resources/static/js/ecran-installe.mjs';
-import { etatDeLEcran, lienAppairage } from '../../src/main/resources/static/js/ecrans-des-salles.mjs';
+import * as installation from '../../src/main/resources/static/js/ecran-installe.mjs';
+import * as consoleEcrans from '../../src/main/resources/static/js/ecrans-des-salles.mjs';
+
+const { creerSuiviEcran, lireFichiersDuDossier } = installation;
+const { etatDeLEcran, lienAppairage } = consoleEcrans;
 
 test('réutilise le même accès pour chaque Soirée puis revient en attente', async () => {
 	const identifiants = [null, 'une', 'une', 'deux', null];
@@ -52,4 +55,41 @@ test('les états de l’Écran restent lisibles et la clé reste dans le fragmen
 	const url = new URL(lienAppairage('https://exemple.fr', 'cle-fictive'));
 	assert.equal(url.search, '');
 	assert.equal(url.hash, '#appairage=cle-fictive');
+});
+
+test('la mise en route par clé s’arrête dès le lancement et ne revient pas au Podium', () => {
+	assert.equal(installation.peutInstallerParCle('PREPARATION'), true);
+	assert.equal(installation.peutInstallerParCle('OUVERTE'), true);
+	assert.equal(installation.peutInstallerParCle('EN_COURS'), false);
+	assert.equal(installation.peutInstallerParCle('TERMINEE'), false);
+});
+
+test('une coupure brève reste silencieuse, une coupure prolongée s’efface à la reprise', t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const annonce = { hidden: true };
+	const connexion = installation.creerAnnonceDeReconnexion(annonce);
+	connexion('coupure');
+	t.mock.timers.tick(2900);
+	assert.equal(annonce.hidden, true);
+	connexion('synchronisee');
+	t.mock.timers.tick(3000);
+	assert.equal(annonce.hidden, true);
+	connexion('coupure');
+	t.mock.timers.tick(1500);
+	connexion('synchronisation');
+	t.mock.timers.tick(1500);
+	assert.equal(annonce.hidden, false);
+	connexion('synchronisee');
+	assert.equal(annonce.hidden, true);
+});
+
+test('la Console donne une action pour remettre en service le son et le dossier', () => {
+	const lecteur = { sonAutorise: false, sourceMusique: 'DOSSIER_DU_LIEU', etatDossier: 'ATTENTE_ILLISIBLE',
+		incidentManche: 'AUTRE_LECTEUR_INSTRUMENTALE', instrumentalesDeclarees: 2 };
+	const conseils = consoleEcrans.conseilsLecteur(lecteur, true).join(' ');
+	assert.match(conseils, /Son bloqué.*raccourci d’installation/);
+	assert.match(conseils, /Aucun morceau lisible dans Attente.*dossier du Lieu/);
+	assert.match(conseils, /Un autre Écran de salle joue l’Instrumentale.*Écran désigné/);
+	assert.match(consoleEcrans.etatDeLEcran({ installe: true, connecte: true, lecteur }), /2 Instrumentales déclarées/);
+	assert.match(consoleEcrans.conseilsLecteur(lecteur, false)[0], /lien de préparation/);
 });

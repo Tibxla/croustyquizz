@@ -44,9 +44,12 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 	feuille.nombre++;
 	const principale = e('section', 'karaoke'), laterale = zones.laterale ? e('section', 'karaoke') : null;
 	zones.principale.replaceChildren(principale); if (laterale) zones.laterale.replaceChildren(laterale);
-	const connexion = e('p', 'coupure');
-	if (annoncerConnexion) connexion.setAttribute('role', 'status');
-	connexion.hidden = true; principale.append(connexion);
+	const connexion = annoncerConnexion ? e('p', 'coupure', 'Connexion perdue.') : null;
+	if (connexion) {
+		connexion.setAttribute('role', 'status');
+		connexion.hidden = true;
+		principale.append(connexion);
+	}
 	function rendre(origine) {
 		if (detruite || suspendre) return;
 		for (const d of [...dialogues]) {
@@ -54,7 +57,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				d.fermer(); ui.messageInvalidation();
 			} else if (d.confirmer) d.confirmer.disabled = !d.confirmationPermise();
 		}
-		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue.';
+		if (connexion) connexion.hidden = etatConnexion !== 'coupure';
 		ui.surRendu(origine);
 		// Les listes réécrites ne gardent pas leurs anciens écouteurs en mémoire.
 		for (let i = ecouteurs.length - 1; i >= 0; i--) if (!ecouteurs[i][0].isConnected) {

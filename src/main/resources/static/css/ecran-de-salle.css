@@ -1,5 +1,5 @@
 /*
- * Écran de salle : vu à 5 m, dans une salle sombre. Seules les commandes du lecteur sont disponibles.
+ * Écran de salle : vu à 5 m, dans une salle sombre.
  * Les tailles suivent la largeur de l'écran (vw) pour rester lisibles quelle
  * que soit la télé ; une seule échelle porte la hiérarchie.
  */
@@ -262,7 +262,19 @@
 .salle--coquille .salle__principal { justify-content: flex-start; gap: 1.2vw; padding-bottom: 6vw; }
 .salle--coquille .coquille__commun h1 { font-size: 2.4vw; }
 .salle--coquille .commun__resume { font-size: 1.5vw; }
-.salle--coquille .coupure { font-size: 1.3vw; padding: 0.7vw 1vw; }
+.salle__reconnexion {
+  position: fixed;
+  z-index: 2;
+  inset-block-start: 0.8vw;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35em 0.8em;
+  border-radius: var(--rayon);
+  background: var(--fond-3);
+  color: var(--texte);
+  font-size: clamp(1rem, 1.2vw, 1.5rem);
+}
 .salle--coquille .commun, .salle--coquille .coquille__mode { gap: 1vw; }
 .salle--coquille .commun__liste { padding-left: 0; }
 .salle--coquille .mode__titre { font-size: 2.4vw; }
@@ -300,18 +312,8 @@
   align-items: baseline;
   gap: 0.25vw 1.2vw;
 }
-.salle__principal:has(.salle__classement--podium) .coupure--synchronisee {
-  position: absolute;
-  clip-path: inset(50%);
-}
 .salle--coquille .salle__principal:has(.salle__classement--podium) {
   padding-block-end: 5.2vw;
-}
-.salle__principal:has(.salle__classement--podium) .salle__audio {
-  justify-content: center;
-}
-.salle__principal:has(.salle__classement--podium) .salle__audio:not(:has(button:not([hidden]), p:not([hidden], :empty))) {
-  display: none;
 }
 .salle__principal:has(.salle__classement--podium) [data-manche],
 .salle__principal:has(.salle__classement--podium) .coquille__note:empty {
@@ -432,10 +434,6 @@
   }
 }
 
-.salle__audio:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65vw; }
-.salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
-.salle__audio p:empty { display: none; }
-
 .salle__accueil {
   min-height: 100dvh;
   display: grid;
@@ -476,14 +474,9 @@
 .salle__credit:not([hidden]) { display: flex; justify-content: center; }
 .salle__credit-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .salle__credit-licence { flex: none; }
-/* Le crédit a besoin de la largeur du pied : le nom de l'écran s'efface tant qu'il est affiché, le lien des crédits reste. */
+/* Le crédit utilise la largeur du pied pendant la lecture. */
 .salle__pied:has(.salle__credit:not([hidden])) { column-gap: 0.55vw; }
 .salle__pied:has(.salle__credit:not([hidden])) .salle__pied-nom { display: none; }
-.salle__pied:has(.salle__credit:not([hidden])) .salle__credits { font-size: 1.15vw; }
-.salle__credits { color: inherit; }
-
-/* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
-#titre-classement:focus { outline: none; }
 
 .salle--coquille .palmares h2 {
   margin: 0 0 1vw;

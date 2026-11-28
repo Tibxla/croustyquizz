@@ -32,14 +32,11 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	const titre = e('h2', '', 'Ensuite'), file = e('ol', 'rouleau'), autres = e('p');
 	ui.laterale.append(listeVotes, courantAffiche, titre, file, autres);
 
-	const autreLecteur = e('p', '', 'Un autre Écran de salle est désigné pour lire les Chansons.');
-	autreLecteur.hidden = true;
-	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
 	let votesChronometres = false;
-	const reprendreDesignation = () => { if (ui.synchronisee) void cycle.debloquer(); };
-	function proposerActivationSon({ relaisEchoue }) {
-		audio.proposerActivationSon?.(relaisEchoue && ui.synchronisee ? reprendreDesignation : null);
+	function signalerIncident({ relaisEchoue, autreLecteur }) {
+		audio.signalerIncidentManche?.(ui.bloc?.lecture?.etat === 'EN_ERREUR' ? 'CHANSON_ILLISIBLE' :
+			relaisEchoue ? 'RELAIS_CHANSON_EN_ECHEC' : autreLecteur ? 'AUTRE_LECTEUR_CHANSON' : null);
 	}
 	function actualiserDossier({ fichiers, dossier, sonDebloque } = audio.etat()) {
 		if (ui.synchronisee && fichiers !== designation.fichiers) {
@@ -65,8 +62,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			},
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
-				autreLecteur.hidden = !etat.autreLecteur;
-				proposerActivationSon(etat);
+				signalerIncident(etat);
 			},
 		});
 		const dossier = audio.etat();
@@ -78,7 +74,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	function detruireCycle() {
 		requetes.abort();
 		cycle.detruire();
-		audio.proposerActivationSon?.(null);
+		audio.signalerIncidentManche?.(null);
 	}
 	monterCycle();
 	const retirerAudio = audio.surChangement(actualiserDossier);
@@ -227,10 +223,10 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		}
 		actualiserDossier();
 		cycle.actualiserRelais();
-		proposerActivationSon(cycle.etat());
+		signalerIncident(cycle.etat());
 		const enErreur = lecture?.etat === 'EN_ERREUR';
 		if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
-		else if (enErreur) invitation.textContent = "La musique ne se lance pas. L'Animateur choisit la suite.";
+		else if (enErreur) invitation.textContent = 'Un instant…';
 		else if (appel) invitation.textContent = pause ? 'Prépare-toi · Pause' : 'Prépare-toi';
 		else invitation.textContent = pause ? 'Pause' : '';
 		invitation.hidden = !invitation.textContent;
