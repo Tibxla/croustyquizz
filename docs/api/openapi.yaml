@@ -416,7 +416,8 @@ paths:
         Un Contact actif conserve ses coordonnées, sa preuve de Consentement et son échéance.
         Une opposition pour ce Lieu empêche tout enregistrement. Les trois cas (numéro nouveau,
         actif ou désinscrit) donnent le même statut, le même corps et des délais de réponse comparables.
-        Chaque SMS contient le lien personnel de désinscription.
+        Chaque SMS composé par CroustyQuizz contient le lien personnel de désinscription.
+        En mode `TWILIO_ESSAI`, le destinataire reçoit le message type de Twilio.
         429 TROP_DE_REQUETES après dépassement de la limite par adresse.
       tags: [Contact du Lieu]
       security:
@@ -515,7 +516,8 @@ paths:
       operationId: previsualiserCampagneSms
       summary: Prévisualiser une Campagne SMS
       description: >-
-        Calcule l’estimation sans enregistrer de Campagne. Le lien d’exemple est fictif. Un texte vide ou dépassant six segments avec le lien STOP donne 422.
+        Calcule l’estimation et indique le mode d’envoi actif sans enregistrer de Campagne.
+        Le lien d’exemple est fictif. Un texte vide ou dépassant six segments avec le lien STOP donne 422.
       tags: [Campagne SMS]
       security:
       - sessionAnimateur: []
@@ -555,7 +557,7 @@ paths:
       operationId: listerCampagnesSms
       summary: Lister les Campagnes SMS de son Lieu
       description: >-
-        La liste est triée par date de demande décroissante.
+        La liste est triée par date de demande décroissante et indique le mode d’envoi actif.
       tags: [Campagne SMS]
       security:
       - sessionAnimateur: []
@@ -645,7 +647,7 @@ paths:
         schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Campagne avec les résultats individuels.
+          description: Campagne avec les résultats individuels enregistrés, y compris les confirmations inconnues.
           headers:
             Cache-Control:
               schema: { type: string, const: no-store }

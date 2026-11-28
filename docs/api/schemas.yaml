@@ -3927,7 +3927,7 @@ $defs:
   ApercuCampagneSms:
     type: object
     additionalProperties: false
-    required: [exemple, destinataires, segments, coutEstimeCentimes, envoiPrevuLe, immediat]
+    required: [exemple, destinataires, segments, coutEstimeCentimes, envoiPrevuLe, immediat, modeEnvoi]
     properties:
       exemple: { type: string }
       destinataires: { type: integer, minimum: 0 }
@@ -3935,10 +3935,18 @@ $defs:
       coutEstimeCentimes: { type: integer, minimum: 0 }
       envoiPrevuLe: { type: string, format: date-time }
       immediat: { type: boolean }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+  ModeEnvoiCampagneSms:
+    type: string
+    enum: [SIMULE, TWILIO, TWILIO_ESSAI]
+    description: >-
+      Mode d’envoi actif sur le serveur. TWILIO transmet le texte composé.
+      TWILIO_ESSAI transmet le nom d’un modèle prédéfini de Twilio.
   CampagneSms:
     type: object
     additionalProperties: false
-    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues]
+    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues, confirmationsInconnues]
     properties:
       id: { type: string, format: uuid }
       texte: { type: string, minLength: 1 }
@@ -3947,12 +3955,15 @@ $defs:
       etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE, ECHOUEE] }
       envoyes: { type: integer, minimum: 0 }
       echoues: { type: integer, minimum: 0 }
+      confirmationsInconnues: { type: integer, minimum: 0 }
   ListeCampagnesSms:
     type: object
     additionalProperties: false
-    required: [campagnes, destinatairesEligibles]
+    required: [campagnes, destinatairesEligibles, modeEnvoi]
     properties:
       destinatairesEligibles: { type: integer, minimum: 0 }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
       campagnes:
         type: array
         items:
@@ -3974,8 +3985,8 @@ $defs:
     required: [contactId, statut, envoyeLe, motif, identifiantPrestataire]
     properties:
       contactId: { type: string, format: uuid }
-      statut: { type: string, enum: [ENVOYE, ECHOUE] }
-      envoyeLe: { type: string, format: date-time }
+      statut: { type: string, enum: [ENVOYE, ECHOUE, CONFIRMATION_INCONNUE] }
+      envoyeLe: { type: string, format: date-time, description: Date de la tentative d’envoi. }
       motif: { type: [string, 'null'] }
       identifiantPrestataire: { type: [string, 'null'] }
     oneOf:
@@ -3984,7 +3995,7 @@ $defs:
         motif: { type: 'null' }
         identifiantPrestataire: { type: string, minLength: 1 }
     - properties:
-        statut: { const: ECHOUE }
+        statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
         motif: { type: string, minLength: 1 }
         identifiantPrestataire: { type: 'null' }
 
