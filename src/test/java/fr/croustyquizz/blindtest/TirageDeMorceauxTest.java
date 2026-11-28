@@ -62,6 +62,18 @@ class TirageDeMorceauxTest {
 				.isInstanceOf(SourceMusicaleInvalide.class);
 	}
 
+	/** #291 : deux versions d'un titre que seul l'allègement distingue sont un doublon. */
+	@Test
+	void deuxTitresDeMemeFormeAllegeeSontUnDoublon() {
+		FauxCatalogueMusical catalogue = new FauxCatalogueMusical().avecPlaylist(7,
+				new Morceau(30, "Get Lucky (feat. Pharrell Williams)", "Daft Punk", null),
+				new Morceau(31, "Get Lucky (Radio Edit)", "Daft Punk", null));
+		TirageDeMorceaux tirage = new TirageDeMorceaux(catalogue, new Random(7));
+
+		assertThatThrownBy(() -> tirage.tirer(reglages(SourceDeMorceaux.Type.PLAYLIST, 7, 2)))
+				.isInstanceOf(SourceMusicaleInvalide.class);
+	}
+
 	/** Approbation de #293 : « A-ha » recouvre « Ha » et « Aha », qui ne se recouvrent pas entre eux. */
 	@Test
 	void ecarteLeMoinsDeMorceauxPossibleQuandLesDoublonsSeChevauchent() {
