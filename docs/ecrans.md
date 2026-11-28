@@ -109,6 +109,15 @@ Recette exécutée en Chromium sans interface graphique sur le port 18113, avec 
 
 Le test constate le décodage, la progression et la fin du WAV dans Chromium. L’audibilité sur le matériel du Lieu, la lecture à cinq mètres, le tactile physique et l’intégration des routes #99 et #100 restent à vérifier en situation.
 
+### Énumération des Interprètes (#237)
+
+Les trois écrans énumèrent les Interprètes d’un Passage à la française, par `enumererInterpretes` de `vue-commune.mjs` : « Alizé », « Alizé et Basile », « Alizé, Basile et Chloé ». Le serveur ne crée pas encore de Passage à plusieurs Interprètes : pour la recette, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`, avec un `joueurId` qui n’est celui d’aucune Manette (par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`) : le script garde ainsi ses propres vérifications. Lancer ensuite la recette du Passage (#112).
+
+1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
+2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
+3. Sur la Manette, vérifier le ticket « En scène », « Tes Passages » et « Ensuite ». Avec un lecteur d’écran, le nom de chaque ticket énumère les Interprètes de la même façon.
+4. Aucun écran ne sépare plus les pseudos par une simple virgule, sans « et ».
+
 ### Recette du Vote du public (#115)
 
 Reprendre la Soirée de démonstration du ticket #114 avec la Console, l’Écran de salle et deux
@@ -221,9 +230,13 @@ depuis une Manette, avec des notes différentes pour départager les rangs. Fair
    « et … autres », et les Passages « Aucun vote » sur la Console.
 6. Avec un lecteur d’écran sur la salle, vérifier que la liste annonce trois éléments, chacun lu
    une seule fois, puis la ligne « et N autres Passages ».
-7. **Noms longs.** Refaire l’étape 2 avec, sur les trois premiers Passages, un duo de pseudos
-   de 30 caractères, dont les Interprètes passent sur deux lignes. Vérifier à 1920 × 1080 puis à
-   1280 × 720 que le talon d’accès reste entier à l’écran.
+7. **Noms longs (#259).** Refaire l’étape 2 avec, sur les trois premiers Passages, un duo de
+   pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
+   un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
+   ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
+   1280 × 720 que les Interprètes tiennent sur une ligne terminée par « … », que chaque ligne du
+   Palmarès garde la hauteur qu’elle a avec des noms courts, et que le talon d’accès reste entier
+   à l’écran. Avec un lecteur d’écran, vérifier que chaque ligne annonce les noms complets.
 
 ### Musique d'attente (#140)
 
@@ -307,7 +320,7 @@ Les modules `modes/blindtest/` ne contiennent aucune règle de jeu : ils lisent 
 6. Recharger l'Écran de salle pendant l'extrait : il reprend à la bonne position après l'activation du son. Le recharger pendant la saisie de Sam : l'extrait reste en pause.
 7. Buzzer avec Sam et laisser passer les 20 s avec un titre juste dans la saisie : le brouillon est jugé, puis la Révélation montre titre, artiste et pochette, et l'extrait continue jusqu'à sa fin. « Morceau suivant » dans la barre du module Console mène au Morceau suivant ; mettre la Manche en pause pendant un extrait, vérifier que la salle et la Manette affichent « Pause » et que « Valider » est désactivé pendant une saisie.
 8. Ouvrir une seconde fenêtre d'Écran de salle dans le même navigateur et y activer le son : une seule fenêtre joue l'extrait. Fermer celle qui joue : l'autre prend la relève aussitôt. Sur Safari (Mac ou iPhone), vérifier que l'extrait joue après « Activer le son », ou après « Lancer l'extrait » si la salle le propose.
-9. Arbitrage (#294) : sur un Morceau, faire proposer à Léa le bon titre et un artiste avec une faute de frappe. Dans « Propositions » de la Console, cliquer « Accorder » sur l'artiste : la Révélation part, la salle annonce « L'Animateur accorde l'artiste à Léa. », la Manette de Léa le dit et le Classement gagne 30 points. « Refuser » l'artiste : les 30 points repartent et la Révélation reste affichée. Vérifier que le texte saisi n'apparaît ni sur la salle ni sur les Manettes.
+9. Arbitrage (#294) : sur un Morceau, faire proposer à Léa le bon titre et un surnom de l'artiste que la correction refuse (« Queen B » pour Beyoncé). Dans « Propositions » de la Console, cliquer « Accorder » sur l'artiste : la Révélation part, la salle annonce « L'Animateur accorde l'artiste à Léa. », la Manette de Léa le dit et le Classement gagne 30 points. « Refuser » l'artiste : les 30 points repartent et la Révélation reste affichée. Vérifier que le texte saisi n'apparaît ni sur la salle ni sur les Manettes.
 10. Après le dernier Morceau, la Manche se termine : les modules se retirent, la Musique d'attente reprend et le Classement général montre les points de Léa et Sam.
 
 Vérifier aussi la Manette à 390 × 844, la Console à 1440 × 900 et 1024 × 768 et la salle à 1920 × 1080 : focus clavier, textes longs, contraste et mouvement réduit.
@@ -408,3 +421,19 @@ de Léa, passe la première sur les deux Écrans, et un Écran rechargé retrouv
 L'affiche se vide après le dernier créneau. Couper les envois retire le champ des Manettes.
 Aucun des écrans ne déborde. Restent l'orientation EXIF, le HEIC, l'appareil photo sur
 téléphone et la lecture à 5 m.
+
+## Délégation (#67)
+
+L’Animateur confie à un Joueur présent une Délégation : `FILE_ATTENTE`, `MUSIQUE_ATTENTE` ou `PHOTOS`, seuls ou ensemble (`docs/api/README.md`, « Délégation (#67) »). La Manette déléguée affiche la section « Ta Délégation » (`js/delegation-manette.mjs`), au-dessus de la vue de jeu, pour rester à portée même quand le catalogue du Karaoké s’allonge. Elle nomme les pouvoirs reçus et présente leurs commandes. Avec la File d’attente : « Appeler le suivant », « Passer », puis « Monter », « Descendre » et « Priorité » sur chaque Passage en attente. Avec la Musique d’attente : couper ou relancer. Avec les photos : chaque photo en attente, sa vignette, puis « Accepter » et « Refuser ». La vue fournit les droits (`peutAppeler`, `peutPasser`, `peutGererFile`). La coquille annonce l’envoi, puis le reçu ou le `detail` du refus, sans succès anticipé ni nouvel essai. Pendant un envoi, le bouton garde le focus avec `aria-disabled`. Les boutons restent ordinaires : l’action citron de la Manette reste celle du jeu. Au retrait, la section disparaît et le focus passe au titre de la Soirée s’il était dans la section. Un pouvoir retiré seul rend le focus au titre « Ta Délégation ». La Console liste les Délégations en cours sous les Joueurs, en lecture seule.
+
+L’écran d’attribution et de retrait relève de la Console (`animateur`). Il appelle `attribuerDelegation` (`PUT /api/soirees/{soireeId}/delegations/{joueurId}`, corps `{ "pouvoirs": [...] }`) et `retirerDelegation` (`DELETE`, même route). Il lit la liste en cours dans le champ `delegations` de la vue de la Console, avec le pseudo de chaque Joueur. En attendant cet écran, la recette passe par la console de développement du navigateur de la Console.
+
+1. En `dev` ou `recette`, créer une Soirée Solo en Pilotage Manuel dans `/preparer-soiree.html`, ajouter un Karaoké, puis l’ouvrir. Ouvrir la Console avec l’identité Animateur de `/test/identite.html?soiree=<UUID>`. Faire arriver Alizé et Basile par `/rejoindre.html`, chacun dans son navigateur, et lancer la Soirée. Chacun inscrit une Chanson.
+2. Dans la console de développement de la Console, lire l’UUID d’Alizé dans `vue.joueurs` de `GET /api/soirees/<UUID>/etat/console` (avec le même en-tête `Authorization`), puis appeler `fetch('/api/soirees/<UUID>/delegations/<joueurId>', { method: 'PUT', headers: { Authorization: 'Bearer <jeton de la Console>', 'Content-Type': 'application/json' }, body: JSON.stringify({ pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] }) })`. Le jeton de la Console est dans `sessionStorage` (`croustyquizz.jeton`).
+3. Vérifier que la Manette d’Alizé affiche « Ta Délégation » et « L’Animateur t’a confié la File d’attente et les photos. », la File d’attente complète et aucune commande de Musique d’attente. La Manette de Basile ne montre rien. La Console liste « Alizé · File d’attente, Photos ».
+4. Depuis la Manette d’Alizé, appeler le Passage en tête puis le passer. Vérifier que la Console et l’Écran de salle suivent. Depuis la Console, sans resynchroniser, rejouer l’appel du même Passage dans la console de développement : le serveur répond `409 COMMANDE_PERIMEE` et rien ne change.
+5. Basile envoie une photo. Vérifier qu’elle apparaît chez Alizé, que « Accepter » reste indisponible jusqu’à l’affichage de la vignette, puis l’accepter.
+6. Placer le focus sur un bouton de la section, puis retirer la Délégation avec `method: 'DELETE'`. La section disparaît, le focus passe au titre de la Soirée et un lecteur d’écran ne lit plus la section. Depuis la console de développement de la Manette d’Alizé, une nouvelle commande de la File d’attente reçoit `403 ACCES_REFUSE`, avec un motif affichable.
+7. Terminer la Soirée et vérifier que la Console n’affiche plus de Délégation.
+
+Le test `DelegationTempsReelTest` exécute ce parcours en HTTP et STOMP sur PostgreSQL, avec les deux pilotes et un appel concurrent ; `tools/ecrans/delegation-manette.test.mjs` couvre la section de la Manette. Restent à vérifier dans un vrai navigateur : la disposition à 390 × 844, le focus au retrait avec un lecteur d’écran, la vignette d’une vraie photo et le bandeau d’un refus.
