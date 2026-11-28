@@ -97,6 +97,11 @@ final class PoigneeDeMainAnimateur implements HandshakeInterceptor {
 		}
 	}
 
+	static WebSocketSession socketDe(SimpMessageHeaderAccessor entetes) {
+		var attributs = entetes.getSessionAttributes();
+		return attributs != null && attributs.get(CONNEXION) instanceof WebSocketSession socket ? socket : null;
+	}
+
 	private static boolean csrfValide(CsrfToken jeton, String masque) {
 		byte[] attendu = jeton.getToken().getBytes(StandardCharsets.UTF_8);
 		byte[] donnees;
@@ -120,9 +125,7 @@ final class PoigneeDeMainAnimateur implements HandshakeInterceptor {
 		return new WebSocketHandlerDecorator(gestionnaire) {
 			@Override
 			public void afterConnectionEstablished(WebSocketSession connexion) throws Exception {
-				if (connexion.getAttributes().containsKey(SESSION)) {
-					connexion.getAttributes().put(CONNEXION, connexion);
-				}
+				connexion.getAttributes().put(CONNEXION, connexion);
 				super.afterConnectionEstablished(connexion);
 			}
 

@@ -32,7 +32,7 @@ class ResolveurDActeurSoireeTest {
 		var soirees = mock(DepotDeSoirees.class);
 		var joueurs = mock(DepotDeJoueurs.class);
 		var acces = new ServiceDesAcces(soirees, joueurs, mock(DepotDAccesEcran.class), Clock.systemUTC());
-		var resolveur = new ResolveurDActeurSoiree(acces, soirees, joueurs, new ResolveurDActeurDemonstration());
+		var resolveur = new ResolveurDActeurSoiree(acces, soirees, joueurs, new ResolveurDActeurDemonstration(), mock(ServiceEcransDeSalle.class));
 		var beans = new StaticListableBeanFactory(Map.of("resolveur", resolveur));
 		var configuration = new ConfigurationActeurHttp(beans.getBeanProvider(ResolveurDActeur.class));
 		var resolveurs = new ArrayList<HandlerMethodArgumentResolver>();

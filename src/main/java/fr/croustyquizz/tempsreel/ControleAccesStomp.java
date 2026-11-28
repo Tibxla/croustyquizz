@@ -21,6 +21,7 @@ import fr.croustyquizz.animateur.AnimateurConnecte;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.manche.RefusDeCommande;
+import fr.croustyquizz.manche.Refuse;
 
 /**
  * Identifie CONNECT et autorise chaque destination : la session de l'Animateur à chaque SUBSCRIBE pour
@@ -33,10 +34,13 @@ public final class ControleAccesStomp implements ChannelInterceptor {
 			"/topic/soirees/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(salle|console)");
 	private final ResolveurDActeur resolveur;
 	private final EtatDeSoiree soirees;
+	private final ConnexionsEcranDeSalle ecrans;
 	private final boolean prototype;
-	public ControleAccesStomp(ResolveurDActeur resolveur, Environment environnement, EtatDeSoiree soirees) {
+	public ControleAccesStomp(ResolveurDActeur resolveur, Environment environnement, EtatDeSoiree soirees,
+			ConnexionsEcranDeSalle ecrans) {
 		this.resolveur = resolveur;
 		this.soirees = soirees;
+		this.ecrans = ecrans;
 		prototype = environnement.acceptsProfiles(Profiles.of("dev", "recette"));
 	}
 	@Override
@@ -69,11 +73,31 @@ public final class ControleAccesStomp implements ChannelInterceptor {
 				return;
 			}
 		}
+		var ecran = resolveur.resoudreEcranDeSalle(entetes);
+		if (ecran.isPresent()) {
+			entetes.removeNativeHeader(HttpHeaders.AUTHORIZATION);
+			Acteur acteur = ecran.orElseThrow();
+			ecrans.associer(entetes, acteur.identifiant());
+			// Une révocation qui s’est terminée avant l’inscription du socket doit aussi fermer l’accès.
+			if (!resolveur.peutEncoreSuivre(acteur)) {
+				throw ecranHorsPortee().exception();
+			}
+			entetes.setUser(new IdentiteEcranInstalle(acteur));
+			return;
+		}
 		entetes.setUser(new IdentiteStomp(resolveur.resoudre(entetes)));
 	}
 
 	private void autoriserAbonnement(SimpMessageHeaderAccessor entetes) {
 		String destination = entetes.getDestination();
+		if (entetes.getUser() instanceof IdentiteEcranInstalle identite) {
+			Acteur acteur = identite.acteur();
+			if (!AccesAuxVues.autorise(acteur, destination) || !resolveur.peutEncoreSuivre(acteur)) {
+				throw ecranHorsPortee().exception();
+			}
+			verifierDestination(entetes, destination, acteur);
+			return;
+		}
 		if (entetes.getUser() instanceof IdentiteStomp identite) {
 			verifierDestination(entetes, destination, identite.acteur());
 			return;
@@ -99,6 +123,17 @@ public final class ControleAccesStomp implements ChannelInterceptor {
 			throw new MessageDeliveryException("Destination non autorisée pour cet acteur.");
 		}
 		entetes.setHeader(ACTEUR_ABONNE, acteur);
+	}
+
+	private static Refuse ecranHorsPortee() {
+		return new Refuse(404, "RESSOURCE_INTROUVABLE", "Cette Soirée est indisponible pour cet Écran.");
+	}
+
+	private record IdentiteEcranInstalle(Acteur acteur) implements Principal {
+		@Override
+		public String getName() {
+			return acteur.getName();
+		}
 	}
 
 	private record IdentiteAnimateur(AnimateurConnecte animateur) implements Principal {
