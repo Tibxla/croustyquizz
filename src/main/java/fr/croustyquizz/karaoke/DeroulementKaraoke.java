@@ -512,9 +512,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
 
     private void surCloture(CloturePassage cloture) {
         lectures.computeIfPresent(cloture.passageId(), (id, lecture) -> lecture.sansDemande());
-        if (cloture.etat() == EtatPassage.TERMINE) {
-            vote.ouvrir(cloture.passageId(), cloture.instant(), etat == EtatManche.EN_PAUSE);
-        }
+        vote.ouvrirApresCloture(cloture, etat);
         if (TraceTerminale.FIN_PREVUE.equals(cloture.motif())) { derniereCauseMinuteur = "passage-termine"; }
         if (TraceTerminale.ECHEANCE_APPEL.equals(cloture.motif())) { derniereCauseMinuteur = "passage-saute"; }
     }
