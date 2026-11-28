@@ -8,6 +8,7 @@ Plateforme de soirées Quiz, Blind test, Karaoké et Freestyle pour les lieux qu
 - `CONTRIBUTING.md` : branches, format des commits, pull requests, relecture. Obligatoire.
 - `docs/adr/` : décisions d'architecture déjà prises.
 - `docs/api/` : contrats HTTP (OpenAPI) et événements STOMP (AsyncAPI), avant de toucher un contrôleur ou un événement.
+- `docs/developpement.md` : installation pas à pas, tests, indicateurs de qualité, livraison. Le `README.md` présente le projet aux visiteurs de GitHub : n'y remettre ni détails d'implémentation ni procédures, qui vont dans ce guide ou dans `docs/`.
 
 ## Méthode de travail
 
