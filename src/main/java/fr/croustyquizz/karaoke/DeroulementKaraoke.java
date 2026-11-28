@@ -179,7 +179,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
     }
 
     boolean enchainer(Instant maintenant) {
-        if (!contexte.pilotageAutomatique() || etat != EtatManche.EN_COURS
+        if (!contexte.enchaineLesEtapes() || etat != EtatManche.EN_COURS
                 || !cycle.appelerSuivantSiLibre(identifiants, maintenant)) { return false; }
         lectures.clear();
         return true;

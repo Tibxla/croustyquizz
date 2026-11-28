@@ -252,6 +252,20 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.EN_ATTENTE);
     }
 
+    @Test
+    void appelleEtEnchaineLesPassagesEnLibreService() {
+        deroulement = creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, false, true));
+        deroulement.demarrer();
+        assertThat(inscrire(JOUEUR)).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("passage-appele"));
+        UUID premier = projection().courant().id();
+        assertThat(inscrire(SUIVANT)).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("file-attente-modifiee"));
+        accepter(deroulement.passerEtape(pilotage()), "passage-appele", true);
+        assertThat(passage(premier).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.APPELE);
+    }
+
     private void demarrerEnAutomatique() {
         deroulement = creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, true));
         deroulement.demarrer();
