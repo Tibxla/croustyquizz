@@ -2192,8 +2192,9 @@ paths:
         Le Joueur authentifié répond à l’Invitation que l’inscripteur lui a adressée à l’inscription.
         ACCEPTER l’ajoute à la fin des Interprètes, dans l’ordre d’acceptation, et lui applique le doublon
         personnel, la limite de Passages en attente et la rotation : le Passage prend le Tour le plus tardif de
-        ses Interprètes, peut reculer, et son compteur augmente. Un refus de ces gardes ne change rien et
-        l’Invitation reste EN_ATTENTE. REFUSER clôt l’Invitation sans changer le compteur. Chaque succès publie
+        ses Interprètes et peut reculer. Les Tours sont recalculés dès l’acceptation, qui augmente une fois
+        le compteur du Passage accepté et celui de chaque autre attente dont le Tour change. Un refus de ces
+        gardes ne change rien et l’Invitation reste EN_ATTENTE. REFUSER clôt l’Invitation sans changer le compteur. Chaque succès publie
         file-attente-modifiee sur les trois destinations, la salle sans aucune Invitation. Reçu et rejeu par
         envoiId : README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus dans l’ordre (groupes N,
         V, X, D, T, P) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404

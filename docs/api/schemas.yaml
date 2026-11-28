@@ -3383,6 +3383,7 @@ $defs:
     additionalProperties: false
     description: Dernier état d’une Invitation suivie par l’inscripteur. REFUSEE couvre aussi l’invité qui a quitté
       le Passage après avoir accepté. EXPIREE reste visible si le Passage sort de la File ou si l’invité part.
+      Si l’inscripteur part et que le Passage reste en attente, son successeur voit les Invitations sans réponse à l’état EXPIREE.
       Le pseudo d’un invité absent de la Soirée est remplacé par « Joueur parti ».
     properties:
       passageId:
