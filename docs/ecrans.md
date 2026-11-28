@@ -351,16 +351,18 @@ Le prestataire factice simule les envois sans connexion réseau.
    Dans un autre profil de navigateur, rejoins la Soirée par son code et choisis un pseudo.
 2. Sur la Manette, ouvre **Recevoir les offres du Lieu par SMS**, sous la zone de jeu.
    Vérifie que la mention nomme le Lieu, explique l’usage des coordonnées, les trois ans de
-   conservation et le retrait par lien personnel. Vérifie que la case est décochée et
+   conservation et le retrait par le lien personnel inclus dans chaque SMS. Vérifie que la case est décochée et
    que le formulaire se ferme avec Échap ou le bouton de fermeture. En fin de Soirée,
    l’invitation apparaît et le formulaire reste fermé.
 3. Saisis un prénom et un nom de fiction et le numéro fictif `06 39 98 00 32`.
-   Tente l’inscription sans cocher la case, puis coche-la et valide. Garde le lien personnel
-   indiqué dans le reçu.
+   Tente l’inscription sans cocher la case, puis coche-la et valide. La Manette affiche
+   « C'est noté. Chaque SMS du Lieu contient ton lien pour te désinscrire. »
 4. Dans le menu du compte du gérant, ouvre **Contacts du Lieu**. Vérifie le numéro
    normalisé, la date et **Texte accepté**. Exporte le CSV et ouvre ensuite **Campagnes SMS**.
    Prévisualise un message et vérifie que l’aperçu compte un destinataire. Avec la session
    d’un autre Lieu, la liste et le CSV sont vides.
-5. Ouvre le lien personnel et confirme avec **Me désinscrire**. Recharge la liste du gérant.
+5. Après réception d’un SMS du Lieu, ouvre le lien de la mention STOP et confirme avec
+   **Me désinscrire**. Recharge la liste du gérant.
    Le Contact a disparu de la liste et du CSV et le prochain aperçu compte zéro destinataire.
    Rouvre le même lien et confirme à nouveau. La désinscription est toujours confirmée.
+   `ContactsHttpTest` vérifie ce parcours avec un SMS simulé.

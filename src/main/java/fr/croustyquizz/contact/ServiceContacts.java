@@ -1,15 +1,18 @@
 package fr.croustyquizz.contact;
 
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,14 +25,6 @@ import fr.croustyquizz.manche.Refuse;
 class ServiceContacts implements ContactsDuLieu {
 	record Information(String mention, String declaration) { }
 
-	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record Recu(Instant consentiLe, String lienDeDesinscription) {
-		@Override
-		public String toString() {
-			return "Recu[" + consentiLe + "]";
-		}
-	}
-
 	record ContactActif(String prenom, String nom, String numero, Instant consentiLe, String mention) {
 		@Override
 		public String toString() {
@@ -41,21 +36,41 @@ class ServiceContacts implements ContactsDuLieu {
 	private static final String PAGE = "/desinscription.html";
 	private final DepotContacts depot;
 	private final Horloge horloge;
-	private final String cheminPublic;
 	private final String lienAbsolu;
 
 	ServiceContacts(DepotContacts depot, Horloge horloge,
 			@Value("${croustyquizz.contacts.adresse-publique}") URI adressePublique,
-			@Value("${server.servlet.context-path:}") String contexte) {
-		if (!List.of("http", "https").contains(adressePublique.getScheme()) || adressePublique.getHost() == null
+			Environment environnement) {
+		String schema = adressePublique.getScheme();
+		if (!("http".equals(schema) || "https".equals(schema)) || adressePublique.getHost() == null
 				|| adressePublique.getQuery() != null || adressePublique.getFragment() != null
 				|| adressePublique.getUserInfo() != null) {
-			throw new IllegalArgumentException("Une adresse publique HTTP(S) est requise pour les liens de désinscription.");
+			throw new IllegalArgumentException("CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE doit fournir une adresse HTTP(S) "
+					+ "pour les liens de désinscription.");
+		}
+		if (!environnement.matchesProfiles("dev") && enBoucleLocale(adressePublique.getHost())) {
+			throw new IllegalArgumentException("CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE doit désigner une adresse publique "
+					+ "hors du profil dev. Les adresses de boucle locale sont réservées au développement.");
 		}
 		this.depot = depot;
 		this.horloge = horloge;
-		this.cheminPublic = contexte + PAGE;
 		this.lienAbsolu = adressePublique.toASCIIString().replaceFirst("/$", "") + PAGE;
+	}
+
+	private static boolean enBoucleLocale(String hote) {
+		String normalise = hote.toLowerCase(Locale.ROOT).replaceFirst("\\.$", "");
+		if ("localhost".equals(normalise) || normalise.endsWith(".localhost")) {
+			return true;
+		}
+		// Interpréter seulement les adresses littérales, sans résolution DNS des noms publics.
+		if (!normalise.startsWith("[") && !normalise.matches("[0-9.]+")) {
+			return false;
+		}
+		try {
+			return InetAddress.getByName(normalise.replaceFirst("%[^]]+", "")).isLoopbackAddress();
+		} catch (UnknownHostException invalide) {
+			return false;
+		}
 	}
 
 	Information informer(UUID soiree) {
@@ -63,7 +78,7 @@ class ServiceContacts implements ContactsDuLieu {
 	}
 
 	@Transactional
-	public Recu inscrire(UUID soiree, CoordonneesContact coordonnees, String mentionAcceptee, String declaration) {
+	public void inscrire(UUID soiree, CoordonneesContact coordonnees, String mentionAcceptee, String declaration) {
 		var lieu = lieu(soiree);
 		String mention = mention(lieu);
 		if (!mention.equals(mentionAcceptee) || !DECLARATION.equals(declaration)) {
@@ -71,18 +86,12 @@ class ServiceContacts implements ContactsDuLieu {
 					.exception();
 		}
 		depot.verrouillerLieu(lieu.id());
-		var secrets = depot.secrets();
-		if (depot.opposition(lieu.id(), secrets.empreinte(lieu.id(), coordonnees.numero()))) {
-			throw new Refuse(409, "CONTACT_DESINSCRIT", "Ce numéro a fait l’objet d’une désinscription auprès de ce Lieu.")
-					.exception();
-		}
+		byte[] empreinte = depot.secrets().empreinte(lieu.id(), coordonnees.numero());
 		Instant consenti = horloge.maintenant().truncatedTo(ChronoUnit.MICROS);
 		Instant expiration = consenti.atOffset(ZoneOffset.UTC).plusYears(3).toInstant();
 		var fiche = new DepotContacts.Fiche(UUID.randomUUID(), coordonnees.prenom(), coordonnees.nom(),
 				coordonnees.numero(), consenti, mention + "\n" + DECLARATION, expiration);
-		UUID id = depot.enregistrer(lieu.id(), fiche);
-		String lien = id.equals(fiche.id()) ? cheminPublic + secrets.fragment(id) : null;
-		return new Recu(consenti, lien);
+		depot.enregistrer(lieu.id(), fiche, empreinte);
 	}
 
 	@Transactional
@@ -143,8 +152,8 @@ class ServiceContacts implements ContactsDuLieu {
 
 	private static String mention(DepotContacts.Lieu lieu) {
 		return lieu.nom() + " utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. "
-				+ "Tes coordonnées sont conservées pendant trois ans après ton dernier Consentement. "
-				+ "Tu peux te désinscrire à tout moment grâce à ton lien personnel.";
+				+ "Tes coordonnées sont conservées pendant trois ans après ton Consentement. "
+				+ "Chaque SMS du Lieu contient ton lien personnel de désinscription.";
 	}
 
 	private static RuntimeException lienInvalide() {

@@ -30,6 +30,7 @@ public class ContactsControleur {
 	private static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
 
 	record Liste(List<ServiceContacts.ContactActif> contacts) { }
+	record RecuInscription(boolean recu) { }
 
 	private final ServiceContacts service;
 
@@ -44,14 +45,15 @@ public class ContactsControleur {
 	}
 
 	@PostMapping(path = INSCRIPTION, consumes = MediaType.APPLICATION_JSON_VALUE)
-	ResponseEntity<ServiceContacts.Recu> inscrire(@PathVariable UUID soireeId, Acteur acteur, @RequestBody JsonNode corps) {
+	ResponseEntity<RecuInscription> inscrire(@PathVariable UUID soireeId, Acteur acteur, @RequestBody JsonNode corps) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
 		if (!corps.path("consentement").asBoolean(false) || !corps.path("consentement").isBoolean()) {
 			throw new Refuse(422, "CONSENTEMENT_REQUIS", "Coche la case si tu souhaites recevoir les offres par SMS.")
 					.exception();
 		}
 		var coordonnees = CoordonneesContact.de(texte(corps, "prenom"), texte(corps, "nom"), texte(corps, "numero"));
-		return sansCache(service.inscrire(soireeId, coordonnees, texte(corps, "mention"), texte(corps, "declaration")));
+		service.inscrire(soireeId, coordonnees, texte(corps, "mention"), texte(corps, "declaration"));
+		return sansCache(new RecuInscription(true));
 	}
 
 	@PostMapping(path = ROUTE + "/desinscription", consumes = MediaType.APPLICATION_JSON_VALUE)

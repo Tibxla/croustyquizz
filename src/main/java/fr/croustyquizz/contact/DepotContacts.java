@@ -51,25 +51,19 @@ class DepotContacts {
 		return new SecretsDesContacts(jdbc.sql("select cle from contact_secret").query(byte[].class).single());
 	}
 
-	boolean opposition(UUID lieu, byte[] empreinte) {
-		return jdbc.sql("""
-				select exists (select 1 from contact_opposition where lieu_id = :lieu and empreinte = :empreinte)
-				""").param(CLE_LIEU, lieu).param("empreinte", empreinte).query(Boolean.class).single();
-	}
-
-	UUID enregistrer(UUID lieu, Fiche fiche) {
+	void enregistrer(UUID lieu, Fiche fiche, byte[] empreinte) {
 		// Une fiche expirée n’est jamais réutilisée par une Campagne déjà programmée.
 		jdbc.sql("delete from contact_du_lieu where lieu_id = :lieu and numero = :numero and expire_le <= :maintenant")
 				.param(CLE_LIEU, lieu).param("numero", fiche.numero()).param(CLE_MAINTENANT, date(fiche.consentiLe())).update();
-		return jdbc.sql("""
+		// Même suite de requêtes pour un numéro nouveau, actif ou désinscrit.
+		jdbc.sql("""
 				insert into contact_du_lieu (id, lieu_id, numero, prenom, nom, consenti_le, mention, expire_le)
-				values (:id, :lieu, :numero, :prenom, :nom, :consenti, :mention, :expire)
-				on conflict (lieu_id, numero) do update set prenom = excluded.prenom, nom = excluded.nom,
-					consenti_le = excluded.consenti_le, mention = excluded.mention, expire_le = excluded.expire_le
-				returning id
+				select :id, :lieu, :numero, :prenom, :nom, :consenti, :mention, :expire
+				where not exists (select 1 from contact_opposition where lieu_id = :lieu and empreinte = :empreinte)
+				on conflict (lieu_id, numero) do nothing
 				""").param("id", fiche.id()).param(CLE_LIEU, lieu).param("numero", fiche.numero())
 				.param("prenom", fiche.prenom()).param("nom", fiche.nom()).param("consenti", date(fiche.consentiLe()))
-				.param("mention", fiche.mention()).param("expire", date(fiche.expireLe())).query(UUID.class).single();
+				.param("mention", fiche.mention()).param("expire", date(fiche.expireLe())).param("empreinte", empreinte).update();
 	}
 
 	List<Fiche> actifs(UUID lieu, Instant maintenant) {

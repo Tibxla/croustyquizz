@@ -12,7 +12,6 @@ export function monterContactManette(zone, { soireeId, envoyer }) {
 	const consentement = champ('consentement');
 	const valider = dialogue.querySelector('[data-envoyer-contact]');
 	const statut = dialogue.querySelector('[data-statut-contact]');
-	const lien = dialogue.querySelector('[data-lien-contact]');
 	const reessayer = dialogue.querySelector('[data-reessayer-contact]');
 	const cycle = new AbortController();
 	const { signal } = cycle;
@@ -73,18 +72,11 @@ export function monterContactManette(zone, { soireeId, envoyer }) {
 				mention: mention.textContent, declaration: declaration.textContent, consentement: true,
 			}, { signal, annoncer: false });
 			if (signal.aborted) return;
-			if (resultat.statut === 200 && resultat.corps?.consentiLe) {
+			if (resultat.statut === 200 && resultat.corps?.recu === true) {
 				inscrit = true;
 				formulaire.reset();
 				formulaire.hidden = true;
-				const adresse = resultat.corps.lienDeDesinscription;
-				if (adresse) {
-					lien.setAttribute('href', adresse);
-					lien.hidden = false;
-				}
-				statut.textContent = adresse
-					? 'Ton Consentement est enregistré. Garde ton lien personnel pour te désinscrire à tout moment.'
-					: 'Ton Consentement est enregistré. Tu retrouveras ton lien de désinscription dans chaque SMS.';
+				statut.textContent = "C'est noté. Chaque SMS du Lieu contient ton lien pour te désinscrire.";
 				if (dialogue.open) statut.focus();
 			} else if (resultat.corps?.code === 'MENTION_MODIFIEE') {
 				await chargerMention(true);

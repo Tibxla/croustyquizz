@@ -528,15 +528,18 @@ confondues, avec une rafale de 60 puis un nouvel essai toutes les 6 secondes.
 
 Les numéros mobiles de France métropolitaine sont acceptés en format national
 (06 ou 07) et international (+33 ou 0033), avec ou sans séparateurs usuels.
+En format international, le zéro initial du numéro national est facultatif.
 Le serveur les conserve au format international compact. Chaque Lieu enregistre
-une seule fiche par numéro, avec l’heure et le texte exact du dernier
+une seule fiche par numéro, avec l’heure et le texte exact du
 Consentement. La preuve réunit la mention d’information et le libellé de la case. Les coordonnées expirent trois ans après ce Consentement et sont
 purgées toutes les heures. L’expiration les exclut immédiatement des listes,
 exports et Campagnes.
 
-Le reçu de la première inscription contient le lien personnel. Un renouvellement
-met à jour le Consentement et conserve le même lien sans le rediffuser dans le
-reçu. Chaque SMS contient ce lien. Le fragment de la page publique est retiré
+Pour un formulaire valide, le POST répond toujours `200` avec `{"recu":true}` et
+un délai comparable, que le numéro soit nouveau, actif ou désinscrit. Une saisie
+laisse la fiche active intacte, y compris sa preuve de Consentement et sa date
+d’expiration. Un numéro désinscrit ne donne lieu à aucun enregistrement.
+Chaque SMS contient le lien personnel de désinscription. Le fragment de la page publique est retiré
 après lecture. La clé voyage seulement dans le corps JSON du POST de
 désinscription. La désinscription efface les coordonnées et le Consentement.
 Une empreinte protégée du numéro par Lieu et l’identifiant technique du lien
@@ -544,7 +547,7 @@ suffisent à bloquer une nouvelle inscription et à confirmer un rejeu de la
 désinscription. Ces données d’opposition sont gardées tant que le Lieu existe.
 
 Seule la session d’un Animateur permet de lister et d’exporter les Contacts
-actifs de son Lieu. Le fichier CSV est encodé en UTF-8. Les cellules qui
+actifs de son Lieu. Le fichier CSV commence par un BOM UTF-8 pour qu’Excel lise les accents. Les cellules qui
 pourraient être lues comme des formules, dont les numéros commençant par « + »,
 commencent par une apostrophe. Aucun numéro, Consentement ni lien de Contact
 ne figure dans les Vues synchronisées ni dans les événements.
@@ -555,4 +558,5 @@ L’adresse absolue utilisée dans les SMS vient de
 `CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` si elle est configurée, puis de
 `RENDER_EXTERNAL_URL` sur Render. En développement, elle utilise l’adresse
 locale et le port de l’application. Sur un autre hébergement, définir l’adresse
-HTTPS publique, chemin de contexte compris s’il y en a un.
+HTTPS publique, chemin de contexte compris s’il y en a un. Une adresse de boucle locale
+est acceptée uniquement avec le profil `dev`.

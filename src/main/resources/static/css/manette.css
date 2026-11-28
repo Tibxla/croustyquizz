@@ -170,7 +170,3 @@
   block-size: 1.375rem;
   accent-color: var(--citron);
 }
-.contact-dialogue [data-lien-contact] {
-  white-space: normal;
-  text-align: center;
-}

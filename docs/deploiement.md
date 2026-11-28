@@ -67,6 +67,11 @@ Dans `.env`, renseigner `POSTGRES_PASSWORD` avec un mot de passe long et unique.
 Conserver `POSTGRES_DB` et `POSTGRES_USER`, ou choisir leurs valeurs avant le
 premier démarrage. Inscrire la version choisie, sans `v`, dans
 `CROUSTYQUIZZ_VERSION`, par exemple `0.1.0` une fois cette livraison disponible.
+Renseigner `CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` avec l’adresse HTTPS publique
+de CroustyQuizz (Tailscale Funnel ou proxy, chemin de contexte compris). Les liens
+de désinscription inclus dans les SMS utilisent cette adresse. Sur Render,
+`RENDER_EXTERNAL_URL` fournit la valeur par défaut. Hors du profil `dev`, une
+adresse de boucle locale comme `localhost`, `127.0.0.1` ou `[::1]` bloque le démarrage.
 Le fichier `.env` reste sur le serveur et n'est jamais ajouté à Git.
 Changer ces variables après l'initialisation ne change pas les identifiants de
 la base déjà stockée dans le volume.

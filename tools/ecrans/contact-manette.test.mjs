@@ -7,7 +7,6 @@ import { creerDocument } from './karaoke-dom-factice.mjs';
 const MENTION = 'Le Bal fictif utilisera tes coordonnées pour ses offres par SMS.';
 const DECLARATION = 'J’accepte de recevoir les offres de ce Lieu par SMS.';
 const SOIREE = '32000000-0000-4000-8000-000000000001';
-const LIEN = '/desinscription.html#cle=lien-fictif';
 
 function interfaceDeContact(repondre) {
 	const document = creerDocument();
@@ -27,7 +26,6 @@ function interfaceDeContact(repondre) {
 	const fermer = ajouter(dialogue, 'button', 'data-fermer-contact');
 	const reessayer = ajouter(dialogue, 'button', 'data-reessayer-contact');
 	const statut = ajouter(dialogue, 'p', 'data-statut-contact');
-	const lien = ajouter(dialogue, 'a', 'data-lien-contact');
 	const consentement = ajouter(formulaire, 'input');
 	consentement.setAttribute('name', 'consentement');
 	const envoyer = ajouter(formulaire, 'button', 'data-envoyer-contact');
@@ -46,13 +44,13 @@ function interfaceDeContact(repondre) {
 			return repondre(methode, corps);
 		},
 	});
-	return { zone, invitation, ouvrir, dialogue, formulaire, mention, fermer, statut, consentement, envoyer, lien, appels, module, reessayer };
+	return { zone, invitation, ouvrir, dialogue, formulaire, mention, fermer, statut, consentement, envoyer, appels, module, reessayer };
 }
 
 test('le formulaire attend la mention et laisse la case décochée avant un choix explicite', async () => {
 	const ui = interfaceDeContact(methode => methode === 'GET'
 		? { statut: 200, corps: { mention: MENTION, declaration: DECLARATION } }
-		: { statut: 200, corps: { consentiLe: '2026-11-28T18:00:00Z', lienDeDesinscription: LIEN } });
+		: { statut: 200, corps: { recu: true } });
 	ui.module.afficher({ soiree: { etat: 'EN_COURS' } });
 	assert.equal(ui.invitation.hidden, true);
 	assert.equal(ui.dialogue.open, false);
@@ -75,9 +73,7 @@ test('le formulaire attend la mention et laisse la case décochée avant un choi
 		corps: { prenom: 'Camille', nom: 'Exemple', numero: '06 39 98 00 32', mention: MENTION, declaration: DECLARATION, consentement: true },
 	});
 	assert.equal(ui.formulaire.hidden, true);
-	assert.equal(ui.lien.hidden, false);
-	assert.equal(ui.lien.getAttribute('href'), LIEN);
-	assert.match(ui.statut.textContent, /Consentement est enregistré/);
+	assert.equal(ui.statut.textContent, "C'est noté. Chaque SMS du Lieu contient ton lien pour te désinscrire.");
 	ui.fermer.click();
 	assert.equal(ui.dialogue.open, false);
 });

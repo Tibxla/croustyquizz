@@ -75,7 +75,7 @@ for (const [vue, destination] of [['VueSalle', 'salle'], ['VueConsole', 'console
   ['EvenementSalle', 'salle'], ['EvenementConsole', 'console'], ['EvenementJoueur', 'joueur']]) {
   const utilisees = dependances(vue);
   for (const prive of ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
-    'InscriptionAnimateur', 'ContactDuLieu', 'ListeContacts', 'ConsentementEnregistre', 'InscriptionContact',
+    'InscriptionAnimateur', 'ContactDuLieu', 'ListeContacts', 'RecuInscriptionContact', 'InscriptionContact',
     'DesinscriptionContact', 'ExportContactsCsv', ...interditsParVue[destination]]) {
     assert.ok(!utilisees.has(prive), `${vue} contient un schéma interdit : ${prive}`);
   }

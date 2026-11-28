@@ -10,7 +10,7 @@ final class ExportContactsCsv {
 	private ExportContactsCsv() { }
 
 	static String composer(List<ServiceContacts.ContactActif> contacts) {
-		var csv = new StringBuilder(ENTETES);
+		var csv = new StringBuilder("\uFEFF").append(ENTETES);
 		for (var contact : contacts) {
 			csv.append(ligne(contact.prenom(), contact.nom(), contact.numero(), contact.consentiLe().toString(),
 					contact.mention()));

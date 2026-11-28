@@ -6,7 +6,7 @@ http:
   statut: 200
   reponse:
     declaration: &declaration J’accepte de recevoir les offres de ce Lieu par SMS.
-    mention: &mention 'Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. Tes coordonnées sont conservées pendant trois ans après ton dernier Consentement. Tu peux te désinscrire à tout moment grâce à ton lien personnel.'
+    mention: &mention 'Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. Tes coordonnées sont conservées pendant trois ans après ton Consentement. Chaque SMS du Lieu contient ton lien personnel de désinscription.'
 - nom: Le Joueur refuse le Consentement
   operationId: inscrireContact
   requete:
@@ -31,9 +31,14 @@ http:
     <<: *coordonnees
     consentement: true
   statut: 200
-  reponse:
-    consentiLe: &instant '2026-11-28T18:00:00Z'
-    lienDeDesinscription: '/desinscription.html#cle=32000000-0000-4000-8000-000000000002.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+  reponse: &recu { recu: true }
+- nom: Le même numéro est saisi une deuxième fois
+  operationId: inscrireContact
+  requete:
+    <<: *coordonnees
+    consentement: true
+  statut: 200
+  reponse: *recu
 - nom: L’Animateur liste les Contacts actifs de son Lieu
   operationId: listerContacts
   statut: 200
@@ -42,25 +47,40 @@ http:
     - prenom: Camille
       nom: Exemple
       mention: |-
-        Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. Tes coordonnées sont conservées pendant trois ans après ton dernier Consentement. Tu peux te désinscrire à tout moment grâce à ton lien personnel.
+        Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. Tes coordonnées sont conservées pendant trois ans après ton Consentement. Chaque SMS du Lieu contient ton lien personnel de désinscription.
         J’accepte de recevoir les offres de ce Lieu par SMS.
       numero: '+33639980032'
-      consentiLe: *instant
+      consentiLe: '2026-11-28T18:00:00Z'
 - nom: L’Animateur exporte la liste de son Lieu
   operationId: exporterContacts
   statut: 200
-  reponse: |
-    "Prénom","Nom","Téléphone","Consentement donné le","Mention acceptée"
-    "Camille","Exemple","'+33639980032","2026-11-28T18:00:00Z","Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. Tes coordonnées sont conservées pendant trois ans après ton dernier Consentement. Tu peux te désinscrire à tout moment grâce à ton lien personnel.
-    J’accepte de recevoir les offres de ce Lieu par SMS."
-- nom: Le Contact retire son Consentement
+  reponse: "\uFEFF\"Prénom\",\"Nom\",\"Téléphone\",\"Consentement donné le\",\"Mention acceptée\"\r\n\
+    \"Camille\",\"Exemple\",\"'+33639980032\",\"2026-11-28T18:00:00Z\",\"Le Bal fictif utilisera ton prénom, ton nom et ton numéro pour t’envoyer ses offres par SMS. \
+    Tes coordonnées sont conservées pendant trois ans après ton Consentement. Chaque SMS du Lieu contient ton lien personnel de désinscription.\n\
+    J’accepte de recevoir les offres de ce Lieu par SMS.\"\r\n"
+- nom: Le Contact retire son Consentement avec le lien reçu par SMS
   operationId: desinscrireContact
   requete:
     cle: '32000000-0000-4000-8000-000000000002.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
   statut: 204
+- nom: Le numéro désinscrit est saisi à nouveau
+  operationId: inscrireContact
+  requete:
+    <<: *coordonnees
+    consentement: true
+  statut: 200
+  reponse: *recu
 - nom: Le Contact a disparu de la liste
   operationId: listerContacts
   statut: 200
   reponse: { contacts: [] }
 evenements: []
-cases: []
+cases:
+- nom: Le reçu d’inscription ne révèle aucune preuve de Consentement
+  schema: RecuInscriptionContact
+  valeur: { recu: true, consentiLe: '2026-11-28T18:00:00Z' }
+  valide: false
+- nom: Le reçu d’inscription ne divulgue aucun lien personnel
+  schema: RecuInscriptionContact
+  valeur: { recu: true, lienDeDesinscription: '/desinscription.html#cle=lien-fictif' }
+  valide: false

@@ -6,7 +6,7 @@ import fr.croustyquizz.manche.Refuse;
 
 record CoordonneesContact(String prenom, String nom, String numero) {
 	private static final int LONGUEUR_MAX_NUMERO = 40;
-	private static final Pattern MOBILES = Pattern.compile("(?:0|\\+33|0033)([67][0-9]{8})");
+	private static final Pattern MOBILES = Pattern.compile("(?:0|(?:\\+33|0033)0?)([67][0-9]{8})");
 	private static final Pattern SEPARATEURS = Pattern.compile("[\\p{Zs}().-]");
 	private static final Pattern CONTROLES = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]");
 

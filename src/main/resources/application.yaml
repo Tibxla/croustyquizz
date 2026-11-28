@@ -37,7 +37,7 @@ server:
 
 croustyquizz:
   contacts:
-    adresse-publique: ${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}
+    adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
   tempsreel:
     delai-eviction-vues: 24h
   # Limite de requêtes (#4) : une rafale, puis un jeton regagné à chaque intervalle, par route et par clé.
