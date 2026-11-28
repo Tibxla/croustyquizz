@@ -27,8 +27,9 @@ channels:
       avant son installation par le broker.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier, les commandes du lecteur
       de l’Écran de salle passant par HTTP. Une révision est propre à cette destination et à cette
-      Soirée. musique-attente-modifiee après changement du réglage de l’Animateur ou de la disponibilité
-      signalée par l’Écran de salle, y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait, placement ou
+      Soirée. musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
+      délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
+      y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait, placement ou
       priorité ; limite-passages-modifiee après changement utile de limite ; passage-appele,
       passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
       En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
@@ -63,8 +64,9 @@ channels:
     address: /topic/soirees/{soireeId}/console
     description: "Animateur du Lieu uniquement. Messages serveur → écran exclusivement ; aucun SEND
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
-      musique-attente-modifiee transporte la vue complète après changement du réglage de l’Animateur
-      ou de la disponibilité signalée par l’Écran de salle, y compris hors Manche. Karaoké :
+      musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
+      ou un Joueur délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
+      par l’Écran de salle, y compris hors Manche. Karaoké :
       file-attente-modifiee après inscription, désinscription, retrait, placement ou priorité ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute pour le cycle du Passage.
@@ -90,7 +92,8 @@ channels:
       après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
       Photos : photos-modifiees à l’arrivée, à la modération, au changement de réglage et à l’oubli
       des photos après douze heures d’inactivité. Le bloc photos indique le réglage et les photos en
-      attente dans l’ordre d’arrivée."
+      attente dans l’ordre d’arrivée. Délégation (#67) : delegation-modifiee après attribution,
+      modification ou retrait ; le champ delegations liste les Délégations en cours."
     parameters:
       soireeId:
         description: UUID attribué par le serveur et contrôlé par l’autorisation.
@@ -127,7 +130,12 @@ channels:
       manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
       après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
       Photos : photos-modifiees au changement de réglage ; le bloc photos indique
-      seulement si les envois sont ouverts."
+      seulement si les envois sont ouverts. Délégation (#67) : delegation-modifiee atteint la Manette
+      concernée après attribution, modification ou retrait, y compris lorsque delegation devient null.
+      Une Manette déléguée reçoit aussi chaque publication de la Console, avec la même cause
+      (musique-attente-modifiee, photos-modifiees à
+      l’arrivée ou à la modération, etc.), pour garder à jour les données de ses pouvoirs ; le champ
+      delegation porte ses pouvoirs et ces seules données, sans secret de la Console."
     parameters:
       joueurId:
         description: UUID attribué par le serveur et contrôlé par l’autorisation.

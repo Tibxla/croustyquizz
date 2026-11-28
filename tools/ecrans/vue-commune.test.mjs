@@ -167,3 +167,13 @@ test('pendant la transition, la salle montre le Palmarès, sinon trois lignes du
 	assert.equal(decrireVue(vue).attente, '');
 	assert.equal(decrireClassementDeSalle({ ...vue, transitionManche: null }).titre, 'Classement général · Top 10');
 });
+
+test('la Console liste en lecture seule les Délégations en cours (#67)', () => {
+	const base = { soiree: { titre: 'S', etat: 'EN_COURS', format: 'SOLO', pilotage: 'MANUEL', codeAcces: 'DEMO01' },
+		modeEnCours: null, mancheActive: null, joueurs: [], classement: [], dernierBuzz: null };
+	assert.deepEqual(decrireVue(base).delegations, []);
+	assert.deepEqual(decrireVue({ ...base, delegations: [
+		{ joueurId: 'a', pseudo: 'Alizé', pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] },
+		{ joueurId: 'b', pseudo: 'Basile', pouvoirs: ['MUSIQUE_ATTENTE'] },
+	] }).delegations, ['Alizé · File d’attente, Photos', 'Basile · Musique d’attente']);
+});
