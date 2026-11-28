@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,11 +18,14 @@ class CompositeurDeGrilleTest {
     void placeLesRimesAbabSurLeTroisiemeTempsSansCumulerLesArrondis() {
         var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
                 .composer(reglages(SchemaDeRimes.ABAB, 8), new Instrumentale(INSTRUMENTALE_ID, "À la lueur", 92, 250),
-                        DictionnaireDeRimesFactice.MOTS_DE_VILLE)
+                        DictionnaireDeRimesFactice.MOTS_DE_VILLE, new Random(70))
                 .orElseThrow();
 
-        assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::mot)
-                .containsExactly("lumière", "nuit", "pierre", "bruit", "rivière", "luit", "poussière", "minuit");
+        assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::mot).doesNotHaveDuplicates();
+        assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::famille)
+                .containsExactly(SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B, SchemaDeRimes.Famille.A,
+                        SchemaDeRimes.Famille.B, SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B,
+                        SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::mesure).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::temps).containsOnly(3);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::positionMs)
@@ -34,7 +38,7 @@ class CompositeurDeGrilleTest {
             DifficulteFreestyle difficulte, String mesuresVisibles) {
         var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
                 .composer(reglages(SchemaDeRimes.AABB, 8), new Instrumentale(INSTRUMENTALE_ID, "À la lueur", 120, 0),
-                        DictionnaireDeRimesFactice.MOTS_DE_VILLE)
+                        DictionnaireDeRimesFactice.MOTS_DE_VILLE, new Random(70))
                 .orElseThrow();
 
         GrilleDeRimes projection = difficulte.appliquer(grille);
@@ -52,18 +56,19 @@ class CompositeurDeGrilleTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"16, 29760, naufrage", "32, 60480, hommage"})
+    @CsvSource({"16, 29760", "32, 60480"})
     void composeUneSeuleFamilleSansRepeterDeMotPourLesGrillesLongues(
-            int nombreMesures, long dernierePosition, String dernierMot) {
+            int nombreMesures, long dernierePosition) {
         var reglages = new ReglagesFreestyle(ThemeDeRimes.SOIREE, SchemaDeRimes.AAAA, DifficulteFreestyle.DERNIER,
                 nombreMesures, List.of(INSTRUMENTALE_ID));
         var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
-                .composer(reglages, new Instrumentale(INSTRUMENTALE_ID, "Départ", 125, 0), List.of("voyage")).orElseThrow();
+                .composer(reglages, new Instrumentale(INSTRUMENTALE_ID, "Départ", 125, 0), List.of("voyage"), new Random(70))
+                .orElseThrow();
 
         assertThat(grille.mots()).hasSize(nombreMesures).extracting(GrilleDeRimes.Mot::mot).doesNotHaveDuplicates();
         assertThat(grille.mots().getLast().positionMs()).isEqualTo(dernierePosition);
         assertThat(reglages.difficulte().appliquer(grille).mots().stream().map(GrilleDeRimes.Mot::mot)
-                .filter(Objects::nonNull)).containsExactly(dernierMot);
+                .filter(Objects::nonNull)).containsExactly(grille.mots().getLast().mot());
     }
 
     private static ReglagesFreestyle reglages(SchemaDeRimes schema, int nombreMesures) {
