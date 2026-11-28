@@ -74,7 +74,7 @@ flowchart LR
 - **Temps réel** : WebSocket et STOMP. Chaque écran reçoit sa propre vue, sans rien de ce qu'il ne doit pas voir : la réponse d'un Blind test ne quitte jamais la Console avant la Révélation.
 - **Front** : HTML, CSS et JavaScript servis par Spring Boot, sans framework ni étape de build.
 - **Contrats d'abord** : chaque échange HTTP et chaque événement est décrit dans [`docs/api/`](docs/api/README.md) (OpenAPI et AsyncAPI). Les tests comparent les réponses à ces contrats, et la CI valide leurs exemples.
-- **Qualité** : plus de mille tests Java (avec un PostgreSQL jetable par Testcontainers), plusieurs centaines de tests JavaScript, la couverture mesurée par JaCoCo et des alertes PMD bloquantes. Les décisions d'architecture sont consignées dans [`docs/adr/`](docs/adr/).
+- **Qualité** : près d'un millier de tests Java exécutés à chaque build (avec un PostgreSQL jetable par Testcontainers), plusieurs centaines de tests JavaScript, la couverture mesurée par JaCoCo et des alertes PMD bloquantes. Les décisions d'architecture sont consignées dans [`docs/adr/`](docs/adr/).
 
 ## Lancer le projet
 
@@ -83,6 +83,7 @@ Il faut **Git**, un **JDK 21** ou plus récent et **Docker** en marche. Maven n'
 ```bash
 git clone https://github.com/Tibxla/croustyquizz.git
 cd croustyquizz
+git config core.hooksPath .githooks   # une fois : vérifie le format des messages de commit
 ./mvnw spring-boot:run
 ```
 
@@ -108,6 +109,7 @@ Projet de groupe du M1 MIAGE de l'Université Paris Nanterre.
 - [`AGENTS.md`](AGENTS.md) : propriétaires des packages et façon de coder un Mode de jeu.
 - [`docs/api/`](docs/api/README.md) : contrats HTTP et événements temps réel.
 - [`docs/adr/`](docs/adr/) : décisions d'architecture.
+- [`docs/conception/`](docs/conception/) : diagrammes de classes.
 - [`docs/ecrans.md`](docs/ecrans.md) : fonctionnement des trois écrans et recettes à jouer dans un navigateur.
 - [PRD (issue #2)](https://github.com/Tibxla/croustyquizz/issues/2) : user stories et décisions de conception.
 
