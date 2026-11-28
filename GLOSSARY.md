@@ -8,9 +8,13 @@ Plateforme d'animation de soirées pour les lieux qui accueillent du public : le
 Établissement qui organise des Soirées : bar, salle, association.
 _Éviter_ : bar, client, établissement
 
+**Salle** :
+Espace d'un Lieu où se joue une Soirée, avec son propre Écran de salle : la salle commune d'un bar, ou une box privatisée. Un Lieu peut en avoir plusieurs. L'Écran d'une Salle s'y installe une seule fois et affiche ensuite la Soirée en cours sans que personne n'y touche.
+_Éviter_ : box (sauf pour en décrire une), pièce, room, espace
+
 **Soirée** :
-Événement organisé dans un Lieu, que les Joueurs rejoignent une seule fois grâce à un code d'accès. Une Soirée enchaîne plusieurs Manches.
-_Éviter_ : session, partie, salle
+Événement organisé dans une Salle d'un Lieu, que les Joueurs rejoignent une seule fois grâce à un code d'accès. Une Soirée enchaîne plusieurs Manches.
+_Éviter_ : session, partie
 
 **Manche** :
 Séquence d'un seul Mode de jeu à l'intérieur d'une Soirée.
@@ -37,8 +41,12 @@ Groupe de Joueurs qui marquent des points ensemble en Format Équipe. La premiè
 _Éviter_ : table, groupe, mode équipe
 
 **Pilotage** :
-Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer, ou Automatique, où la Soirée s'enchaîne seule. Dans les deux cas, l'Animateur peut intervenir.
-_Éviter_ : mode auto, mode animé
+Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. En Libre-service, tous les Joueurs ont les mêmes gestes ; l'Exclusion, les Délégations et la fin de la Soirée restent à l'Animateur. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
+_Éviter_ : mode auto, mode animé, mode box
+
+**Heure de fin** :
+Heure à laquelle une Soirée se termine d'elle-même, fixée facultativement par l'Animateur, par exemple pour le créneau loué d'une box. Il peut la repousser. À l'heure dite, la Manche en cours s'arrête et le Podium final s'affiche.
+_Éviter_ : timer, durée de location
 
 **Concurrent** :
 Ce qui marque des points dans une Soirée : le Joueur en Format Solo, l'Équipe en Format Équipe.
@@ -172,7 +180,7 @@ Page web ouverte sur le téléphone d'un joueur en scannant un QR code, sans ins
 _Éviter_ : extension, appli mobile, client mobile
 
 **Écran de salle** :
-Page affichée sur la télévision ou le projecteur du lieu, visible par toute la salle : Questions, paroles, Grilles de rimes, scores.
+Page affichée sur la télévision ou le projecteur d'une Salle, visible par tous les Joueurs : Questions, paroles, Grilles de rimes, scores. Elle est réservée aux Joueurs : aucune commande ni aucun réglage n'y apparaît. Sa mise en route se fait une fois, à son installation dans la Salle, et tout réglage passe ensuite par la Console d'animation.
 _Éviter_ : écran principal, TV, affichage
 
 **Musique d'attente** :
