@@ -30,6 +30,11 @@ test('les refus du compte indiquent le champ à corriger', () => {
 	assert.equal(erreurDeCompte('CSRF_INVALIDE').champ, undefined);
 });
 
+test('un formulaire de compte affiche le délai d’attente communiqué par le serveur', () => {
+	const detail = 'Trop de requêtes en peu de temps. Réessaie dans 42 secondes.';
+	assert.deepEqual(erreurDeCompte('TROP_DE_REQUETES', detail), { texte: detail });
+});
+
 function minuterieFactice() {
 	const minuteries = new Map();
 	let suivant = 1;

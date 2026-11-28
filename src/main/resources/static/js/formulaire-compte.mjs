@@ -7,6 +7,7 @@ const messages = {
 	CSRF_INVALIDE: { texte: 'La session a changé. Réessaie.' },
 	RESEAU_INDISPONIBLE: { texte: 'Vérifie ta connexion au réseau et réessaie.' },
 	DONNEES_INVALIDES: { texte: 'Vérifie les informations saisies, puis réessaie.' },
+	TROP_DE_REQUETES: { texte: 'Trop de tentatives. Réessaie dans un instant.' },
 };
 
 const champsTexte = {
@@ -15,7 +16,8 @@ const champsTexte = {
 	nom: 'Indique ton nom (120 caractères au plus).',
 };
 
-export function erreurDeCompte(code) {
+export function erreurDeCompte(code, detail) {
+	if (code === 'TROP_DE_REQUETES' && detail) return { texte: detail };
 	return messages[code] ?? { texte: 'Le serveur n’a pas confirmé l’action. Réessaie dans un instant.' };
 }
 
@@ -91,7 +93,7 @@ function monterFormulaire(formulaire) {
 				location.replace(inscription ? adresseConnexion(retour, { compteCree: true }) : retour);
 				return;
 			}
-			const refus = erreurDeCompte(resultat.code);
+			const refus = erreurDeCompte(resultat.code, resultat.detail);
 			if (refus.champ) {
 				const champ = formulaire.elements.namedItem(refus.champ);
 				afficherErreurChamp(champ, refus.texte);
