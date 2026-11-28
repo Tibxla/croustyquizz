@@ -4311,7 +4311,24 @@ $defs:
         nombreVotes:
           type: integer
           minimum: 0
-      required: [nombreVotes]
+        suivantDemarre:
+          type: boolean
+          description: Devient vrai dès qu’un Passage suivant démarre et le reste.
+        moyenneDixiemes:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 50
+      required: [nombreVotes, suivantDemarre, moyenneDixiemes]
+      if:
+        properties:
+          etat: { const: CLOS }
+          nombreVotes: { minimum: 1 }
+      then:
+        properties:
+          moyenneDixiemes: { type: integer }
+      else:
+        properties:
+          moyenneDixiemes: { type: 'null' }
     unevaluatedProperties: false
   VoteFreestyleManette:
     allOf:
@@ -4408,20 +4425,32 @@ $defs:
                 items:
                   properties:
                     mot: { type: string }
+  VotesPublicsFreestyle:
+    type: object
+    properties:
+      votes:
+        type: array
+        items:
+          $ref: '#/$defs/VoteFreestylePublic'
+      configurationInterface:
+        type: object
+        additionalProperties: false
+        properties:
+          dureeAffichageMoyenneMs:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        required: [dureeAffichageMoyenneMs]
+    required: [votes, configurationInterface]
   BlocFreestyleSalle:
     allOf:
     - $ref: '#/$defs/GrilleFreestylePublique'
-    - type: object
-      properties:
-        votes:
-          type: array
-          items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [votes]
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     unevaluatedProperties: false
   BlocFreestyleConsole:
     allOf:
     - $ref: '#/$defs/FreestyleCommun'
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     - type: object
       properties:
         grille:
@@ -4439,11 +4468,7 @@ $defs:
           type: boolean
         peutPasser:
           type: boolean
-        votes:
-          type: array
-          items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [instrumentales, peutAppeler, peutPasser, votes]
+      required: [instrumentales, peutAppeler, peutPasser]
     unevaluatedProperties: false
   BlocFreestyleManette:
     allOf:
