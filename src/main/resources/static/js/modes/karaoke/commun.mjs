@@ -156,12 +156,18 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			const id = actif?.getAttribute('data-passage-id') ?? actif?.getAttribute('data-chanson-id');
 			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
-			if (avaitFocus) {
-				(Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).find(e =>
-					!e.disabled && !e.hidden && e.tagName === actif.tagName
-					&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
-					&& e.getAttribute('data-action') === action) ?? titre)?.focus();
+			if (!avaitFocus) return;
+			const elements = Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).filter(e => !e.hidden);
+			let cible = elements.find(e => e.tagName === actif.tagName
+				&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
+				&& e.getAttribute('data-action') === action);
+			if (cible?.disabled) {
+				const commande = cible;
+				cible = elements.find(e => e.tagName === 'ARTICLE' && e.contains(commande));
 			}
+			// Le ticket garde le focus pendant l’envoi, sans ajouter d’arrêt à la tabulation.
+			if (cible?.tagName === 'ARTICLE') cible.tabIndex = -1;
+			(cible ?? titre)?.focus();
 		},
 		afficher(vue, origine) {
 			if (detruite) return;

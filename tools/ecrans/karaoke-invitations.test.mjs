@@ -84,6 +84,24 @@ test('Manette : une vue reçue pendant que Refuser a le focus le laisse sur Refu
 	assert.equal(b.document.activeElement, bouton(b.principale, 'Accepter'));
 });
 
+test('Manette : le focus reste sur le ticket tant que l’Invitation est affichée pendant l’envoi', t => {
+	const b = creerBanc(manette);
+	t.after(() => b.module.demonter());
+	const avecInvitation = vue({ invitationsRecues: [recue] });
+	b.module.afficher(avecInvitation, capture);
+	b.connecter('synchronisee');
+	const accepter = bouton(b.principale, 'Accepter');
+	accepter.focus();
+	accepter.click();
+
+	assert.equal(bouton(b.principale, 'Accepter').disabled, true);
+	assert.equal(b.document.activeElement.tagName, 'ARTICLE');
+	assert.equal(b.document.activeElement.tabIndex, -1);
+	assert.ok(b.document.activeElement.contains(bouton(b.principale, 'Accepter')));
+	b.module.afficher(avecInvitation, evenement);
+	assert.ok(b.document.activeElement.contains(bouton(b.principale, 'Accepter')));
+});
+
 test('Manette : après Refuser, le focus reste dans Invitations tant qu’il en reste', async t => {
 	const b = creerBanc(manette);
 	t.after(() => b.module.demonter());
