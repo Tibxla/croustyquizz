@@ -511,19 +511,30 @@ le texte de la Campagne et son lien STOP restent visibles dans l’aperçu. L’
 nom du modèle à envoyer. Le compteur de segments et le coût estimé portent dans les trois modes
 sur le texte composé par CroustyQuizz, lien STOP compris.
 
-La création renvoie 201 et la localisation de la Campagne. Une répétition de la même
-`Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200 avec l’état courant.
+La création renvoie 201 et la localisation de la Campagne dès son enregistrement.
+La réponse contient l’état `EN_COURS` pour un envoi immédiat ou `PROGRAMMEE` pour un envoi différé.
+Une répétition de la même `Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200
+avec l’état courant.
 La réutilisation de la clé avec un autre texte donne 409 `CLE_IDEMPOTENCE_REUTILISEE`.
 Sans destinataire éligible, une nouvelle création donne 409 `AUCUN_CONTACT_ELIGIBLE`.
+
+Quand une Campagne est reportée, `envoiPrevuLe` indique sa nouvelle échéance.
+Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
+Après une erreur d’exécution, la Campagne est reprogrammée dans le premier créneau autorisé
+à partir d’un délai de 30, 60, puis 120 secondes pour les deux dernières reprises.
+À la cinquième erreur, elle passe à l’état `ECHOUEE` avec les résultats déjà enregistrés.
+
 La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
 au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
 L’aperçu reste une estimation, le nombre de destinataires étant susceptible d’évoluer.
 
-La liste affiche les Campagnes programmées, en cours et terminées avec les compteurs `envoyes`,
+La liste affiche les Campagnes dans tous leurs états avec les compteurs `envoyes`,
 `echoues` et `confirmationsInconnues`. Elle fournit aussi le nombre courant de Contacts éligibles du Lieu.
 Avec Twilio, un envoi `ENVOYE` correspond à l’acceptation du SMS par l’API et son
 `identifiantPrestataire` contient le SID du message. La réception sur le téléphone se vérifie séparément.
-Le détail expose les résultats enregistrés. `CONFIRMATION_INCONNUE` indique une réponse interrompue,
-un délai de lecture dépassé ou une tentative retrouvée en cours à la reprise. Le Contact peut avoir reçu
-le SMS. Cette tentative compte uniquement dans `confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et
-`CONFIRMATION_INCONNUE`, le motif ne contient aucune donnée de Contact.
+Le détail expose uniquement les résultats d’envoi enregistrés. Les Contacts encore en attente et les
+tentatives en cours ne figurent ni dans le détail ni dans les compteurs. `CONFIRMATION_INCONNUE`
+indique une réponse interrompue, un délai de lecture dépassé ou une tentative retrouvée en cours
+à la reprise. Le Contact peut avoir reçu le SMS. Cette tentative compte uniquement dans
+`confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et `CONFIRMATION_INCONNUE`,
+le motif ne contient aucune donnée de Contact.

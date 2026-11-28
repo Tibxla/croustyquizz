@@ -16,7 +16,10 @@ const MODES_ENVOI = {
 	TWILIO: 'Envoi réel par Twilio.',
 	TWILIO_ESSAI: "Compte d'essai Twilio : le SMS reçu est un message type de Twilio, pas ton texte, et seuls les numéros vérifiés le reçoivent.",
 };
-const ETATS = { PROGRAMMEE: 'Programmée', EN_COURS: 'En cours', TERMINEE: 'Terminée' };
+const ETATS = { PROGRAMMEE: 'Programmée', EN_COURS: 'En cours', TERMINEE: 'Terminée', ECHOUEE: 'Échouée' };
+// Blancs reconnus par Character.isWhitespace, utilisé par String.strip côté serveur.
+const BLANC_JAVA = '[\u0009-\u000d\u001c-\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000]';
+const BLANCS_EN_BORDURE = new RegExp(`^${BLANC_JAVA}+|${BLANC_JAVA}+$`, 'gu');
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const calendrier = new Intl.DateTimeFormat('fr-FR', {
 	timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -57,7 +60,7 @@ export function compterSegments(texte) {
 }
 
 export function decrireBrouillon(saisie) {
-	const texte = saisie.trim();
+	const texte = saisie.replace(BLANCS_EN_BORDURE, '');
 	const segments = texte ? compterSegments(`${texte}\nSTOP : ${LIEN_EXEMPLE}`) : 0;
 	return {
 		caracteres: Array.from(saisie).length, segments, valide: segments > 0 && segments <= 6,

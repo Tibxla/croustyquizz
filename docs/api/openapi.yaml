@@ -467,7 +467,7 @@ paths:
               $ref: ./schemas.yaml#/$defs/TexteCampagneSms
       responses:
         '201':
-          description: Campagne créée.
+          description: Campagne enregistrée, en cours pour un envoi immédiat ou programmée pour un envoi différé. Les envois sont traités en arrière-plan.
           headers:
             Cache-Control:
               schema: { type: string, const: no-store }

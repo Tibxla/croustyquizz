@@ -44,6 +44,20 @@ http:
     envoyes: 0
     echoues: 0
     confirmationsInconnues: 0
+- nom: L’Animateur reçoit la confirmation sans attendre l’envoi immédiat
+  operationId: creerCampagneSms
+  parametres: { Idempotency-Key: 33000000-0000-4000-8000-000000000006 }
+  requete: { texte: 'Le Karaoké commence bientôt !' }
+  statut: 201
+  reponse: &immediate
+    id: 33000000-0000-4000-8000-000000000007
+    texte: 'Le Karaoké commence bientôt !'
+    demandeeLe: '2026-11-30T10:00:00Z'
+    envoiPrevuLe: '2026-11-30T10:00:00Z'
+    etat: EN_COURS
+    envoyes: 0
+    echoues: 0
+    confirmationsInconnues: 0
 - nom: La liste reflète l’état des envois après le créneau
   operationId: listerCampagnesSms
   statut: 200
@@ -51,6 +65,9 @@ http:
     destinatairesEligibles: 3
     modeEnvoi: SIMULE
     campagnes:
+    - <<: *immediate
+      envoiPrevuLe: '2026-11-30T10:05:30Z'
+      etat: ECHOUEE
     - &terminee
       <<: *programmee
       etat: TERMINEE
@@ -95,7 +112,7 @@ http:
     - contactId: 33000000-0000-4000-8000-000000000006
       statut: CONFIRMATION_INCONNUE
       envoyeLe: *envoiPrevu
-      motif: Twilio n’a pas répondu à temps.
+      motif: La tentative a été interrompue avant l’enregistrement du résultat.
       identifiantPrestataire: null
 evenements: []
 cases:

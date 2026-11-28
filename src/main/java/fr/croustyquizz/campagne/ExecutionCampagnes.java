@@ -1,10 +1,11 @@
 package fr.croustyquizz.campagne;
 
 import java.time.Instant;
-import java.util.Set;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -13,6 +14,9 @@ import fr.croustyquizz.manche.Horloge;
 
 @Service
 class ExecutionCampagnes {
+	private static final Logger JOURNAL = LoggerFactory.getLogger(ExecutionCampagnes.class);
+	private static final List<Long> DELAIS_REPRISE_SECONDES = List.of(30L, 60L, 120L, 120L);
+
 	private record Tentative(String texte, ContactsDuLieu.Contact contact) { }
 
 	private record Etape(boolean continuer, Tentative tentative) {
@@ -25,7 +29,6 @@ class ExecutionCampagnes {
 	private final EnvoiDeSms sms;
 	private final Horloge horloge;
 	private final TransactionTemplate transactions;
-	private final Set<UUID> campagnesActives = ConcurrentHashMap.newKeySet();
 
 	ExecutionCampagnes(DepotCampagnesSms depot, ContactsDuLieu contacts, EnvoiDeSms sms, Horloge horloge,
 			PlatformTransactionManager gestionnaire) {
@@ -37,35 +40,60 @@ class ExecutionCampagnes {
 	}
 
 	boolean executer(UUID id) {
-		// Un réveil du minuteur peut coïncider avec un envoi immédiat dans la même instance.
-		if (!campagnesActives.add(id)) {
-			return false;
-		}
+		return depot.sousVerrouExecution(id, () -> executerSousVerrou(id));
+	}
+
+	private void executerSousVerrou(UUID id) {
 		try {
 			traiterContacts(id);
-			return true;
-		} finally {
-			campagnesActives.remove(id);
+		} catch (RuntimeException panne) {
+			JOURNAL.warn("Exécution interrompue pour la Campagne SMS {}", id, panne);
+			transactions.executeWithoutResult(transaction -> reporterApresErreur(id));
 		}
 	}
 
 	private void traiterContacts(UUID id) {
-		var etape = transactions.execute(transaction -> preparer(id, true));
-		while (etape.continuer()) {
+		boolean reprise = true;
+		while (!Thread.currentThread().isInterrupted()) {
+			var etape = preparerDansTransaction(id, reprise);
+			if (!etape.continuer() || Thread.currentThread().isInterrupted()) {
+				return;
+			}
 			var tentative = etape.tentative();
 			if (tentative != null) {
+				// La tentative est validée avant l’appel au prestataire, qui s’exécute hors transaction.
 				var resultat = envoyer(tentative.texte(), tentative.contact());
 				transactions.executeWithoutResult(transaction ->
 						depot.enregistrer(id, tentative.contact().id(), resultat));
 			}
-			etape = transactions.execute(transaction -> preparer(id, false));
+			reprise = false;
 		}
+	}
+
+	private void reporterApresErreur(UUID id) {
+		var plan = depot.verrouiller(id);
+		Instant maintenant = horloge.maintenant();
+		if (!plan.aTraiter(maintenant)) {
+			return;
+		}
+		int erreurs = plan.erreursExecution();
+		if (erreurs >= DELAIS_REPRISE_SECONDES.size()) {
+			depot.classerTentativesInterrompues(id);
+			depot.enregistrerErreurExecution(id, CampagneSms.Etat.ECHOUEE, plan.envoiPrevuLe());
+		} else {
+			Instant reprise = CreneauxSms.prochain(maintenant.plusSeconds(DELAIS_REPRISE_SECONDES.get(erreurs)));
+			depot.enregistrerErreurExecution(id, plan.etat(), reprise);
+		}
+	}
+
+	private Etape preparerDansTransaction(UUID id, boolean reprise) {
+		return transactions.execute(transaction -> preparer(id, reprise));
 	}
 
 	private Etape preparer(UUID id, boolean reprise) {
 		var plan = depot.verrouiller(id);
 		Instant maintenant = horloge.maintenant();
-		if (plan.etat() == CampagneSms.Etat.TERMINEE || plan.envoiPrevuLe().isAfter(maintenant)) {
+		if (!plan.aTraiter(maintenant)) {
 			return Etape.ARRET;
 		}
 		if (reprise) {
@@ -76,11 +104,12 @@ class ExecutionCampagnes {
 			depot.changerEtat(id, CampagneSms.Etat.TERMINEE);
 			return Etape.ARRET;
 		}
+		if (reporterHorsCreneau(id, maintenant)) {
+			return Etape.ARRET;
+		}
 		var contact = contacts.eligible(plan.lieuId(), contactId.get());
 		Instant tentative = horloge.maintenant();
-		Instant prochainCreneau = CreneauxSms.prochain(tentative);
-		if (prochainCreneau.isAfter(tentative)) {
-			depot.reporter(id, prochainCreneau);
+		if (reporterHorsCreneau(id, tentative)) {
 			return Etape.ARRET;
 		}
 		if (plan.etat() == CampagneSms.Etat.PROGRAMMEE) {
@@ -92,6 +121,15 @@ class ExecutionCampagnes {
 		}
 		depot.ecarter(id, contactId.get());
 		return Etape.CONTACT_ECARTE;
+	}
+
+	private boolean reporterHorsCreneau(UUID id, Instant instant) {
+		Instant prochainCreneau = CreneauxSms.prochain(instant);
+		if (!prochainCreneau.isAfter(instant)) {
+			return false;
+		}
+		depot.reporter(id, prochainCreneau);
+		return true;
 	}
 
 	private EnvoiDeSms.Resultat envoyer(String texte, ContactsDuLieu.Contact contact) {
