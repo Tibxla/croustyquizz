@@ -2,105 +2,131 @@
 
 [![Version : 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
-[![Couverture des lignes — JaCoCo](https://raw.githubusercontent.com/Tibxla/croustyquizz/mesures-qualite/develop/couverture.svg)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml?query=branch%3Adevelop)
-[![Alertes de qualité — PMD](https://raw.githubusercontent.com/Tibxla/croustyquizz/mesures-qualite/develop/qualite.svg)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![CI](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml)
+[![Couverture des lignes (JaCoCo)](https://raw.githubusercontent.com/Tibxla/croustyquizz/mesures-qualite/develop/couverture.svg)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Alertes PMD](https://raw.githubusercontent.com/Tibxla/croustyquizz/mesures-qualite/develop/qualite.svg)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml?query=branch%3Adevelop)
 
-Plateforme de soirées Quiz, Blind test, Karaoké et Freestyle pour les bars et les lieux qui accueillent du public. L'Animateur pilote la Soirée depuis une Console, la salle suit sur la télé, et chaque client joue depuis son téléphone en scannant un QR code, sans rien installer.
+**Des soirées Quiz, Blind test, Karaoké et Freestyle pour les bars, jouées depuis le téléphone de chaque client.**
 
-Projet de groupe du M1 MIAGE, Université Paris Nanterre.
+L'animateur pilote la soirée depuis un ordinateur, la salle suit sur la télé, et chaque client joue en scannant un QR code. Personne n'installe d'application ni ne crée de compte pour jouer.
+Pour organiser une Soirée, l'Animateur se connecte au compte de son Lieu.
 
-## Équipe et fonctionnalités majeures
+![L'Écran de salle pendant un Karaoké : les paroles défilent en mesure, la file d'attente et le QR code restent visibles.](docs/images/ecran-de-salle-karaoke.png)
 
-| Étudiant | Compte développeur | Fonctionnalité majeure |
+## Comment ça marche
+
+Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
+
+| La **Console d'animation** | La **Manette** | L'**Écran de salle** |
 |---|---|---|
-| Thibaud Thomas-Lamotte | [Tibxla](https://github.com/Tibxla) | Karaoké : File d'attente, Passages, paroles synchronisées et Vote du public |
-| Harris Hamadache | [Piyakabib](https://github.com/Piyakabib) | Quiz : Questions, Réponses, correction et calcul des points |
-| Rayen Ndiaye | [nRayen](https://github.com/nRayen) | Blind test : Morceaux, Buzz, correction et calcul des points |
+| Sur l'ordinateur du bar. L'animateur prépare le programme, lance les Manches, appelle les chanteurs et garde la main à tout moment. | Sur le téléphone de chaque client, ouvert par le QR code. On s'inscrit, on buzze, on vote. | Sur la télé du bar, lisible à cinq mètres dans la pénombre. Paroles, file d'attente, scores et podium. |
 
-## Dossiers de rendu
+<table>
+  <tr>
+    <td valign="top" width="72%"><img src="docs/images/console-file-attente.png" alt="La Console d'animation : la file d'attente du Karaoké à gauche, le catalogue et le programme à droite."><br><sub>La Console d'animation pendant un Karaoké</sub></td>
+    <td valign="top" width="28%"><img src="docs/images/manette-vote.png" alt="La Manette pendant le Vote du public : une note de 1 à 5 et le bouton « Envoyer ma note »."><br><sub>La Manette pendant le Vote du public</sub></td>
+  </tr>
+</table>
 
-Les dossiers demandés par le cours sont dans `doc/` ; `docs/` conserve la documentation technique.
+## Les Modes de jeu
 
-- **Rendu 1, dossier de lancement** : `doc/rendu-1/`, [source Markdown](doc/rendu-1/dossier-lancement.md) et [PDF de quatre pages](doc/rendu-1/dossier-lancement.pdf).
-- **Rendu 2, version intermédiaire v0.1.0** : `doc/rendu-2/`, [source Markdown](doc/rendu-2/dossier-v0.1.0.md) et [PDF](doc/rendu-2/dossier-v0.1.0.pdf) ; [release v0.1.0](https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0).
-- **Rendu 3, version intermédiaire v0.2.0** : `doc/rendu-3/`, [source Markdown](doc/rendu-3/dossier-v0.2.0.md) et [PDF](doc/rendu-3/dossier-v0.2.0.pdf) ; [release v0.2.0](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0).
+| Mode | Le principe | État |
+|---|---|---|
+| **Karaoké** | Les clients choisissent une chanson depuis leur téléphone et prennent leur place dans la file d'attente, seuls ou à plusieurs. La télé affiche les paroles synchronisées, puis la salle note chaque passage. Palmarès en fin de Manche. | Jouable |
+| **Blind test** | Un extrait démarre, le premier qui buzze propose le titre et l'artiste. Les fautes de frappe et les articles sont tolérés, et l'animateur peut trancher. | Jouable |
+| **Freestyle** | Un instrumental, une grille de mots qui riment, et chacun son couplet. La salle vote pour le meilleur. | En cours d'intégration |
+| **Quiz** | Des questions à choix sur les téléphones, des points pour les plus rapides. | En cours de développement |
 
-Pour régénérer le PDF, installer [Pandoc](https://pandoc.org/installing.html) et Chrome ou Chromium, puis lancer depuis la racine :
+Une Soirée enchaîne plusieurs Manches, du même mode ou non. À la fin, un Podium final récompense les meilleurs joueurs de toute la soirée.
 
-```bash
-python3 tools/generer-dossier.py          # Rendu 1, quatre pages
-python3 tools/generer-dossier.py rendu-2  # Rendu 2, sans limite de pages
-python3 tools/generer-dossier.py rendu-3  # Rendu 3, sans limite de pages
+> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 0.3.0.
+
+## Pensé pour un vrai bar
+
+- **Rien à installer** : une page web sur le téléphone, ouverte par un QR code ou un code de six caractères.
+- **Temps réel** : un buzz ou un vote apparaît à l'instant sur la télé et sur la Console, et un téléphone qui perd le réseau retrouve la partie en cours.
+- **Pilotage manuel ou automatique** : en Pilotage Automatique, la soirée enchaîne seule les passages et les Manches, et le gérant peut servir au comptoir.
+- **Musique libre fournie** : une Bibliothèque de base de morceaux sous licence libre (Musique d'attente, chansons de karaoké avec leurs paroles), avec le crédit de chaque titre affiché. Le bar peut aussi utiliser ses propres fichiers.
+- **Tenue en charge** : le vote d'un passage est testé avec soixante téléphones à la fois.
+
+<img src="docs/images/ecran-de-salle-podium.png" alt="Le Podium final sur l'Écran de salle." width="62%">
+
+## Essayer
+
+- **En ligne** : la version de développement tourne sur [croustyquizz-recette.onrender.com](https://croustyquizz-recette.onrender.com), la dernière version livrée sur [croustyquizz-prod.onrender.com](https://croustyquizz-prod.onrender.com). Ce sont des hébergements gratuits : la première page peut mettre une minute à répondre, le temps que le serveur se réveille.
+- **Sur ta machine** : voir « Lancer le projet » ci-dessous. Une Soirée de démonstration se joue dans trois onglets, sans compte : la marche à suivre est dans [`docs/ecrans.md`](docs/ecrans.md).
+
+## Sous le capot
+
+```mermaid
+flowchart LR
+    Console["Console d'animation<br/>(ordinateur)"]
+    Manettes["Manettes<br/>(téléphones)"]
+    Salle["Écran de salle<br/>(télé)"]
+    Serveur["Spring Boot<br/>HTTP + WebSocket STOMP"]
+    Base[("PostgreSQL")]
+    Console <--> Serveur
+    Manettes <--> Serveur
+    Salle <--> Serveur
+    Serveur <--> Base
 ```
 
-Le script produit le PDF à partir du Markdown et de `tools/dossier-lancement.css` (plus `tools/dossier-continu.css` pour les Rendus 2 et 3). Le HTML intermédiaire est généré dans `target/`, ignoré par Git. Si nécessaire, définir `CHROME_BIN` avec le chemin du navigateur. Vérifier la mise en page après chaque modification (quatre pages pour le Rendu 1).
+- **Back** : Java 21 et Spring Boot 4, en une seule application découpée par domaine (`karaoke`, `blindtest`, `quiz`, `freestyle`, `manche`…). Base PostgreSQL versionnée par Flyway.
+- **Temps réel** : WebSocket et STOMP. Chaque écran reçoit sa propre vue, sans rien de ce qu'il ne doit pas voir : la réponse d'un Blind test ne quitte jamais la Console avant la Révélation.
+- **Front** : HTML, CSS et JavaScript servis par Spring Boot, sans framework ni étape de build.
+- **Contrats d'abord** : chaque échange HTTP et chaque événement est décrit dans [`docs/api/`](docs/api/README.md) (OpenAPI et AsyncAPI). Les tests comparent les réponses à ces contrats, et la CI valide leurs exemples.
+- **Qualité** : près d'un millier de tests Java exécutés à chaque build (avec un PostgreSQL jetable par Testcontainers), plusieurs centaines de tests JavaScript, la couverture mesurée par JaCoCo et des alertes PMD bloquantes. Les décisions d'architecture sont consignées dans [`docs/adr/`](docs/adr/).
 
-## Installer
+## Lancer le projet
 
-### Prérequis
-
-- **Git**
-- **Un JDK 21 ou plus récent**, par exemple [Temurin](https://adoptium.net/). Maven n'est pas nécessaire : le projet fournit son propre lanceur, `mvnw`.
-- **Docker**, qui doit tourner pendant qu'on lance l'application ou les tests.
-  - Linux : Docker Engine.
-  - macOS : Docker Desktop.
-  - Windows : Docker Desktop avec WSL 2. Dans un PowerShell ouvert en administrateur, lancer `wsl --install`, redémarrer, installer [Docker Desktop](https://www.docker.com/products/docker-desktop/) en gardant l'option « Use WSL 2 based engine », puis démarrer Docker Desktop avant de travailler.
-
-### Premier lancement
+Il faut **Git**, un **JDK 21** ou plus récent et **Docker** en marche. Maven n'est pas nécessaire : le projet fournit son lanceur `mvnw`.
 
 ```bash
 git clone https://github.com/Tibxla/croustyquizz.git
 cd croustyquizz
-git config core.hooksPath .githooks
+git config core.hooksPath .githooks   # une fois : vérifie le format des messages de commit
 ./mvnw spring-boot:run
 ```
 
-Sous Windows, dans PowerShell, remplacer `./mvnw` par `.\mvnw.cmd`. Dans Git Bash, `./mvnw` fonctionne.
+L'application démarre sa base PostgreSQL toute seule et répond sur http://localhost:8080. Le premier lancement télécharge les dépendances, ce qui prend quelques minutes. Les tests se lancent avec `./mvnw verify`.
 
-Le premier lancement télécharge Maven, les dépendances et l'image PostgreSQL : compter quelques minutes. L'application démarre ensuite sa base toute seule et répond sur http://localhost:8080.
+Installation pas à pas (Windows compris), tests des contrats et des écrans, indicateurs de qualité, livraison : tout est dans le [guide de développement](docs/developpement.md).
 
-En `dev` et `recette`, seules les Soirées de démonstration, dont l'UUID est absent de la base, autorisent un abonnement STOMP anonyme au canal de salle. Pour une Soirée enregistrée, l'Écran de salle transmet sa clé dans l'en-tête `Authorization` de `CONNECT` et le Joueur transmet son jeton de reconnexion. L'Animateur se connecte par la session de son Lieu : chaque abonnement à un canal de Soirée vérifie que la Soirée appartient à ce Lieu. Le jeton d'Animateur de démonstration ne sert plus qu'aux Soirées absentes de la base, en `dev` et `recette`. [Contrats HTTP et STOMP](docs/api/README.md)
+## L'équipe
 
-### Lancer les tests
+Projet de groupe du M1 MIAGE de l'Université Paris Nanterre.
 
-```bash
-./mvnw verify
-```
+| Étudiant | Compte | Fonctionnalité majeure |
+|---|---|---|
+| Thibaud Thomas-Lamotte | [Tibxla](https://github.com/Tibxla) | Karaoké : file d'attente, passages, paroles synchronisées et Vote du public |
+| Harris Hamadache | [Piyakabib](https://github.com/Piyakabib) | Quiz : questions, réponses, correction et calcul des points |
+| Rayen Ndiaye | [nRayen](https://github.com/nRayen) | Blind test : morceaux, buzz, correction et calcul des points |
 
-Les tests de bout en bout démarrent leur propre PostgreSQL jetable : Docker doit tourner.
+## Pour aller plus loin
 
-## Déployer
+- [`docs/developpement.md`](docs/developpement.md) : installer, tester, mesurer la qualité, livrer.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) : branches, format des commits, pull requests. À lire avant le premier commit.
+- [`GLOSSARY.md`](GLOSSARY.md) : le vocabulaire du projet (Soirée, Manche, Manette, Passage…).
+- [`AGENTS.md`](AGENTS.md) : propriétaires des packages et façon de coder un Mode de jeu.
+- [`docs/api/`](docs/api/README.md) : contrats HTTP et événements temps réel.
+- [`docs/adr/`](docs/adr/) : décisions d'architecture.
+- [`docs/conception/`](docs/conception/) : diagrammes de classes.
+- [`docs/ecrans.md`](docs/ecrans.md) : fonctionnement des trois écrans et recettes à jouer dans un navigateur.
+- [PRD (issue #2)](https://github.com/Tibxla/croustyquizz/issues/2) : user stories et décisions de conception.
 
-Un tag `vX.Y.Z` sur `main` déclenche les vérifications, la publication de l'image sur GHCR et la création d'une GitHub Release avec le JAR exécutable.
-La **recette** de `develop` tourne sur https://croustyquizz-recette.onrender.com, redéployée après chaque fusion ; la **production**, sur https://croustyquizz-prod.onrender.com, reçoit chaque livraison taguée depuis `v0.1.0`. Sur le serveur de démo, `tools/demo.sh demarrer` et `tools/demo.sh arreter` lancent l'application seulement le temps d'une séance. La [procédure de déploiement](docs/deploiement.md) décrit l'installation, la sécurité, l'accès HTTPS, le plan de secours et le passage chez un autre hébergeur.
+<details>
+<summary>Dossiers de rendu du cours</summary>
 
-## Indicateurs de qualité
+Les dossiers demandés par le cours sont dans `doc/` ; `docs/` garde la documentation technique.
 
-`./mvnw verify` exécute les tests, mesure leur couverture avec **JaCoCo** et analyse le code Java de production avec **PMD**. PMD applique les catégories **Error Prone** et **Best Practices** ; une alerte fait échouer le build. Aucun seuil de couverture n'est imposé à ce stade.
+- **Rendu 1, dossier de lancement** : [source Markdown](doc/rendu-1/dossier-lancement.md) et [PDF](doc/rendu-1/dossier-lancement.pdf).
+- **Rendu 2, version v0.1.0** : [source Markdown](doc/rendu-2/dossier-v0.1.0.md), [PDF](doc/rendu-2/dossier-v0.1.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0).
+- **Rendu 3, version v0.2.0** : [source Markdown](doc/rendu-3/dossier-v0.2.0.md), [PDF](doc/rendu-3/dossier-v0.2.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0).
 
-Pour consulter les résultats localement :
+La régénération des PDF est décrite dans le [guide de développement](docs/developpement.md#dossiers-de-rendu).
 
-- `target/site/jacoco/index.html` : couverture des lignes et des branches du code Java de production.
-- `target/site/pmd.html` : alertes PMD, avec leurs fichiers et règles.
-- `python3 tools/mesures-qualite.py` : synthèse JSON et badges SVG dans `target/qualite/`, calculés à partir des rapports XML.
-
-La CI conserve les rapports et les résultats de tests comme artefacts téléchargeables depuis chaque exécution. Après un build réussi sur `develop` ou `main`, elle publie les badges et le commit analysé sur la branche dédiée [`mesures-qualite`](https://github.com/Tibxla/croustyquizz/tree/mesures-qualite). Les badges ci-dessus reflètent le **dernier build réussi de `develop`** ; consulter aussi le badge CI pour détecter un échec plus récent. Avant la première publication, les images ne sont pas encore disponibles.
-
-La couverture porte sur le code existant, pas sur les fonctionnalités encore à développer. Un résultat PMD sans alerte indique l'absence de problèmes détectés par les règles configurées ; il ne garantit pas l'absence de bugs. Le badge de version reflète le `pom.xml`. La CI redéploie la recette après chaque fusion sur `develop` ; chaque tag `vX.Y.Z` sur `main` construit la release (JAR), publie l'image sur GHCR et demande le déploiement de la production.
+</details>
 
 ## Licence
 
-Le code du projet est distribué sous [licence MIT](LICENSE).
-
-Contient un extrait de Lexique 3.83 (CC BY-SA 4.0) : voir [`src/main/resources/freestyle/LISEZMOI.md`](src/main/resources/freestyle/LISEZMOI.md).
-
-## Documentation
-
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) : branches, format des commits, pull requests. À lire avant le premier commit.
-- [`doc/rendu-1/dossier-lancement.md`](doc/rendu-1/dossier-lancement.md) : dossier de lancement, scénarios, architecture et protocole d'usage de l'IA.
-- [`GLOSSARY.md`](GLOSSARY.md) : le vocabulaire du projet (Soirée, Manche, Manette…).
-- [`AGENTS.md`](AGENTS.md) : commandes, propriétaires des packages, comment coder un Mode de jeu.
-- [`docs/conception/`](docs/conception/) : diagrammes de classes.
-- [`docs/adr/`](docs/adr/) : décisions d'architecture.
-- [PRD (issue #2)](https://github.com/Tibxla/croustyquizz/issues/2) : user stories et décisions de conception.
+Le code est distribué sous [licence MIT](LICENSE). Le Freestyle utilise un extrait de Lexique 3.83 (CC BY-SA 4.0) : voir [`src/main/resources/freestyle/LISEZMOI.md`](src/main/resources/freestyle/LISEZMOI.md).
