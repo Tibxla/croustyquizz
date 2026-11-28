@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.transaction.TransactionSystemException;
 import fr.croustyquizz.tempsreel.DiffuseurFactice;
 
@@ -94,6 +97,67 @@ class ServiceDeMancheTest {
 		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passerEnCorrection), passerEnCorrection))
 				.isInstanceOf(Accepte.class);
 		assertThat(((DeroulementFactice.Etat) banc.service.instantane(soiree, manche)).etape()).isEqualTo(2);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "REPRENDRE", "TERMINER"})
+	void lesAutresActionsAcceptentUnePhasePerimee(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		if (action == InterventionDeManche.Action.REPRENDRE) {
+			var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
+			assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", pause), pause))
+					.isInstanceOf(Accepte.class);
+		}
+
+		var intervention = new InterventionDeManche(action, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", intervention), intervention))
+				.isInstanceOf(Accepte.class);
+	}
+
+	@Test
+	void unePhaseNulleRejoueLAccuseDUnEnvoiSansPhase() {
+		UUID manche = demarrer();
+		var sansPhase = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null);
+		var envoi = banc.envoi(soiree, "/commandes", sansPhase);
+		var initial = banc.service.piloter(manche, envoi, sansPhase);
+		assertThat(initial).isInstanceOf(Accepte.class);
+		int publications = banc.diffuseur.envois().size();
+
+		var phaseNulle = banc.json.readValue("{\"action\":\"PASSER_ETAPE\",\"phase\":null}", InterventionDeManche.class);
+		var memeEnvoi = new EnvoiDeCommande(envoi.acteur(), envoi.route(), envoi.envoiId(), phaseNulle);
+		var repetition = banc.service.piloter(manche, memeEnvoi, phaseNulle);
+		assertThat(repetition).isInstanceOf(Accepte.class);
+		assertThat(banc.json.writeValueAsString(ReponsesDeCommande.corps(repetition, envoi.route())))
+				.isEqualTo(banc.json.writeValueAsString(ReponsesDeCommande.corps(initial, envoi.route())));
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", " \t\n", "\u00A0\u202F"})
+	void unePhaseVideOuBlancheEstInvalide(String phase) {
+		assertThatThrownBy(() -> new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, phase))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "TERMINER"})
+	void passerEtapeConserveLeRefusDEtatHorsEtapeActive(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		String route = "/commandes";
+		var changerEtat = new InterventionDeManche(action, null);
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, changerEtat), changerEtat))
+				.isInstanceOf(Accepte.class);
+		Object avant = banc.service.instantane(soiree, manche);
+		int publications = banc.diffuseur.envois().size();
+
+		var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passer), passer))
+				.isInstanceOfSatisfying(Refuse.class, refus -> {
+					assertThat(refus.statutHttp()).isEqualTo(409);
+					assertThat(refus.code()).isEqualTo("ETAT_INCOMPATIBLE");
+				});
+		assertThat(banc.service.instantane(soiree, manche)).isEqualTo(avant);
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
 	}
 
 	@Test

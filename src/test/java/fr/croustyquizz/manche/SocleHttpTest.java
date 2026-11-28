@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -154,6 +156,61 @@ class SocleHttpTest {
 	}
 
 	@Test
+	void pauseRepriseEtFinAcceptentUnePhasePerimee() throws Exception {
+		UUID soiree = UUID.randomUUID();
+		String route = demarrerPourPilotage(soiree);
+
+		for (String action : List.of("METTRE_EN_PAUSE", "REPRENDRE", "TERMINER")) {
+			var reponse = piloter(soiree, route, Map.of("action", action, "phase", "CORRECTION"), UUID.randomUUID());
+			assertThat(reponse.getStatusCode().value()).as(action).isEqualTo(200);
+		}
+	}
+
+	@Test
+	void phaseNulleEtPhaseOmiseDonnentLeMemeRecu() throws Exception {
+		UUID soiree = UUID.randomUUID();
+		String route = demarrerPourPilotage(soiree);
+		UUID envoi = UUID.randomUUID();
+		var sansPhase = piloter(soiree, route, Map.of("action", "PASSER_ETAPE"), envoi);
+		assertThat(sansPhase.getStatusCode().value()).isEqualTo(200);
+		var capture = captureConsole(soiree);
+		assertThat(capture.at("/vue/quiz/question/numero").asInt()).isEqualTo(2);
+
+		var phaseNulle = piloter(soiree, route, json.readTree("{\"action\":\"PASSER_ETAPE\",\"phase\":null}"), envoi);
+		assertThat(phaseNulle.getStatusCode().value()).isEqualTo(200);
+		assertThat(phaseNulle.getBody()).isEqualTo(sansPhase.getBody());
+		assertThat(captureConsole(soiree)).isEqualTo(capture);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", " \t\n", "\u00A0\u202F"})
+	void unePhaseVideOuBlancheDonneRequeteInvalide(String phase) throws Exception {
+		UUID soiree = UUID.randomUUID();
+		String route = demarrerPourPilotage(soiree);
+		var avant = captureConsole(soiree);
+
+		var reponse = piloter(soiree, route, Map.of("action", "PASSER_ETAPE", "phase", phase), UUID.randomUUID());
+		assertThat(reponse.getStatusCode().value()).isEqualTo(400);
+		assertThat(json.readTree(reponse.getBody()).path("code").asString()).isEqualTo("REQUETE_INVALIDE");
+		assertThat(captureConsole(soiree)).isEqualTo(avant);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"METTRE_EN_PAUSE", "TERMINER"})
+	void passerEtapeDonneEtatIncompatibleHorsEtapeActive(String action) throws Exception {
+		UUID soiree = UUID.randomUUID();
+		String route = demarrerPourPilotage(soiree);
+		var changement = piloter(soiree, route, Map.of("action", action), UUID.randomUUID());
+		assertThat(changement.getStatusCode().value()).isEqualTo(200);
+		var avant = captureConsole(soiree);
+
+		var reponse = piloter(soiree, route, Map.of("action", "PASSER_ETAPE", "phase", "CORRECTION"), UUID.randomUUID());
+		assertThat(reponse.getStatusCode().value()).isEqualTo(409);
+		assertThat(json.readTree(reponse.getBody()).path("code").asString()).isEqualTo("ETAT_INCOMPATIBLE");
+		assertThat(captureConsole(soiree)).isEqualTo(avant);
+	}
+
+	@Test
 	void creationDemarragePilotageEtCapturesRespectentLesContrats() throws Exception {
 		UUID soiree = UUID.randomUUID();
 		var creation = envoyer(HttpMethod.POST, "/api/test/soirees/" + soiree + "/manches", soiree, Acteur.Type.ANIMATEUR,
@@ -190,7 +247,7 @@ class SocleHttpTest {
 		UUID manche = service.creer(soiree, new ModeFacticeDuSocle.Reglages(3, 20));
 		String route = "/api/soirees/" + soiree + "/manches/" + manche + "/commandes";
 		for (Object corps : List.of(Map.of(), Map.of("action", "INCONNUE"), Map.of("action", "TERMINER", "acteurId", UUID.randomUUID()),
-				Map.of("action", "PASSER_ETAPE", "phase", 1), json.readTree("{\"action\":\"PASSER_ETAPE\",\"phase\":null}"))) {
+				Map.of("action", "PASSER_ETAPE", "phase", 1))) {
 			var reponse = envoyer(HttpMethod.POST, route, soiree, Acteur.Type.ANIMATEUR, corps, UUID.randomUUID());
 			assertThat(reponse.getStatusCode().value()).isEqualTo(400);
 			ContratApi.verifier(CONTRAT, "piloterManche", reponse);
@@ -236,6 +293,21 @@ class SocleHttpTest {
 		var abonnement = envoyer(HttpMethod.GET, route + "?abonnementId=" + UUID.randomUUID(), soiree, Acteur.Type.ANIMATEUR, null, null);
 		assertThat(abonnement.getStatusCode().value()).isEqualTo(409);
 		ContratApi.verifier(CONTRAT, "retrouverEtatConsole", abonnement);
+	}
+
+	private String demarrerPourPilotage(UUID soiree) throws Exception {
+		UUID manche = service.creer(soiree, new ModeFacticeDuSocle.Reglages(3, 20));
+		var demarrage = envoyer(HttpMethod.POST, "/api/test/soirees/" + soiree + "/manches/" + manche + "/demarrer",
+				soiree, Acteur.Type.ANIMATEUR, null, UUID.randomUUID());
+		ContratApi.verifier(PROTOTYPE, "demarrerMancheDeTest", demarrage);
+		assertThat(demarrage.getStatusCode().value()).isEqualTo(200);
+		return "/api/soirees/" + soiree + "/manches/" + manche + "/commandes";
+	}
+
+	private ResponseEntity<String> piloter(UUID soiree, String route, Object corps, UUID envoi) throws Exception {
+		var reponse = envoyer(HttpMethod.POST, route, soiree, Acteur.Type.ANIMATEUR, corps, envoi);
+		ContratApi.verifier(CONTRAT, "piloterManche", reponse);
+		return reponse;
 	}
 
 	private JsonNode captureConsole(UUID soiree) throws Exception {
