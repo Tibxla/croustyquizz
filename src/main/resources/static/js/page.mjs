@@ -11,11 +11,12 @@ import { afficherAlerteSonEcran, monterSignalSonEcran } from './son-ecran.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
+import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { memoire } from './api.js';
 import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
-import { creerLignePalmaresSalle } from './palmares.mjs';
+import { afficherPalmaresDeSalle } from './palmares.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -25,6 +26,11 @@ const zoneErreur = element('erreur');
 const zones = { principale: element('principale'), ...(element('laterale') ? { laterale: element('laterale') } : {}) };
 const boutonReprise = element('reprise');
 
+function afficherEtatConnexion(etat) {
+	const { texte: libelle, coupure } = decrireConnexion(etat);
+	etatConnexion.textContent = libelle;
+	etatConnexion.className = coupure ? 'coupure' : `connexion connexion--${etat}`;
+}
 function afficherErreur(message) {
 	zoneErreur.hidden = false;
 	zoneErreur.textContent = message;
@@ -40,30 +46,35 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares) {
+function afficherPalmares(palmares, mode) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
 	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
+	if (ecran === 'ecran') {
+		zone.dataset.mode = mode;
+		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares, mode);
+		return;
+	}
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
-		if (ecran === 'ecran') return creerLignePalmaresSalle(document, ligne);
 		const li = document.createElement('li');
 		li.textContent = ligne.texte;
 		return li;
 	}));
 }
-function afficherCommun(vue) {
+function afficherCommun(vue, origine) {
 	const description = decrireVue(vue, { ecran });
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel', 'pseudo']) texte(nom, description[nom]);
 	// Une ligne vide ne prend pas de place : le Buzz, le résumé ou le rang ne parlent que s'ils ont quelque chose à dire.
 	for (const nom of ['resume', 'buzz', 'personnel']) { const cible = element(nom); if (cible) cible.hidden = !description[nom]; }
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	texte('titre-palmares', vue.palmaresFreestyle != null ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
-	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue);
+	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
+	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
+	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('titre-pied', vue.soiree.titre);
 	texte('nombre-joueurs', `Joueurs (${vue.joueurs.length})`);
 	if (element('barre-mode')) {
@@ -74,6 +85,8 @@ function afficherCommun(vue) {
 		element('barre-code').hidden = !barre.code;
 		texte('barre-joueurs', barre.joueurs);
 	}
+	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
+	texte('nombre-delegations', `Délégations (${description.delegations.length})`);
 	texte('attente', classementVisible ? '' : description.attente);
 	zoneErreur.hidden = true;
 }
@@ -143,7 +156,8 @@ async function demarrer() {
 	}
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
-	const audioSalle = zoneAudio ? monterAudioSalle(zoneAudio) : null;
+	const audioSalle = zoneAudio
+		? monterAudioSalle(zoneAudio, acces.soireeId, document.getElementById('titre-classement')) : null;
 	let suivi;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
@@ -166,7 +180,7 @@ async function demarrer() {
 		? monterMusiqueDAttenteConsole(boutonMusique, element('musique-attente-statut'), contexte) : null;
 	const musiqueSalle = audioSalle ? monterMusiqueDAttenteSalle(audioSalle, contexte) : null;
 	const signalSon = audioSalle ? monterSignalSonEcran(audioSalle, contexte) : null;
-	const alerteSon = element('alerte-son-ecran');
+	const alerteSon = ecran === 'console' ? { barre: element('barre-son-ecran'), menu: element('menu-son-ecran') } : null;
 	// Alias de recette explicite : le serveur continue à publier son vrai mode et son bloc.
 	const factice = jeton?.startsWith('demo:') && new URLSearchParams(location.search).get('factice') === '1';
 	const gestionnaire = creerGestionnaireDeMode({ ecran, zones, contexte,
@@ -183,18 +197,24 @@ async function demarrer() {
 	if (accueil && zonePhotos) new MutationObserver(() => { if (derniereVue) afficherScene(derniereVue, null); })
 		.observe(zonePhotos, { attributes: true, attributeFilter: ['hidden'] });
 	const programme = ecran === 'console' ? monterProgramme(element('edition-programme'), contexte) : null;
+	const zoneDelegation = element('delegation');
+	const delegation = zoneDelegation ? monterDelegation(zoneDelegation, { ...contexte, chargerImage: transport.chargerImage },
+		{ refuge: element('menu-bouton') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte, { raison: element('raison-lancer') }) : null;
 	const menu = element('menu-bouton') ? monterMenu(element('menu-bouton'), element('menu')) : null;
-	boutonReprise?.addEventListener('click', contexte.resynchroniser);
+	let connexionRefusee = false;
+	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
 	suivi = suivreVue({ ...acces,
 		surVue(vue, origine) {
-			afficherCommun(vue);
+			afficherCommun(vue, origine);
+			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
 			photos?.afficher(vue);
+			delegation?.afficher(vue);
 			buzz?.afficher(vue);
 			pilotage?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
@@ -207,16 +227,22 @@ async function demarrer() {
 		surEtat(etat, abonnementId) {
 			changerEtat(etat);
 			signalSon?.synchroniser(abonnementId);
-			// Une pastille discrète tant que tout va bien ; un bandeau seulement en cas de coupure (#279).
-			const { texte: libelle, coupure } = decrireConnexion(etat);
-			etatConnexion.textContent = libelle;
-			etatConnexion.className = coupure ? 'coupure' : `connexion connexion--${etat}`;
+			if (etat === 'coupure' && connexionRefusee) return;
+			connexionRefusee = false;
+			afficherEtatConnexion(etat);
+		},
+		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
+		surRefus(motif) {
+			connexionRefusee = true;
+			afficherEtatConnexion('refusee');
+			afficherErreur(motif);
 		},
 	}, { transport });
 	addEventListener('pagehide', evenement => {
 		if (evenement.persisted) { audioSalle?.suspendre(true); return; }
 		talon?.demonter(); annonceBuzz?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
+		delegation?.demonter();
 		pilotage?.demonter(); menu?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter(); catalogueInstrumentales?.demonter();
 		signalSon?.demonter();
@@ -231,6 +257,6 @@ async function demarrer() {
 }
 
 demarrer().catch(erreur => {
-	etatConnexion.textContent = 'Connexion indisponible'; etatConnexion.className = 'coupure';
+	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });

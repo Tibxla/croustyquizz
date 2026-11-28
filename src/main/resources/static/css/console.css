@@ -77,6 +77,8 @@
   white-space: nowrap;
 }
 .pilotage__etat strong { color: var(--texte); font: 800 1.375rem/1 var(--police-chiffres); letter-spacing: 0.06em; }
+.pilotage__alerte-son { color: var(--orange); font-weight: 700; }
+.pilotage__alerte-son:has(span:empty) { position: absolute; }
 .pilotage__mode {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -134,21 +136,6 @@
 .menu__groupe { display: grid; gap: var(--espace-1); padding-bottom: var(--espace-3); border-bottom: 1px solid var(--fond-3); }
 .menu__info { margin: 0; color: var(--texte-2); font-size: 0.9375rem; white-space: normal; }
 .menu__info:empty { display: none; }
-
-.console__alerte-son {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: var(--espace-2) var(--espace-4);
-  border: 1px solid var(--fond-4);
-  border-radius: var(--rayon);
-  background: var(--fond-2);
-  color: var(--texte);
-}
-.console__alerte-son:empty {
-  position: absolute;
-  padding: 0;
-  border: 0;
-}
 
 /* Raison d'un lancement impossible : la prochaine chose à faire, en tête de colonne (#282). */
 .console__raison {
@@ -220,6 +207,10 @@
   .pilotage__etat strong, .pilotage__mode { font-size: 1.125rem; }
   /* La pastille garde son point et son nom accessible ; son texte s'efface. */
   .pilotage .connexion { font-size: 0; gap: 0; }
+}
+@media (max-width: 980px) {
+  .pilotage, .pilotage__etat { gap: var(--espace-2); }
+  .pilotage__alerte-son { max-width: 9ch; white-space: normal; line-height: 1.15; }
 }
 @media (max-width: 860px) {
   .plan { grid-template-columns: 1fr; }

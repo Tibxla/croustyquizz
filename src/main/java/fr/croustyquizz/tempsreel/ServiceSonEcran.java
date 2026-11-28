@@ -67,7 +67,7 @@ class ServiceSonEcran {
 		if (son.etat(soireeId) == avant) { return; }
 		try {
 			transaction.executeWithoutResult(statut ->
-					publication.publier(soireeId, Set.of(Destination.CONSOLE), "son-ecran-modifie"));
+					publication.publier(soireeId, Set.of(Destination.CONSOLE), PublicationDeVues.SON_ECRAN_MODIFIE));
 		} catch (RuntimeException erreur) {
 			son.remplacer(soireeId, connexion, precedent);
 			throw erreur;

@@ -108,5 +108,11 @@ export function monter(zones, contexte) {
 		catalogue.reinitialiser(); invalidation.textContent = '';
 	};
 	ui.surDestruction = () => { clearInterval(horloge); catalogue.detruire(); };
-	return { afficher: ui.afficher, demonter: ui.demonter };
+	return {
+		afficher(vue, origine) {
+			scene.actualiserPilotage(vue.soiree?.pilotage);
+			ui.afficher(vue, origine);
+		},
+		demonter: ui.demonter,
+	};
 }

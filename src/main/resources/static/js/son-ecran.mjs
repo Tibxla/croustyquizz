@@ -34,7 +34,10 @@ export function monterSignalSonEcran(audio, contexte) {
 	};
 }
 
-export function afficherAlerteSonEcran(statut, vue) {
-	const texte = vue.sonEcran === 'COUPE' ? 'Le son de l’Écran est coupé : touche Activer le son sur la télé.' : '';
-	if (statut.textContent !== texte) statut.textContent = texte;
+export function afficherAlerteSonEcran({ barre, menu }, vue) {
+	const coupe = vue.sonEcran === 'COUPE';
+	const libelle = coupe ? 'Son de l’Écran coupé' : '';
+	const aide = coupe ? 'Le son de l’Écran est coupé. Touche « Activer le son » sur la télé.' : '';
+	if (barre.textContent !== libelle) barre.textContent = libelle;
+	if (menu.textContent !== aide) menu.textContent = aide;
 }

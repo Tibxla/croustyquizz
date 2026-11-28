@@ -4,14 +4,12 @@
 import { formaterTempsRestant, teintePassage } from '../karaoke/presentation.mjs';
 import { delaiAppelRestant } from '../karaoke/paroles.mjs';
 import { delaiVoteRestant } from '../karaoke/vote.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
-
-const enumeration = new Intl.ListFormat('fr', { type: 'conjunction' });
+import { enumererInterpretes, formaterNombreVotes } from '../../vue-commune.mjs';
 
 /** « À toi, Léa ! », ou « À vous, Léa et Max ! » pour un Passage à plusieurs. L'espace avant « ! » est insécable. */
 export function texteAppel(interpretes) {
 	const liste = interpretes ?? [];
-	return { debut: liste.length > 1 ? 'À vous, ' : 'À toi, ', noms: enumeration.format(liste.map(i => i.pseudo)), fin: ' !' };
+	return { debut: liste.length > 1 ? 'À vous, ' : 'À toi, ', noms: enumererInterpretes(liste), fin: ' !' };
 }
 
 /** Bloc d'appel : les noms en grand, la Chanson ou l'Instrumentale, puis le temps restant. */
@@ -85,7 +83,7 @@ export function creerVoteSalle(ui) {
 		rendre(vote, { contenu, enPause, maintenant }) {
 			element.hidden = !vote;
 			if (!vote) return;
-			const listeNoms = enumeration.format(vote.interpretes.map(i => i.pseudo));
+			const listeNoms = enumererInterpretes(vote.interpretes);
 			// Comme à l'appel, des noms longs passent en corps réduit : aucun Interprète ne disparaît.
 			element.classList.toggle('passage-salle--noms-longs', listeNoms.length > 48);
 			const textes = [[titre, invitationVote(vote)], [noms, listeNoms],

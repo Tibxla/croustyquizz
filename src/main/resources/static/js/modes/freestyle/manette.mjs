@@ -84,7 +84,8 @@ export function monter(zones, contexte) {
 		// Sans confirmation, un nouvel envoi pourrait doubler l'inscription : seul le réessai du même envoi reste permis.
 		const aConfirmer = ['inconnu', 'indisponible'].includes(envoi?.etat);
 		envoyer.disabled = choix.disabled = !ui.mutationsPermises || !bloc.peutInscrire || enCours || aConfirmer;
-		// En scène, le Joueur rappe : la liste d'invitation revient après son Passage.
+		// Le ticket du Passage porte l'action du moment. L'inscription revient après le Passage.
+		titre.hidden = panneau.hidden = enScene;
 		invites.rendre({ vider: viderInvites, desactiver: envoyer.disabled, masquer: enScene });
 		aide.textContent = disponibles.length ? (bloc.peutInscrire ? '' : 'Tu ne peux pas ajouter de Passage pour le moment.')
 			: 'Aucune Instrumentale disponible pour le moment.';
@@ -111,5 +112,11 @@ export function monter(zones, contexte) {
 		scene.reinitialiser();
 	};
 	ui.surDestruction = () => clearInterval(decompte);
-	return { afficher: ui.afficher, demonter: ui.demonter };
+	return {
+		afficher(vue, origine) {
+			scene.actualiserPilotage(vue.soiree?.pilotage);
+			ui.afficher(vue, origine);
+		},
+		demonter: ui.demonter,
+	};
 }

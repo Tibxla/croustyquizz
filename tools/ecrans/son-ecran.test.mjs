@@ -39,13 +39,17 @@ test('l’Écran signale le son coupé au chargement puis son activation après 
 	assert.ok(signaux.at(-1).options.signal.aborted);
 });
 
-test('la Console affiche l’alerte seulement quand le son de l’Écran est coupé', () => {
-	const statut = { textContent: '' };
-	sonEcran.afficherAlerteSonEcran(statut, { sonEcran: 'COUPE' });
-	assert.equal(statut.textContent, 'Le son de l’Écran est coupé : touche Activer le son sur la télé.');
+test('la barre et le menu Plus préviennent l’Animateur quand le son de l’Écran est coupé', () => {
+	const barre = { textContent: '' };
+	const menu = { textContent: '' };
+	const afficher = vue => sonEcran.afficherAlerteSonEcran({ barre, menu }, vue);
+	afficher({ sonEcran: 'COUPE' });
+	assert.equal(barre.textContent, 'Son de l’Écran coupé');
+	assert.equal(menu.textContent, 'Le son de l’Écran est coupé. Touche « Activer le son » sur la télé.');
 	for (const vue of [{ sonEcran: 'ACTIVE' }, { sonEcran: 'ABSENT' }, {}]) {
-		sonEcran.afficherAlerteSonEcran(statut, { sonEcran: 'COUPE' });
-		sonEcran.afficherAlerteSonEcran(statut, vue);
-		assert.equal(statut.textContent, '');
+		afficher({ sonEcran: 'COUPE' });
+		afficher(vue);
+		assert.equal(barre.textContent, '');
+		assert.equal(menu.textContent, '');
 	}
 });

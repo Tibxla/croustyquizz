@@ -1,18 +1,14 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic, enumererInterpretes } from './presentation.mjs';
+import { creerUuid } from '../../uuid.mjs';
+import { partiesDesInterpretes } from '../../vue-commune.mjs';
+
+// Réexport pour les modules du Karaoké qui l'importent d'ici.
+export { creerUuid };
 
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
-
-export function creerUuid(cryptoDisponible = globalThis.crypto) {
-	if (cryptoDisponible.randomUUID) return cryptoDisponible.randomUUID();
-	const octets = cryptoDisponible.getRandomValues(new Uint8Array(16));
-	octets[6] = (octets[6] & 15) | 64;
-	octets[8] = (octets[8] & 63) | 128;
-	const hex = Array.from(octets, octet => octet.toString(16).padStart(2, '0')).join('');
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 const styles = new WeakMap();
 const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
@@ -260,12 +256,11 @@ function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 // dans son aria-label (#135).
 function lignePseudos(e, classe, interpretes) {
 	const ligne = e('p', classe);
-	interpretes.forEach((interprete, index) => {
-		if (index) ligne.append(e('span', 'karaoke__separateur', ', '));
-		const pseudo = e('span', 'karaoke__pseudo', interprete.pseudo);
-		pseudo.setAttribute('title', interprete.pseudo);
-		ligne.append(pseudo);
-	});
+	for (const { type, value } of partiesDesInterpretes(interpretes)) {
+		const partie = e('span', type === 'element' ? 'karaoke__pseudo' : 'karaoke__separateur', value);
+		if (type === 'element') partie.setAttribute('title', value);
+		ligne.append(partie);
+	}
 	return ligne;
 }
 
@@ -273,7 +268,7 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	const { e } = ui;
 	const teinte = teintePassage(passage.numero);
 	const interpretes = passage.interpretes ?? [passage.interprete];
-	const pseudos = interpretes.map(i => i.pseudo).join(', ');
+	const pseudos = enumererInterpretes(interpretes);
 	const contenu = passage.chanson ?? passage.instrumentale;
 	const artiste = passage.chanson?.artiste;
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
