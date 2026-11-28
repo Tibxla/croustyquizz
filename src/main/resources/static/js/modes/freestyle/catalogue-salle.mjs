@@ -1,4 +1,4 @@
-import { creerUuid } from '../karaoke/commun.mjs';
+import { creerUuid } from '../../uuid.mjs';
 import { lireInstrumentales } from './instrumentales.mjs';
 
 /** Choisir un dossier déclare ses fiches et fait de cette fenêtre le lecteur désigné du Freestyle (ADR 0010). */

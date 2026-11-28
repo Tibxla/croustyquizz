@@ -129,7 +129,8 @@ function salleKaraoke() {
 	const audioSalle = creerAudioSalle({ lecteur, lecteurId: 'lecteur', sonde: { charger: async () => ({ dureeMs: 2000 }), detruire() {} },
 		coordonner: () => ({ activer() {}, signalerSonDeManche() {}, attendreSonDeManche: async () => false, detruire() {} }) });
 	return (zones, contexte) => {
-		Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche, maintenantServeur: () => heure + 3000 });
+		Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche,
+			crediterSonDeManche: audioSalle.crediterSonDeManche, maintenantServeur: () => heure + 3000 });
 		return creerEcranKaraoke(zones, contexte, { document: zones.principale.ownerDocument, performance,
 			requestAnimationFrame: () => 1, cancelAnimationFrame() {} });
 	};
