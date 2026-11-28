@@ -93,6 +93,8 @@ La Manche en cours remplit le seul bloc de son Mode de jeu (`quiz`, `blindtest`,
 
 Dans la partie commune de la Manette, `eligiblePourMancheActive` dit si le Joueur prend part à la Manche active. Pour un Joueur arrivé pendant une Manche, le serveur le met à `true` quand le Mode de jeu admet les arrivées en cours (Quiz, décision de #14 ; Blind test, ADR 0009 ; Karaoké ; Freestyle), à `false` sinon. Au Blind test, le retardataire peut buzzer dès le Morceau en cours. Les pages n’en déduisent rien d’autre : le message « Tu participeras à la prochaine Manche » s’appuie sur ce seul champ, sans regarder `modeEnCours`. La règle de jeu reste au serveur, et un futur Mode de jeu n’a rien à ajouter côté navigateur.
 
+Dans `joueurs`, `connecte` dit si la Manette du Joueur est en ligne (#8). Un Joueur est connecté dès son arrivée. Il passe à `false` quand se ferme la dernière connexion STOMP ouverte avec son jeton, et revient à `true` au `CONNECTED` suivant d’une connexion encore ouverte. Chaque changement de présence publie `joueurs-modifies` uniquement à la salle et à la Console, sous le verrou de la Soirée. Une connexion de plus ou de moins qui ne change pas l’état ne déclenche aucune publication. Les Manettes voient la présence à jour à la prochaine vue publiée vers elles pour une autre cause : une capture rend la dernière vue publiée (ADR 0004), où la présence peut être en retard. L’arrivée d’un nouveau Joueur continue de publier `joueurs-modifies` sur les trois destinations. Une Manette déconnectée garde sa place, son pseudo, son canal et ses points dans la Soirée et revient avec son jeton de reconnexion. Le serveur tient la présence en mémoire. Après un redémarrage, tous les Joueurs sont de nouveau réputés connectés jusqu’à la fermeture d’une connexion.
+
 Les captures HTTP et les messages STOMP utilisent les mêmes schémas de vue. Les trois canaux restent inchangés et chaque message remplace toujours la vue complète, partie commune et blocs compris.
 
 ## Reconnexion sans fenêtre de perte
@@ -563,9 +565,9 @@ reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations
 cours des Joueurs présents.
 
 L’attribution, la modification et le retrait ciblent la Console et la Manette concernée avec
-`delegation-modifiee`. Toute publication vers la Console atteint aussi les Manettes des Joueurs encore
-délégués, avec la même cause. Cela vaut également pour les événements Freestyle, même quand la sélection
-d’Instrumentales d’un Joueur délégué ne change pas. Chaque Joueur délégué reçoit sa propre vue sur son
-canal Manette.
+`delegation-modifiee`. Toute publication vers la Console, hors changement de présence, atteint aussi les
+Manettes des Joueurs encore délégués, avec la même cause. Cela vaut également pour les événements
+Freestyle, même quand la sélection d’Instrumentales d’un Joueur délégué ne change pas. Chaque Joueur
+délégué reçoit sa propre vue sur son canal Manette.
 
 Voir [le parcours complet](exemples/parcours-delegation.yaml).

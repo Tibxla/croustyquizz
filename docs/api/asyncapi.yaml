@@ -27,11 +27,12 @@ channels:
       avant son installation par le broker.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier, les commandes du lecteur
       de l’Écran de salle passant par HTTP. Une révision est propre à cette destination et à cette
-      Soirée. musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
+      Soirée. joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
+      musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
       délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
-      y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait, placement ou
-      priorité ; limite-passages-modifiee après changement utile de limite ; passage-appele,
-      passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
+      y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait,
+      placement ou priorité ; limite-passages-modifiee après changement utile de limite ;
+      passage-appele, passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
       En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
       fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE, une clôture
       de vote ou une reprise appelle le suivant ; la vue montre le nouveau courant APPELE à la
@@ -63,6 +64,7 @@ channels:
     address: /topic/soirees/{soireeId}/console
     description: "Animateur du Lieu uniquement. Messages serveur → écran exclusivement ; aucun SEND
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
+      joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
       ou un Joueur délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
       par l’Écran de salle, y compris hors Manche. Karaoké :
@@ -105,7 +107,9 @@ channels:
     address: /topic/joueurs/{joueurId}
     description: "Joueur correspondant au jeton uniquement ; connaître un UUID ne donne aucun droit.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier. Une révision est
-      propre à cette destination et à cette Soirée. Karaoké : file-attente-modifiee après
+      propre à cette destination et à cette Soirée. joueurs-modifies à l’arrivée d’un Joueur.
+      La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
+      une capture rend la dernière vue publiée. Karaoké : file-attente-modifiee après
       inscription, désinscription, retrait, placement ou priorité ; limite-passages-modifiee après
       changement utile de limite ; passage-appele, passage-demarre, passage-termine et passage-saute
       pour le cycle du Passage. En Pilotage Automatique, passage-appele est aussi l’unique cause si
@@ -135,9 +139,9 @@ channels:
       ses Passages et ses votes personnels. Une déclaration modifiant les fiches de sa sélection publie
       instrumentales-modifiees.
       Délégation (#67) : delegation-modifiee cible la Manette du Joueur concerné par l’attribution,
-      la modification ou le retrait. Toute publication de la Console atteint aussi les Manettes
-      des Joueurs encore délégués avec la même cause, y compris delegation-modifiee,
-      musique-attente-modifiee, photos-modifiees et instrumentales-modifiees. Le champ delegation
+      la modification ou le retrait. Toute publication de la Console, hors changement de présence,
+      atteint aussi les Manettes des Joueurs encore délégués avec la même cause, y compris
+      delegation-modifiee, musique-attente-modifiee, photos-modifiees et instrumentales-modifiees. Le champ delegation
       contient les pouvoirs de ce seul Joueur et les données correspondantes. Il vaut null sur les Manettes
       sans Délégation."
     parameters:

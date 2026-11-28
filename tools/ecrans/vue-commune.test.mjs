@@ -46,6 +46,14 @@ test('la salle affiche dix lignes entre deux Manches et retire le classement pen
 	assert.equal(zone.hidden, true);
 });
 
+test('le titre des Joueurs compte la présence du cinquième Joueur, même quand sa ligne est masquée', () => {
+	const joueurs = ['Léa', 'Sam', 'Lou', 'Jo', 'Maé'].map(pseudo => ({ pseudo, connecte: true }));
+	const vue = { soiree: { etat: 'OUVERTE' }, joueurs, classement: [] };
+	assert.equal(decrireVue(vue).titreJoueurs, 'Joueurs (5) · 5 en ligne');
+	joueurs[4].connecte = false;
+	assert.equal(decrireVue(vue).titreJoueurs, 'Joueurs (5) · 4 en ligne');
+});
+
 test('le podium réunit les ex æquo sur la même marche et distingue le rang, les noms et les points', () => {
 	const zone = creerZoneClassement();
 	const vue = { soiree: { etat: 'TERMINEE' }, mancheActive: null, classement: [
