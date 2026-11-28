@@ -248,7 +248,29 @@ $defs:
         type: string
         enum: [BIBLIOTHEQUE_DE_BASE, DOSSIER_DU_LIEU]
         description: Bibliothèque de base seule ou complétée par un dossier du Lieu.
+      etatDossier:
+        $ref: '#/$defs/EtatDossierDeSalle'
+      incidentManche:
+        $ref: '#/$defs/IncidentSonDeManche'
+      instrumentalesDeclarees:
+        type: [integer, 'null']
+        minimum: 0
+        description: Nombre d’Instrumentales confirmées, null tant que la déclaration n’a pas abouti.
     required: [sonAutorise, sourceMusique]
+  EtatDossierDeSalle:
+    description: Un incident du dossier du Lieu. Absent ou null si aucun incident n’est signalé.
+    enum: [ATTENTE_ILLISIBLE, INACCESSIBLE, null]
+  IncidentSonDeManche:
+    description: Un incident de lecture ou de déclaration. Absent ou null si aucun incident n’est signalé.
+    enum:
+    - AUTRE_LECTEUR_CHANSON
+    - RELAIS_CHANSON_EN_ECHEC
+    - CHANSON_ILLISIBLE
+    - EXTRAIT_ILLISIBLE
+    - AUTRE_LECTEUR_INSTRUMENTALE
+    - DECLARATION_INSTRUMENTALES_EN_ECHEC
+    - INSTRUMENTALE_ILLISIBLE
+    - null
   SuiviEcranDeSalle:
     type: object
     additionalProperties: false
@@ -282,6 +304,24 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/EtatEcranDeSalle'
+    required: [ecrans]
+  EcransParCleDeSoiree:
+    type: object
+    additionalProperties: false
+    properties:
+      ecrans:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          properties:
+            connecte:
+              type: boolean
+            lecteur:
+              oneOf:
+              - $ref: '#/$defs/EtatLecteurDeSalle'
+              - type: 'null'
+          required: [connecte, lecteur]
     required: [ecrans]
   CreationSoiree:
     type: object
