@@ -13,6 +13,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 
+import fr.croustyquizz.manche.Refuse;
+
 /**
  * Événement organisé dans un Lieu, que les Joueurs rejoignent grâce à son code
  * d'accès. Le temps est toujours passé en paramètre : la Soirée ne lit jamais
@@ -52,6 +54,8 @@ public class Soiree {
 	private UUID envoiLancement;
 
 	private Instant termineeLe;
+
+	private Instant heureFin;
 
 	@Embedded
 	private Buzz dernierBuzz;
@@ -128,6 +132,17 @@ public class Soiree {
 		etat = EtatSoiree.TERMINEE;
 	}
 
+	void fixerHeureDeFin(Instant heure, Instant maintenant) {
+		if (etat == EtatSoiree.TERMINEE) {
+			throw new Refuse(409, "ETAT_INCOMPATIBLE", "La Soirée est terminée.").exception();
+		}
+		Instant echeance = heure.truncatedTo(MICROS);
+		if (!echeance.isAfter(maintenant)) {
+			throw new Refuse(422, "DONNEES_INVALIDES", "Choisis une Heure de fin dans le futur.").exception();
+		}
+		heureFin = echeance;
+	}
+
 	/**
 	 * Un Joueur peut arriver dans une Soirée ouverte ou déjà commencée (contrat
 	 * {@code rejoindreSoiree}). S'il arrive en cours de Manche, il y joue aussitôt
@@ -192,6 +207,10 @@ public class Soiree {
 
 	public Instant getTermineeLe() {
 		return termineeLe;
+	}
+
+	Instant getHeureFin() {
+		return heureFin;
 	}
 
 }

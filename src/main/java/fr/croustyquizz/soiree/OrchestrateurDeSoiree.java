@@ -3,6 +3,7 @@ package fr.croustyquizz.soiree;
 import static java.time.temporal.ChronoUnit.MICROS;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -138,6 +139,19 @@ class OrchestrateurDeSoiree {
 
 	private ResultatDeCommande terminer(UUID soireeId, EnvoiDeCommande envoi) {
 		verifierEnCours(soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId)));
+		return clore(soireeId, envoi);
+	}
+
+	/** Appelé sous le verrou après relecture de l’échéance persistée. */
+	void terminerALEcheance(UUID soireeId, Instant echeance) {
+		var acteurInterne = new Acteur(Acteur.Type.ANIMATEUR, soireeId, soireeId);
+		UUID envoiId = UUID.nameUUIDFromBytes(("heure-fin:" + echeance).getBytes(StandardCharsets.UTF_8));
+		var envoi = new EnvoiDeCommande(acteurInterne, "/interne/soirees/" + soireeId + "/heure-fin", envoiId,
+				new CommandeSoiree(CommandeSoiree.Action.TERMINER));
+		clore(soireeId, envoi);
+	}
+
+	private ResultatDeCommande clore(UUID soireeId, EnvoiDeCommande envoi) {
 		var active = socle.depot().deLaSoiree(soireeId).stream().filter(OrchestrateurDeSoiree::estActive)
 				.findFirst().orElse(null);
 		if (active != null) {
@@ -154,7 +168,6 @@ class OrchestrateurDeSoiree {
 	private ResultatDeCommande validerFin(UUID soireeId, EnvoiDeCommande envoi) {
 		return transaction.execute(statut -> {
 			Soiree soiree = verrouiller(soireeId);
-			verifierEnCours(soiree);
 			var maintenant = socle.horloge().maintenant().truncatedTo(MICROS);
 			soiree.terminer(maintenant);
 			var resultat = new Accepte(new AccuseCommande(envoi.envoiId(), maintenant, soireeId),
