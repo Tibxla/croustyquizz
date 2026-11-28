@@ -83,9 +83,9 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
 
         assertThat(salle).containsEntry("difficulte", DifficulteFreestyle.PREMIER);
         assertThat(manette).containsEntry("grille", salle.get("grille"));
-        assertThat(motsDe(salle)).containsExactly("lumière", "nuit", null, null, null, null, null, null);
-        assertThat(motsDe(console)).containsExactly("lumière", "nuit", "pierre", "bruit",
-                "rivière", "luit", "poussière", "minuit");
+        var motsComplets = motsDe(console);
+        assertThat(motsComplets).hasSize(8).doesNotContainNull();
+        assertThat(motsDe(salle)).containsExactly(motsComplets.get(0), motsComplets.get(1), null, null, null, null, null, null);
         verifierContratDesCaptures(salle, console, manette);
 
         deroulement.mettreEnPause(pilotage());
@@ -95,6 +95,30 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
         assertThat(vue(Destination.SALLE)).containsEntry("grille", null).containsEntry("votes", List.of());
         deroulement.terminer(pilotage());
         assertThat(vue(Destination.SALLE)).isNull();
+    }
+
+    @Test
+    void projetteLeResultatDuVotePourLaSalleEtLaConsoleSeulementApresCloture() throws IOException {
+        demarrerUnPassage();
+        horloge.avancer(Duration.ofMillis(16_250));
+        assertThat(deroulement.recevoir(voter(PUBLIC))).isInstanceOf(Accepte.class);
+
+        for (var destination : List.of(Destination.SALLE, Destination.CONSOLE)) {
+            var ouvert = voteProjete(vue(destination));
+            assertThat(ouvert.get("nombreVotes")).isEqualTo(1L);
+            assertThat(ouvert.get("moyenneDixiemes")).isNull();
+        }
+        verifierContratDesCaptures(vue(Destination.SALLE), vue(Destination.CONSOLE), vue(Destination.joueur(PUBLIC)));
+
+        horloge.avancer(Duration.ofSeconds(30));
+        var salle = vue(Destination.SALLE);
+        var console = vue(Destination.CONSOLE);
+        for (var publique : List.of(salle, console)) {
+            assertThat(voteProjete(publique).get("moyenneDixiemes")).isEqualTo(40);
+            assertThat(voteProjete(publique).get("suivantDemarre")).isEqualTo(false);
+            assertThat(publique.get("configurationInterface")).isEqualTo(Map.of("dureeAffichageMoyenneMs", 12_000L));
+        }
+        verifierContratDesCaptures(salle, console, vue(Destination.joueur(PUBLIC)));
     }
 
     @Test
@@ -139,6 +163,29 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
     }
 
     @Test
+    void marqueLeVoteClosQuandLePassageSuivantDemarre() {
+        demarrerUnPassage();
+        UUID suivant = UUID.randomUUID();
+        assertThat(deroulement.recevoir(inscrire(PUBLIC, horloge.maintenant(), suivant, 2,
+                INSTRUMENTALE.instrumentaleId(), List.of(INSTRUMENTALE)))).isInstanceOf(Accepte.class);
+        horloge.avancer(Duration.ofMillis(16_250).plusSeconds(30));
+        assertThat(deroulement.commander(new AppelerPassage(pilotage().acteur(), horloge.maintenant(),
+                UUID.randomUUID(), new CiblePassage(suivant, 0)))).isInstanceOf(Accepte.class);
+        var presence = new ConfirmerPresencePassage(joueur(PUBLIC), horloge.maintenant(), UUID.randomUUID(),
+                new CiblePassage(suivant, 1), ETAPE);
+
+        assertThat(instantane().etat().voteDuPublic().votes()).singleElement().satisfies(vote -> {
+            assertThat(vote.ouvert()).isFalse();
+            assertThat(vote.suivantDemarre()).isFalse();
+        });
+        assertThat(deroulement.recevoir(presence)).isInstanceOf(Accepte.class);
+        var persiste = instantane();
+        deroulement = fabrique.restaurer(contexte(false), REGLAGES, persiste.etat(), persiste.etatManche());
+        assertThat(instantane().etat().voteDuPublic().votes()).singleElement().satisfies(vote ->
+                assertThat(vote.suivantDemarre()).isTrue());
+    }
+
+    @Test
     void sauteLAppelAutomatiqueSansVoteEtAppelleLePassageSuivant() {
         deroulement = creer(contexte(true));
         deroulement.demarrer();
@@ -180,6 +227,20 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
         assertThat(deroulement.recevoir(uneAction(JOUEUR, horloge.maintenant()))).isInstanceOfSatisfying(Refuse.class,
                 refus -> assertThat(refus.code()).isEqualTo("GRILLE_INDISPONIBLE"));
         assertThat(instantane()).isEqualTo(avant);
+    }
+
+    @Test
+    void tireDesMotsDifferentsPourDeuxPassagesAvecLesMemesReglages() {
+        deroulement.demarrer();
+        UUID suivant = UUID.randomUUID();
+        assertThat(deroulement.recevoir(uneAction(JOUEUR, horloge.maintenant()))).isInstanceOf(Accepte.class);
+        assertThat(deroulement.recevoir(inscrire(PUBLIC, horloge.maintenant(), suivant, 2,
+                INSTRUMENTALE.instrumentaleId(), List.of(INSTRUMENTALE)))).isInstanceOf(Accepte.class);
+
+        var contenus = instantane().etat().contenus();
+        var premierTirage = contenus.get(PASSAGE).grille().mots().stream().map(GrilleDeRimes.Mot::mot).toList();
+        var secondTirage = contenus.get(suivant).grille().mots().stream().map(GrilleDeRimes.Mot::mot).toList();
+        assertThat(Set.copyOf(premierTirage)).isNotEqualTo(Set.copyOf(secondTirage));
     }
 
     private ContexteDeManche contexte(boolean automatique) {
@@ -227,11 +288,15 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
 
     private Map<String, Object> vue(Destination destination) {
         return VuesFreestyle.projeter(instantane(), destination, Map.of(JOUEUR, "Inès", PUBLIC, "Maël"),
-                List.of(INSTRUMENTALE), horloge.maintenant()).orElse(null);
+                List.of(INSTRUMENTALE), horloge.maintenant(), Duration.ofSeconds(12)).orElse(null);
     }
 
     private static List<String> motsDe(Map<String, Object> vue) {
         return ((GrilleDeRimes) vue.get("grille")).mots().stream().map(GrilleDeRimes.Mot::mot).toList();
+    }
+
+    private static Map<?, ?> voteProjete(Map<String, Object> vue) {
+        return (Map<?, ?>) ((List<?>) vue.get("votes")).getFirst();
     }
 
     private void demarrerUnPassage() {

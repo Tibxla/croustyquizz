@@ -16,11 +16,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Destination;
-import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.Pouvoir;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.passage.ParticipantsDePassage;
+import fr.croustyquizz.soiree.ServiceSoiree;
 
 /**
  * Délégation (#67) : l'Animateur confie à un Joueur présent un ensemble de pouvoirs, qu'il modifie ou retire
@@ -33,7 +33,7 @@ public class ServiceDesDelegations {
 	private static final Logger JOURNAL = LoggerFactory.getLogger(ServiceDesDelegations.class);
 	private final DepotDeDelegations depot;
 	private final ControleDesDelegations controle;
-	private final EtatDeSoiree soirees;
+	private final ServiceSoiree soirees;
 	private final ParticipantsDePassage participants;
 	private final PublicationDeVues publication;
 	private final VerrousSoiree verrous;
@@ -41,7 +41,7 @@ public class ServiceDesDelegations {
 	private final TransactionTemplate transaction;
 	private final TransactionTemplate nouvelleTransaction;
 
-	ServiceDesDelegations(DepotDeDelegations depot, ControleDesDelegations controle, EtatDeSoiree soirees,
+	ServiceDesDelegations(DepotDeDelegations depot, ControleDesDelegations controle, ServiceSoiree soirees,
 			ParticipantsDePassage participants, PublicationDeVues publication, VerrousSoiree verrous, Horloge horloge,
 			PlatformTransactionManager transactions) {
 		this.depot = depot;
@@ -60,9 +60,8 @@ public class ServiceDesDelegations {
 	Delegation attribuer(Acteur acteur, UUID soireeId, UUID joueurId, Set<Pouvoir> pouvoirs) {
 		verifierAnimateur(acteur, soireeId);
 		return verrous.executer(soireeId, () -> enOubliantApres(soireeId, () -> transaction.execute(statut -> {
-			verifierSoiree(soireeId);
-			if (soirees.estTerminee(soireeId)) {
-				throw new Refuse(409, "ETAT_INCOMPATIBLE", "La Soirée est terminée : plus aucune Délégation.").exception();
+			if (!soirees.consulter(soireeId).accepteLesArrivees()) {
+				throw new Refuse(409, "ETAT_INCOMPATIBLE", "La Délégation demande une Soirée ouverte ou en cours.").exception();
 			}
 			String pseudo = participants.pseudos(soireeId).get(joueurId);
 			if (pseudo == null) {

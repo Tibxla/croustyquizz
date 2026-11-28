@@ -997,7 +997,10 @@ paths:
     post:
       operationId: piloterManche
       summary: Intervenir sur la Manche active
-      description: 'Uniquement la Manche active en Soirée EN_COURS. Animateur du Lieu, ou Joueur délégué avec le pouvoir FILE_ATTENTE (#67) pour la seule action PASSER_ETAPE d’une Manche de Karaoké ; toute autre action, tout autre Mode de jeu ou un pouvoir absent donnent 403 ACCES_REFUSE, sans reçu. Une nouvelle commande de Manche hors de cet
+      description: 'Uniquement la Manche active en Soirée EN_COURS. Animateur du Lieu, ou Joueur délégué
+        avec le pouvoir FILE_ATTENTE (#67) pour la seule action PASSER_ETAPE d’une Manche de Karaoké.
+        Toute autre action, tout autre Mode de jeu ou un pouvoir absent donnent 403 ACCES_REFUSE, sans reçu.
+        Le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
         état de Soirée donne 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Pour PASSER_ETAPE,
         après validation de etapeId, si phase est fournie et que le Mode de jeu déclare une phase courante
         différente, la commande reçoit 409 COMMANDE_PERIMEE, sans mutation de la Manche ni publication.
@@ -1694,15 +1697,18 @@ paths:
       operationId: attribuerDelegation
       summary: Attribuer ou modifier la Délégation d’un Joueur
       description: >
-        Animateur de la Soirée uniquement (#67) ; un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Remplace
-        l’ensemble des pouvoirs du Joueur, au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir
-        une. Réglée par valeur, sans Idempotency-Key : le même ensemble réussit avec 200, sans publication. Un
-        changement publie delegation-modifiee sur la Console et les Manettes déléguées, dont celle du Joueur
-        concerné. Chaque Manette reçoit sa propre vue. La publication a lieu sous le verrou de la Soirée.
-        La commande suivante du Joueur applique les nouveaux pouvoirs. Pouvoir inconnu, ensemble vide ou doublon
-        donnent 400 REQUETE_INVALIDE. Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
-        ou d’une autre Soirée donnent 404 RESSOURCE_INTROUVABLE. Une Soirée terminée donne 409 ETAT_INCOMPATIBLE.
-        La Délégation est conservée avec la Soirée et effacée à sa fin. Elle ne crée aucun compte.
+        Seul l’Animateur de la Soirée peut remplacer l’ensemble des pouvoirs du Joueur (#67).
+        Un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Plusieurs Joueurs peuvent avoir une Délégation,
+        à raison d’une par Joueur.
+        La commande est réglée par valeur, sans Idempotency-Key. Le même ensemble réussit avec 200,
+        sans publication. Un changement publie delegation-modifiee sur la Console et la seule Manette
+        de ce Joueur, qui reçoit sa propre vue. La publication a lieu sous le verrou de la Soirée.
+        La commande suivante du Joueur applique les nouveaux pouvoirs.
+        Un pouvoir inconnu, un ensemble vide ou un doublon donnent 400 REQUETE_INVALIDE.
+        Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur absent, exclu ou d’une autre Soirée
+        donnent 404 RESSOURCE_INTROUVABLE. L’attribution exige une Soirée OUVERTE ou EN_COURS. Dans les autres
+        états, elle donne 409 ETAT_INCOMPATIBLE. La Délégation ne crée aucun compte. Elle est conservée avec
+        la Soirée et effacée à sa fin.
       tags:
       - Délégation
       security:
@@ -1762,8 +1768,8 @@ paths:
       summary: Retirer la Délégation d’un Joueur
       description: >
         Animateur de la Soirée uniquement (#67). Le retrait vaut dès la commande suivante du Joueur, qui reçoit
-        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console, la Manette de ce Joueur, dont le champ
-        delegation devient null, et les autres Manettes déléguées, chacune avec sa propre vue.
+        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console et la seule Manette de ce Joueur,
+        qui reçoit sa propre vue avec le champ delegation à null.
         Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
         hors portée ou de démonstration, Joueur absent ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
       tags:
@@ -2568,7 +2574,9 @@ paths:
     put:
       operationId: deplacerPassage
       summary: Placer un Passage dans son Tour
-      description: 'Animateur du Lieu, ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. avant:null place en fin du Tour. Garde du compteur de la cible et
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage à placer. avant:null place en fin du Tour. Garde du compteur de la cible et
         de l’ancre ; ancre sortie du Tour depuis l’affichage : COMMANDE_PERIMEE. Geste déjà satisfait
         accepté sans incrément ni événement, seulement si la cible attend encore. Reçu et rejeu :
         README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P,
@@ -2654,7 +2662,9 @@ paths:
     put:
       operationId: definirPrioritePassage
       summary: Définir la priorité unique de la File d’attente
-      description: 'Animateur du Lieu, ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. true remplace l’unique priorité, placée juste après le courant ;
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage ciblé. true remplace l’unique priorité, placée juste après le courant ;
         false retire celle de la cible, sinon reste sans effet. L’ordre normal est conservé sous la
         priorité et rétabli au retrait ou au remplacement. Seuls les Passages affectés incrémentent leur
         compteur. Geste déjà satisfait accepté sans incrément ni événement, seulement pour une cible
@@ -3726,7 +3736,13 @@ paths:
       operationId: modererPhoto
       summary: Accepter ou refuser une photo en attente
       description: >-
-        Animateur de cette Soirée, ou Joueur délégué avec le pouvoir PHOTOS (#67), vérifié sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle. Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé ; une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement, sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key ; voir README.md.
+        Animateur de cette Soirée, ou Joueur délégué avec le pouvoir PHOTOS (#67), vérifié sous le verrou
+        de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur délégué a envoyé la photo
+        en attente. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle.
+        Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste
+        en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé.
+        Une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement,
+        sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Voir README.md.
       tags: [Photos]
       security:
       - sessionAnimateur: []

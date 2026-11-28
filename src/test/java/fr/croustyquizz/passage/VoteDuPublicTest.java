@@ -2,6 +2,7 @@ package fr.croustyquizz.passage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.HorlogeFactice;
 import fr.croustyquizz.manche.Minuteur;
@@ -45,9 +46,10 @@ class VoteDuPublicTest {
     }
 
     @Test
-    void unVoteOuvertPendantLaPauseRecoitTrenteSecondesALaReprise() {
+    void unPassageTerminePendantLaPauseOuvreUnVoteDeTrenteSecondesAlaReprise() {
         var vote = creer();
-        vote.ouvrir(PREMIER, debut, true);
+        var fin = new CloturePassage(PREMIER, new UUID(0, 8), EtatPassage.TERMINE, TraceTerminale.FIN_PREVUE, debut);
+        vote.ouvrirApresCloture(fin, EtatManche.EN_PAUSE);
         horloge.avancer(Duration.ofSeconds(45));
         assertThat(VoteDuPublic.projeter(vote.etat().votes().getFirst(), horloge.maintenant()))
                 .isEqualTo(new ProjectionVote(PREMIER, true, 30_000, debut.plusSeconds(45), null, 0, 0, null, false));
