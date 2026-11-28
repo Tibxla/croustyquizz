@@ -193,11 +193,18 @@ class ContactsHttpTest {
 		return lire(appeler(HttpMethod.POST, "/api/campagnes-sms", "creerCampagneSms", entetes, sms, 201));
 	}
 
+	/** L'exécution part sur le fil dédié des Campagnes (#301) : attendre son minuteur, puis son état final. */
 	private JsonNode executerCampagne(SessionAnimateurHttp lieu, JsonNode campagne) throws Exception {
 		Instant prochain = Instant.parse(campagne.path("envoiPrevuLe").asString());
-		horloge.avancer(Duration.between(horloge.maintenant(), prochain));
-		return lire(appeler(HttpMethod.GET, "/api/campagnes-sms/" + campagne.path("id").asString(),
-				"consulterCampagneSms", lieu.entetes(), null, 200));
+		if (prochain.isAfter(horloge.maintenant())) {
+			org.awaitility.Awaitility.await().until(() -> horloge.minuteursEnAttente() > 0);
+			horloge.avancer(Duration.between(horloge.maintenant(), prochain));
+		}
+		String route = "/api/campagnes-sms/" + campagne.path("id").asString();
+		return org.awaitility.Awaitility.await().until(
+				() -> lire(appeler(HttpMethod.GET, route, "consulterCampagneSms", lieu.entetes(), null, 200)),
+				detail -> !"PROGRAMMEE".equals(detail.path("campagne").path("etat").asString())
+						&& !"EN_COURS".equals(detail.path("campagne").path("etat").asString()));
 	}
 
 	private int apercu(SessionAnimateurHttp lieu, Map<String, String> sms) throws Exception {
