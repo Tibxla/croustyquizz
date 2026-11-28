@@ -80,6 +80,24 @@
   font-size: 0.875rem;
 }
 
+.console__heure-fin {
+  display: grid;
+  gap: var(--espace-2);
+  margin-block: var(--espace-3) var(--espace-4);
+}
+.console__heure-fin time,
+.console__heure-fin [data-heure-non-fixee] { color: var(--texte-2); }
+.console__heure-fin time { font-variant-numeric: tabular-nums; }
+.console__commandes-heure,
+.console__saisir-heure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espace-2);
+}
+.console__commandes-heure .bouton { padding-inline: var(--espace-3); }
+.console__heure-fin [role="status"]:empty { position: absolute; padding: 0; }
+
 .dialogue-invitation form,
 .dialogue-invitation [data-lien-invitation] {
   display: grid;

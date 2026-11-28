@@ -93,6 +93,14 @@ L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu et la pr�
 
 Le test `DeroulementSoireeTempsReelTest` exécute le parcours HTTP et STOMP avec PostgreSQL, une Horloge factice et deux Manches factices. Pour vérifier la disposition et les interactions des coquilles, utiliser une Console à 1440 × 900 et 1024 × 768, une Manette à 390 × 844 et un Écran de salle à 1920 × 1080.
 
+## Recette de l’Heure de fin (#316)
+
+1. Inscrire un Lieu fictif, préparer une Soirée Libre-service et renseigner « Heure de fin ». Le champ et la Console utilisent le fuseau horaire du navigateur. Pour voir rapidement l’avertissement, choisir une heure située un peu plus de cinq minutes dans le futur.
+2. Ouvrir la Soirée, l’Écran de salle et la Console. Rejoindre depuis une Manette. À cinq minutes de l’échéance, l’Écran de salle et la Manette affichent « Fin de la Soirée dans 5 minutes ». Une page rechargée pendant ces cinq minutes retrouve l’avertissement.
+3. Dans la Console, cliquer sur « +15 min » ou « +30 min ». La Console affiche la nouvelle heure validée et l’avertissement disparaît des deux autres écrans. « Autre heure » permet de saisir une date et une heure précises. Seul l’Animateur peut modifier l’heure ou terminer la Soirée.
+4. Démarrer un Passage de Karaoké, régler une échéance proche avec « Autre heure », puis attendre. Le Passage s’arrête, l’Écran de salle affiche le Podium final et les trois écrans indiquent que la Soirée est terminée. Refaire l’essai avec une Manche en pause.
+5. Pour vérifier la reprise, redémarrer l’application avec la même base pendant qu’une Soirée a une Heure de fin. La Console relit l’échéance. Si elle est passée pendant l’arrêt, la Soirée est déjà terminée à la reconnexion.
+
 ## Recette d’un CONNECT refusé (#241)
 
 1. En profil `dev`, créer une Soirée dans `/preparer-soiree.html` et noter son UUID. La page d’identité refuse déjà un Écran ou un Joueur de démonstration sur cette Soirée : déposer le jeton à la main, dans la console du navigateur d’un onglet de l’application, avec `sessionStorage.setItem('croustyquizz.jeton', 'demo:ECRAN:<UUID>:<un autre UUID>')`, puis ouvrir `/ecran.html?soiree=<UUID>` dans ce même onglet.

@@ -691,6 +691,17 @@ a {
 .coquille__mode:empty { display: none; }
 .coquille__commun h1 { font-size: 1.5rem; text-wrap: balance; }
 .commun__resume, .commun__personnel { color: var(--texte-2); }
+.avertissement-fin:empty { position: absolute; }
+.avertissement-fin:not(:empty) {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: var(--espace-2) var(--espace-3);
+  border: 1px solid var(--orange);
+  border-radius: var(--rayon);
+  background: var(--fond-2);
+  color: var(--texte);
+  font-weight: 700;
+}
 .commun__liste { margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .commun summary { cursor: pointer; min-height: 44px; padding-block: var(--espace-2); font-weight: 700; }
 .commun h2 { font-size: 1.125rem; }

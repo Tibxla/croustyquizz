@@ -14,6 +14,7 @@ import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
 import { monterInvitationConsole } from './invitation.mjs';
+import { monterAvertissementDeFin, monterHeureDeFinConsole } from './heure-de-fin.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -163,6 +164,9 @@ async function demarrer() {
 	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
 	const zoneAnnonce = element('annonce-pilotage');
 	const annonce = zoneAnnonce ? monterAnnoncePilotage(zoneAnnonce) : null;
+	const zoneAvertissement = element('avertissement-fin');
+	const avertissementFin = zoneAvertissement ? monterAvertissementDeFin(zoneAvertissement, contexte.maintenantServeur) : null;
+	const heureDeFin = consoleConnectee ? monterHeureDeFinConsole(element('heure-de-fin'), contexte) : null;
 	let connexionRefusee = false;
 	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
@@ -176,6 +180,8 @@ async function demarrer() {
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
+			avertissementFin?.afficher(vue);
+			heureDeFin?.afficher(vue);
 			if (zoneAudio) {
 				zoneAudio.hidden = vue.soiree.pilotage === 'LIBRE_SERVICE';
 				if (zoneAudio.hidden && !sonLibreServiceDemande) {
@@ -213,6 +219,7 @@ async function demarrer() {
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		pilotage?.demonter(); libreService?.demonter(); annonce?.demonter();
+		avertissementFin?.demonter(); heureDeFin?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		void audioSalle?.detruire();
 	};

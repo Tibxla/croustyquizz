@@ -41,6 +41,11 @@
 					<label class="choix"><input type="radio" name="pilotage" value="AUTOMATIQUE"><span class="choix__texte"><span class="choix__nom">Automatique</span><span class="choix__aide">Les Manches s’enchaînent seules ; tu peux toujours reprendre la main.</span></span></label>
 					<label class="choix"><input type="radio" name="pilotage" value="LIBRE_SERVICE"><span class="choix__texte"><span class="choix__nom">Libre-service</span><span class="choix__aide">Les Joueurs pilotent sur leur Manette.</span></span></label>
 				</fieldset>
+				<div class="champ">
+					<label for="heure-fin">Heure de fin <span class="champ__aide">(facultative)</span></label>
+					<input id="heure-fin" name="heureFin" type="datetime-local" aria-describedby="heure-fin-aide">
+					<p id="heure-fin-aide" class="champ__aide">La Soirée se termine automatiquement à cette heure.</p>
+				</div>
 				<button class="bouton bouton--action">Créer la Soirée</button>
 			</form>
 

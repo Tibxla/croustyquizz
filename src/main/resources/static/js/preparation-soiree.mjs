@@ -4,6 +4,7 @@ import { libellePilotage } from './vue-commune.mjs';
 import { appeler, appelerAvecCsrf, nouvelleCle } from './api.js';
 import { consulterSession, renvoyerVersConnexion } from './compte.mjs';
 import { monterMenuCompte } from './menu-compte.mjs';
+import { convertirHeureLocale } from './heure-de-fin.mjs';
 
 const FORMATS = { SOLO: 'Solo', EQUIPE: 'Équipe' };
 const ETATS = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours', TERMINEE: 'Terminée' };
@@ -48,7 +49,8 @@ export async function monterPreparation(document) {
 			renvoyerVersConnexion();
 			return;
 		}
-		erreur.textContent = MESSAGES[resultat.code] ?? 'L’action n’a pas abouti. Réessaie dans un instant.';
+		erreur.textContent = resultat.code === 'DONNEES_INVALIDES' && resultat.detail
+			? resultat.detail : MESSAGES[resultat.code] ?? 'L’action n’a pas abouti. Réessaie dans un instant.';
 		erreur.hidden = false;
 	}
 
@@ -82,10 +84,18 @@ export async function monterPreparation(document) {
 	element('creation').addEventListener('submit', async evenement => {
 		evenement.preventDefault();
 		const donnees = new FormData(evenement.target);
+		const champHeureFin = element('heure-fin');
+		const heureFin = convertirHeureLocale(donnees.get('heureFin'));
+		if (champHeureFin.validity.badInput || (champHeureFin.value && !heureFin)) {
+			signaler({ code: 'DONNEES_INVALIDES', detail: 'Choisis une date et une heure valides.' });
+			champHeureFin.focus();
+			return;
+		}
 		const creation = await appelerAvecCsrf('POST', '/api/soirees', { corps: {
 			titre: element('titre').value,
 			format: donnees.get('format'),
 			pilotage: donnees.get('pilotage'),
+			...(heureFin ? { heureFin } : {}),
 		} });
 		if (creation.ok) {
 			afficher(creation.corps);

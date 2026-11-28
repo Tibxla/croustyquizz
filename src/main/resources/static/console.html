@@ -42,6 +42,22 @@
       <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
       <p data-manche>En attente de la prochaine Manche</p>
     </div>
+      <div class="console__heure-fin" data-heure-de-fin hidden>
+        <p><strong>Heure de fin</strong> <time data-heure-fixee hidden></time><span data-heure-non-fixee>Non fixée</span></p>
+        <div class="console__commandes-heure" data-commandes-heure>
+          <button type="button" class="bouton" data-prolonger="15" hidden disabled>+15 min</button>
+          <button type="button" class="bouton" data-prolonger="30" hidden disabled>+30 min</button>
+          <button type="button" class="bouton" data-autre-heure aria-controls="choix-heure-fin" aria-expanded="false" disabled>Fixer l’heure de fin</button>
+        </div>
+        <form id="choix-heure-fin" class="console__saisir-heure" data-saisir-heure hidden>
+          <div class="champ">
+            <label for="heure-fin-console">Date et heure de fin</label>
+            <input id="heure-fin-console" type="datetime-local" required>
+          </div>
+          <button type="submit" class="bouton bouton--action">Enregistrer</button>
+        </form>
+        <p class="envoi" role="status" data-statut-heure></p>
+      </div>
       <div class="coquille__mode" data-principale></div>
       <p class="console__note" data-attente>La prochaine Manche s’affichera ici.</p>
       <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
