@@ -1,18 +1,13 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic, enumererInterpretes } from './presentation.mjs';
+import { creerUuid } from '../../uuid.mjs';
+
+// Réexport pour les modules du Karaoké qui l'importent d'ici.
+export { creerUuid };
 
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
-
-export function creerUuid(cryptoDisponible = globalThis.crypto) {
-	if (cryptoDisponible.randomUUID) return cryptoDisponible.randomUUID();
-	const octets = cryptoDisponible.getRandomValues(new Uint8Array(16));
-	octets[6] = (octets[6] & 15) | 64;
-	octets[8] = (octets[8] & 63) | 128;
-	const hex = Array.from(octets, octet => octet.toString(16).padStart(2, '0')).join('');
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 const styles = new WeakMap();
 const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
@@ -68,7 +63,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true, mode
 				d.fermer(); ui.messageInvalidation();
 			} else if (d.confirmer) d.confirmer.disabled = !d.confirmationPermise();
 		}
-		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue, on réessaie.';
+		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue.';
 		ui.surRendu(origine);
 		// Les listes réécrites ne gardent pas leurs anciens écouteurs en mémoire.
 		for (let i = ecouteurs.length - 1; i >= 0; i--) if (!ecouteurs[i][0].isConnected) {
@@ -219,7 +214,7 @@ function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 export function creerTicket(ui, passage, { personnel = false, courant = false, selectionner, estimation = false, details = false } = {}) {
 	const { e } = ui;
 	const teinte = teintePassage(passage.numero);
-	const pseudos = (passage.interpretes ?? [passage.interprete]).map(i => i.pseudo).join(', ');
+	const pseudos = enumererInterpretes(passage.interpretes ?? [passage.interprete]);
 	const contenu = passage.chanson ?? passage.instrumentale;
 	const artiste = passage.chanson?.artiste;
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);

@@ -31,8 +31,15 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
         return super.demarrer(mancheId, envoi);
     }
     @Override public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
+        if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
+            return piloterFile(mancheId, envoi, () -> super.piloter(mancheId, envoi, intervention));
+        }
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
         return super.piloter(mancheId, envoi, intervention);
+    }
+    protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        return commande.get();
     }
     @Override protected Refuse verifierEtat(ManchePersistante manche, boolean demarrage) {
         if (demarrage) { return super.verifierEtat(manche, true); }
@@ -75,15 +82,15 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
                 recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification())))));
     }
     public ResultatDeCommande deplacerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.PlacementPassage corps) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.commander(new DeplacerPassage(envoi.acteur(),
-                recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification()),
-                corps.tour(), corps.avant() == null ? null : corps.avant().cible()))));
+        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                d.commander(new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
+                        new CiblePassage(passageId, corps.numeroModification()),
+                        corps.tour(), corps.avant() == null ? null : corps.avant().cible())))));
     }
     public ResultatDeCommande definirPrioritePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.PrioritePassage corps) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.commander(new DefinirPrioritePassage(envoi.acteur(),
-                recueLe, envoi.envoiId(), corps.passage().cible(), corps.prioritaire()))));
+        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                d.commander(new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), corps.passage().cible(),
+                        corps.prioritaire())))));
     }
     public ResultatDeCommande reglerLimitePassages(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.LimitePassages corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
@@ -92,8 +99,9 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
     }
 
     public ResultatDeCommande appelerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.AppelPassage corps) {
-        return commander(mancheId, envoi, Acteur.Type.ANIMATEUR, maintenant -> new AppelerPassage(envoi.acteur(),
-                maintenant, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification())));
+        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete(
+                (d, recueLe) -> d.commander(new AppelerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
+                        new CiblePassage(passageId, corps.numeroModification()))))));
     }
 
     public ResultatDeCommande confirmerPresencePassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
