@@ -109,6 +109,15 @@ Recette exécutée en Chromium sans interface graphique sur le port 18113, avec 
 
 Le test constate le décodage, la progression et la fin du WAV dans Chromium. L’audibilité sur le matériel du Lieu, la lecture à cinq mètres, le tactile physique et l’intégration des routes #99 et #100 restent à vérifier en situation.
 
+### Énumération des Interprètes (#237)
+
+Les trois écrans énumèrent les Interprètes d’un Passage à la française, par `enumererInterpretes` de `vue-commune.mjs` : « Alizé », « Alizé et Basile », « Alizé, Basile et Chloé ». Le serveur ne crée pas encore de Passage à plusieurs Interprètes : pour la recette, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`, avec un `joueurId` qui n’est celui d’aucune Manette (par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`) : le script garde ainsi ses propres vérifications. Lancer ensuite la recette du Passage (#112).
+
+1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
+2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
+3. Sur la Manette, vérifier le ticket « En scène », « Tes Passages » et « Ensuite ». Avec un lecteur d’écran, le nom de chaque ticket énumère les Interprètes de la même façon.
+4. Aucun écran ne sépare plus les pseudos par une simple virgule, sans « et ».
+
 ### Recette du Vote du public (#115)
 
 Reprendre la Soirée de démonstration du ticket #114 avec la Console, l’Écran de salle et deux
@@ -221,9 +230,13 @@ depuis une Manette, avec des notes différentes pour départager les rangs. Fair
    « et … autres », et les Passages « Aucun vote » sur la Console.
 6. Avec un lecteur d’écran sur la salle, vérifier que la liste annonce trois éléments, chacun lu
    une seule fois, puis la ligne « et N autres Passages ».
-7. **Noms longs.** Refaire l’étape 2 avec, sur les trois premiers Passages, un duo de pseudos
-   de 30 caractères, dont les Interprètes passent sur deux lignes. Vérifier à 1920 × 1080 puis à
-   1280 × 720 que le talon d’accès reste entier à l’écran.
+7. **Noms longs (#259).** Refaire l’étape 2 avec, sur les trois premiers Passages, un duo de
+   pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
+   un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
+   ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
+   1280 × 720 que les Interprètes tiennent sur une ligne terminée par « … », que chaque ligne du
+   Palmarès garde la hauteur qu’elle a avec des noms courts, et que le talon d’accès reste entier
+   à l’écran. Avec un lecteur d’écran, vérifier que chaque ligne annonce les noms complets.
 
 ### Musique d'attente (#140)
 
