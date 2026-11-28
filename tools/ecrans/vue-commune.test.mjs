@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decrireClassementDeSalle, decrirePalmaresDeSalle, decrireVue } from '../../src/main/resources/static/js/vue-commune.mjs';
+import { decrireClassementDeSalle, decrirePalmaresDeSalle, decrireVue, enumererInterpretes } from '../../src/main/resources/static/js/vue-commune.mjs';
 
 test('la partie commune restitue les données du serveur, y compris les personnes déconnectées et les points corrigés', () => {
 	const description = decrireVue({ soiree: { titre: 'Soirée de test', etat: 'EN_COURS', format: 'SOLO', pilotage: 'MANUEL', codeAcces: 'DEMO01' },
@@ -87,6 +87,12 @@ test('le Palmarès affiche le rang éventuel, le numéro, les Interprètes et le
 	]);
 });
 
+test('les Interprètes s’énumèrent à la française, à un, deux ou trois', () => {
+	assert.equal(enumererInterpretes([{ pseudo: 'Alizé' }]), 'Alizé');
+	assert.equal(enumererInterpretes([{ pseudo: 'Alizé' }, { pseudo: 'Basile' }]), 'Alizé et Basile');
+	assert.equal(enumererInterpretes([{ pseudo: 'Alizé' }, { pseudo: 'Basile' }, { pseudo: 'Chloé' }]), 'Alizé, Basile et Chloé');
+});
+
 test('le Palmarès énumère trois Interprètes ou plus à la française', () => {
 	const vue = { soiree: {}, joueurs: [], classement: [], palmaresKaraoke: [
 		{ numero: 4, rang: 1, chanson: { titre: 'Le trio' }, interpretes: [{ pseudo: 'Alizé' }, { pseudo: 'Basile' }, { pseudo: 'Chloé' }],
@@ -121,4 +127,14 @@ test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, 
 	assert.equal(decrirePalmaresDeSalle(avecPalmares), null);
 	assert.deepEqual(decrireVue(avecPalmares).palmares.map(ligne => ligne.texte),
 		['1. n° 2 · Les quais · Lou · 5,0 sur 5 (1 vote)']);
+});
+
+test('la Console liste en lecture seule les Délégations en cours (#67)', () => {
+	const base = { soiree: { titre: 'S', etat: 'EN_COURS', format: 'SOLO', pilotage: 'MANUEL', codeAcces: 'DEMO01' },
+		modeEnCours: null, mancheActive: null, joueurs: [], classement: [], dernierBuzz: null };
+	assert.deepEqual(decrireVue(base).delegations, []);
+	assert.deepEqual(decrireVue({ ...base, delegations: [
+		{ joueurId: 'a', pseudo: 'Alizé', pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] },
+		{ joueurId: 'b', pseudo: 'Basile', pouvoirs: ['MUSIQUE_ATTENTE'] },
+	] }).delegations, ['Alizé · File d’attente, Photos', 'Basile · Musique d’attente']);
 });
