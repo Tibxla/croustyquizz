@@ -136,7 +136,10 @@ function coordonnerDans(navigateur, id, soireeId, surAttente) {
 		ouverteA: navigateur.performance.timeOrigin, id, soireeId, surAttente, memoireLecteur });
 }
 
-export function monterAudioSalle(zone, soireeId, { bibliotheque = chargerBibliotheque(navigateurDe(zone).fetch?.bind(navigateurDe(zone))) } = {}) {
+export function monterAudioSalle(zone, soireeId, {
+	titrePodium,
+	bibliotheque = chargerBibliotheque(navigateurDe(zone).fetch?.bind(navigateurDe(zone))),
+} = {}) {
 	const document = zone.ownerDocument, navigateur = document.defaultView;
 	// Un morceau de la Bibliothèque de base se lit par son URL ; seul un fichier du Lieu passe par une URL blob.
 	const ressources = {
@@ -169,7 +172,10 @@ export function monterAudioSalle(zone, soireeId, { bibliotheque = chargerBibliot
 		const avaitFocus = document.activeElement === activer;
 		// « Activer le son » se propose dès l'ouverture, pour la Bibliothèque de base et le Blind test.
 		activer.hidden = sonDebloque && !reprendreSon;
-		if (avaitFocus && activer.hidden) choisir.focus();
+		if (avaitFocus && activer.hidden) {
+			if (choisir.hidden) titrePodium?.focus();
+			else choisir.focus();
+		}
 	}
 	function afficher({ fichiers, dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche }) {
 		afficherBouton(sonDebloque);
@@ -199,10 +205,17 @@ export function monterAudioSalle(zone, soireeId, { bibliotheque = chargerBibliot
 	afficher(audio.etat());
 	void Promise.resolve(bibliotheque).then(catalogue => audio.recevoirBibliotheque(catalogue));
 	zone.hidden = false;
-	return { ...audio, proposerActivationSon(rappel) {
-		reprendreSon = rappel;
-		afficherBouton(audio.etat().sonDebloque);
-	} };
+	return {
+		...audio,
+		proposerActivationSon(rappel) {
+			reprendreSon = rappel;
+			afficherBouton(audio.etat().sonDebloque);
+		},
+		masquerChoix(masquer) {
+			if (masquer && document.activeElement === choisir) titrePodium?.focus();
+			choisir.hidden = masquer;
+		},
+	};
 }
 
 function navigateurDe(zone) { return zone.ownerDocument.defaultView; }
