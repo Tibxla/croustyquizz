@@ -63,9 +63,9 @@ public final class PublicationDeVues {
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
 		}
-		// Les données d'une Délégation sont une partie de la Console : chaque publication vers la Console
-		// atteint aussi les Manettes déléguées encore présentes (#67).
-		if (destinations.contains(Destination.CONSOLE)) {
+		// Les publications de la Console mettent aussi à jour les Délégations (#67).
+		// L'arrivée cible déjà toutes les Manettes et la présence ne concerne que la salle et la Console (#8).
+		if (destinations.contains(Destination.CONSOLE) && !"joueurs-modifies".equals(typeEvenement)) {
 			var deleguees = delegues.apply(soireeId);
 			if (!deleguees.isEmpty()) {
 				var presents = Set.copyOf(commun.joueurs(soireeId));

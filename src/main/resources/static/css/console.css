@@ -94,6 +94,10 @@
   color: var(--texte-2);
   font-size: 0.875rem;
 }
+.pilotage__credits {
+  color: var(--texte-2);
+  font-size: 0.875rem;
+}
 
 .dialogue-invitation form,
 .dialogue-invitation [data-lien-invitation] {
@@ -237,6 +241,16 @@
 .console__note {
   color: var(--texte-2);
   font-size: 0.9375rem;
+}
+
+/* Transition entre Manches (#123) : les commandes de Soirée restent dans la barre de pilotage. */
+.console__transition {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.console__transition .chiffres {
+  color: var(--orange);
 }
 
 .programme, .programme__ajout {

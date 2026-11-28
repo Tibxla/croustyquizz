@@ -104,6 +104,8 @@ http:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &interpretesBasile
           - joueurId: *basile
             pseudo: Basile
@@ -125,6 +127,8 @@ http:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: *alize
             pseudo: Alizé
@@ -433,6 +437,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: *alize
             pseudo: Alizé
