@@ -1,15 +1,21 @@
 package fr.croustyquizz.campagne;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +26,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
 import fr.croustyquizz.ContratApi;
@@ -59,6 +67,124 @@ class CampagnesSmsHttpTest {
 	private SmsFactices sms;
 	@Autowired
 	private PlanificationCampagnes planification;
+	@Autowired
+	private DepotCampagnesSms depot;
+	@Autowired
+	private PlatformTransactionManager gestionnaire;
+
+	@BeforeEach
+	void viderLesTentatives() {
+		sms.tentatives.clear();
+	}
+
+	@Test
+	void rendLaCreationImmediatePendantQueLePrestataireAttend() throws Exception {
+		var lieu = SessionAnimateurHttp.ouvrir(port, json);
+		var contact = new ContactsDuLieu.Contact(UUID.randomUUID(), NUMERO_1, LIEN + "immediat");
+		contacts.parLieu.put(lieuId(lieu), List.of(contact));
+		String texte = "Réservation du jeudi";
+		var appelCommence = new CountDownLatch(1);
+		var libererPrestataire = new CountDownLatch(1);
+		sms.actions.put(texte, () -> {
+			appelCommence.countDown();
+			attendre(libererPrestataire);
+		});
+		try (var client = Executors.newSingleThreadExecutor()) {
+			var demande = client.submit(() -> appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieu), texte, 201));
+			try {
+				assertThat(appelCommence.await(5, TimeUnit.SECONDS)).isTrue();
+				var creation = demande.get(2, TimeUnit.SECONDS);
+				assertThat(creation.path("etat").asString()).isEqualTo("EN_COURS");
+				assertThat(creation.path("envoyes").asInt()).isZero();
+			} finally {
+				libererPrestataire.countDown();
+			}
+			verifierTerminee(lieu, demande.get().path("id").asString(), contact.id());
+		}
+	}
+
+	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+	void uneAutreInstanceNeTraitePasLaCampagneEtLaRepriseConserveSonEtat() throws Exception {
+		var lieu = SessionAnimateurHttp.ouvrir(port, json);
+		var premier = new ContactsDuLieu.Contact(new UUID(0, 1), NUMERO_1, LIEN + "premier");
+		var second = new ContactsDuLieu.Contact(new UUID(0, 2), NUMERO_3, LIEN + "second");
+		contacts.parLieu.put(lieuId(lieu), List.of(premier, second));
+		String texte = "Quiz mercredi";
+		horloge.avancer(Duration.ofMinutes(1));
+		var creation = appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieu), texte, 201);
+		String id = creation.path("id").asString();
+		var appelCommence = new CountDownLatch(1);
+		var libererPrestataire = new CountDownLatch(1);
+		sms.actions.put(texte, () -> {
+			appelCommence.countDown();
+			attendre(libererPrestataire);
+		});
+		var autreInstance = new ExecutionCampagnes(depot, contacts, sms, horloge, gestionnaire);
+		attendreMinuteur();
+		try (var fils = Executors.newFixedThreadPool(2)) {
+			var reveil = fils.submit(() -> horloge.avancer(Duration.between(horloge.maintenant(), LUNDI_8H)));
+			try {
+				assertThat(appelCommence.await(5, TimeUnit.SECONDS)).isTrue();
+				fils.submit(() -> autreInstance.executer(UUID.fromString(id))).get(2, TimeUnit.SECONDS);
+				reveil.get(2, TimeUnit.SECONDS);
+				horloge.avancer(Duration.ofHours(12));
+			} finally {
+				libererPrestataire.countDown();
+			}
+		}
+		await().untilAsserted(() -> {
+			var campagne = detail(lieu, id).path("campagne");
+			assertThat(campagne.path("etat").asString()).isEqualTo("EN_COURS");
+			assertThat(campagne.path("envoiPrevuLe").asString()).isEqualTo("2026-12-01T07:00:00Z");
+			assertThat(campagne.path("envoyes").asInt()).isEqualTo(1);
+		});
+		attendreMinuteur();
+		horloge.avancer(Duration.ofHours(12));
+		await().untilAsserted(() -> assertThat(detail(lieu, id).path("campagne").path("etat").asString())
+				.isEqualTo("TERMINEE"));
+		assertThat(sms.tentatives).containsExactly(texte + "\nSTOP : " + premier.lienDeDesinscription(),
+				texte + "\nSTOP : " + second.lienDeDesinscription());
+	}
+
+	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+	void isoleUneCampagneEnPanneEtBorneSesReprises() throws Exception {
+		var lieuA = SessionAnimateurHttp.ouvrir(port, json);
+		var lieuB = SessionAnimateurHttp.ouvrir(port, json);
+		UUID lieuIdA = lieuId(lieuA);
+		UUID lieuIdB = lieuId(lieuB);
+		var contact = new ContactsDuLieu.Contact(UUID.randomUUID(), NUMERO_1, LIEN + "reprise");
+		contacts.parLieu.put(lieuIdA, List.of(contact));
+		contacts.parLieu.put(lieuIdB, List.of(contact));
+		horloge.avancer(Duration.ofMinutes(1));
+		String idA = appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieuA), "Quiz mardi", 201).path("id").asString();
+		String idB = appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieuB), "Quiz jeudi", 201).path("id").asString();
+		boolean aPasseEnPremier = idA.compareTo(idB) < 0;
+		var lieuEnPanne = aPasseEnPremier ? lieuA : lieuB;
+		String idEnPanne = aPasseEnPremier ? idA : idB;
+		var tentatives = new CopyOnWriteArrayList<Instant>();
+		contacts.actions.put(aPasseEnPremier ? lieuIdA : lieuIdB, () -> {
+			tentatives.add(horloge.maintenant());
+			throw new IllegalStateException("Lecture des Contacts indisponible.");
+		});
+		attendreMinuteur();
+		horloge.avancer(Duration.between(horloge.maintenant(), LUNDI_8H));
+		verifierTerminee(aPasseEnPremier ? lieuB : lieuA, aPasseEnPremier ? idB : idA, contact.id());
+		for (int secondes : List.of(30, 60, 120, 120)) {
+			Instant reprise = horloge.maintenant().plusSeconds(secondes);
+			await().untilAsserted(() -> assertThat(detail(lieuEnPanne, idEnPanne).path("campagne")
+					.path("envoiPrevuLe").asString()).isEqualTo(reprise.toString()));
+			attendreMinuteur();
+			horloge.avancer(Duration.ofSeconds(secondes));
+		}
+		await().untilAsserted(() -> assertThat(detail(lieuEnPanne, idEnPanne).path("campagne").path("etat").asString())
+				.isEqualTo("ECHOUEE"));
+		horloge.avancer(Duration.ofHours(1));
+		assertThat(tentatives).containsExactly(LUNDI_8H, LUNDI_8H.plusSeconds(30), LUNDI_8H.plusSeconds(90),
+				LUNDI_8H.plusSeconds(210), LUNDI_8H.plusSeconds(330));
+		assertThat(detail(lieuEnPanne, idEnPanne).path("envois").isEmpty()).isTrue();
+	}
 
 	@Test
 	void unLieuSansContactsPeutPrevisualiserMaisNePeutPasCreer() throws Exception {
@@ -91,6 +217,7 @@ class CampagnesSmsHttpTest {
 	}
 
 	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
 	void envoieDansLeCreneauEtReprendLesCampagnesDuesEnEcartantLeContactDesinscrit() throws Exception {
 		var lieu = SessionAnimateurHttp.ouvrir(port, json);
 		var autreLieu = SessionAnimateurHttp.ouvrir(port, json);
@@ -110,13 +237,13 @@ class CampagnesSmsHttpTest {
 		assertThat(apercu.path("exemple").asString()).doesNotContain(premier.lienDeDesinscription());
 
 		var immediate = appeler(HttpMethod.POST, ROUTE, CREER, clePour(lieu), MESSAGE, 201);
-		assertThat(immediate.path("etat").asString()).isEqualTo("TERMINEE");
-		assertThat(immediate.path("envoyes").asInt()).isEqualTo(1);
-		assertThat(immediate.path("echoues").asInt()).isEqualTo(1);
+		assertThat(immediate.path("etat").asString()).isEqualTo("EN_COURS");
+		String idImmediat = immediate.path("id").asString();
+		var detailImmediat = attendreEtat(lieu, idImmediat, "TERMINEE");
+		assertThat(detailImmediat.path("campagne").path("envoyes").asInt()).isEqualTo(1);
+		assertThat(detailImmediat.path("campagne").path("echoues").asInt()).isEqualTo(1);
 		assertThat(sms.tentatives).containsExactlyInAnyOrder(MESSAGE + "\nSTOP : " + premier.lienDeDesinscription(),
 				MESSAGE + "\nSTOP : " + deuxieme.lienDeDesinscription());
-		String idImmediat = immediate.path("id").asString();
-		var detailImmediat = appeler(HttpMethod.GET, ROUTE + "/" + idImmediat, CONSULTER, lieu.entetes(), null, 200);
 		assertThat(detailImmediat.path("envois").valueStream().map(envoi -> envoi.path("statut").asString()).toList())
 				.containsExactlyInAnyOrder("ENVOYE", "ECHOUE");
 		assertThat(detailImmediat.toString()).doesNotContain(NUMERO_1, NUMERO_2, LIEN);
@@ -137,6 +264,7 @@ class CampagnesSmsHttpTest {
 		appeler(HttpMethod.GET, ROUTE + "/" + id, CONSULTER, autreLieu.entetes(), null, 404);
 		assertThat(appeler(HttpMethod.GET, ROUTE, LISTER, autreLieu.entetes(), null, 200).path("campagnes").size()).isZero();
 		contacts.parLieu.put(lieuId, List.of(premier, troisieme));
+		attendreMinuteur();
 		horloge.avancer(Duration.between(horloge.maintenant(), LUNDI_8H).minusSeconds(1));
 		assertThat(sms.tentatives).hasSize(2);
 		horloge.avancer(Duration.ofSeconds(1));
@@ -148,16 +276,18 @@ class CampagnesSmsHttpTest {
 		var cleReprise = clePour(lieu);
 		var aReprendre = appeler(HttpMethod.POST, ROUTE, CREER, cleReprise, "Quiz vendredi !", 201);
 		String idReprise = aReprendre.path("id").asString();
+		attendreMinuteur();
 		planification.annulerMinuteur();
 		contacts.parLieu.put(lieuId, List.of(premier));
 		horloge.avancer(Duration.ofHours(24));
 		assertThat(sms.tentatives).hasSize(3);
 		planification.recharger();
-		horloge.avancer(Duration.ZERO);
-		var reportee = appeler(HttpMethod.GET, ROUTE + "/" + idReprise, CONSULTER, lieu.entetes(), null, 200);
+		await().untilAsserted(() -> assertThat(detail(lieu, idReprise).path("campagne").path("envoiPrevuLe").asString())
+				.isEqualTo("2026-12-02T07:00:00Z"));
+		var reportee = detail(lieu, idReprise);
 		assertThat(reportee.path("campagne").path("etat").asString()).isEqualTo("PROGRAMMEE");
-		assertThat(reportee.path("campagne").path("envoiPrevuLe").asString()).isEqualTo("2026-12-02T07:00:00Z");
 		assertThat(sms.tentatives).hasSize(3);
+		attendreMinuteur();
 		horloge.avancer(Duration.ofHours(12));
 		verifierTerminee(lieu, idReprise, premier.id());
 		assertThat(sms.tentatives).hasSize(4);
@@ -169,18 +299,43 @@ class CampagnesSmsHttpTest {
 	}
 
 	private void verifierTerminee(SessionAnimateurHttp lieu, String id, UUID contactId) throws Exception {
-		var detail = appeler(HttpMethod.GET, ROUTE + "/" + id, CONSULTER, lieu.entetes(), null, 200);
-		assertThat(detail.path("campagne").path("etat").asString()).isEqualTo("TERMINEE");
+		var detail = attendreEtat(lieu, id, "TERMINEE");
 		assertThat(detail.path("campagne").path("envoyes").asInt()).isEqualTo(1);
 		assertThat(detail.path("campagne").path("echoues").asInt()).isZero();
 		assertThat(detail.path("envois").valueStream().map(envoi -> envoi.path("contactId").asString()).toList())
 				.containsExactly(contactId.toString());
 	}
 
+	private JsonNode attendreEtat(SessionAnimateurHttp lieu, String id, String etat) throws Exception {
+		return await().until(() -> detail(lieu, id), vue -> etat.equals(vue.path("campagne").path("etat").asString()));
+	}
+
+	private JsonNode detail(SessionAnimateurHttp lieu, String id) throws Exception {
+		return appeler(HttpMethod.GET, ROUTE + "/" + id, CONSULTER, lieu.entetes(), null, 200);
+	}
+
+	private void attendreMinuteur() {
+		await().until(() -> horloge.minuteursEnAttente() > 0);
+	}
+
 	private static HttpHeaders clePour(SessionAnimateurHttp lieu) {
 		var entetes = lieu.entetes();
 		entetes.set("Idempotency-Key", UUID.randomUUID().toString());
 		return entetes;
+	}
+
+	private UUID lieuId(SessionAnimateurHttp lieu) throws Exception {
+		return UUID.fromString(appeler(HttpMethod.GET, "/api/animateurs/session", "consulterAnimateur",
+				lieu.entetes(), null, 200).path("lieuId").asString());
+	}
+
+	private static void attendre(CountDownLatch signal) {
+		try {
+			assertThat(signal.await(10, TimeUnit.SECONDS)).isTrue();
+		} catch (InterruptedException interruption) {
+			Thread.currentThread().interrupt();
+			throw new AssertionError(interruption);
+		}
 	}
 
 	private JsonNode appeler(HttpMethod methode, String route, String operation, HttpHeaders entetes, String texte,
@@ -218,18 +373,33 @@ class CampagnesSmsHttpTest {
 
 	static final class ContactsFactices implements ContactsDuLieu {
 		private final Map<UUID, List<Contact>> parLieu = new ConcurrentHashMap<>();
+		private final Map<UUID, Runnable> actions = new ConcurrentHashMap<>();
 
 		@Override
 		public List<Contact> eligibles(UUID lieuId) {
 			return parLieu.getOrDefault(lieuId, List.of());
 		}
+
+		@Override
+		public Optional<Contact> eligible(UUID lieuId, UUID contactId) {
+			var action = actions.get(lieuId);
+			if (action != null) {
+				action.run();
+			}
+			return ContactsDuLieu.super.eligible(lieuId, contactId);
+		}
 	}
 
 	static final class SmsFactices implements EnvoiDeSms {
 		private final List<String> tentatives = new CopyOnWriteArrayList<>();
+		private final Map<String, Runnable> actions = new ConcurrentHashMap<>();
 
 		@Override
 		public Resultat envoyer(String texte, String numeroInternational) {
+			var action = actions.get(texte.lines().findFirst().orElseThrow());
+			if (action != null) {
+				action.run();
+			}
 			tentatives.add(texte);
 			return NUMERO_2.equals(numeroInternational) ? new Echec("Échec de l’envoi.") : new Envoye("sms-simule");
 		}

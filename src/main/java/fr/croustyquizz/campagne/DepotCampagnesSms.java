@@ -1,5 +1,6 @@
 package fr.croustyquizz.campagne;
 
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -17,7 +20,9 @@ class DepotCampagnesSms {
 	private static final String LIEU = "lieu";
 	private static final String CAMPAGNE = "campagne";
 	private static final String CONTACT = "contact";
+	private static final String ETAT = "etat";
 	private static final String ENVOI_PREVU = "envoi_prevu_le";
+	private static final String A_TRAITER = "where etat in ('PROGRAMMEE', 'EN_COURS')";
 
 	private static final String COMPTEURS = """
 			select c.*, count(*) filter (where e.statut = 'ENVOYE') as envoyes,
@@ -26,14 +31,28 @@ class DepotCampagnesSms {
 			where c.lieu_id = :lieu
 			""";
 
-	record Plan(UUID id, UUID lieuId, String texte, Instant envoiPrevuLe, CampagneSms.Etat etat) { }
+	record Plan(UUID lieuId, String texte, Instant envoiPrevuLe, CampagneSms.Etat etat, int erreursExecution) {
+		boolean aTraiter(Instant maintenant) {
+			return (etat == CampagneSms.Etat.PROGRAMMEE || etat == CampagneSms.Etat.EN_COURS)
+					&& !envoiPrevuLe.isAfter(maintenant);
+		}
+	}
 
-	record Echeance(UUID id, Instant envoiPrevuLe) { }
+	private record VerrouExecution(Connection connexion, UUID id, boolean acquis) implements AutoCloseable {
+		@Override
+		public void close() throws SQLException {
+			if (acquis && !verrouDeSession(connexion, "select pg_advisory_unlock(hashtextextended(?, 0))", id)) {
+				throw new SQLException("La session ne détenait plus le verrou de la Campagne SMS.");
+			}
+		}
+	}
 
 	private final JdbcClient jdbc;
+	private final JdbcTemplate connexions;
 
-	DepotCampagnesSms(JdbcClient jdbc) {
+	DepotCampagnesSms(JdbcClient jdbc, JdbcTemplate connexions) {
 		this.jdbc = jdbc;
+		this.connexions = connexions;
 	}
 
 	void verrouillerLieu(UUID lieuId) {
@@ -48,10 +67,10 @@ class DepotCampagnesSms {
 	void creer(UUID lieuId, UUID cle, CampagneSms campagne, List<UUID> contacts) {
 		jdbc.sql("""
 				insert into campagne_sms (id, lieu_id, cle_idempotence, texte, demandee_le, envoi_prevu_le, etat)
-				values (:campagne, :lieu, :cle, :texte, :demande, :prevision, 'PROGRAMMEE')
+				values (:campagne, :lieu, :cle, :texte, :demande, :prevision, :etat)
 				""").param(CAMPAGNE, campagne.id()).param(LIEU, lieuId).param("cle", cle).param("texte", campagne.texte())
 				.param("demande", avecFuseau(campagne.demandeeLe())).param("prevision", avecFuseau(campagne.envoiPrevuLe()))
-				.update();
+				.param(ETAT, campagne.etat().name()).update();
 		jdbc.sql("""
 				insert into campagne_sms_envoi (campagne_id, contact_id)
 				select :campagne, unnest(cast(string_to_array(:contacts, ',') as uuid[]))
@@ -79,29 +98,74 @@ class DepotCampagnesSms {
 				ligne.getString("motif"), ligne.getString("identifiant_prestataire"))).list();
 	}
 
-	Optional<Echeance> prochaine() {
-		return jdbc.sql("""
-				select id, envoi_prevu_le from campagne_sms where etat <> 'TERMINEE'
-				order by envoi_prevu_le, id limit 1
-				""").query((ligne, numero) -> new Echeance(ligne.getObject("id", UUID.class),
-				instant(ligne, ENVOI_PREVU))).optional();
+	List<UUID> echues(Instant limite) {
+		return jdbc.sql("select id from campagne_sms " + A_TRAITER
+				+ " and envoi_prevu_le <= :limite order by envoi_prevu_le, id")
+				.param("limite", avecFuseau(limite)).query(UUID.class).list();
+	}
+
+	Optional<Instant> prochaineApres(Instant limite) {
+		return jdbc.sql("select envoi_prevu_le from campagne_sms " + A_TRAITER
+				+ " and envoi_prevu_le > :limite order by envoi_prevu_le, id limit 1")
+				.param("limite", avecFuseau(limite)).query((ligne, numero) -> instant(ligne, ENVOI_PREVU)).optional();
+	}
+
+	boolean sousVerrouExecution(UUID id, Runnable action) {
+		// La même session PostgreSQL garde le verrou entre les transactions de chaque Contact.
+		return Boolean.TRUE.equals(connexions.execute((ConnectionCallback<Boolean>) connexion -> {
+			boolean acquis = verrouDeSession(connexion, "select pg_try_advisory_lock(hashtextextended(?, 0))", id);
+			try (var verrou = new VerrouExecution(connexion, id, acquis)) {
+				if (!verrou.acquis()) {
+					return false;
+				}
+				action.run();
+				return true;
+			}
+		}));
+	}
+
+	private static boolean verrouDeSession(Connection connexion, String requete, UUID id) throws SQLException {
+		try (var commande = connexion.prepareStatement(requete)) {
+			commande.setString(1, "campagne-sms/" + id);
+			try (var resultat = commande.executeQuery()) {
+				if (!resultat.next()) {
+					throw new SQLException("PostgreSQL n’a renvoyé aucun état pour le verrou de la Campagne SMS.");
+				}
+				return resultat.getBoolean(1);
+			}
+		} catch (SQLException panne) {
+			// Écarter la connexion du pool si l’état du verrou n’a pas pu être confirmé.
+			try {
+				connexion.abort(Runnable::run);
+			} catch (SQLException interruption) {
+				panne.addSuppressed(interruption);
+			}
+			throw panne;
+		}
 	}
 
 	Plan verrouiller(UUID id) {
 		return jdbc.sql("select * from campagne_sms where id = :campagne for no key update")
-				.param(CAMPAGNE, id).query((ligne, numero) -> new Plan(ligne.getObject("id", UUID.class),
+				.param(CAMPAGNE, id).query((ligne, numero) -> new Plan(
 						ligne.getObject("lieu_id", UUID.class), ligne.getString("texte"), instant(ligne, ENVOI_PREVU),
-						CampagneSms.Etat.valueOf(ligne.getString("etat")))).single();
+						CampagneSms.Etat.valueOf(ligne.getString(ETAT)), ligne.getInt("erreurs_execution"))).single();
 	}
 
 	void reporter(UUID id, Instant prevision) {
-		jdbc.sql("update campagne_sms set etat = 'PROGRAMMEE', envoi_prevu_le = :prevision where id = :campagne")
+		jdbc.sql("update campagne_sms set envoi_prevu_le = :prevision where id = :campagne")
 				.param(CAMPAGNE, id).param("prevision", avecFuseau(prevision)).update();
+	}
+
+	void enregistrerErreurExecution(UUID id, CampagneSms.Etat etat, Instant prevision) {
+		jdbc.sql("""
+				update campagne_sms set erreurs_execution = erreurs_execution + 1, etat = :etat,
+					envoi_prevu_le = :prevision where id = :campagne
+				""").param(CAMPAGNE, id).param(ETAT, etat.name()).param("prevision", avecFuseau(prevision)).update();
 	}
 
 	void changerEtat(UUID id, CampagneSms.Etat etat) {
 		jdbc.sql("update campagne_sms set etat = :etat where id = :campagne")
-				.param(CAMPAGNE, id).param("etat", etat.name()).update();
+				.param(CAMPAGNE, id).param(ETAT, etat.name()).update();
 	}
 
 	Optional<UUID> prochainContact(UUID id) {
@@ -132,7 +196,7 @@ class DepotCampagnesSms {
 
 	private static CampagneSms lireCampagne(ResultSet ligne) throws SQLException {
 		return new CampagneSms(ligne.getObject("id", UUID.class), ligne.getString("texte"),
-				instant(ligne, "demandee_le"), instant(ligne, ENVOI_PREVU), CampagneSms.Etat.valueOf(ligne.getString("etat")),
+				instant(ligne, "demandee_le"), instant(ligne, ENVOI_PREVU), CampagneSms.Etat.valueOf(ligne.getString(ETAT)),
 				ligne.getLong("envoyes"), ligne.getLong("echoues"));
 	}
 

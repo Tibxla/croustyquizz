@@ -21,6 +21,14 @@ test('le brouillon compte les caractères saisis et ajoute le lien d’exemple a
 	assert.deepEqual(decrireBrouillon('🎤'.repeat(201)), { caracteres: 201, segments: 7, valide: false });
 });
 
+test('le brouillon retire les blancs de Java et conserve les espaces insécables', () => {
+	const message = 'a'.repeat(100);
+	assert.equal(decrireBrouillon(`\u001c\u2003${message}\u2028\t`).segments, 1);
+	for (const espace of ['\u00a0', '\u2007', '\u202f', '\u0085', '\ufeff']) {
+		assert.equal(decrireBrouillon(message + espace).segments, 3);
+	}
+});
+
 test('la confirmation reprend le nombre de destinataires, le coût et le créneau de Paris', () => {
 	const apercu = {
 		destinataires: 3, coutEstimeCentimes: 15, immediat: false, envoiPrevuLe: '2026-11-30T07:00:00Z',
@@ -35,8 +43,8 @@ test('la confirmation reprend le nombre de destinataires, le coût et le crénea
 });
 
 test('chaque état de Campagne est lisible en français', () => {
-	assert.deepEqual(['PROGRAMMEE', 'EN_COURS', 'TERMINEE'].map(libelleEtat),
-		['Programmée', 'En cours', 'Terminée']);
+	assert.deepEqual(['PROGRAMMEE', 'EN_COURS', 'TERMINEE', 'ECHOUEE'].map(libelleEtat),
+		['Programmée', 'En cours', 'Terminée', 'Échouée']);
 });
 
 test('la page est accessible des Soirées du Lieu et après connexion', async () => {

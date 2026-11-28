@@ -505,10 +505,20 @@ Le tarif de simulation est de 5 centimes par segment par défaut, configurable a
 `croustyquizz.campagnes.tarif-par-segment`. Le texte nettoyé doit tenir, mention STOP comprise,
 dans six segments au plus. Le texte vide ou trop long donne 422 `TEXTE_SMS_INVALIDE`.
 
-La création renvoie 201 et la localisation de la Campagne. Une répétition de la même
-`Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200 avec l’état courant.
+La création renvoie 201 et la localisation de la Campagne dès son enregistrement.
+La réponse contient l’état `EN_COURS` pour un envoi immédiat ou `PROGRAMMEE` pour un envoi différé.
+Une répétition de la même `Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200
+avec l’état courant.
 La réutilisation de la clé avec un autre texte donne 409 `CLE_IDEMPOTENCE_REUTILISEE`.
 Sans destinataire éligible, une nouvelle création donne 409 `AUCUN_CONTACT_ELIGIBLE`.
+
+Quand une Campagne est reportée, `envoiPrevuLe` indique sa nouvelle échéance.
+Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
+Une erreur d’exécution de la Campagne déclenche une reprise après 30, 60, puis 120 secondes
+au maximum, dans un créneau autorisé. Après cinq erreurs d’exécution, elle figure dans la liste
+en état `ECHOUEE`, avec les résultats déjà enregistrés. Les Contacts encore en attente n’ont
+pas de résultat d’envoi.
+
 La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
 au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
 L’aperçu reste une estimation, le nombre de destinataires étant susceptible d’évoluer.
