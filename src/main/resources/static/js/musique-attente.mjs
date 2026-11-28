@@ -1,22 +1,48 @@
-export function creerMusiqueDAttente({ lecteur, hasard = Math.random, surSonBloque = () => {} }) {
-	let fichiers = [], index = 0, position = 0, autorisee = false, lecture;
+// `surMorceau` reçoit le morceau qui joue, puis null quand il se tait : l'Écran de salle en affiche le crédit.
+export function creerMusiqueDAttente({ lecteur, hasard = Math.random, surSonBloque = () => {}, surMorceauEcarte = () => {},
+	surMorceau = () => {} }) {
+	let fichiers = [], index = 0, position = 0, autorisee = false, lecture, annonce = null;
+	const erreursDeLecture = new Set();
+
+	function annoncer(morceau) {
+		if (annonce === morceau) return;
+		annonce = morceau;
+		surMorceau(morceau);
+	}
 
 	function liberer() {
 		if (!lecture) return;
 		if (lecture.chargee) position = lecteur.position();
 		lecture = undefined;
 		lecteur.detruire();
+		annoncer(null);
 	}
-	function traiterErreur(erreur) {
+	function passerAuSuivant() {
+		if (!lecture) return;
 		liberer();
+		index = (index + 1) % fichiers.length;
+		position = 0;
+		void jouer();
+	}
+	function traiterErreur(erreur, echecDeChargement = false) {
 		if (erreur?.name === 'NotAllowedError') {
+			liberer();
 			surSonBloque();
 			return;
 		}
-		// Un fichier illisible est écarté jusqu'au prochain choix du dossier.
+		const fichier = fichiers[index];
+		// Écarter un fichier dès l’échec du chargement ou après deux erreurs de lecture sans fin de lecture entre les deux.
+		if (!echecDeChargement && !erreursDeLecture.has(fichier)) {
+			erreursDeLecture.add(fichier);
+			passerAuSuivant();
+			return;
+		}
+		liberer();
+		erreursDeLecture.delete(fichier);
 		fichiers.splice(index, 1);
 		if (index === fichiers.length) index = 0;
 		position = 0;
+		surMorceauEcarte(fichier, fichiers.length);
 		void jouer();
 	}
 
@@ -29,30 +55,33 @@ export function creerMusiqueDAttente({ lecteur, hasard = Math.random, surSonBloq
 			tentative.chargee = true;
 			if (position > 0) lecteur.positionner(position);
 			await lecteur.lire();
+			if (tentative === lecture) annoncer(fichiers[index]);
 		} catch (erreur) {
 			if (tentative !== lecture) return;
-			traiterErreur(erreur);
+			traiterErreur(erreur, !tentative.chargee);
 		}
 	}
 
 	const retirerFin = lecteur.surFin(() => {
 		if (!lecture) return;
-		liberer();
-		index = (index + 1) % fichiers.length;
-		position = 0;
-		void jouer();
+		erreursDeLecture.delete(fichiers[index]);
+		passerAuSuivant();
 	});
 	const retirerErreur = lecteur.surErreur(erreur => { if (lecture) traiterErreur(erreur); });
 
 	return {
-		choisirFichiers(nouveauxFichiers) {
-			liberer();
+		choisirFichiers(nouveauxFichiers, { conserverErreurs = false, conserverMorceau = false } = {}) {
+			const courant = fichiers[index];
+			const garderLecture = conserverMorceau && lecture && nouveauxFichiers.includes(courant);
+			if (!garderLecture) liberer();
+			if (!conserverErreurs) erreursDeLecture.clear();
 			fichiers = [...nouveauxFichiers];
 			for (let i = fichiers.length - 1; i > 0; i--) {
 				const j = Math.floor(hasard() * (i + 1));
 				[fichiers[i], fichiers[j]] = [fichiers[j], fichiers[i]];
 			}
-			index = position = 0;
+			if (garderLecture) index = fichiers.indexOf(courant);
+			else index = position = 0;
 			void jouer();
 		},
 		autoriserLecture(valeur) {
