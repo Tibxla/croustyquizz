@@ -116,8 +116,12 @@ export function monter(zones, contexte) {
 	function signalerSon(actif) {
 		if (actif === sonDeManche) return;
 		sonDeManche = actif;
-		if (actif) autorisation = contexte.signalerSonDeManche?.(true) ?? Promise.resolve(false);
-		else void contexte.signalerSonDeManche?.(false);
+		if (actif) {
+			// L’arrêt de la Musique d’attente retire son crédit et peut rappeler synchroniser.
+			const attente = Promise.withResolvers();
+			autorisation = attente.promise;
+			attente.resolve(contexte.signalerSonDeManche?.(true) ?? false);
+		} else void contexte.signalerSonDeManche?.(false);
 	}
 	function afficherEtat(texte) {
 		if (etatLecture.textContent !== texte) etatLecture.textContent = texte;

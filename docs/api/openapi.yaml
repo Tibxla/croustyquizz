@@ -1699,9 +1699,10 @@ paths:
         Animateur de la Soirée uniquement (#67) ; un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Remplace
         l’ensemble des pouvoirs du Joueur, au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir
         une. Réglée par valeur, sans Idempotency-Key : le même ensemble réussit avec 200, sans publication. Un
-        changement publie delegation-modifiee sur la Console et la seule Manette de ce Joueur, sous le verrou de
-        la Soirée : la commande suivante du Joueur suit déjà le nouvel ensemble. Pouvoir inconnu, ensemble vide
-        ou doublon : 400 REQUETE_INVALIDE. Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
+        changement publie delegation-modifiee sur la Console et les Manettes déléguées, chacune recevant sa propre
+        vue. La publication se fait sous le verrou de la Soirée : la commande suivante du Joueur suit déjà le
+        nouvel ensemble. Pouvoir inconnu, ensemble vide ou doublon : 400 REQUETE_INVALIDE.
+        Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
         ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE. Soirée terminée : 409 ETAT_INCOMPATIBLE. La Délégation
         ne crée aucun compte ; elle est conservée avec la Soirée et effacée à sa fin.
       tags:
@@ -1763,8 +1764,9 @@ paths:
       summary: Retirer la Délégation d’un Joueur
       description: >
         Animateur de la Soirée uniquement (#67). Le retrait vaut dès la commande suivante du Joueur, qui reçoit
-        403 ACCES_REFUSE ; il publie delegation-modifiee sur la Console et la Manette de ce Joueur, dont le champ
-        delegation devient null. Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
+        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console, la Manette de ce Joueur, dont le champ
+        delegation devient null, et les autres Manettes déléguées, chacune avec sa propre vue.
+        Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
         hors portée ou de démonstration, Joueur absent ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
       tags:
       - Délégation
@@ -1919,7 +1921,11 @@ paths:
         chiffre Unicode ou trop longue : REQUETE_INVALIDE. rechercheId client renvoyé tel quel, sans
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
         README ; interprétations distinctes et Chansons non inscriptibles conservées, seul le malformé
-        est exclu. Aucun résultat : 200 chansons:[]. Aucune publication. Animateur du Lieu ou Joueur
+        est exclu. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB ; ses Chansons
+        portent origine BIBLIOTHEQUE et passent en tête des résultats (ADR 0011). LRCLIB
+        indisponible : 200 avec les seules Chansons du catalogue qui correspondent,
+        SOURCE_PAROLES_INDISPONIBLE s’il n’y en a aucune. Aucun résultat : 200 chansons:[]. Aucune
+        publication. Animateur du Lieu ou Joueur
         présent, retardataire compris. Refus (groupes N, V, T, S) : 400 REQUETE_INVALIDE, 401
         AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 503
         SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE ; aucun 422. Conditions de chaque code :
@@ -1988,7 +1994,8 @@ paths:
       summary: Consulter une Chanson
       description: 'chansonId opaque et stable attribué par le serveur, sans identifiant ni préfixe de
         fournisseur public, de 1 à 128 caractères ; au-delà : REQUETE_INVALIDE. Inconnu, disparu ou 404
-        externe : RESSOURCE_INTROUVABLE. Fiche indicative, revalidée à l’inscription ; motifs dans
+        externe : RESSOURCE_INTROUVABLE. Une Chanson de la Bibliothèque de base se lit dans le catalogue,
+        sans LRCLIB ni SOURCE_PAROLES_INDISPONIBLE. Fiche indicative, revalidée à l’inscription ; motifs dans
         l’ordre : sans voix, paroles non synchronisées (absentes et inconnues incluses), durée inconnue,
         doublon personnel en attente, quota EN_ATTENTE. Premier motif ou null ; Animateur :
         false/ANIMATEUR. Aucune publication. Animateur du Lieu ou Joueur présent, retardataire compris.
@@ -2145,7 +2152,9 @@ paths:
         garde. Au Karaoké, chansonId de 1 à 128 caractères, sinon REQUETE_INVALIDE. Reçu consulté avant le métier,
         source consultée hors verrou, revalidation sous verrou. Gardes dans l’ordre : sans voix, paroles
         non synchronisées (absentes et inconnues incluses), durée inconnue, doublon personnel en
-        attente, quota EN_ATTENTE. Détail de la Chanson figé à l’inscription ; la même Chanson reste
+        attente, quota EN_ATTENTE. Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
+        sans consulter LRCLIB : elle reste inscriptible quand LRCLIB est indisponible (ADR 0011). Détail
+        de la Chanson figé à l’inscription ; la même Chanson reste
         permise à deux Joueurs ; source audio et fichier local sans incidence. En Pilotage Automatique,
         si la Manche est EN_COURS et sans courant actif, le Passage en position 1 est appelé dans la
         même mutation. Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) ; la vue publiée par
@@ -2854,8 +2863,11 @@ paths:
       operationId: designerLecteurChanson
       summary: Désigner le lecteur de l’Écran de salle
       description: 'Manche Karaoké active en Soirée EN_COURS. Écran de salle. La fenêtre qui vient de choisir son
-        dossier se désigne par un lecteurId qu’elle a engendré ; la dernière désignation l’emporte, un seul
-        lecteur par Manche. La fenêtre garde son dossier et se redésigne à la Manche Karaoké suivante.
+        dossier se désigne par un lecteurId qu’elle a engendré. Une fenêtre qui active le son avec la seule
+        Bibliothèque de base peut aussi se désigner entre deux Passages ou lorsque son navigateur constate
+        la disparition du lecteur désigné.
+        La dernière désignation l’emporte, un seul lecteur par Manche. La fenêtre garde son dossier et peut
+        se redésigner à la Manche Karaoké suivante.
         Pendant l’appel, la désignation efface la lecture préparée par un autre lecteur ; jamais celle d’un
         Passage démarré, dont les signaux restent réservés à son lecteur. Publie lecture-chanson-modifiee
         sur la salle et la Console. Aucun code propre : le lecteur déjà désigné réussit sans effet ni
@@ -2926,10 +2938,13 @@ paths:
       description: 'Manche Karaoké active en Soirée EN_COURS. Écran lecteur désigné, pendant l’appel. FICHIER_LOCAL avec
         le seul nom, la taille et la durée du fichier trouvé (le serveur ne reçoit aucun son), ou
         PAROLES_SEULES avec son motif. Rend un nouveau lectureId ; une déclaration répétée par le même
-        lecteur remplace la précédente. En fichier local, les paroles retenues sont la version de durée la
-        plus proche du fichier (VERSION_ADAPTEE), sinon celles de l’inscription (REPLI_INSCRIPTION) : le
-        choix ne refuse jamais la déclaration, et jamais par SOURCE_PAROLES_INDISPONIBLE. Le décalage
-        mémorisé pour la même Chanson, la même version et le même fichier devient le decalageMs initial.
+        lecteur remplace la précédente. Pour une Chanson de LRCLIB déclarée avec un fichier, les paroles
+        retenues sont la version de durée la plus proche du fichier (VERSION_ADAPTEE), sinon celles de
+        l’inscription (REPLI_INSCRIPTION). Pour une Chanson de la Bibliothèque de base, les paroles
+        d’inscription sont conservées et valent VERSION_ADAPTEE si le nom et la taille déclarés correspondent
+        au fichier du catalogue, et REPLI_INSCRIPTION dans les autres cas. Le choix des paroles ne refuse
+        jamais la déclaration. Le décalage mémorisé pour la même Chanson, la même version et le même
+        fichier devient le decalageMs initial.
         Publie lecture-chanson-modifiee sur la salle et la Console. Une déclaration arrivée après « Je suis
         prêt » est périmée et ne lance jamais le fichier. Propres, dans l’ordre : 409 COMMANDE_PERIMEE
         (Passage non APPELE, compteur ou étape) ; 409 LECTEUR_NON_DESIGNE (autre lecteurId que le désigné).

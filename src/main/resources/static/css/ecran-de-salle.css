@@ -304,11 +304,10 @@
   position: absolute;
   clip-path: inset(50%);
 }
+.salle--coquille .salle__principal:has(.salle__classement--podium) {
+  padding-block-end: 5.2vw;
+}
 .salle__principal:has(.salle__classement--podium) .salle__audio {
-  position: absolute;
-  z-index: 1;
-  inset-inline: 15vw;
-  inset-block-end: 2.4vw;
   justify-content: center;
 }
 .salle__principal:has(.salle__classement--podium) .salle__audio:not(:has(button:not([hidden]), p:not([hidden], :empty))) {
@@ -437,6 +436,28 @@
 .salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
 
+/*
+ * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,
+ * à l'échelle de la salle pour rester lisible à 5 m, sur une seule ligne. Seul le titre s'abrège : le guillemet fermant,
+ * l'auteur et la licence, que CC BY exige, restent entiers.
+ */
+.salle__credit {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  font-size: 1.5vw;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.salle__credit:not([hidden]) { display: flex; justify-content: center; }
+.salle__credit-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.salle__credit-licence { flex: none; }
+/* Le crédit a besoin de la largeur du pied : le nom de l'écran s'efface tant qu'il est affiché, le lien des crédits reste. */
+.salle__pied:has(.salle__credit:not([hidden])) { column-gap: 0.55vw; }
+.salle__pied:has(.salle__credit:not([hidden])) .salle__pied-nom { display: none; }
+.salle__pied:has(.salle__credit:not([hidden])) .salle__credits { font-size: 1.15vw; }
+.salle__credits { color: inherit; }
+
 /* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
 #titre-classement:focus { outline: none; }
 
@@ -548,4 +569,37 @@
   color: var(--texte-2);
   font-size: 1.35vw;
   font-variant-numeric: tabular-nums;
+}
+
+/* Transition entre Manches (#123) : l'annonce et le compte à rebours ouvrent la scène, lisibles à 5 m.
+   Le chiffre reprend l'orange de la barre du minuteur ; aucun aplat citron. */
+.salle__transition {
+  display: grid;
+  gap: 0.4vw;
+}
+.salle__transition-annonce {
+  font-size: 3.6vw;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.salle__transition-delai {
+  color: var(--orange);
+  font: 800 7vw/0.9 var(--police-chiffres);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Avec des Passages classés, garder le Palmarès et le talon dans la hauteur de la salle. */
+.salle--coquille .salle__principal:has(> .salle__transition:not([hidden]) ~ .palmares:not([hidden]) li) {
+  gap: 0.8vw;
+  padding-block: 2.4vw 4.8vw;
+
+  .coquille__commun { gap: 0.55vw; line-height: 1.2; }
+  .salle__transition {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 1.2vw;
+  }
+  .salle__transition-annonce { font-size: 2.8vw; }
+  .salle__transition-delai { font-size: 5vw; white-space: nowrap; }
 }
