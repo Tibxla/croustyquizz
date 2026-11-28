@@ -1,8 +1,8 @@
 asyncapi: 3.1.0
 info:
-  title: CroustyQuizz — événements du Quiz, du Blind test et du Karaoké
+  title: CroustyQuizz — événements du Quiz, du Blind test, du Karaoké et du Freestyle
   version: 0.1.0
-  description: 'Application décrite : serveur CroustyQuizz. Contrat cible à relire (#34, #82, #98).
+  description: 'Application décrite : serveur CroustyQuizz. Contrat cible à relire (#34, #82, #98, #123).
     STOMP 1.2 sur WebSocket, du serveur vers les écrans seulement : toute commande passe par HTTP, celles
     du lecteur de l’Écran de salle comprises. Authentification et barrière d’abonnement décrites dans
     README.md.'
@@ -49,8 +49,14 @@ channels:
       et paroles du Passage démarré, votes), sans fichier local ni secret ; pause, reprise et fin de Manche par
       les causes existantes. Recherche, refus, rejeu, geste sans effet et rollback sans publication.
       Aucun événement par seconde. Blind test : morceau-en-preparation, morceau-ouvert, buzz-recu, proposition-jugee, morceau-revele, morceau-saute et verdict-renverse (arbitrage de l’Animateur, annoncé par blindtest.arbitrage) ; bloc blindtest (BlocBlindTestSalle : lien d’extrait signé et état de lecture), sans identifiant Deezer ni réponse avant la Révélation ; aucun brouillon ni texte de Proposition publié.
+      Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
+      manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
+      après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees au changement d’affiche ; le bloc photos est nul sans affiche,
-      sinon limité à l’UUID de la photo et à son échéance."
+      sinon limité à l’UUID de la photo et à son échéance.
+      Freestyle : les causes de File d’attente, de cycle et de Vote du public sont
+      partagées. La salle reçoit la Grille masquée du Passage démarré."
     parameters:
       soireeId:
         description: UUID attribué par le serveur et contrôlé par l’autorisation.
@@ -84,9 +90,18 @@ channels:
       la File d’attente, courant, lecture, fichier local, votes et droits de pilotage), sans paroles ni secret
       ; pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle ; bloc blindtest (BlocBlindTestConsole : réponse attendue et Joueurs bloqués), sans lien d’extrait.
+      Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
+      manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
+      après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees à l’arrivée, à la modération, au changement de réglage et à l’oubli
       des photos après douze heures d’inactivité. Le bloc photos indique le réglage et les photos en
-      attente dans l’ordre d’arrivée. Délégation (#67) : delegation-modifiee après attribution,
+      attente dans l’ordre d’arrivée.
+      Freestyle : les causes de File d’attente, de cycle et de Vote du public sont
+      partagées. La Console reçoit la Grille complète du Passage démarré. La déclaration des fiches
+      publie instrumentales-modifiees sur la Console si la déclaration change. Voir le canal Joueur
+      pour les destinations Manette.
+      Délégation (#67) : delegation-modifiee après attribution,
       modification ou retrait ; le champ delegations liste les Délégations en cours."
     parameters:
       soireeId:
@@ -111,22 +126,32 @@ channels:
       En Pilotage Automatique, manche-terminee est l’unique cause quand la fin de lecture,
       la fin prévue, l’échéance de l’appel, PASSER_ETAPE, la clôture du dernier vote ou la reprise
       termine la Manche. La vue porte alors karaoke à null.
-      lecture-chanson-modifiee après erreur ou reprise en paroles seules,
-      jamais après désignation ou déclaration ; aucun calage-chanson-modifie. Pour ces causes, chaque
-      Joueur de la Soirée reçoit sa propre vue sur ce canal, même si le changement ne concerne pas ses
-      Passages. vote-clos apporte la moyenne à la salle, à la Console et à toutes les Manettes ;
-      vote-enregistre atteint la salle, la Console et la Manette du votant. Vue complète avec bloc karaoke
+      lecture-chanson-modifiee après erreur ou reprise en paroles seules vers toutes les Manettes.
+      La désignation, la déclaration et calage-chanson-modifie atteignent les Manettes déléguées
+      par la règle de Délégation ci-dessous. Chaque Joueur reçoit sa propre vue sur ce canal.
+      vote-clos apporte la moyenne à la salle, à la Console et à toutes les Manettes.
+      vote-enregistre atteint la salle, la Console, la Manette du votant et les Manettes déléguées.
+      Vue complète avec bloc karaoke
       (BlocKaraokeManette : courant, trois prochains Passages, ses Passages en attente, « Je suis prêt »
       et ses votes), sans lecture, paroles, fichier local ni secret ;
       pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle, chaque Joueur recevant sa propre vue ; brouillon-depose uniquement à la Manette de l’auteur d’un brouillon retenu ; bloc blindtest (BlocBlindTestManette : main, blocage, champs encore demandés et brouillon de son seul auteur), sans lien d’extrait ni réponse avant la Révélation.
+      Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
+      manche-demarree et soiree-terminee le remettent à null ; le compte à rebours ne déclenche aucune publication ;
+      après un enchaînement en échec, manche-terminee republie la vue avec transitionManche null.
+      Après un enchaînement réussi, la suppression de la transition est réessayée si nécessaire, sans publication.
       Photos : photos-modifiees au changement de réglage ; le bloc photos indique
-      seulement si les envois sont ouverts. Délégation (#67) : delegation-modifiee après attribution,
-      modification ou retrait de la Délégation de ce seul Joueur. Une Manette déléguée reçoit aussi
-      chaque publication de la Console, avec la même cause (musique-attente-modifiee, photos-modifiees à
-      l’arrivée ou à la modération, etc.), pour garder à jour les données de ses pouvoirs ; le champ
-      delegation porte ses pouvoirs et ces seules données, sans secret de la Console. Les autres Manettes
-      n’en voient rien."
+      seulement si les envois sont ouverts.
+      Freestyle : les causes de File d’attente, de cycle et de Vote du public sont partagées.
+      La Manette reçoit la Grille masquée du Passage démarré, les fiches sélectionnées et disponibles,
+      ses Passages et ses votes personnels. Une déclaration modifiant les fiches de sa sélection publie
+      instrumentales-modifiees.
+      Délégation (#67) : delegation-modifiee cible la Manette du Joueur concerné par l’attribution,
+      la modification ou le retrait, y compris quand delegation devient null. Chaque publication de la
+      Console atteint aussi les Manettes des Joueurs encore délégués avec la même cause, y compris delegation-modifiee,
+      musique-attente-modifiee, photos-modifiees à l’arrivée ou à la modération et instrumentales-modifiees.
+      Le champ delegation contient les pouvoirs de ce seul Joueur et les seules données correspondantes.
+      Il vaut null sur les Manettes sans Délégation."
     parameters:
       joueurId:
         description: UUID attribué par le serveur et contrôlé par l’autorisation.
