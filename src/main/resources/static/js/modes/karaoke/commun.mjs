@@ -193,7 +193,10 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 						: type === 'CONFIRMER_PRESENCE' ? bloc.courant?.passageId === passageId
 						: type === 'ACCORD_ENREGISTREMENT' ? Boolean(cibleAccord(bloc, contexte.acteur.identifiant, passageId))
 							: personnels.some(p => p.passageId === passageId);
-					if (!visible) { machine.oublier(cle); envois.delete(cle); }
+					// Affiché à la réception, le refus définitif d'un accord cède la place à la nouvelle vue.
+					const refusAccord = type === 'ACCORD_ENREGISTREMENT' && e.etat === 'refuse'
+						&& e.code !== 'CSRF_INVALIDE' && !peutReessayer(e);
+					if (!visible || refusAccord) { machine.oublier(cle); envois.delete(cle); }
 				}
 			} finally { suspendre = false; }
 			rendre(origine);

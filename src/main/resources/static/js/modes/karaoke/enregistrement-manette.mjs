@@ -209,18 +209,17 @@ export function installerEnregistrementsManette(ui, { repli = () => null } = {})
 		reessayer.hidden = phase !== 'avant' || !rejouable;
 		for (const action of ACTIONS) fiche[action].setAttribute('aria-label', `${fiche[action].textContent} : ${passage.chanson.titre}`);
 		const texte = envoi && envoi.etat !== 'accepte' && phase === 'avant' ? texteEnvoi(envoi)
-			: !autorise && phase === 'avant' ? messages.suspendu
+			: !autorise && phase === 'avant' ? (accord ? messages.suspendu : '')
 			: impossible && phase === 'avant' ? impossibilites[impossible]
 				: !micro.hidden && occupe ? 'Le micro est réservé à un autre de tes Passages.'
 					: messages[motif ?? etat] ?? '';
 		if (statut.textContent !== texte) statut.textContent = texte;
 		statut.hidden = !texte;
 		// Le premier texte d'une fiche s'affiche sans annonce ; chaque changement est annoncé.
-		if (fiche.texte !== undefined && texte && texte !== fiche.texte) annonces.push(texte);
+		if (fiche.texte !== undefined && texte !== fiche.texte) annonces.push(texte);
 		fiche.texte = texte;
 		commandes.hidden = phase === 'termine' || (!autorise && !accord)
 			|| (choix.hidden && micro.hidden && reessayer.hidden && statut.hidden);
-		if (commandes.hidden) commandes.remove();
 	}
 
 	function retirerFichier(id) {
@@ -341,11 +340,12 @@ export function installerEnregistrementsManette(ui, { repli = () => null } = {})
 			}
 			rendreFichiers();
 			verrou.maintenir([...prises.values()].some(fiche => gardeEcranAllume(fiche.prise.lire().etat)));
-			if (annonces.length) annonce.textContent = annonces.splice(0).join(' ');
+			if (annonces.length) annonce.textContent = annonces.splice(0).filter(Boolean).join(' ');
 		},
 		placer(passage, parent) {
 			const commandes = prises.get(passage.passageId)?.commandes;
-			if (commandes && !commandes.hidden && commandes.parentNode !== parent) parent.append(commandes);
+			// Garder les commandes masquées sur le ticket préserve leurs écouteurs jusqu'à la réautorisation.
+			if (commandes && commandes.parentNode !== parent) parent.append(commandes);
 		},
 		// À appeler à la fin du rendu, une fois tous les tickets en place.
 		restaurerFocus() {
