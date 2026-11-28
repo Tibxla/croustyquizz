@@ -7,6 +7,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [openapi.yaml](openapi.yaml) | HTTP JSON : accès, préparation, pilotage, Réponses, vues et résultats |
 | [asyncapi.yaml](asyncapi.yaml) | Événements du serveur vers les trois destinations STOMP |
 | [schemas.yaml](schemas.yaml) | Schémas JSON partagés pour éviter une divergence entre les vues HTTP et les messages |
+| [exemples/parcours-ecran-installe.yaml](exemples/parcours-ecran-installe.yaml) | Appairage, suivi de la Salle et révocation de son Écran |
 | [exemples/parcours-quiz.yaml](exemples/parcours-quiz.yaml) | Échanges fictifs, événements, refus de données sensibles et exemple de reconnexion |
 | [exemples/parcours-karaoke.yaml](exemples/parcours-karaoke.yaml) | Recherche, inscription, File d’attente, refus, reçus et reconnexion du Karaoké |
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
@@ -33,7 +34,8 @@ La File d’attente du Karaoké étend ce parcours ci-dessous. Une Soirée peut 
 |---|---|---|---|
 | Animateur | Cookie de session `JSESSIONID`, Lieu déduit par le serveur | Salle et Console des Soirées de son Lieu | Salle, Console, Questions de préparation et résultats de son Lieu |
 | Joueur | `Authorization: Bearer <jetonReconnexion>` | Salle de sa Soirée et son propre canal Joueur | Salle, sa Manette et résultats de sa Soirée |
-| Écran de salle | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
+| Écran installé | `Authorization: Bearer <jetonEcranDeSalle>` | Salle de la Soirée à afficher dans sa Salle | Vue de salle, QR code, photo à l’affiche et commandes de son lecteur |
+| Écran par Soirée | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
 
 Les jetons sont opaques. Le serveur en déduit l’identité et la portée ; une route ou un corps contenant un UUID ne confère aucun droit. Un Joueur ne peut agir pour un autre, un Animateur ne peut accéder à un autre Lieu et une clé d’Écran n’envoie que les commandes de son lecteur (désignation, déclaration, fin, erreur et relevé de position), sans aucune action de jeu. Les ressources hors de la portée autorisée répondent `404`, les identités absentes ou expirées `401`.
 
@@ -51,6 +53,16 @@ Les opérations sans Soirée, comme la création, reçoivent l’identité de se
 
 Le retrait est refusé si une Soirée y est ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). Les Soirées déjà rattachées à une Salle retirée conservent son nom dans leur description. L’ouverture d’une Soirée encore en préparation dans une Salle retirée donne `409 SALLE_RETIREE`.
 
+### Écran installé dans une Salle (#314)
+
+La Console et les Salles du Lieu lisent `GET /api/salles/ecrans`. Un Écran est connecté si son dernier signal date de moins de 15 secondes. Le dernier état du lecteur (son et source de musique) reste visible hors connexion. Il est inconnu avant le premier signal.
+
+La création d'un appairage exige une session Animateur avec CSRF et une Salle active du même Lieu. Un seul lien d'appairage est valable par Salle, pendant 15 minutes. La clé est ouverte dans le fragment `/ecran.html#appairage=…`, retirée aussitôt et envoyée dans le corps JSON de `POST /api/ecrans-de-salle/appairage`. Une clé inconnue, périmée ou déjà utilisée donne `404 RESSOURCE_INTROUVABLE`. L'échange est atomique et délivre le jeton durable `ecran-salle.…` qui remplace l'éventuel jeton précédent. Le retrait de la Salle, le remplacement de l'Écran ou sa révocation invalide le jeton et ferme les WebSockets associées. La révocation annule aussi tout appairage en attente.
+
+L'Écran garde le jeton dans le stockage local du navigateur. Il l'envoie uniquement comme Bearer HTTP ou dans le CONNECT STOMP. Le serveur ne garde que les empreintes des secrets. Le jeton est exclu des URL de requête, des événements et des journaux. Toute réponse de ces routes porte `Cache-Control: no-store`.
+
+`PUT /api/ecrans-de-salle/suivi` communique l'état du lecteur et rend le nom du Lieu et l'identifiant de la Soirée à afficher, ou `null`. Le navigateur l'appelle toutes les cinq secondes. La dernière Soirée ouverte dans la Salle est prioritaire tant qu'elle est ouverte ou en cours. À sa fin, le Podium final reste disponible 30 secondes si aucune Soirée active ne prend le relais. À chaque changement, l'Écran rejoint le canal STOMP de salle de la Soirée choisie et reprend sa vue par la capture habituelle. Il ne peut lire que cette vue, son QR code et sa photo à l'affiche, ni envoyer d'autres commandes que celles de son lecteur. La clé d'Écran par Soirée reste acceptée pendant la transition.
+
 Pour la session Animateur, obtenir un jeton par `GET /api/csrf`, puis envoyer `X-CSRF-TOKEN` avec les opérations mutantes. L’inscription et la connexion sont également protégées contre les requêtes intersites. Après inscription, connexion ou déconnexion, récupérer un nouveau jeton. Le cookie de session est `HttpOnly`, `SameSite=Lax` et `Secure` en HTTPS.
 
 Sur les routes de compte, un en-tête `Authorization: Bearer …` entraîne un refus sans contrôle CSRF : `403 ACCES_REFUSE` pour l’inscription et la connexion, `401 AUTHENTIFICATION_REQUISE` pour la consultation et la déconnexion. Pour les requêtes de la session navigateur, un jeton CSRF absent ou invalide entraîne `403 CSRF_INVALIDE`. La déconnexion invalide la session et ferme les connexions STOMP de la Console qui en dépendent (voir plus bas) ; une connexion ouverte avec un Bearer n’en dépend pas.
@@ -61,7 +73,7 @@ Les deux opérations publiques reçoivent la clé dans leur corps JSON. La clé 
 
 Après un `403 CSRF_INVALIDE` sur une mutation par session, la Console relit `GET /api/csrf` et refait une seule tentative avec le même corps et la même `Idempotency-Key` lorsqu’elle était fournie. Ce refus du contrôle CSRF intervient avant l’exécution de la mutation.
 
-Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de la clé d’Écran est limitée au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
+Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de l’accès de l’Écran est limité au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
 
 Un `CONNECT` refusé (identité ou accès rejetés) reçoit une trame `ERROR` dont l’en-tête `message` porte un motif affichable en français, puis le serveur ferme la WebSocket (code 1002) ; aucune trame `CONNECTED` n’est envoyée. La coquille affiche ce motif et ne se reconnecte pas d’elle-même : seul le bouton de reprise relance la connexion. Une trame `ERROR` reçue après `CONNECTED` reste une coupure ordinaire, suivie de la reconnexion habituelle. Une panne du serveur pendant le `CONNECT` n’est pas un refus : elle ne produit pas de trame `ERROR`, et le client réessaie comme après une coupure.
 

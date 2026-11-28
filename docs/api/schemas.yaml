@@ -211,6 +211,77 @@ $defs:
           $ref: '#/$defs/Salle'
     required:
     - salles
+  CleAppairageEcran:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+    required: [cle]
+  AppairageEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+      expireLe:
+        type: string
+        format: date-time
+    required: [cle, expireLe]
+  AccesEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      jeton:
+        type: string
+        pattern: '^ecran-salle\.[A-Za-z0-9_-]{43}$'
+    required: [jeton]
+  EtatLecteurDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      sonAutorise:
+        type: boolean
+      sourceMusique:
+        type: string
+        enum: [BIBLIOTHEQUE_DE_BASE, DOSSIER_DU_LIEU]
+    required: [sonAutorise, sourceMusique]
+  SuiviEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      nomLieu:
+        type: string
+      soireeId:
+        type: [string, 'null']
+        format: uuid
+    required: [nomLieu, soireeId]
+  EtatEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      salle:
+        $ref: '#/$defs/Salle'
+      installe:
+        type: boolean
+      connecte:
+        type: boolean
+      lecteur:
+        oneOf:
+        - $ref: '#/$defs/EtatLecteurDeSalle'
+        - type: 'null'
+    required: [salle, installe, connecte, lecteur]
+  EcransDesSalles:
+    type: object
+    additionalProperties: false
+    properties:
+      ecrans:
+        type: array
+        items:
+          $ref: '#/$defs/EtatEcranDeSalle'
+    required: [ecrans]
   CreationSoiree:
     type: object
     additionalProperties: false

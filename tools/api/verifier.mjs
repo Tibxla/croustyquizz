@@ -75,7 +75,7 @@ for (const [vue, destination] of [['VueSalle', 'salle'], ['VueConsole', 'console
   ['EvenementSalle', 'salle'], ['EvenementConsole', 'console'], ['EvenementJoueur', 'joueur']]) {
   const utilisees = dependances(vue);
   for (const prive of ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
-    'InscriptionAnimateur', ...interditsParVue[destination]]) {
+    'InscriptionAnimateur', 'AppairageEcranDeSalle', 'AccesEcranDeSalle', ...interditsParVue[destination]]) {
     assert.ok(!utilisees.has(prive), `${vue} contient un schéma interdit : ${prive}`);
   }
 }
@@ -121,10 +121,18 @@ assert.deepEqual([chansonIdChemin.minLength, chansonIdChemin.maxLength],
 assert.equal(chansonIdCorps.maxLength, 128, 'chansonId : 128 caractères au plus');
 assert.equal(ouvert.components.securitySchemes.jetonJoueur.scheme, 'bearer');
 assert.equal(ouvert.components.securitySchemes.cleEcran.scheme, 'bearer');
+assert.equal(ouvert.components.securitySchemes.jetonEcranDeSalle.scheme, 'bearer');
+assert.deepEqual([...operations.values()]
+  .filter(operation => operation.security.some(accès => 'jetonEcranDeSalle' in accès))
+  .map(operation => operation.operationId).sort(), [
+  'consulterPhoto', 'consulterQrCodeSoiree', 'declarerLectureChanson', 'designerLecteurChanson',
+  'releverPositionLecture', 'retrouverEtatSalle', 'signalerDisponibiliteMusiqueDAttente',
+  'signalerErreurLectureChanson', 'signalerFinLectureChanson', 'suivreSalleInstallee',
+].sort());
 assert.ok(Object.values(asynchrone.operations).every((operation) => operation.action === 'send'),
   'Le serveur ne reçoit aucune commande métier par STOMP.');
 
-const parcours = await Promise.all(['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke', 'musique-attente', 'blindtest', 'pilotage-manuel', 'photos'].map(async nom => ({
+const parcours = await Promise.all(['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke', 'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'ecran-installe'].map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));
 const couvertes = new Set();
