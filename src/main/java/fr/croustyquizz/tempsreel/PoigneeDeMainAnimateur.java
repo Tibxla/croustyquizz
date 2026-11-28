@@ -9,7 +9,6 @@ import java.util.Map;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
-import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -23,6 +22,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import fr.croustyquizz.animateur.AnimateurConnecte;
 import fr.croustyquizz.animateur.SessionAnimateur;
+import fr.croustyquizz.manche.Refuse;
 
 @Component
 final class PoigneeDeMainAnimateur implements HandshakeInterceptor {
@@ -66,19 +66,21 @@ final class PoigneeDeMainAnimateur implements HandshakeInterceptor {
 	@SuppressWarnings("PMD.CloseResource") // La session HTTP conserve le WebSocket jusqu’à sa fermeture.
 	static AnimateurConnecte connecter(SimpMessageHeaderAccessor entetes) {
 		var attributs = entetes.getSessionAttributes();
-		if (attributs == null || !(attributs.get(SESSION) instanceof SessionAnimateur session)) {
-			return null;
-		}
-		CsrfToken jeton = attributs.get(CSRF) instanceof CsrfToken csrf ? csrf : null;
+		CsrfToken jeton = attributs != null && attributs.get(CSRF) instanceof CsrfToken csrf ? csrf : null;
 		String masque = entetes.getFirstNativeHeader(jeton == null ? ENTETE_CSRF : jeton.getHeaderName());
 		if (masque == null) {
 			return null;
 		}
+		if (attributs == null || !(attributs.get(SESSION) instanceof SessionAnimateur session)) {
+			throw new Refuse(401, "AUTHENTIFICATION_REQUISE", "La session Animateur n’est plus active. Reconnecte-toi.").exception();
+		}
 		if (jeton == null || !csrfValide(jeton, masque)) {
-			throw new MessageDeliveryException("Le jeton CSRF est absent ou invalide.");
+			throw new Refuse(403, "CSRF_INVALIDE",
+					"Le jeton CSRF est absent ou invalide. Resynchronise la Console d’animation.").exception();
 		}
 		if (!(attributs.get(CONNEXION) instanceof WebSocketSession connexion) || !session.ajouter(connexion)) {
-			throw new MessageDeliveryException("La session Animateur n’est plus active ou est déjà utilisée sur cette connexion.");
+			throw new Refuse(401, "AUTHENTIFICATION_REQUISE",
+					"La session Animateur ne peut pas être utilisée sur cette connexion. Resynchronise la Console d’animation.").exception();
 		}
 		return session.identite();
 	}

@@ -3,15 +3,17 @@ import { creerGestionnaireDeMode } from './modules-de-mode.mjs';
 import { creerContexte } from './contexte.mjs';
 import { lireAcces } from './identite.mjs';
 import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces-manette.mjs';
-import { afficherClassementDeSalle, decrireVue } from './vue-commune.mjs';
+import { afficherClassementDeSalle, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
 import { monterAudioSalle } from './audio-salle.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
+import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
-import { appeler, appelerAvecCsrf, memoire } from './api.js';
+import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION } from './compte.mjs';
+import { afficherPalmaresDeSalle } from './palmares.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -21,6 +23,14 @@ const zoneErreur = element('erreur');
 const zones = { principale: element('principale'), ...(element('laterale') ? { laterale: element('laterale') } : {}) };
 const boutonReprise = element('reprise');
 
+function afficherEtatConnexion(etat) {
+	if (ecran === 'ecran') etatConnexion.className = etat === 'synchronisee' ? 'coupure coupure--synchronisee' : 'coupure';
+	etatConnexion.textContent = {
+		synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
+		coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
+		refusee: 'Connexion refusée.', indisponible: 'Connexion indisponible',
+	}[etat];
+}
 function afficherErreur(message) {
 	zoneErreur.hidden = false;
 	zoneErreur.textContent = message;
@@ -36,30 +46,53 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherCommun(vue) {
+function afficherPalmares(palmares) {
+	const zone = element('zone-palmares');
+	if (!zone) return;
+	zone.hidden = palmares === null;
+	const liste = element('palmares');
+	const vide = element('palmares-vide');
+	if (ecran === 'ecran') {
+		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		return;
+	}
+	vide.hidden = palmares?.length !== 0;
+	liste.replaceChildren(...(palmares ?? []).map(ligne => {
+		const li = document.createElement('li');
+		li.textContent = ligne.texte;
+		return li;
+	}));
+}
+function afficherCommun(vue, origine) {
 	const description = decrireVue(vue);
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue);
+	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
+	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', ecran === 'manette' ? `Joueurs (${vue.joueurs.length})` : description.titreJoueurs);
+	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
+	texte('nombre-delegations', `Délégations (${description.delegations.length})`);
 	texte('attente', classementVisible ? '' : description.attente);
 	zoneErreur.hidden = true;
 }
 
-function activerDeconnexion(arreter) {
+function activerDeconnexion(envoyer, arreter) {
 	const bouton = element('deconnexion');
 	bouton.hidden = false;
 	bouton.addEventListener('click', async () => {
 		bouton.disabled = true;
+		const erreur = 'Impossible de confirmer la déconnexion. Réessaie.';
 		try {
-			const sortie = await appelerAvecCsrf('DELETE', ROUTE_SESSION);
-			if (sortie.ok || sortie.statut === 401) {
+			const { statut, corps } = await envoyer('DELETE', ROUTE_SESSION);
+			if (statut === 204 || statut === 401) {
 				arreter();
 				renvoyerVersConnexion();
 			} else {
-				afficherErreur(sortie.detail ?? 'Impossible de confirmer la déconnexion. Réessaie.');
+				afficherErreur(corps?.detail ?? erreur);
 			}
+		} catch {
+			afficherErreur(erreur);
 		} finally {
 			bouton.disabled = false;
 		}
@@ -73,11 +106,17 @@ async function demarrer() {
 		? memoire.lire('croustyquizz.cleEcran') : null;
 	const memorise = memoire.lire('croustyquizz.jeton');
 	// La Console n'emploie le jeton de démonstration que pour sa Soirée ; sinon, la session Animateur.
-	const demoConsole = memorise?.startsWith('demo:ANIMATEUR:') && memorise.split(':')[2] === soireeId;
+	let demoConsole = ecran === 'console' && memorise?.startsWith('demo:ANIMATEUR:') && memorise.split(':')[2] === soireeId;
+	if (demoConsole) {
+		const capture = await appeler('GET', `/api/soirees/${encodeURIComponent(soireeId)}/etat/console`, { secret: memorise });
+		if (capture.statut === 401) {
+			memoire.oublier('croustyquizz.jeton');
+			demoConsole = false;
+		}
+	}
 	const jetonEnMemoire = accesManette?.jeton ?? cleEnMemoire ?? (ecran === 'console' && !demoConsole ? null : memorise);
 	const consoleConnectee = ecran === 'console' && !jetonEnMemoire;
 	let identite;
-	let csrf;
 	let suivi;
 	let arreterTout;
 	let arreterMaintien;
@@ -86,7 +125,6 @@ async function demarrer() {
 		if (session.statut === 401) return;
 		if (!session.ok || !session.corps?.id) throw new Error(session.detail ?? 'Impossible de vérifier ta session. Recharge la Console.');
 		identite = session.corps;
-		activerDeconnexion(() => arreterTout?.());
 		if (soireeId === null) {
 			location.replace('/preparer-soiree.html');
 			return;
@@ -94,6 +132,7 @@ async function demarrer() {
 	}
 	const { cleEcran, ...acces } = lireAcces(ecran, location.search, jetonEnMemoire, accesManette?.joueurId, location.hash);
 	const jeton = cleEcran ?? jetonEnMemoire;
+	const transport = creerTransport({ jeton, sessionAnimateur: consoleConnectee });
 	if (cleEcran !== null) {
 		memoire.ecrire('croustyquizz.cleEcran', cleEcran);
 		memoire.ecrire('croustyquizz.soireeEcran', soireeId);
@@ -107,13 +146,10 @@ async function demarrer() {
 			return;
 		}
 		if (!soiree.ok) throw new Error(soiree.detail ?? 'Impossible d’ouvrir la Soirée. Recharge la Console.');
-		const reponse = await creerTransport().envoyer('GET', '/api/csrf');
-		if (reponse.statut !== 200 || !reponse.corps?.token) throw new Error(reponse.corps?.detail ?? 'Impossible d’obtenir le jeton de session. Recharge la Console.');
-		csrf = reponse.corps.token;
+		activerDeconnexion(transport.envoyer, () => arreterTout?.());
 		arreterMaintien = maintenirSession();
 	}
 
-	const transport = creerTransport({ jeton, csrf });
 	// Un jeton que le serveur ne reconnaît plus renvoie à l'arrivée, au lieu de boucler en reconnexion.
 	if (accesManette && await controlerJeton(transport.envoyer, acces.soireeId) === 'refuse') {
 		stockageManette.oublier(acces.soireeId);
@@ -123,7 +159,8 @@ async function demarrer() {
 	const zoneTalon = element('talon');
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
-	const audioSalle = zoneAudio ? monterAudioSalle(zoneAudio) : null;
+	const audioSalle = zoneAudio
+		? monterAudioSalle(zoneAudio, acces.soireeId, document.getElementById('titre-classement')) : null;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
 		resynchroniser: () => suivi?.resynchroniser(),
@@ -152,17 +189,23 @@ async function demarrer() {
 	const photos = zonePhotos ? (await import(`./photos/${ecran}.mjs`))
 		.monter(zonePhotos, { ...contexte, chargerImage: transport.chargerImage }) : null;
 	const programme = ecran === 'console' ? monterProgramme(element('edition-programme'), contexte) : null;
+	const zoneDelegation = element('delegation');
+	const delegation = zoneDelegation ? monterDelegation(zoneDelegation, { ...contexte, chargerImage: transport.chargerImage },
+		{ refuge: element('titre') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
-	boutonReprise?.addEventListener('click', contexte.resynchroniser);
+	let connexionRefusee = false;
+	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
 	suivi = suivreVue({ ...acces,
 		surVue(vue, origine) {
-			afficherCommun(vue);
+			afficherCommun(vue, origine);
+			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
 			photos?.afficher(vue);
+			delegation?.afficher(vue);
 			buzz?.afficher(vue);
 			pilotage?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
@@ -172,10 +215,15 @@ async function demarrer() {
 		surEtat(etat) {
 			if (etat === 'coupure' && consoleConnectee) void consulterSession();
 			changerEtat(etat);
-			etatConnexion.textContent = {
-				synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
-				coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
-			}[etat];
+			if (etat === 'coupure' && connexionRefusee) return;
+			connexionRefusee = false;
+			afficherEtatConnexion(etat);
+		},
+		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
+		surRefus(motif) {
+			connexionRefusee = true;
+			afficherEtatConnexion('refusee');
+			afficherErreur(motif);
 		},
 	}, { transport });
 	let arrete = false;
@@ -186,6 +234,7 @@ async function demarrer() {
 		arreterMaintien?.();
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
+		delegation?.demonter();
 		pilotage?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		void audioSalle?.detruire();
@@ -203,6 +252,6 @@ async function demarrer() {
 }
 
 demarrer().catch(erreur => {
-	etatConnexion.textContent = 'Connexion indisponible';
+	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });

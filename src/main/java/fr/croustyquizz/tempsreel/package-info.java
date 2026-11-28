@@ -31,6 +31,11 @@
  * Manette, puis son retour, publient joueurs-modifies sous le verrou de la Soirée (#8). La fin de la
  * Soirée, signalée par CycleDeScene, oublie cette présence ; ensuite, plus rien n'est suivi ni publié (#266).
  *
+ * <p>LimiteDeRequetes, filtre placé devant les contrôleurs, protège le Buzz, les Réponses,
+ * l'accès à une Soirée (#4), la connexion et l'inscription de l'Animateur (#238).
+ * Un refus rend 429 TROP_DE_REQUETES avec Retry-After. Les seuils sont dans
+ * ReglagesDesLimites ({@code croustyquizz.limites}).
+ *
  * <p>Propriétaire : Tibxla.
  */
 package fr.croustyquizz.tempsreel;

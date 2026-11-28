@@ -5,16 +5,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
@@ -32,6 +35,7 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EtatDeSoiree;
+import fr.croustyquizz.manche.Pouvoir;
 import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(OutputCaptureExtension.class)
@@ -43,6 +47,7 @@ class PresenceDesManettesTest {
 	private final ConnexionsDesManettes connexions = new ConnexionsDesManettes();
 	private final VerrousSoiree verrous = new VerrousSoiree();
 	private final EtatDeSoiree soirees = mock(EtatDeSoiree.class);
+	private final ControleDesDelegations delegations = mock(ControleDesDelegations.class);
 	private boolean baseIndisponible;
 	private final FournisseurPartieCommune commun = new FournisseurPartieCommune() {
 		@Override
@@ -62,9 +67,11 @@ class PresenceDesManettesTest {
 	private final List<String> destinations = new ArrayList<>();
 	private final ExecutorSubscribableChannel canal = new ExecutorSubscribableChannel();
 	private final DiffuseurStomp diffuseur = new DiffuseurStomp(new SimpMessagingTemplate(canal),
-			Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), verrous, assembleur, assembleur::capturerSalle);
+			Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), verrous, assembleur, new CaptureSalleFactice(),
+			Duration.ofHours(24));
 	private final PublicationDeVues vues = new PublicationDeVues(assembleur, commun, new PublicationApresCommit(),
-			diffuseur, evenement -> { });
+			diffuseur, evenement -> { }, new StaticListableBeanFactory(Map.of("delegations", delegations))
+					.getBeanProvider(ControleDesDelegations.class));
 	private final PresenceDesManettes presence = new PresenceDesManettes(connexions, verrous, vues, soirees);
 
 	PresenceDesManettesTest() {
@@ -177,7 +184,8 @@ class PresenceDesManettesTest {
 	}
 
 	@Test
-	void laPresenceNeSePublieQuALaSalleEtALaConsole() {
+	void laPresenceNeSePublieQuALaSalleEtALaConsoleMemeAvecUneDelegation() {
+		when(delegations.deLaSoiree(soiree)).thenReturn(Map.of(joueur, Set.of(Pouvoir.MUSIQUE_ATTENTE)));
 		var onglet = new Onglet("dernier");
 		onglet.ouvrir();
 		destinations.clear();
