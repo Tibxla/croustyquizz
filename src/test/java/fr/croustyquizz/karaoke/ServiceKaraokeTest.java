@@ -2,7 +2,8 @@ package fr.croustyquizz.karaoke;
 
 import static fr.croustyquizz.karaoke.ConfigurationTroisJoueurs.joueursDe;
 import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
-import static fr.croustyquizz.Attentes.RETENUE_SECONDES;
+import static fr.croustyquizz.Attentes.attendre;
+import static fr.croustyquizz.Attentes.retenir;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Mockito.*;
@@ -16,6 +17,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
@@ -25,6 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ServiceKaraokeTest {
     static final ProprietesKaraoke PROPRIETES = new ProprietesKaraoke(new ProprietesKaraoke.Passage(1, 30, 30, 10), new ProprietesKaraoke.Karaoke(8000, 10000));
     static final ProprietesSourceKaraoke SOURCE = new ProprietesSourceKaraoke(URI.create("https://source.invalid"), "Test", 5000, 2000000, 120);
+    static final CatalogueDeBase CATALOGUE = CatalogueDeBaseTest.essai();
     final BancKaraoke banc = new BancKaraoke();
     final UUID soiree = UUID.randomUUID();
     final Acteur joueur = new Acteur(Acteur.Type.JOUEUR, joueursDe(soiree).getFirst(), soiree);
@@ -406,6 +410,73 @@ class ServiceKaraokeTest {
         verifyNoInteractions(banc.source, banc.calages);
     }
 
+    @Test void uneChansonDeLaBibliothequeSeTrouveSInscritEtSeLitSansLrclib() {
+        UUID manche = demarrer();
+        String chansonId = IdentifiantsChanson.encoderBibliotheque(1);
+        doThrow(new SourceParolesIndisponible("Panne")).when(banc.source).charger(anyLong());
+        doThrow(new SourceParolesIndisponible("Panne")).when(banc.source).rechercher(anyString());
+        var resultats = banc.service.rechercherChansons(joueur, soiree, manche, "Lanterne", UUID.randomUUID()).chansons();
+        assertThat(resultats).singleElement().satisfies(resume -> {
+            assertThat(resume.chansonId()).isEqualTo(chansonId);
+            assertThat(resume.origine()).isEqualTo(OrigineChanson.BIBLIOTHEQUE);
+            assertThat(resume.bibliotheque().fichier()).isEqualTo("/bibliotheque/chansons/les-lucioles-la-lanterne.wav");
+        });
+        assertThat(banc.service.consulterChanson(joueur, soiree, manche, chansonId).inscriptionPossible()).isTrue();
+        var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), chansonId);
+        var inscription = banc.service.inscrirePassage(manche, envoi(joueur, corps.envoiId(), "POST", "/passages", corps), corps);
+        assertThat(ReponsesDeCommande.statut(inscription)).isEqualTo(201);
+        UUID passage = ((AccusePassage) ((Accepte) inscription).accuse()).passageId();
+        var instantane = (InstantaneKaraoke) banc.service.instantane(soiree, manche);
+        assertThat(instantane.contenus().get(passage)).isEqualTo(CatalogueDeBaseTest.essai().contenu(1).orElseThrow());
+
+        var appel = appeler(manche, passage);
+        var ecran = new Acteur(Acteur.Type.ECRAN, UUID.randomUUID(), soiree);
+        UUID lecteur = designer(manche, ecran);
+        clearInvocations(banc.source);
+        var declaration = new CorpsKaraoke.DeclarationLectureChanson(lecteur, appel.etapeId(), 1L, "FICHIER_LOCAL",
+                new CorpsKaraoke.Fichier("les-lucioles-la-lanterne.wav", 32044L, 4000L), null);
+        assertThat(banc.service.declarerLectureChanson(manche, passage, envoi(ecran, UUID.randomUUID(), "POST", "/lecture",
+                declaration), declaration)).isInstanceOf(Accepte.class);
+        // Le LRC du catalogue est calé sur son fichier : aucune autre version n'est cherchée.
+        assertThat(lectureDe(manche, appel).origineParoles()).isEqualTo(OrigineParoles.VERSION_ADAPTEE);
+        assertThat(lectureDe(manche, appel).paroles().lignes()).hasSize(3);
+        verify(banc.source, never()).rechercher(anyString());
+        verify(banc.source, never()).charger(anyLong());
+        var salle = (VuesKaraoke.BlocKaraokeSalle) banc.bloc.fournir(soiree, Destination.SALLE);
+        assertThat(salle.courant().chanson().origine()).isEqualTo(OrigineChanson.BIBLIOTHEQUE);
+        assertThat(salle.courant().chanson().bibliotheque().licence()).isEqualTo("CC BY-SA 4.0");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "Les Lucioles - La lanterne.wav, 32044,", "les-lucioles-la-lanterne.wav, 32045, 4000" })
+    void unFichierDuLieuPourUneChansonDeLaBibliothequeReprendLesParolesDInscription(String nom, long taille, Long dureeMs) {
+        UUID manche = demarrer();
+        var inscription = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoderBibliotheque(1));
+        var resultat = (Accepte) banc.service.inscrirePassage(manche,
+                envoi(joueur, inscription.envoiId(), "POST", "/passages", inscription), inscription);
+        UUID passage = ((AccusePassage) resultat.accuse()).passageId();
+        var appel = appeler(manche, passage);
+        var ecran = new Acteur(Acteur.Type.ECRAN, UUID.randomUUID(), soiree);
+        UUID lecteur = designer(manche, ecran);
+        var declaration = new CorpsKaraoke.DeclarationLectureChanson(lecteur, appel.etapeId(), 1L, "FICHIER_LOCAL",
+                new CorpsKaraoke.Fichier(nom, taille, dureeMs), null);
+
+        assertThat(banc.service.declarerLectureChanson(manche, passage, envoi(ecran, UUID.randomUUID(), "POST", "/lecture",
+                declaration), declaration)).isInstanceOf(Accepte.class);
+        assertThat(lectureDe(manche, appel).origineParoles()).isEqualTo(OrigineParoles.REPLI_INSCRIPTION);
+        assertThat(lectureDe(manche, appel).paroles().lignes()).isEqualTo(CATALOGUE.contenu(1).orElseThrow().lignes());
+        verifyNoInteractions(banc.source);
+    }
+
+    @Test void uneChansonDeLrclibNePorteNiOrigineDeBibliothequeNiCredit() {
+        UUID manche = demarrer();
+        var resultats = banc.service.rechercherChansons(joueur, soiree, manche, "Chanson", UUID.randomUUID()).chansons();
+        assertThat(resultats).singleElement().satisfies(resume -> {
+            assertThat(resume.origine()).isEqualTo(OrigineChanson.LRCLIB);
+            assertThat(resume.bibliotheque()).isNull();
+        });
+    }
+
     @Test void leBancRestaureLeCycleLaLectureEtLeLecteurApresEviction() {
         UUID manche = demarrer();
         var appel = appeler(manche, inscrire(manche, 1).passageId());
@@ -565,6 +636,53 @@ class ServiceKaraokeTest {
         return passage;
     }
 
+    @Test void leMinuteurDuDernierVoteRestaurePersisteLaFinDeManche() {
+        banc.pilotage.choisir(soiree, true);
+        UUID manche = demarrer();
+        UUID passage = inscrire(manche, 1).passageId();
+        var presence = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), etapeCourante(manche), 1L);
+        assertThat(banc.service.confirmerPresencePassage(manche, passage,
+                envoi(joueur, presence.envoiId(), "POST", "/presence", presence), presence)).isInstanceOf(Accepte.class);
+        banc.horloge.avancer(Duration.ofSeconds(180));
+        assertThat(banc.depot.charger(manche).getEtat()).isEqualTo(EtatManche.EN_COURS);
+        banc.registre.retirer(manche);
+        assertThat(banc.service.instantane(soiree, manche)).isInstanceOf(InstantaneKaraoke.class);
+
+        banc.horloge.avancer(Duration.ofSeconds(30));
+
+        assertThat(banc.depot.charger(manche).getEtat()).isEqualTo(EtatManche.TERMINEE);
+        assertThat(banc.etats.get(manche).voteDuPublic().votes()).singleElement()
+                .satisfies(vote -> assertThat(vote.ouvert()).isFalse());
+    }
+
+    @Test void passerLeDernierPassagePersisteLaFinDeMancheEtConserveSonRecu() {
+        banc.pilotage.choisir(soiree, true);
+        UUID manche = demarrer();
+        inscrire(manche, 1);
+        var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, etapeCourante(manche));
+        var envoi = envoi(animateur, UUID.randomUUID(), "POST", "/commandes", passer);
+
+        var resultat = banc.service.piloter(manche, envoi, passer);
+
+        assertThat(resultat).isInstanceOfSatisfying(Accepte.class, accepte -> {
+            assertThat(accepte.typeEvenement()).isEqualTo("manche-terminee");
+            assertThat(accepte.statutHttp()).isEqualTo(200);
+        });
+        assertThat(banc.depot.charger(manche).getEtat()).isEqualTo(EtatManche.TERMINEE);
+        assertThat(banc.etats.get(manche).file().passages()).singleElement()
+                .satisfies(passage -> assertThat(passage.etat()).isEqualTo(EtatPassage.SAUTE));
+        int publications = banc.diffuseur.envois().size();
+        var rejeu = banc.service.piloter(manche, envoi, passer);
+        assertThat(ReponsesDeCommande.statut(rejeu)).isEqualTo(200);
+        assertThat(banc.json.writeValueAsString(ReponsesDeCommande.corps(rejeu, envoi.route())))
+                .isEqualTo(banc.json.writeValueAsString(ReponsesDeCommande.corps(resultat, envoi.route())));
+        assertThat(banc.diffuseur.envois()).hasSize(publications);
+    }
+
+    private UUID etapeCourante(UUID manche) {
+        return ((InstantaneKaraoke) banc.service.instantane(soiree, manche)).cycle().etapeId();
+    }
+
     Acteur votant(int index) {
         return new Acteur(Acteur.Type.JOUEUR, ConfigurationTroisJoueurs.joueursDe(soiree).get(index), soiree);
     }
@@ -613,15 +731,6 @@ class ServiceKaraokeTest {
         return banc.service.inscrirePassage(manche, envoi(joueur, id, "POST", "/passages", corps), corps);
     }
     AccusePassage inscrire(UUID manche, long chanson) { return (AccusePassage) ((Accepte) inscrireResultat(manche, chanson, UUID.randomUUID())).accuse(); }
-    /** L'observateur attend un signal qui doit venir. */
-    static void attendre(CountDownLatch signal) { attendre(signal, PLAFOND_SECONDES); }
-    /** Le fil reste retenu jusqu'au feu vert du test, que celui-ci donne toujours dans un {@code finally}. */
-    static void retenir(CountDownLatch signal) { attendre(signal, RETENUE_SECONDES); }
-    private static void attendre(CountDownLatch signal, long secondes) {
-        try { assertThat(signal.await(secondes, TimeUnit.SECONDS)).isTrue(); }
-        catch (InterruptedException erreur) { Thread.currentThread().interrupt(); throw new IllegalStateException(erreur); }
-    }
-
     UUID demarrer() {
         UUID manche = banc.service.creer(soiree, Map.of());
         assertThat(banc.service.demarrer(manche, envoi(animateur, UUID.randomUUID(), "POST", "/demarrer", Map.of()))).isInstanceOf(Accepte.class);
@@ -688,21 +797,23 @@ class ServiceKaraokeTest {
             when(source.rechercher(anyString())).thenReturn(List.of(contenu(1).chanson()));
             var commun = new ConfigurationTroisJoueurs.Commun(depot);
             var beans = new StaticListableBeanFactory();
-            bloc = new FournisseurDeBlocKaraoke(depot, beans.getBeanProvider(ServiceKaraoke.class), participantsDesVues, PROPRIETES, SOURCE);
+            bloc = new FournisseurDeBlocKaraoke(depot, beans.getBeanProvider(ServiceKaraoke.class), participantsDesVues, PROPRIETES, SOURCE,
+                    CATALOGUE);
             assembleur = new AssembleurDeVues(commun, List.of(bloc), verrous, json);
             var vues = new PublicationDeVues(assembleur, commun, new PublicationApresCommit(), diffuseur, evenement -> { });
             socle = new SocleDeManche(verrous, this, depot, registre, new RegistreDesEnvois(depot, json), vues, horloge, json,
-                    pilotage);
-            PersistanceDuMode<EtatKaraokePersiste> persistance = new PersistanceDuMode<>() {
-                public EtatKaraokePersiste charger(UUID id) { return etats.get(id); }
-                public void enregistrer(UUID id, Object valeur) {
+                    pilotage, java.util.List.of());
+            var persistance = new PersistanceKaraokeJpa(null, json, passages) {
+                @Override public EtatKaraokePersiste charger(UUID id) { return etats.get(id); }
+                @Override public void enregistrer(UUID id, Object valeur) {
                     var etat = (InstantaneKaraoke) valeur;
                     passages.enregistrer(id, etat.file());
                     etats.put(id, new EtatKaraokePersiste(etat.file(), etat.contenus(), etat.cycle(), etat.lectures(), etat.lecteurDesigneId(), etat.voteDuPublic()));
                 }
             };
-            service = new ServiceKaraoke(fabrique, persistance, socle, ports, ports, passages, source, PROPRIETES, SOURCE,
-                    new ChoixDeVersionParoles(source, SOURCE), calages);
+            service = new ServiceKaraoke(fabrique, persistance, socle, ports, ports, passages,
+                    new SourcesDeChansons(CATALOGUE, source), PROPRIETES, SOURCE, new ChoixDeVersionParoles(source, SOURCE),
+                    calages, PouvoirsDelegues.ANIMATEUR_SEUL);
             beans.addBean("service", service);
         }
         @Override protected Object doGetTransaction() { return new Object(); }
