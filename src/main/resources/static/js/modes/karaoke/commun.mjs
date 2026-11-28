@@ -1,7 +1,11 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic, enumererInterpretes } from './presentation.mjs';
+import { creerUuid } from '../../uuid.mjs';
+
+// Réexport pour les modules du Karaoké qui l'importent d'ici.
+export { creerUuid };
 
 function cibleAccord(bloc, joueurId, passageId) {
 	const courant = bloc.courant;
@@ -11,15 +15,6 @@ function cibleAccord(bloc, joueurId, passageId) {
 }
 
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
-
-export function creerUuid(cryptoDisponible = globalThis.crypto) {
-	if (cryptoDisponible.randomUUID) return cryptoDisponible.randomUUID();
-	const octets = cryptoDisponible.getRandomValues(new Uint8Array(16));
-	octets[6] = (octets[6] & 15) | 64;
-	octets[8] = (octets[8] & 63) | 128;
-	const hex = Array.from(octets, octet => octet.toString(16).padStart(2, '0')).join('');
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 const styles = new WeakMap();
 const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
@@ -67,7 +62,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				d.fermer(); ui.messageInvalidation();
 			} else if (d.confirmer) d.confirmer.disabled = !d.confirmationPermise();
 		}
-		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue, on réessaie.';
+		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue.';
 		ui.surRendu(origine);
 		// Les listes réécrites ne gardent pas leurs anciens écouteurs en mémoire.
 		for (let i = ecouteurs.length - 1; i >= 0; i--) if (!ecouteurs[i][0].isConnected) {
@@ -198,7 +193,10 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 						: type === 'CONFIRMER_PRESENCE' ? bloc.courant?.passageId === passageId
 						: type === 'ACCORD_ENREGISTREMENT' ? Boolean(cibleAccord(bloc, contexte.acteur.identifiant, passageId))
 							: personnels.some(p => p.passageId === passageId);
-					if (!visible) { machine.oublier(cle); envois.delete(cle); }
+					// Affiché à la réception, le refus définitif d'un accord cède la place à la nouvelle vue.
+					const refusAccord = type === 'ACCORD_ENREGISTREMENT' && e.etat === 'refuse'
+						&& e.code !== 'CSRF_INVALIDE' && !peutReessayer(e);
+					if (!visible || refusAccord) { machine.oublier(cle); envois.delete(cle); }
 				}
 			} finally { suspendre = false; }
 			rendre(origine);
@@ -229,12 +227,12 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
 	ticket.style.setProperty('--teinte', `var(--${teinte})`);
 	ticket.setAttribute('data-passage-id', passage.passageId);
-	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${passage.interpretes.map(i => i.pseudo).join(', ')} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
+	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${enumererInterpretes(passage.interpretes)} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
 	const haut = e(personnel ? 'div' : 'span', personnel ? 'mon-ticket__haut' : 'ticket__numero', personnel ? undefined : passage.numero);
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));
 	const bas = e('div', personnel ? 'mon-ticket__bas' : 'ticket__corps');
-	bas.append(e('p', personnel ? 'mon-ticket__quoi' : 'ticket__qui', passage.interpretes.map(i => i.pseudo).join(', ')),
+	bas.append(e('p', personnel ? 'mon-ticket__quoi' : 'ticket__qui', enumererInterpretes(passage.interpretes)),
 		e('p', personnel ? 'mon-ticket__quoi' : 'ticket__quoi', passage.chanson.titre),
 		e('p', 'ticket__quoi', passage.chanson.artiste));
 	if ((personnel && !courant) || details) bas.append(e('p', 'karaoke__position', `Position ${passage.position} · Tour ${passage.tour}`));
