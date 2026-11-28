@@ -229,6 +229,7 @@ http:
   reponse:
     rechercheId: 82000000-0000-4000-8000-000000000030
     recherche: Étoiles Lucioles
+    ordrePertinence: [ch_azur_7, ch_brume_4, ch_sable_2, ch_ambre_9]
     chansons:
     - &a8
       chansonId: ch_azur_7
@@ -269,6 +270,7 @@ http:
     rechercheId: 82000000-0000-4000-8000-000000000031
     recherche: Introuvable
     chansons: []
+    ordrePertinence: []
 - nom: Fiche inscriptible sans condition sur la source audio
   operationId: consulterChanson
   acteur: joueur:82000000-0000-4000-8000-000000000003

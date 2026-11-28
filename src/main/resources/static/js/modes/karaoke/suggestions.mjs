@@ -130,12 +130,12 @@ export function installerSuggestionsConsole(ui) {
 	const liste = e('ul', 'karaoke__resultats');
 	const vide = e('p', '', 'Aucune suggestion.');
 	const statut = e('p'); statut.setAttribute('role', 'status');
-	const envoi = () => ui.dernierEnvoi(fiche => fiche.commande.type === 'RETIRER_SUGGESTION_CHANSON');
-	const LIBELLE_REESSAI = 'Réessayer le retrait de la suggestion';
-	const reessayer = bouton(LIBELLE_REESSAI, () => ui.reessayer(envoi()?.cle));
-	section.append(titre, liste, vide, statut, reessayer);
+	const reessais = e('div', 'karaoke__commandes');
+	section.append(titre, liste, vide, statut, reessais);
 	ui.laterale.append(section);
-	let signature;
+	const boutonsReessai = new Map();
+	let signature, dernierRecu, recusVus = new Map();
+	const nomSuggestion = ({ titre, artiste }) => `${titre} · ${artiste}`;
 
 	function ligne(suggestion) {
 		const { suggestionId, titre, artiste, nombreJoueurs } = suggestion;
@@ -146,7 +146,7 @@ export function installerSuggestionsConsole(ui) {
 			ui.commande({
 				type: 'RETIRER_SUGGESTION_CHANSON', methode: 'POST', acteurType: 'ANIMATEUR',
 				chemin: `${ui.racine()}/suggestions/${encodeURIComponent(suggestionId)}/retrait`,
-				mancheId: ui.bloc.mancheId, corps: { nombreJoueurs }, titre, artiste,
+				mancheId: ui.bloc.mancheId, corps: { nombreJoueurs }, suggestionId, titre, artiste,
 			});
 		});
 		retirer.setAttribute('data-suggestion-id', suggestionId);
@@ -154,6 +154,25 @@ export function installerSuggestionsConsole(ui) {
 		ligne.append(e('strong', '', titre), e('p', 'artiste', artiste),
 			e('p', '', `${nombreJoueurs} ${nombreJoueurs === 1 ? 'Joueur' : 'Joueurs'}`), retirer);
 		return ligne;
+	}
+
+	function rendreReessais(recus) {
+		const aReessayer = new Set();
+		for (const recu of recus.values()) {
+			if (!ui.reessaiPossible(recu)) continue;
+			aReessayer.add(recu.cle);
+			if (boutonsReessai.has(recu.cle)) continue;
+			const nom = `Réessayer le retrait de la suggestion ${nomSuggestion(recu.commande)}`;
+			const reessayer = bouton(nom, () => ui.reessayer(recu.cle), 'bouton karaoke__reessai-suggestion');
+			boutonsReessai.set(recu.cle, reessayer);
+			reessais.append(reessayer);
+		}
+		for (const [cle, reessayer] of boutonsReessai) {
+			if (aReessayer.has(cle)) continue;
+			reessayer.remove();
+			boutonsReessai.delete(cle);
+		}
+		reessais.hidden = !aReessayer.size;
 	}
 
 	return {
@@ -164,15 +183,25 @@ export function installerSuggestionsConsole(ui) {
 				signature = nouvelles;
 				ui.remplacerListe(liste, suggestions.map(ligne), titre);
 			}
-			const recu = envoi();
-			const occupe = recu?.etat === 'en-cours' || Boolean(peutReessayer(recu));
-			for (const retirer of liste.querySelectorAll('button')) marquerInactif(retirer, !ui.mutationsPermises || occupe);
+			const recus = new Map();
+			for (const recu of ui.envois.values()) {
+				if (recu.commande.type === 'RETIRER_SUGGESTION_CHANSON') recus.set(recu.commande.suggestionId, recu);
+			}
+			for (const retirer of liste.querySelectorAll('button')) {
+				const recu = recus.get(retirer.getAttribute('data-suggestion-id'));
+				const occupe = recu?.etat === 'en-cours' || Boolean(peutReessayer(recu));
+				marquerInactif(retirer, !ui.mutationsPermises || occupe);
+			}
 			vide.hidden = suggestions.length > 0;
-			reessayer.hidden = !ui.reessaiPossible(recu);
-			const nom = recu ? `${LIBELLE_REESSAI} ${recu.commande.titre} · ${recu.commande.artiste}` : null;
-			if (nom) reessayer.setAttribute('aria-label', nom); else reessayer.removeAttribute('aria-label');
-			const texte = recu?.etat === 'accepte' ? 'Suggestion retirée.' : texteEnvoi(recu);
-			if (statut.textContent !== texte) statut.textContent = texte;
+			rendreReessais(recus);
+			if (!recus.size) dernierRecu = undefined;
+			for (const [id, recu] of recus) {
+				if (recu !== recusVus.get(id)) dernierRecu = recu;
+			}
+			recusVus = recus;
+			const texte = dernierRecu?.etat === 'accepte' ? 'Suggestion retirée.' : texteEnvoi(dernierRecu);
+			const annonce = recus.size > 1 ? `${nomSuggestion(dernierRecu.commande)}. ${texte}` : texte;
+			if (statut.textContent !== annonce) statut.textContent = annonce;
 		},
 	};
 }

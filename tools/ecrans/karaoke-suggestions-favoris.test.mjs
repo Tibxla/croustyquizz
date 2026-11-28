@@ -180,6 +180,41 @@ test('Console : la suggestion associe le compteur au retrait et disparaît sur l
 	assert.doesNotMatch(section.textContent, /Éclat du soir/);
 });
 
+test('Console : un retrait en cours ou à réessayer bloque seulement sa suggestion', async t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	const suggestions = [
+		{ suggestionId: 'a', titre: 'Éclat du soir', artiste: 'Les Accords', nombreJoueurs: 2 },
+		{ suggestionId: 'b', titre: 'Clair de lune', artiste: 'Les Accords', nombreJoueurs: 1 },
+		{ suggestionId: 'c', titre: 'Le matin', artiste: 'Les Accords', nombreJoueurs: 1 },
+	];
+	b.module.afficher(vue({ suggestions }), capture);
+	b.connecter('synchronisee');
+	const section = b.laterale.querySelector('.karaoke__suggestions');
+	const [retirerA, retirerB, retirerC] = section.querySelectorAll('[data-suggestion-id]');
+	retirerA.click();
+	assert.equal(retirerA.getAttribute('aria-disabled'), 'true');
+	assert.equal(retirerB.getAttribute('aria-disabled'), null);
+	retirerB.click();
+	assert.equal(b.appels.length, 2);
+	assert.notEqual(b.appels[0].args[3].entetes['Idempotency-Key'], b.appels[1].args[3].entetes['Idempotency-Key']);
+
+	for (const appel of b.appels) appel.resolve({ statut: 503, corps: { code: 'SERVICE_INDISPONIBLE' } });
+	await terminerMicrotaches();
+	b.module.afficher(vue({ suggestions }), capture);
+	assert.equal(retirerA.getAttribute('aria-disabled'), 'true');
+	assert.equal(retirerB.getAttribute('aria-disabled'), 'true');
+	assert.equal(retirerC.getAttribute('aria-disabled'), null);
+	for (const [i, suggestion] of suggestions.slice(0, 2).entries()) {
+		const libelle = `Réessayer le retrait de la suggestion ${suggestion.titre} · ${suggestion.artiste}`;
+		const reessai = bouton(section, libelle);
+		assert.equal(reessai?.hidden, false);
+		reessai.click();
+		assert.equal(b.appels[i + 2].args[1], b.appels[i].args[1]);
+		assert.equal(b.appels[i + 2].args[3].entetes['Idempotency-Key'], b.appels[i].args[3].entetes['Idempotency-Key']);
+	}
+});
+
 test('Console : la fiche définit un favori et suit la Vue synchronisée', async t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
 	t.after(() => b.module.demonter());
@@ -212,21 +247,38 @@ test('Console : la fiche définit un favori et suit la Vue synchronisée', async
 const autre = { ...chanson, chansonId: 'd', titre: 'Autre titre' };
 const ordreResultats = zone => zone.querySelectorAll('[data-chanson-id]').map(e => e.getAttribute('data-chanson-id'));
 
-async function ouvrirFicheConsole(b, chansons) {
-	b.module.afficher(vue({ chansonsFavorites: [] }), capture);
+async function ouvrirFicheConsole(b, chansons, { chansonsFavorites = [], ordrePertinence, cible = chansons.at(-1) } = {}) {
+	b.module.afficher(vue({ chansonsFavorites }), capture);
 	b.connecter('synchronisee');
 	const recherche = b.laterale.querySelector('form');
 	recherche.querySelector('input').value = 'Titre';
 	recherche.dispatchEvent({ type: 'submit' });
-	b.appels.at(-1).resolve({ statut: 200, corps: { recherche: 'Titre', chansons } });
+	b.appels.at(-1).resolve({ statut: 200, corps: { recherche: 'Titre', chansons, ordrePertinence } });
 	await terminerMicrotaches();
-	const declencheur = bouton(b.laterale, chansons.at(-1).titre);
+	const declencheur = bouton(b.laterale, cible.titre);
 	declencheur.focus();
 	declencheur.click();
-	b.appels.at(-1).resolve({ statut: 200, corps: { chanson: chansons.at(-1), inscriptionPossible: false, motifIndisponibilite: 'ANIMATEUR' } });
+	b.appels.at(-1).resolve({ statut: 200, corps: { chanson: cible, inscriptionPossible: false, motifIndisponibilite: 'ANIMATEUR' } });
 	await terminerMicrotaches();
 	return { declencheur, dialogue: b.principale.querySelector('dialog') };
 }
+
+test('Console : retirer un favori déjà présent lors de la recherche restaure son rang de pertinence', async t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	const [a, bTitre, c, d] = ['a', 'b', 'c', 'd'].map(chansonId => ({ ...chanson, chansonId, titre: `Titre ${chansonId}` }));
+	const { declencheur, dialogue } = await ouvrirFicheConsole(b, [d, bTitre, a, c], {
+		chansonsFavorites: ['b', 'd'], ordrePertinence: ['a', 'd', 'c', 'b'], cible: d,
+	});
+	assert.deepEqual(ordreResultats(b.laterale), ['d', 'b', 'a', 'c']);
+	bouton(dialogue, 'Retirer des favoris').click();
+	b.appels.at(-1).resolve({ statut: 200, corps: {} });
+	await terminerMicrotaches();
+	b.module.afficher(vue({ chansonsFavorites: ['b'] }), { source: 'evenement', type: 'favoris-chansons-modifies' });
+	assert.deepEqual(ordreResultats(b.laterale), ['b', 'a', 'd', 'c']);
+	assert.equal(declencheur.isConnected, true);
+	assert.equal(b.appels.length, 3);
+});
 
 test('Console : basculer un favori retrie les résultats affichés sans relancer la recherche ni perdre le focus', async t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
@@ -333,7 +385,6 @@ test('Console : le retrait en cours garde le focus et son réessai nomme la sugg
 	await terminerMicrotaches();
 	assert.equal(retirer.disabled, false);
 	b.module.afficher(vue({ suggestions: [] }), capture);
-	const reessai = bouton(section, 'Réessayer le retrait de la suggestion');
+	const reessai = bouton(section, 'Réessayer le retrait de la suggestion Éclat du soir · Les Accords');
 	assert.equal(reessai.hidden, false);
-	assert.equal(reessai.getAttribute('aria-label'), 'Réessayer le retrait de la suggestion Éclat du soir · Les Accords');
 });
