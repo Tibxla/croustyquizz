@@ -147,8 +147,8 @@ channels:
       ses Passages et ses votes personnels. Une déclaration modifiant les fiches de sa sélection publie
       instrumentales-modifiees.
       Délégation (#67) : delegation-modifiee cible la Manette du Joueur concerné par l’attribution,
-      la modification ou le retrait, y compris quand delegation devient null. Chaque publication de la
-      Console atteint aussi les Manettes des Joueurs encore délégués avec la même cause, y compris delegation-modifiee,
+      la modification ou le retrait, y compris quand delegation devient null. Pour les autres causes, une
+      publication de la Console atteint aussi les Manettes des Joueurs encore délégués. Cela inclut
       musique-attente-modifiee, photos-modifiees à l’arrivée ou à la modération et instrumentales-modifiees.
       Le champ delegation contient les pouvoirs de ce seul Joueur et les seules données correspondantes.
       Il vaut null sur les Manettes sans Délégation."
