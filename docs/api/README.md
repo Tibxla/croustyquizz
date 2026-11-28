@@ -43,6 +43,14 @@ Le jeton Joueur doit rester utilisable pour la reconnexion pendant la Soirée. L
 
 Les opérations sans Soirée, comme la création, reçoivent l’identité de session `AnimateurConnecte` (`animateurId`, `lieuId`) côté serveur. La création enregistre ce Lieu, et `listerSoirees` ne rend que les Soirées de ce Lieu, de la plus récemment créée à la plus ancienne. Pour une opération sur une Soirée, le serveur résout un Acteur Animateur pour cette Soirée après avoir vérifié son Lieu. Les anciennes Soirées sans Lieu donnent aussi `404 RESSOURCE_INTROUVABLE` aux Animateurs connectés.
 
+### Salles du Lieu
+
+`GET /api/salles` liste les Salles actives du Lieu de la session, dans leur ordre de création. À l’inscription, le Lieu reçoit « Salle commune ». La première Salle active est celle par défaut. `POST /api/salles` déclare une Salle, `PATCH /api/salles/{salleId}` la renomme et `DELETE /api/salles/{salleId}` la retire. Les mutations exigent le jeton CSRF de la session. Un identifiant inconnu, retiré ou d’un autre Lieu donne `404 RESSOURCE_INTROUVABLE`.
+
+À la création d’une Soirée, `salleId` choisit une Salle active du Lieu. En son absence ou s’il vaut `null`, le serveur utilise la Salle par défaut. Les descriptions HTTP des Soirées, y compris dans la liste du Lieu, contiennent `salle: { id, nom }`. La migration rattache les Soirées existantes de chaque Lieu à sa Salle par défaut. Pour les anciennes Soirées sans Lieu, `salle` vaut `null`.
+
+Le retrait est refusé si une Soirée y est ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). Les Soirées déjà rattachées à une Salle retirée conservent son nom dans leur description. L’ouverture d’une Soirée encore en préparation dans une Salle retirée donne `409 SALLE_RETIREE`.
+
 Pour la session Animateur, obtenir un jeton par `GET /api/csrf`, puis envoyer `X-CSRF-TOKEN` avec les opérations mutantes. L’inscription et la connexion sont également protégées contre les requêtes intersites. Après inscription, connexion ou déconnexion, récupérer un nouveau jeton. Le cookie de session est `HttpOnly`, `SameSite=Lax` et `Secure` en HTTPS.
 
 Sur les routes de compte, un en-tête `Authorization: Bearer …` entraîne un refus sans contrôle CSRF : `403 ACCES_REFUSE` pour l’inscription et la connexion, `401 AUTHENTIFICATION_REQUISE` pour la consultation et la déconnexion. Pour les requêtes de la session navigateur, un jeton CSRF absent ou invalide entraîne `403 CSRF_INVALIDE`. La déconnexion invalide la session et ferme les connexions STOMP de la Console qui en dépendent (voir plus bas) ; une connexion ouverte avec un Bearer n’en dépend pas.
