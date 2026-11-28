@@ -170,6 +170,7 @@ http:
           positionChronologiqueMs: 0
           calculeLe: *depart
         lecteurDesigneId: *lecteurId
+        configurationInterface: &configurationVote { dureeAffichageMoyenneMs: 10000 }
         votes: []
         grille: &masquee
           nombreMesures: 8
@@ -247,6 +248,7 @@ evenements:
         peutAppeler: false
         peutPasser: true
         instrumentales: *instrumentales
+        configurationInterface: *configurationVote
         votes: []
 - nom: La Manette reçoit la même Grille que la salle
   canal: joueur
@@ -321,6 +323,7 @@ evenements:
           calculeLe: *fin
         grille: null
         lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes:
         - passageId: *passageId
           numeroModification: 3
@@ -332,6 +335,8 @@ evenements:
           calculeLe: *fin
           clotureLe: null
           nombreVotes: 0
+          suivantDemarre: false
+          moyenneDixiemes: null
 - nom: Le votant reçoit sa note personnelle
   canal: joueur
   message:
@@ -468,10 +473,38 @@ cases:
     courant: *courant
     grille: *complete
     lecteurDesigneId: null
+    configurationInterface: *configurationVote
     votes: []
   correction:
     chemin: [difficulte]
     valeur: TOUS
+- nom: Le Vote public Freestyle donne sa moyenne à la clôture
+  schema: VoteFreestylePublic
+  valide: true
+  valeur: &voteClos
+    passageId: *passageId
+    numeroModification: 3
+    numero: 1
+    instrumentale: *instrumentale
+    interprete: *interprete
+    etat: CLOS
+    delaiRestantMs: 0
+    calculeLe: '2026-11-24T20:00:51.250Z'
+    clotureLe: '2026-11-24T20:00:51.250Z'
+    nombreVotes: 1
+    suivantDemarre: false
+    moyenneDixiemes: 40
+- nom: Le Vote public Freestyle masque la moyenne tant que le Vote est ouvert
+  schema: VoteFreestylePublic
+  valide: false
+  valeur:
+    <<: *voteClos
+    etat: OUVERT
+    clotureLe: null
+    delaiRestantMs: 500
+  correction:
+    chemin: [moyenneDixiemes]
+    valeur: null
 resynchronisation:
   destination: /topic/soirees/70000000-0000-4000-8000-000000000001/salle
   routeEtat: /api/soirees/70000000-0000-4000-8000-000000000001/etat/salle

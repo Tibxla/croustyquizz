@@ -26,11 +26,12 @@ export const enumererInterpretes = interpretes => listeInterpretes.format(interp
 function decrireLignePalmares({ numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes }) {
 	const titre = (chanson ?? instrumentale).titre;
 	const position = rang === null ? `n° ${numero}` : `${rang}. n° ${numero}`;
-	const pseudos = enumererInterpretes(interpretes ?? [interprete]);
+	const participants = interpretes ?? [interprete];
+	const pseudos = enumererInterpretes(participants);
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
-	return { numero, rang, titre, interpretes: pseudos, moyenne, votes,
+	return { numero, rang, titre, interpretes: pseudos, nombreInterpretes: participants.length, moyenne, votes,
 		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 

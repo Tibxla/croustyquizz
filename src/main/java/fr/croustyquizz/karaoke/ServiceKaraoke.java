@@ -70,6 +70,7 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
             });
         });
     }
+    // Le verrou couvre le contrôle du pouvoir, la commande et sa publication.
     @Override
     protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
         Acteur acteur = envoi.acteur();

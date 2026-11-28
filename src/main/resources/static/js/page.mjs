@@ -50,13 +50,13 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 function afficherPalmares(palmares) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
-	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
 	if (ecran === 'ecran') {
-		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares);
 		return;
 	}
+	zone.hidden = palmares === null;
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
 		const li = document.createElement('li');

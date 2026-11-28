@@ -1,6 +1,6 @@
 import { creerInterface, creerTicket, texteAutresPassages } from '../karaoke/commun.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
 import { positionDansGrille } from './grille.mjs';
+import { installerVotesPublics } from './votes-publics.mjs';
 
 // Écart toléré entre le lecteur et la position estimée par le serveur avant de recaler la lecture.
 const ECART_DE_RECALAGE_MS = 300;
@@ -34,11 +34,13 @@ export function monter(zones, contexte) {
 	const etatLecture = e('p', 'freestyle__phase');
 	etatLecture.setAttribute('role', 'status');
 	ui.principale.append(interprete, phase, rythme, etatLecture);
-	const titresVotes = e('h2', '', 'Vote du public');
+	const zoneVotes = e('section', 'karaoke__votes');
 	const votes = e('ul', 'karaoke__liste-votes');
+	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur);
 	const file = e('ol', 'rouleau a-venir');
 	const autres = e('p');
-	ui.laterale.append(titresVotes, votes, e('h2', '', 'À venir'), file, autres);
+	ui.laterale.append(zoneVotes, e('h2', '', 'À venir'), file, autres);
 
 	let source, image, positionConnue = null, derniersTemps, dernierMot, dernierPassage, recaler = false;
 	let sonDeManche = false, autorisation = Promise.resolve(false);
@@ -235,9 +237,7 @@ export function monter(zones, contexte) {
 				SAUTE: 'Passage sauté' })[courant?.etat] ?? 'En attente d’un Passage';
 		rythme.hidden = !grille;
 		if (grille) afficherPosition(positionConnue);
-		votes.replaceChildren(...bloc.votes.filter(vote => vote.etat === 'OUVERT').map(vote =>
-			e('li', '', `${vote.interprete.pseudo} · ${formaterNombreVotes(vote.nombreVotes)}`)));
-		titresVotes.hidden = !votes.childElementCount;
+		votePublic.afficher();
 		file.replaceChildren(...bloc.passagesEnAttente.map(passage => {
 			const ligne = e('li');
 			ligne.append(creerTicket(ui, passage));
@@ -247,6 +247,7 @@ export function monter(zones, contexte) {
 		synchroniser();
 	};
 	ui.surDestruction = () => {
+		votePublic.demonter();
 		arreter();
 		sonDeManche = false;
 		void contexte.signalerSonDeManche?.(false);

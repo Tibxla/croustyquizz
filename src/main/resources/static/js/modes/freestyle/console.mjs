@@ -1,6 +1,6 @@
 import { creerInterface, creerTicket, texteEnvoi } from '../karaoke/commun.mjs';
 import { appelerSuivant, piloter, prochainPassage } from '../passage/pilotage.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
+import { installerVotesPublics } from './votes-publics.mjs';
 
 export function monter(zones, contexte) {
 	const ui = creerInterface(zones, contexte, { mode: 'freestyle', annoncerConnexion: false });
@@ -32,6 +32,7 @@ export function monter(zones, contexte) {
 	const votes = e('ul', 'karaoke__liste-votes');
 	const zoneVotes = e('section', 'karaoke__votes');
 	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur);
 	ui.principale.append(titre, identite, instructions, commandes, statut, message, reessayer,
 		e('h2', '', 'File d’attente'), file, vide, zoneVotes);
 
@@ -82,10 +83,9 @@ export function monter(zones, contexte) {
 			return ligne;
 		}), titre);
 		vide.hidden = bloc.nombreEnAttente > 0;
-		votes.replaceChildren(...bloc.votes.map(vote => e('li', '',
-			`${vote.interprete.pseudo} · ${formaterNombreVotes(vote.nombreVotes)} · ${vote.etat === 'CLOS' ? 'Vote clos' : 'Vote ouvert'}`)));
-		zoneVotes.hidden = bloc.votes.length === 0;
+		votePublic.afficher();
 	};
+	ui.surDestruction = votePublic.demonter;
 	return {
 		afficher(vue, origine) {
 			automatique = vue.soiree?.pilotage === 'AUTOMATIQUE';

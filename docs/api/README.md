@@ -395,6 +395,8 @@ La Grille apparaît dans les trois destinations dès « Je suis prêt » et rest
 
 La fin prévue ouvre un Vote du public de 1 à 5, réservé aux Joueurs autres que l’Interprète. Un Passage sauté ou annulé n’ouvre aucun vote. Les notes sont conservées pour le Palmarès du Freestyle. Les commandes Freestyle ne modifient pas le Classement général. Le Freestyle reprend les causes et destinations des événements de File d’attente, de cycle, de vote et de pilotage. Les événements de lecture et de calage des paroles ainsi que la fin automatique de la Manche quand la File est vide et qu’aucun vote ne reste ouvert sont propres au Karaoké. `instrumentales-modifiees` publie la vue complète de la Console si la déclaration change, celle de chaque Manette dont les fiches disponibles pour la Manche changent, et celle de la salle si le lecteur désigné change. Sur la Console, `peutGererFile` autorise le retrait d’un Passage en attente par `retirerPassage`.
 
+La salle et la Console reçoivent les Votes ouverts et le dernier Vote clos. `moyenneDixiemes` suit le même arrondi qu’au Karaoké et vaut `null` pendant le Vote ou à la clôture sans note. `suivantDemarre` devient vrai au démarrage d’un Passage suivant. Le bandeau d’un Vote clos reste visible jusqu’au plus tardif du démarrage d’un Passage suivant et de l’expiration de `configurationInterface.dureeAffichageMoyenneMs` après `clotureLe`. Ce délai vient de `croustyquizz.passage.dureeAffichageMoyenneSecondes` et court pendant la pause. La Manette reçoit sa propre note et sa capacité de voter.
+
 ## Vérifier les fichiers
 
 La validation est indépendante du serveur et de PostgreSQL : Node.js 24 est nécessaire uniquement pour les outils de contrats. Elle n’ajoute ni compilation front ni bundler et ne modifie pas les commandes Maven de l’application.
@@ -524,7 +526,8 @@ de pouvoirs pris dans une liste fermée (`Pouvoir`). `attribuerDelegation` rempl
 une. Elle ne crée aucun compte. Elle est conservée en base avec la Soirée et effacée à sa fin. Un Joueur
 exclu perd son jeton, donc sa Délégation. Les deux routes sont réglées par valeur, sans `Idempotency-Key` :
 un ensemble déjà en vigueur réussit sans publication. Seules les Soirées enregistrées acceptent une
-Délégation, car seul un vrai Joueur la reçoit.
+Délégation, car seul un vrai Joueur la reçoit. En préparation ou après la fin de la Soirée,
+l’attribution renvoie `409 ETAT_INCOMPATIBLE`.
 
 | Pouvoir | Opérations ouvertes au Joueur délégué |
 |---|---|
@@ -536,8 +539,12 @@ Le Joueur délégué envoie les mêmes commandes que l’Animateur, sur les mêm
 Joueur, sans `X-CSRF-TOKEN` puisqu’il n’a pas de session. Le serveur vérifie le pouvoir à chaque commande,
 sous le verrou de la Soirée qui sérialise aussi l’attribution et le retrait : un retrait vaut dès la commande
 suivante. Un pouvoir absent donne `403 ACCES_REFUSE`, avec un `detail` affichable et sans reçu : la même
-clé réussira si le pouvoir est rendu. Le retrait d’un Passage, la limite de la File d’attente, le calage, la
-reprise en paroles seules, la pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée, le
+clé réussira si le pouvoir est rendu. Pour `piloterManche`, ce contrôle précède la recherche de la Manche.
+Le Joueur délégué reçoit aussi `403 ACCES_REFUSE` sans reçu s’il tente d’accepter ou de refuser une photo
+qu’il a envoyée, ou de placer un Passage dont il est Interprète ou d’en modifier la priorité.
+
+Le retrait d’un Passage, la limite de la File d’attente, le calage, la reprise en paroles seules, la
+pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée, le
 programme, les réglages des photos, l’Exclusion, l’Avertissement et l’invitation d’Animateurs restent à
 l’Animateur. En Pilotage Automatique, un saut délégué peut déclencher la fin de la Manche selon les
 conditions de File d’attente et de Vote du public décrites ci-dessus.
@@ -558,9 +565,9 @@ reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations
 cours des Joueurs présents.
 
 L’attribution, la modification et le retrait publient `delegation-modifiee` sur la Console et la Manette
-concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Chaque publication vers la
-Console atteint aussi les Manettes des Joueurs encore délégués, avec la même cause. Cela inclut les
-événements Freestyle, même quand leur sélection d’Instrumentales ne change pas. Chaque Joueur délégué
-reçoit sur son canal Manette sa propre vue et les seules données liées à ses pouvoirs.
+concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Pour les autres causes, une
+publication vers la Console atteint aussi les Manettes des Joueurs encore délégués. Cela inclut les
+événements Freestyle, même quand leur sélection d’Instrumentales ne change pas. Chaque Manette reçoit sa
+propre vue sur son canal, avec les seules données liées aux pouvoirs du Joueur.
 
 Voir [le parcours complet](exemples/parcours-delegation.yaml).
