@@ -41,8 +41,12 @@ Groupe de Joueurs qui marquent des points ensemble en Format Équipe. La premiè
 _Éviter_ : table, groupe, mode équipe
 
 **Pilotage** :
-Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
-_Éviter_ : mode auto, mode animé
+Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. En Libre-service, tous les Joueurs ont les mêmes gestes ; l'Exclusion, les Délégations et la fin de la Soirée restent à l'Animateur. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
+_Éviter_ : mode auto, mode animé, mode box
+
+**Heure de fin** :
+Heure à laquelle une Soirée se termine d'elle-même, fixée facultativement par l'Animateur, par exemple pour le créneau loué d'une box. Il peut la repousser. À l'heure dite, la Manche en cours s'arrête et le Podium final s'affiche.
+_Éviter_ : timer, durée de location
 
 **Concurrent** :
 Ce qui marque des points dans une Soirée : le Joueur en Format Solo, l'Équipe en Format Équipe.
