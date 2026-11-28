@@ -13,6 +13,21 @@
   --fond-encoche: var(--fond-1);
 }
 
+.console .palmares ul {
+  display: grid;
+  gap: var(--espace-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.console .palmares li {
+  padding: var(--espace-2) var(--espace-3);
+  border-radius: var(--rayon);
+  background: var(--fond-2);
+  overflow-wrap: anywhere;
+}
+.console .palmares p { color: var(--texte-2); }
+
 .pilotage {
   position: sticky;
   top: 0;
@@ -76,6 +91,10 @@
 
 .pilotage__musique p {
   margin: 0;
+  color: var(--texte-2);
+  font-size: 0.875rem;
+}
+.pilotage__credits {
   color: var(--texte-2);
   font-size: 0.875rem;
 }
@@ -240,6 +259,16 @@
 .console__note {
   color: var(--texte-2);
   font-size: 0.9375rem;
+}
+
+/* Transition entre Manches (#123) : les commandes de Soirée restent dans la barre de pilotage. */
+.console__transition {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.console__transition .chiffres {
+  color: var(--orange);
 }
 
 .programme, .programme__ajout {

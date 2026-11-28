@@ -77,6 +77,8 @@ class OrchestrateurDeSoiree {
 	private ResultatDeCommande lancer(UUID soireeId, EnvoiDeCommande envoi, UUID mancheId) {
 		ManchePersistante premiere = transaction.execute(statut -> {
 			Soiree soiree = verrouiller(soireeId);
+			Instant maintenant = socle.horloge().maintenant();
+			verifierAvantHeureDeFin(soiree, maintenant);
 			UUID cle = EnvoiDeManche.cle(envoi.acteur(), envoi.route(), envoi.envoiId());
 			if (soiree.getEtat() != EtatSoiree.OUVERTE && !soiree.reprendLancement(cle)) {
 				if (mancheId != null && soiree.getEtat() == EtatSoiree.EN_COURS) {
@@ -94,7 +96,7 @@ class OrchestrateurDeSoiree {
 			}
 			programme.forEach(manche -> modes.pourMode(manche.getMode()));
 			if (soiree.getEtat() == EtatSoiree.OUVERTE) {
-				soiree.lancer(socle.horloge().maintenant().truncatedTo(MICROS), cle);
+				soiree.lancer(maintenant.truncatedTo(MICROS), cle);
 			}
 			return programme.getFirst();
 		});
@@ -105,6 +107,7 @@ class OrchestrateurDeSoiree {
 	private ResultatDeCommande avancer(UUID soireeId, EnvoiDeCommande envoi, UUID mancheId) {
 		Soiree soiree = soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
 		verifierEnCours(soiree);
+		verifierAvantHeureDeFin(soiree, socle.horloge().maintenant());
 		var programme = socle.depot().deLaSoiree(soireeId);
 		var suivante = programme.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE).findFirst().orElse(null);
 		verifierCible(mancheId, suivante);
@@ -193,6 +196,12 @@ class OrchestrateurDeSoiree {
 	private static void verifierEnCours(Soiree soiree) {
 		if (soiree.getEtat() != EtatSoiree.EN_COURS) {
 			throw incompatible("La Soirée doit être en cours.");
+		}
+	}
+
+	private static void verifierAvantHeureDeFin(Soiree soiree, Instant maintenant) {
+		if (soiree.aAtteintSonHeureDeFin(maintenant)) {
+			throw incompatible("L’Heure de fin de la Soirée est atteinte.");
 		}
 	}
 

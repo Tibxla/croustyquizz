@@ -125,6 +125,30 @@ class HeureDeFinHttpTest {
 	}
 
 	@Test
+	void lHeureDeFinPrimeMemeSiLeRappelDeTransitionSePresenteEnPremier() throws Exception {
+		String chemin = chemin(envoyer("creerSoiree", HttpMethod.POST, SOIREES, animateur.entetes(),
+				Map.of("titre", "Soirée en Automatique", "format", "SOLO", "pilotage", "AUTOMATIQUE"), 201));
+		var joueur = ouvrirEtRejoindre(chemin);
+		String premiere = ajouterManche(chemin);
+		ajouterManche(chemin);
+		commande("piloterSoiree", chemin, animateur.entetes(), "LANCER", 200);
+		commande("piloterManche", premiere, animateur.entetes(), "TERMINER", 200);
+		var transition = captureConsole(chemin).path("transitionManche");
+		assertThat(transition.path("modeSuivant").asString()).isEqualTo("KARAOKE");
+		Instant heureFin = Instant.parse(transition.path("finPrevueLe").asString());
+		modifier(chemin, avecCle(animateur.entetes()), heureFin, 200);
+		horloge.avancer(Duration.between(horloge.maintenant(), heureFin));
+		var finale = captureConsole(chemin);
+		assertThat(finale.at("/soiree/etat").asString()).isEqualTo("TERMINEE");
+		assertThat(finale.at("/programme/1/etat").asString()).isEqualTo("EN_ATTENTE");
+		assertThat(finale.path("transitionManche").isNull()).isTrue();
+		var salle = envoyer("retrouverEtatSalle", HttpMethod.GET, chemin + "/etat/salle", joueur, null, 200);
+		var manette = envoyer("retrouverEtatManette", HttpMethod.GET, chemin + "/etat/manette", joueur, null, 200);
+		assertThat(salle.at("/vue/transitionManche").isNull()).isTrue();
+		assertThat(manette.at("/vue/transitionManche").isNull()).isTrue();
+	}
+
+	@Test
 	void laProlongationJusteAvantLEcheanceRemplaceLeMinuteur() throws Exception {
 		Instant initiale = horloge.maintenant().plusSeconds(10);
 		String chemin = chemin(creer(initiale, 201));
@@ -192,9 +216,14 @@ class HeureDeFinHttpTest {
 	}
 
 	private String ajouterEtLancer(String chemin) throws Exception {
+		String manche = ajouterManche(chemin);
+		commande("piloterSoiree", chemin, animateur.entetes(), "LANCER", 200);
+		return manche;
+	}
+
+	private String ajouterManche(String chemin) throws Exception {
 		var manche = envoyer("ajouterManche", HttpMethod.POST, chemin + "/manches", animateur.entetes(),
 				Map.of("mode", "KARAOKE", "reglages", Map.of()), 201);
-		commande("piloterSoiree", chemin, animateur.entetes(), "LANCER", 200);
 		return chemin + "/manches/" + manche.path("id").asString();
 	}
 

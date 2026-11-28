@@ -132,6 +132,10 @@ public class Soiree {
 		etat = EtatSoiree.TERMINEE;
 	}
 
+	boolean aAtteintSonHeureDeFin(Instant maintenant) {
+		return heureFin != null && !maintenant.isBefore(heureFin);
+	}
+
 	void fixerHeureDeFin(Instant heure, Instant maintenant) {
 		if (etat == EtatSoiree.TERMINEE) {
 			throw new Refuse(409, "ETAT_INCOMPATIBLE", "La Soirée est terminée.").exception();

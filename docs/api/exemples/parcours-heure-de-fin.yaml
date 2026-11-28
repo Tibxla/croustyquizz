@@ -64,6 +64,7 @@ evenements:
         heureFin: '2026-11-28T21:15:00Z'
       mancheActive: null
       modeEnCours: null
+      transitionManche: null
       joueurs: []
       classement: []
       musiqueAttente: {etat: JOUE, morceauxDisponibles: null}

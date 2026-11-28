@@ -1,5 +1,6 @@
 package fr.croustyquizz.soiree;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -49,6 +50,17 @@ class EtatDeSoireeEnregistree implements EtatDeSoiree {
 			return autre != null && autre.estEnCours(soireeId);
 		}
 		return soiree.get().getEtat() == EtatSoiree.EN_COURS;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public boolean peutEnchainer(UUID soireeId, Instant maintenant) {
+		Optional<Soiree> soiree = soirees.findById(soireeId);
+		if (soiree.isEmpty()) {
+			EtatDeSoiree autre = autre();
+			return autre != null && autre.peutEnchainer(soireeId, maintenant);
+		}
+		return soiree.get().getEtat() == EtatSoiree.EN_COURS && !soiree.get().aAtteintSonHeureDeFin(maintenant);
 	}
 
 	@Override

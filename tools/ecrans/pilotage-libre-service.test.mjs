@@ -16,7 +16,7 @@ test('Seul le Libre-service montre les commandes et il cible la prochaine Manche
 	assert.equal(commandesLibreService({ ...premiere, soiree: { ...premiere.soiree, etat: 'TERMINEE' } }, racine), null);
 });
 
-test('Les gestes de Manche ciblent le Passage actif et la fin de Soirée reste absente', () => {
+test('Les gestes de Manche ciblent le Passage actif du Karaoké et du Freestyle', () => {
 	const vue = { ...premiere, soiree: { ...premiere.soiree, etat: 'EN_COURS' }, modeEnCours: 'KARAOKE',
 		mancheActive: { id: 'karaoke', etat: 'EN_PAUSE' }, karaoke: { courant: { etapeId: 'passage', etat: 'EN_PAUSE' } } };
 	const commandes = commandesLibreService(vue, racine);
@@ -29,6 +29,12 @@ test('Les gestes de Manche ciblent le Passage actif et la fin de Soirée reste a
 	const entreManches = commandesLibreService({ ...vue, mancheActive: null }, racine);
 	assert.equal(entreManches.TERMINER, undefined);
 	assert.equal(entreManches.MANCHE_SUIVANTE.corps.mancheId, 'premiere');
+	const freestyle = { ...vue, modeEnCours: 'FREESTYLE', mancheActive: { id: 'freestyle', etat: 'EN_COURS' },
+		freestyle: { courant: { etapeId: 'rap', etat: 'APPELE' } } };
+	assert.deepEqual(commandesLibreService(freestyle, racine).PASSER_ETAPE, {
+		methode: 'POST', chemin: `${racine}/manches/freestyle/commandes`,
+		corps: { action: 'PASSER_ETAPE', etapeId: 'rap' }, confirmation: 'Passer ce Passage ?',
+	});
 });
 
 test('Une capture ne rejoue jamais une annonce de la salle', () => {

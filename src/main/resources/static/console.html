@@ -19,6 +19,7 @@
       <div class="pilotage__musique">
         <button type="button" class="bouton" data-musique-attente aria-describedby="musique-attente-statut" disabled>Couper la musique</button>
         <p id="musique-attente-statut" data-musique-attente-statut role="status"></p>
+        <a class="pilotage__credits" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
       </div>
       <button type="button" class="bouton" data-reprise disabled>Resynchroniser</button>
       <button type="button" class="bouton" data-inviter-animateur aria-haspopup="dialog" hidden>Inviter un Animateur</button>
@@ -58,7 +59,13 @@
         </form>
         <p class="envoi" role="status" data-statut-heure></p>
       </div>
+      <p class="console__transition" data-zone-transition hidden><span data-transition-annonce></span> <span class="chiffres" data-transition-delai></span></p>
       <div class="coquille__mode" data-principale></div>
+      <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
+        <h2 id="titre-palmares">Palmarès du Karaoké</h2>
+        <ul data-palmares role="list"></ul>
+        <p data-palmares-vide hidden>Aucun Passage noté.</p>
+      </section>
       <p class="console__note" data-attente>La prochaine Manche s’affichera ici.</p>
       <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
     </section>
@@ -117,6 +124,7 @@
       </section>
       <section class="panneau photos--console" data-photos hidden></section>
       <details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
+      <details><summary data-nombre-delegations>Délégations</summary><ul class="commun__liste" data-delegations></ul></details>
       <details open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>
       <p data-buzz>Aucun Buzz reçu</p>
     </aside>

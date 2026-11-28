@@ -1,7 +1,8 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
+	enumererInterpretes, libelleParoles, musiqueIncluse } from './presentation.mjs';
 import { creerUuid } from '../../uuid.mjs';
 
 // Réexport pour les modules du Karaoké qui l'importent d'ici.
@@ -10,8 +11,6 @@ export { creerUuid };
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
 
 const styles = new WeakMap();
-const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
-	ABSENTES: 'Sans paroles', SANS_VOIX: 'Sans voix', INCONNU: 'Paroles à vérifier' };
 
 export function texteEnvoi(e) {
 	if (!e) return '';
@@ -209,12 +208,12 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
 	ticket.style.setProperty('--teinte', `var(--${teinte})`);
 	ticket.setAttribute('data-passage-id', passage.passageId);
-	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${passage.interpretes.map(i => i.pseudo).join(', ')} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
+	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${enumererInterpretes(passage.interpretes)} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
 	const haut = e(personnel ? 'div' : 'span', personnel ? 'mon-ticket__haut' : 'ticket__numero', personnel ? undefined : passage.numero);
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));
 	const bas = e('div', personnel ? 'mon-ticket__bas' : 'ticket__corps');
-	bas.append(e('p', personnel ? 'mon-ticket__quoi' : 'ticket__qui', passage.interpretes.map(i => i.pseudo).join(', ')),
+	bas.append(e('p', personnel ? 'mon-ticket__quoi' : 'ticket__qui', enumererInterpretes(passage.interpretes)),
 		e('p', personnel ? 'mon-ticket__quoi' : 'ticket__quoi', passage.chanson.titre),
 		e('p', 'ticket__quoi', passage.chanson.artiste));
 	if ((personnel && !courant) || details) bas.append(e('p', 'karaoke__position', `Position ${passage.position} · Tour ${passage.tour}`));
@@ -269,9 +268,11 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			const cellule = inscrire ? ligne : e('td');
 			const ouvrir = bouton(chanson.titre, () => consulter(chanson.chansonId, ouvrir), 'bouton bouton--lien titre');
 			ouvrir.setAttribute('data-chanson-id', chanson.chansonId);
-			cellule.append(ouvrir, e('p', 'artiste', chanson.artiste));
+			cellule.append(ouvrir);
+			if (musiqueIncluse(chanson)) cellule.append(e('p', 'karaoke__musique', 'Musique incluse'));
+			cellule.append(e('p', 'artiste', chanson.artiste));
 			if (chanson.album) cellule.append(e('p', '', chanson.album));
-			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
+			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
 			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
 		}
 		if (recherche?.origineErreur === 'delai') {
@@ -295,9 +296,10 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		const contenu = dialogue.contenu;
 		if (fiche.donnees) {
 			const chanson = fiche.donnees.chanson;
+			if (musiqueIncluse(chanson)) contenu.append(e('p', 'karaoke__musique', 'Musique incluse'));
 			contenu.append(e('p', '', chanson.artiste));
 			if (chanson.album) contenu.append(e('p', '', chanson.album));
-			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
+			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
 		}
 		motif = e('p'); contenu.append(motif);
 		if (fiche.etat === 'erreur') {
