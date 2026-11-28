@@ -1087,3 +1087,29 @@ test('salle : le crédit d’une Chanson de la Bibliothèque de base passe au pi
 	b.module.demonter();
 	assert.equal(credit(), null, 'le démontage rend le pied à la Musique d’attente');
 });
+
+test('les trois écrans énumèrent les Interprètes à la française, tickets, Passage en cours et votes compris', t => {
+	const trio = [{ joueurId: 'a', pseudo: 'Alizé' }, { joueurId: 'b', pseudo: 'Basile' }, { joueurId: 'c', pseudo: 'Chloé' }];
+	const enumeres = 'Alizé, Basile et Chloé';
+	const enCours = courant('EN_COURS', { interpretes: trio });
+	const suivant = { ...passage('q', 15), interpretes: trio };
+	const v = vue({ courant: enCours, prochainsPassages: [suivant], passagesEnAttente: [{ ...suivant, position: 1 }],
+		mesPassagesEnAttente: [{ ...passage('m', 16), interpretes: [{ joueurId: 'j', pseudo: 'Jo' }, trio[1]] }],
+		votes: [{ ...voteDuPublic('v', 13), interpretes: trio }] });
+	for (const [monter, type] of [[manette, 'JOUEUR'], [consoleKaraoke, 'ANIMATEUR'], [ecran, 'ECRAN']]) {
+		const b = creerBanc(monter, type);
+		t.after(() => b.module.demonter());
+		b.connecter('synchronisee');
+		b.module.afficher(v, capture);
+		const zones = [b.principale, b.laterale];
+		const noms = zones.flatMap(zone => [...zone.querySelectorAll('[aria-label]')]).map(element => element.getAttribute('aria-label'))
+			.filter(nom => nom.startsWith('Passage '));
+		assert.ok(noms.length > 0, type);
+		for (const nom of noms) assert.match(nom, /^Passage \d+ · (Alizé, Basile et Chloé|Jo et Basile) · /, type);
+		const texte = zones.map(zone => zone.textContent).join(' ');
+		assert.match(texte, new RegExp(enumeres), type);
+		if (type === 'JOUEUR') assert.match(texte, /Jo et Basile/);
+		assert.doesNotMatch(texte, /Basile, Chloé|Jo, Basile/, type);
+		if (type === 'ANIMATEUR') assert.match(b.principale.textContent, new RegExp(`N° 14 · ${enumeres} · `));
+	}
+});
