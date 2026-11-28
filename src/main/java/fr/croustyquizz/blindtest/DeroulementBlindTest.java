@@ -241,7 +241,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 			String saisie = proposition.champ(partie);
 			VerdictChamp verdict = VerdictChamp.NON_DEMANDE;
 			if (demandees.contains(partie)) {
-				verdict = correcteur.estJuste(saisie, partie.attendue(morceau)) ? VerdictChamp.JUSTE : VerdictChamp.FAUX;
+				verdict = juste(partie, saisie, morceau) ? VerdictChamp.JUSTE : VerdictChamp.FAUX;
 				if (verdict == VerdictChamp.JUSTE) {
 					trouvees.add(trouvee(partie, morceau, main.joueurId(), main.pseudo()));
 				}
@@ -273,6 +273,12 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 	/** Un Joueur n'est jugé qu'une fois par Morceau : le couple Morceau et Joueur identifie sa Proposition. */
 	static UUID propositionId(UUID etapeId, UUID joueurId) {
 		return UUID.nameUUIDFromBytes((etapeId + "/" + joueurId).getBytes(StandardCharsets.UTF_8));
+	}
+
+	/** Le titre se juge aussi sous sa forme allégée (#291) ; l'artiste, tel quel. */
+	private boolean juste(PartieDuMorceau partie, String saisie, Morceau morceau) {
+		return partie == PartieDuMorceau.TITRE ? correcteur.estJusteTitre(saisie, morceau.titre())
+				: correcteur.estJuste(saisie, partie.attendue(morceau));
 	}
 
 	private static PartieTrouvee trouvee(PartieDuMorceau partie, Morceau morceau, UUID joueurId, String pseudo) {
