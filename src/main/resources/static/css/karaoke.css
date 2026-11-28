@@ -76,6 +76,20 @@ ul.karaoke__resultats > li { padding: 0; border: 0; }
 }
 .karaoke__resultats .titre { text-align: left; }
 .karaoke__resultats td:last-child { width: auto; }
+/* Chanson de la Bibliothèque de base (ADR 0011) : étiquette imprimée en vert d'eau, sous de l'encre brune ; le texte dit le sens. */
+.karaoke__musique {
+  justify-self: start;
+  width: fit-content;
+  margin-block: var(--espace-1);
+  padding: var(--espace-1) var(--espace-2);
+  border-radius: var(--rayon);
+  background: var(--eau);
+  color: var(--encre);
+  font: 800 0.8125rem/1 var(--police-chiffres);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.manette .karaoke__musique { font-size: 1rem; }
 .karaoke__commandes {
   display: flex;
   flex-wrap: wrap;

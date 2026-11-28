@@ -285,11 +285,11 @@
 /* Entre deux Manches, la photo affichée garde la place restante, comme la zone du mode. */
 .salle--coquille .salle__principal > .photos--affiche { flex: 1 1 0; min-height: 0; }
 .salle--coquille .salle__principal > .salle__pied { position: static; margin-top: auto; }
-/* Le pied a trois places : le mot-symbole, un crédit éventuel (celui d'une Chanson, #271) sur une ligne
-   tronquée, puis le nom de l'écran. */
-.salle--coquille .salle__pied { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
-.salle--coquille .salle__pied > :not(.marque) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.salle--coquille .salle__pied > :last-child:not(.marque) { grid-column: 3; text-align: right; }
+.salle--coquille .salle__pied {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.35vw 1vw;
+}
 /* La colonne : le rouleau du mode, puis les Joueurs, puis le talon, toujours entier et figé en bas.
    Le rouleau passe avant les Joueurs ; ce qui ne tient pas est coupé avant le talon. */
 .salle--coquille .salle__cote { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -312,7 +312,6 @@
 .salle--coquille .mode__titre { font-size: 2.4vw; }
 .salle--coquille .mode__contenu { font-size: 1.5vw; max-height: 48vh; overflow: auto; }
 .salle--coquille .coquille__note { font-size: 1.2vw; }
-.salle--coquille .salle__pied { gap: 1vw; }
 .accueil__joueurs { display: grid; gap: 2.2vw; }
 .salle__classement h2 {
   margin: 0 0 0.8vw;
@@ -467,7 +466,7 @@
   }
 }
 
-.salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
+.salle__pied .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
 .salle__audio p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .salle__installation {
@@ -492,19 +491,36 @@
 .salle__principal:has(.salle__classement--podium) .salle__installation { display: contents; }
 .salle__audio[data-etat="pret"] .salle__installation > :not(.salle__installation-commandes),
 .salle__principal:has(.salle__classement--podium) .salle__installation > :not(.salle__installation-commandes) { display: none; }
-.salle__audio[data-etat="pret"][data-dossier="pret"] [data-choisir-dossier] { display: none; }
-.salle__audio .salle__aide-son { max-width: 17vw; white-space: normal; }
+.salle__audio .salle__aide-son { max-width: 12vw; white-space: normal; font-size: 1.15vw; }
+.salle__audio[data-etat="pret"]:not([data-attente-dossier="absente"]) .salle__aide-son { display: none; }
 .salle__son { font-size: inherit; }
 .salle__audio[data-etat="installation"] .salle__son::before { background: var(--refus); }
 .salle__audio[data-etat="pret"] .salle__son::before { background: var(--eau); }
 .salle--coquille .salle__pied .connexion { font-size: inherit; }
+.salle__instrumentales {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6vw 1vw;
+  font-size: 1.15vw;
+  overflow-wrap: anywhere;
+}
+.salle__instrumentales:not(:has(p:not(:empty), button:not([hidden]))),
+.salle__instrumentales p:empty { display: none; }
 
 /* Coupure : le bandeau descend du pied en haut de la scène, sans pousser le pied (#279). */
 .salle__pied .coupure { position: absolute; z-index: 5; top: 2vw; left: 5vw; right: 5vw; white-space: normal; }
 
 /* En Manche, la scène commence par le mode ; le titre de la Soirée passe dans le pied (#281, #283). */
+.salle__principal:has(> .salle__transition:not([hidden])) > .coquille__commun,
 .salle--manche .salle__principal > .coquille__commun { display: none; }
-.salle__pied-titre { color: var(--texte-2); }
+.salle__pied-titre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Hors Manche, l'étape de la Soirée se lit à 5 m comme le reste de la salle. */
 .salle--coquille .coquille__commun [data-manche] { font-size: 1.6vw; color: var(--texte-2); }
 
@@ -610,6 +626,35 @@
   .arrivee--nouvelle, .annonce-buzz--entree { animation-duration: 1ms; }
 }
 
+/*
+ * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,
+ * à l'échelle de la salle pour rester lisible à 5 m, sur une seule ligne. Seul le titre s'abrège : le guillemet fermant,
+ * l'auteur et la licence, que CC BY exige, restent entiers.
+ */
+.salle__pied-credits {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 1vw;
+}
+.salle__credit {
+  margin: 0;
+  min-width: 0;
+  font-size: 1.5vw;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.salle__credit:not([hidden]) { display: flex; }
+.salle__credit-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.salle__credit-licence { flex: none; }
+.salle__credits {
+  flex: none;
+  margin-inline-start: auto;
+  color: inherit;
+  font-size: 1.15vw;
+  white-space: nowrap;
+}
+
 /* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
 #titre-classement:focus { outline: none; }
 
@@ -627,10 +672,6 @@
   padding: 0;
   list-style: none;
 }
-.salle--coquille .palmares[data-mode="freestyle"] ul {
-  max-block-size: 36vh;
-  overflow: auto;
-}
 .salle--coquille .palmares li {
   display: grid;
   grid-column: 1 / -1;
@@ -640,6 +681,13 @@
   padding: 0.7vw 1vw 0.7vw 2.5vw;
   border-radius: var(--rayon);
   background: var(--fond-1);
+}
+/* La salle reçoit au plus trois victoires et trois notes. Une victoire tient sur une seule ligne. */
+.salle--coquille .palmares[data-mode="freestyle"] li { padding-block: 0.5vw; }
+.salle--coquille .palmares[data-mode="freestyle"] .palmares__ligne:not(:has(.palmares__numero)) {
+  grid-template-columns: 4vw minmax(0, 1fr) auto auto;
+  grid-template-areas: "rang interpretes chanson votes";
+  column-gap: 1.2vw;
 }
 .salle--coquille .palmares li::before {
   position: absolute;
@@ -725,4 +773,37 @@
   color: var(--texte-2);
   font-size: 1.35vw;
   font-variant-numeric: tabular-nums;
+}
+
+/* Transition entre Manches (#123) : l'annonce et le compte à rebours ouvrent la scène, lisibles à 5 m.
+   Le chiffre reprend l'orange de la barre du minuteur ; aucun aplat citron. */
+.salle__transition {
+  display: grid;
+  gap: 0.4vw;
+}
+.salle__transition-annonce {
+  font-size: 3.6vw;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.salle__transition-delai {
+  color: var(--orange);
+  font: 800 7vw/0.9 var(--police-chiffres);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Avec des Passages classés, garder le Palmarès et le talon dans la hauteur de la salle. */
+.salle--coquille .salle__principal:has(> .salle__transition:not([hidden]) ~ .palmares:not([hidden]) li) {
+  gap: 0.8vw;
+  padding-block: 2.4vw;
+
+  .coquille__commun { gap: 0.55vw; line-height: 1.2; }
+  .salle__transition {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 1.2vw;
+  }
+  .salle__transition-annonce { font-size: 2.8vw; }
+  .salle__transition-delai { font-size: 5vw; white-space: nowrap; }
 }

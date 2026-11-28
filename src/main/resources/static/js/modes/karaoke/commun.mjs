@@ -1,7 +1,8 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic, enumererInterpretes } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
+	enumererInterpretes, libelleParoles, musiqueIncluse } from './presentation.mjs';
 import { creerUuid } from '../../uuid.mjs';
 import { partiesDesInterpretes } from '../../vue-commune.mjs';
 
@@ -11,8 +12,6 @@ export { creerUuid };
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
 
 const styles = new WeakMap();
-const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
-	ABSENTES: 'Sans paroles', SANS_VOIX: 'Sans voix', INCONNU: 'Paroles à vérifier' };
 
 // Ce qu'un envoi accepté a enregistré (#279). Quand la vue change d'elle-même (Passage appelé, File réordonnée,
 // ticket retiré), le reçu se tait : la vue suffit.
@@ -348,7 +347,7 @@ export function creerChoixInvites(ui, moi, { verbe = 'Chanter' } = {}) {
 
 // Une Chanson qu'on ne peut pas chanter ici reste visible, grisée, avec la raison (#280).
 const refusParoles = { NON_SYNCHRONISEES: 'Paroles non synchronisées : impossible de la chanter ici.',
-	ABSENTES: 'Sans paroles : impossible de la chanter ici.', SANS_VOIX: 'Version sans voix : impossible de la chanter ici.' };
+	ABSENTES: 'Sans paroles : impossible de la chanter ici.', SANS_VOIX: 'Version instrumentale : impossible de la chanter ici.' };
 const RESULTATS_PAR_PAGE = 10;
 let ordreCartes = 0;
 
@@ -408,11 +407,13 @@ export function creerCatalogue(ui, parent, { inscrire = false, replie = false, s
 				const ligne = e('li'), carte = bouton('', () => consulter(chanson.chansonId, carte), 'karaoke__carte');
 				carte.setAttribute('data-chanson-id', chanson.chansonId);
 				const refus = refusParoles[chanson.etatParoles];
+				const details = [refus ?? libelleParoles(chanson.etatParoles), musiqueIncluse(chanson) ? 'Musique incluse' : '']
+					.filter(Boolean).join(' · ');
 				// Le titre nomme la carte ; l'artiste, la durée et l'état des paroles la décrivent.
 				const base = `karaoke-carte-${++ordreCartes}`;
 				const morceaux = [['strong', 'karaoke__carte-titre', chanson.titre], ['span', 'karaoke__carte-duree chiffres', formaterDuree(chanson.dureeMs)],
 					['span', 'karaoke__carte-artiste', [chanson.artiste, chanson.album].filter(Boolean).join(' · ')],
-					['span', 'karaoke__carte-paroles', refus ?? paroles[chanson.etatParoles] ?? '']].map(([balise, classe, texte], i) => {
+					['span', 'karaoke__carte-paroles', details]].map(([balise, classe, texte], i) => {
 					const element = e(balise, classe, texte); element.id = `${base}-${i}`; return element;
 				});
 				carte.append(...morceaux);
@@ -426,9 +427,11 @@ export function creerCatalogue(ui, parent, { inscrire = false, replie = false, s
 			const cellule = inscrire ? ligne : e('td');
 			const ouvrir = bouton(chanson.titre, () => consulter(chanson.chansonId, ouvrir), 'bouton bouton--lien titre');
 			ouvrir.setAttribute('data-chanson-id', chanson.chansonId);
-			cellule.append(ouvrir, e('p', 'artiste', chanson.artiste));
+			cellule.append(ouvrir);
+			if (musiqueIncluse(chanson)) cellule.append(e('p', 'karaoke__musique', 'Musique incluse'));
+			cellule.append(e('p', 'artiste', chanson.artiste));
 			if (chanson.album) cellule.append(e('p', '', chanson.album));
-			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
+			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
 			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
 		}
 		if (recherche?.origineErreur === 'delai') {
@@ -452,9 +455,10 @@ export function creerCatalogue(ui, parent, { inscrire = false, replie = false, s
 		const contenu = dialogue.contenu;
 		if (fiche.donnees) {
 			const chanson = fiche.donnees.chanson;
+			if (musiqueIncluse(chanson)) contenu.append(e('p', 'karaoke__musique', 'Musique incluse'));
 			contenu.append(e('p', '', chanson.artiste));
 			if (chanson.album) contenu.append(e('p', '', chanson.album));
-			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
+			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
 		}
 		motif = e('p'); contenu.append(motif);
 		if (fiche.etat === 'erreur') {

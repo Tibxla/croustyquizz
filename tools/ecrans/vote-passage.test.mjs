@@ -68,7 +68,8 @@ function salleKaraoke() {
 	const trames = new Map();
 	let numero = 0;
 	const fabrique = (zones, contexte) => {
-		Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche, maintenantServeur: () => heure + 4000 });
+		Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche,
+			crediterSonDeManche: audioSalle.crediterSonDeManche, maintenantServeur: () => heure + 4000 });
 		return creerEcranKaraoke(zones, contexte, { document: zones.principale.ownerDocument, performance,
 			requestAnimationFrame: f => { trames.set(++numero, f); return numero; }, cancelAnimationFrame: id => trames.delete(id) });
 	};

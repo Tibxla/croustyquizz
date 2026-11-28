@@ -13,6 +13,10 @@
 <body class="salle salle--coquille" data-ecran="ecran">
 <main class="salle__scene">
   <section class="salle__principal" aria-label="Soirée et mode en cours">
+    <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
+      <p class="salle__transition-annonce" data-transition-annonce></p>
+      <p class="salle__transition-delai" data-transition-delai></p>
+    </section>
     <div class="coquille__commun">
       <h1 data-titre>Soirée</h1>
       <p data-manche>En attente de la prochaine Manche</p>
@@ -48,7 +52,7 @@
         <div class="salle__audio" data-audio-salle data-etat="installation" hidden>
           <div class="salle__installation">
             <h2>Mise en route de l’Écran</h2>
-            <p>Pour la musique, touche « Activer le son », puis choisis le dossier de musique du Lieu.</p>
+            <p>Active le son, puis ajoute le dossier de musique du Lieu si tu en as un.</p>
             <div class="salle__installation-commandes">
               <button class="bouton" type="button" data-activer-son>Activer le son</button>
               <button class="bouton" type="button" data-choisir-dossier>Choisir le dossier de musique</button>
@@ -56,11 +60,17 @@
           </div>
           <input type="file" webkitdirectory multiple hidden>
           <p class="salle__aide-son" data-aide-son role="status"></p>
-          <p data-etat-instrumentales role="status"></p>
-          <button class="bouton" type="button" data-redeclarer-instrumentales hidden>Réessayer la déclaration des Instrumentales</button>
           <p class="connexion salle__son" data-son-etat tabindex="-1">Son coupé</p>
         </div>
         <p class="connexion" role="status" data-connexion>Connexion…</p>
+      </div>
+      <div class="salle__instrumentales">
+        <p id="etat-instrumentales" data-etat-instrumentales role="status"></p>
+        <button class="bouton" type="button" data-redeclarer-instrumentales aria-describedby="etat-instrumentales" hidden>Réessayer la déclaration des Instrumentales</button>
+      </div>
+      <div class="salle__pied-credits">
+        <p class="salle__credit" data-credit-salle hidden></p>
+        <a class="salle__credits" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
       </div>
     </footer>
   </section>

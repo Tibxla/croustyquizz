@@ -42,7 +42,8 @@ const module = await import('/js/modes/' + scenario.mode + '/ecran.mjs');
 module.monter({ principale: $('[data-principale]'), laterale: $('[data-laterale]') }, {
 	soireeId: 's', acteur: { type: 'ECRAN', identifiant: 'e' }, maintenantServeur: () => maintenant,
 	envoyer: () => new Promise(() => {}), resynchroniser() {}, surEtatConnexion: f => { f('synchronisee'); return () => {}; },
-	audioSalle, signalerSonDeManche: async () => true, catalogueInstrumentales: { fichier: () => null, surChangement: () => () => {} },
+	audioSalle, signalerSonDeManche: async () => true, crediterSonDeManche: audioSalle.crediterSonDeManche,
+	catalogueInstrumentales: { fichier: () => null, surChangement: () => () => {} },
 }).afficher(vue, { source: 'capture', type: 'capture' });
 document.body.dataset.pret = '1';`;
 	await contexte.route(`${base}/__banc-salle.html*`, route => route.fulfill({ contentType: 'text/html', body: coquille }));

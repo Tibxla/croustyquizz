@@ -69,7 +69,7 @@ test('les règles des lignes du Palmarès sont limitées à la coquille de salle
 	const regles = reglesPalmares(await cssSalle());
 	assert.ok(regles.length > 0);
 	for (const selecteur of regles.flatMap(regle => regle.selecteurs)) {
-		assert.match(selecteur, /^\.salle--coquille \.palmares \.palmares__/, selecteur);
+		assert.match(selecteur, /^\.salle--coquille \.palmares(?:\[data-mode="freestyle"\])? \.palmares__/, selecteur);
 	}
 });
 

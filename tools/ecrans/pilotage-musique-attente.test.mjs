@@ -44,7 +44,7 @@ test('la Console règle le son depuis le pilotage commun et attend une vue pour 
 	assert.equal(bouton.textContent, 'Relancer la musique');
 	assert.match(statut.textContent, /coupée/);
 	console.afficher(vue('COUPEE', false));
-	assert.equal(statut.textContent, 'Aucun morceau dans le dossier Attente de l’Écran de salle');
+	assert.equal(statut.textContent, 'Aucun morceau de Musique d’attente disponible');
 	changerEtat('coupure');
 	assert.equal(bouton.disabled, true);
 	console.demonter();
@@ -59,7 +59,7 @@ test('la Console ne propose la musique que si l’Écran en a, et dit quoi faire
 	const console = monterMusiqueDAttenteConsole(bouton, statut, contexte);
 	changerEtat('synchronisee');
 	console.afficher(vue('JOUE', null));
-	assert.equal(statut.textContent, 'Choisis le dossier de musique sur l’Écran de salle');
+	assert.equal(statut.textContent, 'En attente de la musique de l’Écran de salle');
 	assert.equal(bouton.disabled, true);
 	console.afficher(vue('JOUE', false));
 	assert.equal(bouton.disabled, true);
@@ -251,4 +251,25 @@ test('la salle signale l’absence de morceaux quand elle a écarté tous ceux d
 	]);
 	salle.demonter();
 	await audio.detruire();
+});
+
+test('la salle signale les morceaux de la Bibliothèque de base sans attendre de dossier, mais rien tant qu’elle n’en sait rien', async () => {
+	const envois = [];
+	let changer;
+	const audio = {
+		reglerMusiqueDAttente() {},
+		surChangement(rappel) { changer = rappel; return () => {}; },
+		publierDisponibilite: (disponibles, signal, publier) => publier(),
+	};
+	const { contexte, changerEtat } = creerContexte({ soireeId: 'soiree',
+		envoyer(methode, route, corps) { envois.push(corps); return Promise.resolve({ statut: 200 }); } });
+	const salle = monterMusiqueDAttenteSalle(audio, contexte);
+	changerEtat('synchronisee');
+	changer({ fichiers: null, morceauxDisponibles: null });
+	await terminerMicrotaches();
+	assert.deepEqual(envois, [], 'catalogue pas encore lu : rien à signaler');
+	changer({ fichiers: null, morceauxDisponibles: true });
+	await terminerMicrotaches();
+	assert.deepEqual(envois, [{ morceauxDisponibles: true }]);
+	salle.demonter();
 });

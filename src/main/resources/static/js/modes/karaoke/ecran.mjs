@@ -39,10 +39,17 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
 	let votesChronometres = false, voteCentre = null;
-	function actualiserDossier({ fichiers, sonDebloque } = audio.etat()) {
+	const reprendreDesignation = () => { if (ui.synchronisee) void cycle.debloquer(); };
+	function proposerActivationSon({ relaisEchoue }) {
+		audio.proposerActivationSon?.(relaisEchoue && ui.synchronisee ? reprendreDesignation : null);
+	}
+	function actualiserDossier({ fichiers, dossier, sonDebloque } = audio.etat()) {
 		if (ui.synchronisee && fichiers !== designation.fichiers) {
 			designation.fichiers = fichiers;
-			cycle.choisirDossier(fichiers);
+			if (dossier === null && fichiers) {
+				cycle.reprendreDossier({ fichiers, dossier, sonDebloque, aEteLectrice: designation.aEteLectrice });
+				if (ui.bloc) cycle.surVue(ui.bloc);
+			} else cycle.choisirDossier(fichiers);
 		}
 		if (sonDebloque && !cycle.etat().sonDebloque) void cycle.debloquer({ attendreVue: () => !ui.synchronisee });
 	}
@@ -51,11 +58,17 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		const signal = requetes.signal;
 		cycle = creerCycleLecture({
 			lecteur, lecteurId,
-			envoyer: (methode, chemin, corps) => contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
-				{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false }),
+			attendreDisparitionLecteur: audio.attendreDisparitionLecteur,
+			peutDesigner: () => ui.synchronisee,
+			envoyer(methode, chemin, corps) {
+				if (chemin === '/lecteur') audio.memoriserDesignation?.();
+				return contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
+					{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false });
+			},
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
 				autreLecteur.hidden = !etat.autreLecteur;
+				proposerActivationSon(etat);
 			},
 		});
 		const dossier = audio.etat();
@@ -67,6 +80,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	function detruireCycle() {
 		requetes.abort();
 		cycle.detruire();
+		audio.proposerActivationSon?.(null);
 	}
 	monterCycle();
 	const retirerAudio = audio.surChangement(actualiserDossier);
@@ -216,6 +230,8 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			if (!sonDeManche) void contexte.signalerSonDeManche(false);
 		}
 		actualiserDossier();
+		cycle.actualiserRelais();
+		proposerActivationSon(cycle.etat());
 		const enErreur = lecture?.etat === 'EN_ERREUR';
 		// Pendant le vote (#278), sans Passage en scène, la zone principale montre le vote ; le Passage suivant attend.
 		voteCentre = voteAuCentre(bloc.votes, actif);
@@ -235,6 +251,11 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		appelSalle.rendre(appel && !enErreur ? actif : null, { enPause: pause, maintenant: contexte.maintenantServeur(),
 			contenu: chanson ? [chanson.titre, chanson.artiste].filter(Boolean).join(' · ') : '' });
 		paroles.hidden = !actif || appel || enErreur || !bloc.paroles;
+		// Crédit exigé par la licence d'une Chanson de la Bibliothèque de base, pendant tout son Passage : la coquille
+		// l'affiche dans le pied à la place de celui de la Musique d'attente (ADR 0011).
+		const libre = actif && !appel && actif.chanson.origine === 'BIBLIOTHEQUE' ? actif.chanson.bibliotheque : null;
+		contexte.crediterSonDeManche(libre ? { nature: 'Chanson', titre: actif.chanson.titre, artiste: actif.chanson.artiste,
+			licence: libre.licence } : null);
 		if (paroles.hidden) {
 			paroles.replaceChildren();
 			versionParoles = indexAffiche = undefined;
@@ -258,6 +279,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		if (trame !== undefined) cancelAnimationFrame(trame);
 		retirerAudio();
 		detruireCycle();
+		contexte.crediterSonDeManche(null);
 		void contexte.signalerSonDeManche(false);
 	};
 	return { afficher: ui.afficher, demonter: ui.demonter };
