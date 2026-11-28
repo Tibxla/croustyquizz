@@ -14,17 +14,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.soiree.ServiceSalles;
 
 @Service
 class ComptesAnimateur {
 
 	private final JdbcClient jdbc;
 	private final PasswordEncoder encodeur;
+	private final ServiceSalles salles;
 	private final String hachageSansCompte;
 
-	ComptesAnimateur(JdbcClient jdbc, PasswordEncoder encodeur) {
+	ComptesAnimateur(JdbcClient jdbc, PasswordEncoder encodeur, ServiceSalles salles) {
 		this.jdbc = jdbc;
 		this.encodeur = encodeur;
+		this.salles = salles;
 		this.hachageSansCompte = encodeur.encode(empreinte("Compte inconnu"));
 	}
 
@@ -33,6 +36,7 @@ class ComptesAnimateur {
 		var lieu = new Lieu(UUID.randomUUID(), saisie.lieu().nom(), saisie.lieu().ville());
 		jdbc.sql("insert into lieu (id, nom, ville) values (:id, :nom, :ville)")
 				.param("id", lieu.id()).param("nom", lieu.nom()).param("ville", lieu.ville()).update();
+		salles.initialiser(lieu.id());
 		return new CompteCree(creerCompte(lieu.id(), saisie.nom(), saisie.email(), saisie.motDePasse()), lieu);
 	}
 
