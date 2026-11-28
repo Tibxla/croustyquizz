@@ -3944,7 +3944,7 @@ $defs:
       texte: { type: string, minLength: 1 }
       demandeeLe: { type: string, format: date-time }
       envoiPrevuLe: { type: string, format: date-time }
-      etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE] }
+      etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE, ECHOUEE] }
       envoyes: { type: integer, minimum: 0 }
       echoues: { type: integer, minimum: 0 }
   ListeCampagnesSms:
