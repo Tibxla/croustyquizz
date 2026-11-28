@@ -515,9 +515,10 @@ Sans destinataire éligible, une nouvelle création donne 409 `AUCUN_CONTACT_ELI
 Quand une Campagne est reportée, `envoiPrevuLe` indique sa nouvelle échéance.
 Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
 Une erreur d’exécution de la Campagne déclenche une reprise après 30, 60, puis 120 secondes
-au maximum, dans un créneau autorisé. Après cinq erreurs d’exécution, elle figure dans la liste
-en état `ECHOUEE`, avec les résultats déjà enregistrés. Les Contacts encore en attente n’ont
-pas de résultat d’envoi.
+au maximum, dans un créneau autorisé. Dès qu’un Contact est traité, le compteur des erreurs
+d’exécution revient à zéro. Après cinq erreurs d’exécution consécutives, la Campagne figure dans
+la liste en état `ECHOUEE`, avec les résultats déjà enregistrés. Les Contacts encore en attente
+n’ont pas de résultat d’envoi.
 
 La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
 au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.

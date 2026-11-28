@@ -91,6 +91,9 @@ class ExecutionCampagnes {
 		} else {
 			depot.ecarter(id, contactId.get());
 		}
+		if (plan.erreursExecution() > 0) {
+			depot.reinitialiserErreursExecution(id);
+		}
 		return true;
 	}
 
