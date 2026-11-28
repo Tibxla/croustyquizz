@@ -616,7 +616,7 @@
 /* Avec des Passages classés, garder le Palmarès et le talon dans la hauteur de la salle. */
 .salle--coquille .salle__principal:has(> .salle__transition:not([hidden]) ~ .palmares:not([hidden]) li) {
   gap: 0.8vw;
-  padding-block: 2.4vw 4.8vw;
+  padding-block: 2.4vw;
 
   .coquille__commun { gap: 0.55vw; line-height: 1.2; }
   .salle__transition {
