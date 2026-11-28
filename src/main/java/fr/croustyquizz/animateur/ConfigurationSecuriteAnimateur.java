@@ -17,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -80,6 +81,12 @@ class ConfigurationSecuriteAnimateur {
 		filtre.setUrlPatterns(List.of(AnimateurControleur.CSRF, AnimateurControleur.INSCRIPTION, AnimateurControleur.SESSION,
 				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*"));
 		return filtre;
+	}
+
+	@Bean
+	WebSecurityCustomizer refusDuPareFeuHttp(JsonMapper json) {
+		return securite -> securite.requestRejectedHandler((requete, reponse, rejet) ->
+				ecrireProbleme(json, requete, reponse, new Refuse(400, "REQUETE_INVALIDE", "La requête HTTP est invalide.")));
 	}
 
 	@Bean

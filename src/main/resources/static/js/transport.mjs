@@ -97,6 +97,7 @@ export function creerTransport({ jeton, sessionAnimateur = false } = {}, adaptat
 			url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 			const Client = adaptations.Client ?? globalThis.StompJs.Client;
 			const annulation = new AbortController();
+			let fermee = false;
 			// stompjs ne déséchappe les en-têtes qu'après CONNECTED : le motif d'un refus arrive avant.
 			let connecte = false;
 			const client = new Client({
@@ -112,13 +113,15 @@ export function creerTransport({ jeton, sessionAnimateur = false } = {}, adaptat
 			});
 			if (sessionAnimateur) {
 				client.beforeConnect = async () => {
-					const signal = AbortSignal.any([annulation.signal, AbortSignal.timeout(delaiConnexion)]);
+					const minuterie = setTimeout(() => annulation.abort(), delaiConnexion);
 					try {
-						client.connectHeaders = { 'X-CSRF-TOKEN': await actualiserCsrf(signal) };
+						client.connectHeaders = { 'X-CSRF-TOKEN': await actualiserCsrf(annulation.signal) };
 					} catch {
-						if (annulation.signal.aborted) return;
+						if (fermee) return;
 						void client.deactivate();
 						surErreur?.();
+					} finally {
+						clearTimeout(minuterie);
 					}
 				};
 			}
@@ -130,6 +133,7 @@ export function creerTransport({ jeton, sessionAnimateur = false } = {}, adaptat
 					}, { id });
 				},
 				fermer() {
+					fermee = true;
 					annulation.abort();
 					void client.deactivate();
 				},

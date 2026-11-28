@@ -2,7 +2,7 @@ package fr.croustyquizz.manche;
 
 import static fr.croustyquizz.Attentes.PLAFOND;
 import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
-import static fr.croustyquizz.Attentes.RETENUE_SECONDES;
+import static fr.croustyquizz.Attentes.retenir;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.transaction.TransactionSystemException;
 import fr.croustyquizz.tempsreel.DiffuseurFactice;
 
@@ -72,11 +75,99 @@ class ServiceDeMancheTest {
 	}
 
 	@Test
+	void passerEtapeRefuseUnePhasePerimeeSansChangerLInstantaneNiPublier() {
+		UUID manche = demarrer();
+		String route = "/commandes";
+		var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "QUESTION_OUVERTE");
+		var action = new DeroulementFactice.ActionFactice(banc.commun.joueurs(soiree).getFirst(), banc.horloge.maintenant());
+		assertThat(banc.service.executer(manche, banc.envoi(soiree, "/action", action),
+				() -> PreparationDeCommande.prete(d -> d.recevoir(action)))).isInstanceOf(Accepte.class);
+		Object avant = banc.service.instantane(soiree, manche);
+		int publications = banc.diffuseur.envois().size();
+
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passer), passer))
+				.isInstanceOfSatisfying(Refuse.class, refus -> {
+					assertThat(refus.statutHttp()).isEqualTo(409);
+					assertThat(refus.code()).isEqualTo("COMMANDE_PERIMEE");
+				});
+		assertThat(banc.service.instantane(soiree, manche)).isEqualTo(avant);
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+
+		var passerEnCorrection = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passerEnCorrection), passerEnCorrection))
+				.isInstanceOf(Accepte.class);
+		assertThat(((DeroulementFactice.Etat) banc.service.instantane(soiree, manche)).etape()).isEqualTo(2);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "REPRENDRE", "TERMINER"})
+	void lesAutresActionsAcceptentUnePhasePerimee(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		if (action == InterventionDeManche.Action.REPRENDRE) {
+			var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
+			assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", pause), pause))
+					.isInstanceOf(Accepte.class);
+		}
+
+		var intervention = new InterventionDeManche(action, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", intervention), intervention))
+				.isInstanceOf(Accepte.class);
+	}
+
+	@Test
+	void unePhaseNulleRejoueLAccuseDUnEnvoiSansPhase() {
+		UUID manche = demarrer();
+		var sansPhase = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null);
+		var envoi = banc.envoi(soiree, "/commandes", sansPhase);
+		var initial = banc.service.piloter(manche, envoi, sansPhase);
+		assertThat(initial).isInstanceOf(Accepte.class);
+		int publications = banc.diffuseur.envois().size();
+
+		var phaseNulle = banc.json.readValue("{\"action\":\"PASSER_ETAPE\",\"phase\":null}", InterventionDeManche.class);
+		var memeEnvoi = new EnvoiDeCommande(envoi.acteur(), envoi.route(), envoi.envoiId(), phaseNulle);
+		var repetition = banc.service.piloter(manche, memeEnvoi, phaseNulle);
+		assertThat(repetition).isInstanceOf(Accepte.class);
+		assertThat(banc.json.writeValueAsString(ReponsesDeCommande.corps(repetition, envoi.route())))
+				.isEqualTo(banc.json.writeValueAsString(ReponsesDeCommande.corps(initial, envoi.route())));
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", " \t\n", "\u00A0\u202F"})
+	void unePhaseVideOuBlancheEstInvalide(String phase) {
+		assertThatThrownBy(() -> new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, phase))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "TERMINER"})
+	void passerEtapeConserveLeRefusDEtatHorsEtapeActive(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		String route = "/commandes";
+		var changerEtat = new InterventionDeManche(action, null);
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, changerEtat), changerEtat))
+				.isInstanceOf(Accepte.class);
+		Object avant = banc.service.instantane(soiree, manche);
+		int publications = banc.diffuseur.envois().size();
+
+		var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passer), passer))
+				.isInstanceOfSatisfying(Refuse.class, refus -> {
+					assertThat(refus.statutHttp()).isEqualTo(409);
+					assertThat(refus.code()).isEqualTo("ETAT_INCOMPATIBLE");
+				});
+		assertThat(banc.service.instantane(soiree, manche)).isEqualTo(avant);
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+	}
+
+	@Test
 	void repeterUnPilotageRendLeRecuInitialSansRepublierMemeApresRestauration() {
 		UUID manche = demarrer();
 		var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
 		var envoi = banc.envoi(soiree, "/commandes", pause);
-		var initial = banc.service.piloter(manche, envoi, pause);
+		var ancienCorps = banc.json.readTree("{\"action\":\"METTRE_EN_PAUSE\",\"etapeId\":null}");
+		var ancienEnvoi = new EnvoiDeCommande(envoi.acteur(), envoi.route(), envoi.envoiId(), ancienCorps);
+		var initial = banc.service.piloter(manche, ancienEnvoi, pause);
 		int publications = banc.diffuseur.envois().size();
 		banc.registre.retirer(manche);
 		banc.horloge.avancer(Duration.ofHours(1));
@@ -218,7 +309,7 @@ class ServiceDeMancheTest {
 				var premier = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/lent", Map.of()),
 						() -> PreparationDeCommande.prete(d -> {
 							maximum.accumulateAndGet(simultanes.incrementAndGet(), Math::max); entree.countDown();
-							attendre(sortir); simultanes.decrementAndGet();
+							retenir(sortir); simultanes.decrementAndGet();
 							return new Refuse(409, "ETAT_INCOMPATIBLE", "Sans effet.");
 						})));
 				assertThat(entree.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
@@ -308,7 +399,7 @@ class ServiceDeMancheTest {
 			try {
 				var premiere = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/premiere", Map.of()),
 						() -> PreparationDeCommande.prete(d -> {
-							ordre.add(1); entree.countDown(); attendre(sortir);
+							ordre.add(1); entree.countDown(); retenir(sortir);
 							return new Refuse(409, "ETAT_INCOMPATIBLE", "Sans effet.");
 						})));
 				assertThat(entree.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
@@ -332,7 +423,7 @@ class ServiceDeMancheTest {
 		try (var fils = Executors.newFixedThreadPool(2)) {
 			try {
 				var externe = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/externe", Map.of()), () -> {
-					preparation.countDown(); attendre(finir);
+					preparation.countDown(); retenir(finir);
 					return PreparationDeCommande.refusee(new Refuse(404, "RESSOURCE_INTROUVABLE", "Contenu absent."));
 				}));
 				assertThat(preparation.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
@@ -402,9 +493,5 @@ class ServiceDeMancheTest {
 		assertThat(banc.service.demarrer(manche, banc.envoi(soiree, "/demarrer", Map.of()))).isInstanceOf(Accepte.class);
 		assertThat(banc.diffuseur.envois()).hasSize(6);
 		return manche;
-	}
-	private static void attendre(CountDownLatch verrou) {
-		try { assertThat(verrou.await(RETENUE_SECONDES, TimeUnit.SECONDS)).isTrue(); }
-		catch (InterruptedException interruption) { Thread.currentThread().interrupt(); throw new IllegalStateException(interruption); }
 	}
 }
