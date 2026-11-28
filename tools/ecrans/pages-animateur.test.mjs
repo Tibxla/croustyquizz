@@ -56,7 +56,7 @@ test('la préparation quitte la barre de la Console pour la coquille des pages d
 test('Format et Pilotage se choisissent sur des cartes expliquées en une ligne', () => {
 	const cartes = [...preparation.matchAll(/<label class="choix"[^>]*>([\s\S]*?)<\/label>/g)].map(([, corps]) => corps);
 	const valeurs = cartes.map(corps => corps.match(/name="(\w+)" value="(\w+)"/)?.slice(1).join('='));
-	assert.deepEqual(valeurs, ['format=SOLO', 'format=EQUIPE', 'pilotage=MANUEL', 'pilotage=AUTOMATIQUE']);
+	assert.deepEqual(valeurs, ['format=SOLO', 'format=EQUIPE', 'pilotage=MANUEL', 'pilotage=AUTOMATIQUE', 'pilotage=LIBRE_SERVICE']);
 	for (const corps of cartes) {
 		assert.match(corps, /<span class="choix__aide">[^<]{10,}<\/span>/, 'chaque choix a sa ligne d’aide');
 	}

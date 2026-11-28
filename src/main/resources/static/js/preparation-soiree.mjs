@@ -1,3 +1,4 @@
+import { libellePilotage } from './vue-commune.mjs';
 // Préparation d'une Soirée (#5, #9, #282) : création, ouverture aux Joueurs, puis les deux chemins vers l'Écran de
 // salle et la Console d'animation. Une seule action citron selon l'état ; aucune règle de jeu.
 import { appeler, appelerAvecCsrf, nouvelleCle } from './api.js';
@@ -5,7 +6,6 @@ import { consulterSession, renvoyerVersConnexion } from './compte.mjs';
 import { monterMenuCompte } from './menu-compte.mjs';
 
 const FORMATS = { SOLO: 'Solo', EQUIPE: 'Équipe' };
-const PILOTAGES = { MANUEL: 'Pilotage manuel', AUTOMATIQUE: 'Pilotage automatique' };
 const ETATS = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours', TERMINEE: 'Terminée' };
 const MESSAGES = {
 	DONNEES_INVALIDES: 'Donne un titre de 1 à 150 caractères.',
@@ -28,7 +28,7 @@ export function decrirePreparation({ format, pilotage, etat, codeAcces }) {
 	else if (JOIGNABLE.has(etat)) action = 'console';
 	return {
 		etat: ETATS[etat] ?? etat,
-		resume: `${FORMATS[format] ?? format} · ${PILOTAGES[pilotage] ?? pilotage}`,
+		resume: `${FORMATS[format] ?? format} · ${libellePilotage(pilotage)}`,
 		code,
 		consigneCode,
 		ouvrir: etat === 'PREPARATION',

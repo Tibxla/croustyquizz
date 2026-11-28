@@ -328,3 +328,12 @@ de Léa, passe la première sur les deux Écrans, et un Écran rechargé retrouv
 L'affiche se vide après le dernier créneau. Couper les envois retire le champ des Manettes.
 Aucun des écrans ne déborde. Restent l'orientation EXIF, le HEIC, l'appareil photo sur
 téléphone et la lecture à 5 m.
+
+## Recette du Pilotage Libre-service (#315)
+
+1. Depuis un compte de Lieu, crée une Soirée avec la carte « Libre-service ». Ouvre-la aux Joueurs, puis ouvre la Console et l’Écran de salle depuis la préparation.
+2. Rejoins la Soirée depuis deux Manettes indépendantes de 390 × 844. Dans « La soirée », ajoute deux Manches de Karaoké. Lance la Soirée avec la première Manette et vérifie que l’Écran de salle annonce son pseudo. Vérifie l’affichage en 1920 × 1080 et 1280 × 720.
+3. Inscris une Chanson depuis la première Manette. Le Passage est appelé automatiquement. Avec la deuxième Manette, ouvre la confirmation « Passer ce Passage ? », annule une fois, puis confirme. L’Écran de salle annonce le pseudo de la deuxième Manette et le Passage est clos. La Console peut mettre la Manche en pause et une Manette peut la reprendre.
+4. Coupe la Musique d’attente puis relance-la depuis l’autre Manette. Vérifie la mise à jour de la Console et des deux Manettes. Le son dépend du navigateur et du dossier audio disponible sur la machine de l’Écran de salle. En Libre-service, cet écran masque les commandes de réglage et tente d’activer le son à la première capture.
+5. Termine la Manche après confirmation. Lance la suivante depuis l’autre Manette. La fin de la dernière Manche laisse la Soirée en cours : une Manette peut ajouter une autre Manche, et seule la Console peut terminer la Soirée.
+6. Coupe temporairement la connexion d’une Manette. Les commandes de « La soirée » sont désactivées pendant la coupure et la reprise de la synchronisation. Rejoins ensuite une Soirée en Pilotage Manuel pour vérifier que le panneau n’y apparaît pas.

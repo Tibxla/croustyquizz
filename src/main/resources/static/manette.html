@@ -19,10 +19,37 @@
       <p data-manche>En attente de la prochaine Manche</p>
     </div>
   <p class="commun__personnel" data-personnel></p>
+  <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p>
+  <details class="panneau manette__pilotage" data-libre-service open hidden>
+    <summary>La soirée</summary>
+    <div class="manette__pilotage-actions">
+      <button class="bouton bouton--action" type="button" data-libre-action="LANCER" hidden disabled>Lancer la Soirée</button>
+      <button class="bouton bouton--action" type="button" data-libre-action="MANCHE_SUIVANTE" hidden disabled>Manche suivante</button>
+      <button class="bouton" type="button" data-libre-action="METTRE_EN_PAUSE" hidden disabled>Mettre en pause</button>
+      <button class="bouton bouton--action" type="button" data-libre-action="REPRENDRE" hidden disabled>Reprendre</button>
+      <button class="bouton" type="button" data-libre-action="PASSER_ETAPE" hidden disabled>Passer le Passage</button>
+      <button class="bouton" type="button" data-libre-action="TERMINER" hidden disabled>Terminer la Manche</button>
+      <button class="bouton" type="button" data-libre-action="MUSIQUE" hidden disabled>Couper la musique</button>
+      <div class="champ manette__ajout-manche">
+        <label for="mode-libre-service">Mode de jeu</label>
+        <select id="mode-libre-service" disabled>
+          <option value="KARAOKE">Karaoké</option>
+          <option value="BLIND_TEST">Blind test</option>
+        </select>
+        <button class="bouton" type="button" data-libre-action="AJOUTER" disabled>Ajouter une Manche</button>
+      </div>
+    </div>
+    <dialog class="dialogue" aria-labelledby="titre-libre-confirmation">
+      <h2 id="titre-libre-confirmation"></h2>
+      <form method="dialog" class="manette__confirmation">
+        <button class="bouton" autofocus>Annuler</button>
+        <button class="bouton bouton--action" type="button" data-libre-confirmer>Confirmer</button>
+      </form>
+    </dialog>
+  </details>
   <section class="coquille__mode" data-principale aria-label="Mode de jeu"></section>
   <p class="manette__aide" data-attente>La prochaine Manche s’affichera ici.</p>
-  <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p>
-  <section class="commun" aria-label="La Soirée"><details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
+  <section class="commun" aria-label="Joueurs et classement"><details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
       <details><summary>Classement général</summary><ol class="commun__liste" data-classement></ol></details>
       <p data-buzz>Aucun Buzz reçu</p></section>
   <section class="photos--manette" data-photos aria-label="Photo de la salle" hidden></section>

@@ -50,7 +50,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 
 	const audioSalle = contexte.audioSalle;
 	/** null, ou ce qui empêche l'extrait de jouer : 'bloque' (le navigateur attend un geste) ou 'illisible'. */
-	let bloc, detruit = false, incident = null, etapeIncident, etapeSautee;
+	let bloc, libreService, detruit = false, incident = null, etapeIncident, etapeSautee;
 	const signaler = valeur => () => { incident = valeur; etapeIncident = bloc?.etapeId; rendreSon(); };
 	const lecteur = creerLecteurExtrait({ audio, verrous,
 		signalerSonDeManche: actif => contexte.signalerSonDeManche(actif),
@@ -65,12 +65,12 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 		if (etapeIncident !== bloc.etapeId) incident = null;
 		const inactif = audioSalle ? !audioSalle.etat().sonDebloque : false;
 		const texte = !extraitJouable(bloc) ? ''
-			: inactif ? 'Son coupé : clique sur « Activer le son » pour entendre l’extrait.'
+			: inactif ? (libreService ? 'Le son est coupé.' : 'Son coupé : clique sur « Activer le son » pour entendre l’extrait.')
 				: incident === 'bloque' ? 'Le navigateur bloque le son de l’extrait.'
 					: incident === 'illisible' ? 'L’extrait ne peut pas être lu.' : '';
 		ecrire(sonTexte, texte);
 		const avaitFocus = socle.document.activeElement === lancer;
-		lancer.hidden = !texte || inactif || incident !== 'bloque';
+		lancer.hidden = libreService || !texte || inactif || incident !== 'bloque';
 		son.hidden = !texte;
 		if (avaitFocus && lancer.hidden) phase.focus();
 	}
@@ -123,6 +123,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 		afficher(vue, origine) {
 			if (detruit) return;
 			bloc = vue.blindtest;
+			libreService = vue.soiree?.pilotage === 'LIBRE_SERVICE';
 			rendre(origine);
 			void lecteur.suivre(bloc);
 		},

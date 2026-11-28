@@ -1,3 +1,4 @@
+import { monterAnnoncePilotage, monterPilotageLibreService } from './pilotage-libre-service.mjs';
 import { suivreVue, creerTransport } from './tempsreel.js';
 import { creerGestionnaireDeMode } from './modules-de-mode.mjs';
 import { creerContexte } from './contexte.mjs';
@@ -125,6 +126,8 @@ async function demarrer() {
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
 	const audioSalle = zoneAudio ? monterAudioSalle(zoneAudio) : null;
+	if (zoneAudio) zoneAudio.hidden = true;
+	let sonLibreServiceDemande = false;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
 		resynchroniser: () => suivi?.resynchroniser(),
@@ -156,6 +159,10 @@ async function demarrer() {
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
+	const panneauLibreService = element('libre-service');
+	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
+	const zoneAnnonce = element('annonce-pilotage');
+	const annonce = zoneAnnonce ? monterAnnoncePilotage(zoneAnnonce) : null;
 	let connexionRefusee = false;
 	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
@@ -167,6 +174,15 @@ async function demarrer() {
 			photos?.afficher(vue);
 			buzz?.afficher(vue);
 			pilotage?.afficher(vue);
+			libreService?.afficher(vue);
+			annonce?.afficher(vue, origine);
+			if (zoneAudio) {
+				zoneAudio.hidden = vue.soiree.pilotage === 'LIBRE_SERVICE';
+				if (zoneAudio.hidden && !sonLibreServiceDemande) {
+					sonLibreServiceDemande = true;
+					void audioSalle.activerSon();
+				}
+			}
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -196,7 +212,7 @@ async function demarrer() {
 		arreterMaintien?.();
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
-		pilotage?.demonter();
+		pilotage?.demonter(); libreService?.demonter(); annonce?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		void audioSalle?.detruire();
 	};

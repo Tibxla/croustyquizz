@@ -293,3 +293,15 @@
 .salle__audio:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65vw; }
 .salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
+
+.salle__annonce-pilotage {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.55vw 1.2vw;
+  border-radius: var(--rayon);
+  background: var(--eau);
+  color: var(--encre);
+  font-size: 2vw;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

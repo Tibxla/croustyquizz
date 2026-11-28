@@ -1,6 +1,8 @@
 const modes = { QUIZ: 'Quiz', BLIND_TEST: 'Blind test', KARAOKE: 'Karaoké', FREESTYLE: 'Freestyle' };
 const etats = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours',
 	EN_PAUSE: 'En pause', TERMINEE: 'Terminée', EN_ATTENTE: 'En attente' };
+const pilotages = { MANUEL: 'Pilotage manuel', AUTOMATIQUE: 'Pilotage automatique', LIBRE_SERVICE: 'Libre-service' };
+export const libellePilotage = pilotage => pilotages[pilotage] ?? pilotage;
 const libellePoints = points => `${points} ${points === 1 ? 'point' : 'points'}`;
 const decrireLigne = ligne => `${ligne.rang}. ${ligne.nom} · ${libellePoints(ligne.points)}`;
 
@@ -21,7 +23,7 @@ export function decrireVue(vue) {
 	return {
 		titre: vue.soiree.titre,
 		resume: [etats[vue.soiree.etat] ?? vue.soiree.etat, vue.soiree.format === 'EQUIPE' ? 'Équipe' : 'Solo',
-			vue.soiree.pilotage === 'AUTOMATIQUE' ? 'Pilotage automatique' : 'Pilotage manuel'].join(' · '),
+			libellePilotage(vue.soiree.pilotage)].join(' · '),
 		manche: terminee ? 'Soirée terminée' :
 			vue.mancheActive ? `${modes[vue.modeEnCours] ?? vue.modeEnCours} · Manche ${vue.mancheActive.ordre + 1} · ${etats[vue.mancheActive.etat] ?? vue.mancheActive.etat}` : 'En attente de la prochaine Manche',
 		attente: !terminee && vue.modeEnCours === null ? 'La prochaine Manche s’affichera ici.' : '',

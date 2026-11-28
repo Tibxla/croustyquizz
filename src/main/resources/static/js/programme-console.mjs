@@ -62,20 +62,21 @@ export function monterProgramme(panneau, contexte) {
 	const liste = element('programme');
 	const route = `/api/soirees/${contexte.soireeId}`;
 	let modifiable = false;
+	let ajoutAutorise = false;
 	let synchronisee = false;
 	let envoi;
 	let dernierProgramme;
 
 	const commandes = () => [...liste.querySelectorAll('[data-action-programme]')];
-	const peutEnvoyer = () => modifiable && synchronisee && !envoi;
+	const peutEnvoyer = (pourAjout = false) => (pourAjout ? ajoutAutorise : modifiable) && synchronisee && !envoi;
 	function actualiserCommandes() {
 		for (const bouton of [ajout, ...commandes()]) {
-			bouton.setAttribute('aria-disabled', String(!peutEnvoyer() || bouton.disabled));
+			bouton.setAttribute('aria-disabled', String(!peutEnvoyer(bouton === ajout) || bouton.disabled));
 		}
 	}
 
 	async function modifier(methode, chemin, corps, surRequeteInvalide) {
-		if (!peutEnvoyer()) return;
+		if (!peutEnvoyer(methode === 'POST')) return;
 		const annulation = new AbortController();
 		envoi = annulation;
 		actualiserCommandes();
@@ -138,7 +139,7 @@ export function monterProgramme(panneau, contexte) {
 
 	function ajouter(evenement) {
 		evenement.preventDefault();
-		if (!peutEnvoyer()) return;
+		if (!peutEnvoyer(true)) return;
 		effacerErreurs();
 		const modeDemande = mode.value;
 		const reglagesDuMode = REGLAGES_DES_MODES[modeDemande];
@@ -213,19 +214,20 @@ export function monterProgramme(panneau, contexte) {
 			const programme = vue.programme ?? [];
 			modifiable = ['PREPARATION', 'OUVERTE'].includes(vue.soiree.etat)
 				&& programme.every(manche => manche.etat === 'EN_ATTENTE');
-			const signature = JSON.stringify([modifiable, programme]);
+			ajoutAutorise = modifiable || (vue.soiree.pilotage === 'LIBRE_SERVICE' && vue.soiree.etat === 'EN_COURS');
+			const signature = JSON.stringify([modifiable, ajoutAutorise, programme]);
 			if (signature === dernierProgramme) return;
 			dernierProgramme = signature;
 			const focus = document.activeElement;
 			const focusListe = liste.contains(focus);
 			const focusFormulaire = formulaire.contains(focus);
-			formulaire.hidden = !modifiable;
-			element('programme-fige').hidden = modifiable;
+			formulaire.hidden = !ajoutAutorise;
+			element('programme-fige').hidden = ajoutAutorise;
 			element('programme-vide').hidden = programme.length > 0;
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
 			actualiserCommandes();
 
-			if (!modifiable && (focusListe || focusFormulaire)) {
+			if ((!modifiable && focusListe) || (!ajoutAutorise && focusFormulaire)) {
 				panneau.querySelector('h2').focus();
 			} else if (focusListe) {
 				const equivalents = commandes().filter(bouton => !bouton.disabled

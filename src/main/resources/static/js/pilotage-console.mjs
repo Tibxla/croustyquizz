@@ -51,14 +51,16 @@ export function monterPilotage(barre, contexte) {
 
 	async function envoyer(action) {
 		if (!peutEnvoyer(action)) return;
-		const cible = action === 'MANCHE_SUIVANTE' ? suivante().id : null;
+		const cible = (action === 'MANCHE_SUIVANTE' || (action === 'LANCER' && vue.soiree.pilotage === 'LIBRE_SERVICE'))
+			? suivante().id : null;
+		const corpsCommande = { action, ...(cible && vue.soiree.pilotage === 'LIBRE_SERVICE' ? { mancheId: cible } : {}) };
 		const cle = reessai?.action === action && reessai.cible === cible ? reessai.cle : nouvelleCle();
 		reessai = { action, cible, cle };
 		const annulation = new AbortController();
 		envoi = annulation;
 		actualiser();
 		try {
-			const { statut, corps } = await contexte.envoyer('POST', route, { action },
+			const { statut, corps } = await contexte.envoyer('POST', route, corpsCommande,
 				{ entetes: { 'Idempotency-Key': cle }, signal: annulation.signal });
 			if (annulation.signal.aborted) return;
 			const inconnu = statut === 503 || (statut >= 500 && !corps?.code);
