@@ -54,6 +54,21 @@ public final class VuesKaraoke {
             List<PassageEnAttentePublic> mesPassagesEnAttente, long nombrePersonnelEnAttente,
             boolean peutRechercher, boolean peutInscrire, String motifInscriptionRefusee, boolean peutConfirmerPresence,
             List<VoteDuPassageManette> votes, boolean enregistrementAutorise, List<UUID> mesAccordsEnregistrement) { }
+    /**
+     * File d'attente du pouvoir délégué FILE_ATTENTE (#67) : la partie de la Console qui sert à placer, prioriser,
+     * appeler et passer, sans lecture, fichier local, paroles ni votes.
+     */
+    public record FileAttenteDeleguee(UUID mancheId, EtatManche etat, long limitePassagesEnAttente, long nombreEnAttente,
+            long tourOuvert, UUID passagePrioritaireId, CourantPourFile courant,
+            ConfigurationInterfaceKaraoke configurationInterface, List<PassageEnAttentePublic> passagesEnAttente,
+            boolean peutGererFile, boolean peutAppeler, boolean peutPasser) {
+        static FileAttenteDeleguee de(BlocKaraokeConsole console) {
+            return new FileAttenteDeleguee(console.mancheId(), console.etat(), console.limitePassagesEnAttente(),
+                    console.nombreEnAttente(), console.tourOuvert(), console.passagePrioritaireId(), console.courant(),
+                    console.configurationInterface(), console.passagesEnAttente(), console.peutGererFile(),
+                    console.peutAppeler(), console.peutPasser());
+        }
+    }
     public record DemandePositionLecture(UUID demandeId, Instant demandeeLe) { }
     public record LectureDeChanson(UUID lectureId, UUID lecteurId, EtatLecture etat, SourceLecture source,
             MotifParolesSeules motifParolesSeules, OrigineParoles origineParoles, long decalageMs,
@@ -109,7 +124,7 @@ public final class VuesKaraoke {
                 yield new BlocKaraokeManette(etat.mancheId(), instantane.etatManche(), etat.limitePassagesEnAttente(), publics.size(),
                         etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, trois, publics.size() - trois.size(),
                         personnels, personnels.size(), true, peutInscrire, peutInscrire ? null : "LIMITE_ATTEINTE", peutConfirmer,
-                        votesVisibles(instantane, file).stream()
+                        VoteDuPublic.visibles(instantane.voteDuPublic(), file).stream()
                                 .map(vote -> projeterVoteManette(instantane, file, pseudos, maintenant, vote, joueur)).toList(),
                         accords.autorise(), accords.de(joueur));
             }
@@ -119,20 +134,8 @@ public final class VuesKaraoke {
 
     private static List<VoteDuPassage> projeterVotesPublics(InstantaneKaraoke instantane, FileAttente file,
             Map<UUID, String> pseudos, Instant maintenant) {
-        return votesVisibles(instantane, file).stream()
+        return VoteDuPublic.visibles(instantane.voteDuPublic(), file).stream()
                 .map(vote -> projeterVote(instantane, file, pseudos, maintenant, vote)).toList();
-    }
-
-    private static List<EtatVotePassage> votesVisibles(InstantaneKaraoke instantane, FileAttente file) {
-        var votes = instantane.voteDuPublic().votes();
-        var visibles = new ArrayList<>(votes.stream().filter(EtatVotePassage::ouvert).toList());
-        votes.stream().filter(vote -> !vote.ouvert())
-                .max(Comparator.comparing(EtatVotePassage::clotureLe)
-                        .thenComparingLong(vote -> file.trouver(vote.passageId()).numero()))
-                .ifPresent(visibles::add);
-        visibles.sort(Comparator.comparing(EtatVotePassage::ouvertLe).reversed()
-                .thenComparing(Comparator.comparingLong((EtatVotePassage vote) -> file.trouver(vote.passageId()).numero()).reversed()));
-        return visibles;
     }
 
     private static VoteDuPassage projeterVote(InstantaneKaraoke instantane, FileAttente file,

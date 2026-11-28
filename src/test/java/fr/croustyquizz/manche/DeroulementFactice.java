@@ -95,6 +95,14 @@ final class DeroulementFactice implements DeroulementDeManche {
 	@Override
 	public ResultatDeCommande commander(CommandeDeManche commande) { return refus(); }
 
+	@Override
+	public String phaseCourante() {
+		if (etape == 0 || enPause || terminee) {
+			return null;
+		}
+		return etapeRemportee ? "CORRECTION" : "QUESTION_OUVERTE";
+	}
+
 	record Etat(int etape, boolean remportee, boolean pause, boolean terminee, Instant fin,
 			Duration reste, List<AttributionDePoints> points) { }
 

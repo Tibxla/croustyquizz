@@ -421,6 +421,46 @@ test('Manette : pendant l’interdiction, l’Interprète peut retirer son accor
 	assert.equal(journal.demandes, 0);
 });
 
+for (const { code, detail, actualiser } of [
+	{
+		code: 'ENREGISTREMENT_INTERDIT', detail: 'Les Enregistrements sont interdits pour cette Soirée.',
+		actualiser(b, attente) {
+			const autorisation = evenement('autorisation-enregistrement-modifiee');
+			b.module.afficher(vue({ ...attente, enregistrementAutorise: false }), autorisation);
+			b.module.afficher(vue(attente), autorisation);
+		},
+	},
+	{
+		code: 'COMMANDE_PERIMEE', detail: 'Ce Passage ne permet plus de modifier ton accord.',
+		actualiser(b, attente) {
+			b.module.afficher(vue({ ...attente, mesPassagesEnAttente: [{ ...passage('p'), numeroModification: 3 }] }), capture);
+		},
+	},
+]) {
+	test(`Manette : une nouvelle vue efface le refus d’accord ${code}`, async t => {
+		const document = creerDocument(), { vueFenetre } = fenetre();
+		document.defaultView = vueFenetre;
+		const b = monterManette(document);
+		t.after(() => b.module.demonter());
+		const attente = { enregistrementAutorise: true, mesAccordsEnregistrement: [], mesPassagesEnAttente: [passage('p')] };
+		b.module.afficher(vue(attente), capture);
+		visibles(b.principale, 'Enregistrer mon Passage')[0].click();
+		b.appels[0].resolve({ statut: 409, corps: { code, detail } });
+		await terminerMicrotaches();
+		assert.ok(b.principale.textContent.includes(detail), 'Le ticket affiche le refus reçu.');
+		assert.equal(statuts(b.principale)[0].textContent, detail, 'Le refus est annoncé.');
+
+		actualiser(b, attente);
+		const [bouton] = visibles(b.principale, 'Enregistrer mon Passage');
+		assert.equal(bouton.disabled, false);
+		assert.ok(!b.principale.textContent.includes(detail), 'Le refus ne décrit plus la vue affichée.');
+		bouton.click();
+		assert.equal(b.appels.length, 2, 'Un nouveau choix peut être envoyé.');
+		assert.notEqual(b.appels[1].args[3].entetes['Idempotency-Key'], b.appels[0].args[3].entetes['Idempotency-Key']);
+		assert.equal(b.appels[1].args[2].numeroModification, code === 'COMMANDE_PERIMEE' ? 3 : 2);
+	});
+}
+
 test('Manette : une seule zone de statut annonce le micro, la prise et le fichier prêt', async t => {
 	const document = creerDocument(), { vueFenetre } = fenetre();
 	document.defaultView = vueFenetre;

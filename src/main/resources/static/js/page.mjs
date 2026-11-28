@@ -9,10 +9,11 @@ import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilo
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
 import { monterEnregistrements } from './enregistrements.mjs';
+import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { memoire } from './api.js';
-import { creerLignePalmaresSalle } from './palmares.mjs';
+import { afficherPalmaresDeSalle } from './palmares.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -22,6 +23,14 @@ const zoneErreur = element('erreur');
 const zones = { principale: element('principale'), ...(element('laterale') ? { laterale: element('laterale') } : {}) };
 const boutonReprise = element('reprise');
 
+function afficherEtatConnexion(etat) {
+	if (ecran === 'ecran') etatConnexion.className = etat === 'synchronisee' ? 'coupure coupure--synchronisee' : 'coupure';
+	etatConnexion.textContent = {
+		synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
+		coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
+		refusee: 'Connexion refusée.', indisponible: 'Connexion indisponible',
+	}[etat];
+}
 function afficherErreur(message) {
 	zoneErreur.hidden = false;
 	zoneErreur.textContent = message;
@@ -43,22 +52,27 @@ function afficherPalmares(palmares) {
 	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
+	if (ecran === 'ecran') {
+		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		return;
+	}
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
-		if (ecran === 'ecran') return creerLignePalmaresSalle(document, ligne);
 		const li = document.createElement('li');
 		li.textContent = ligne.texte;
 		return li;
 	}));
 }
-function afficherCommun(vue) {
+function afficherCommun(vue, origine) {
 	const description = decrireVue(vue);
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
 	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
-	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue);
+	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', `Joueurs (${vue.joueurs.length})`);
+	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
+	texte('nombre-delegations', `Délégations (${description.delegations.length})`);
 	texte('attente', classementVisible ? '' : description.attente);
 	zoneErreur.hidden = true;
 }
@@ -93,7 +107,8 @@ async function demarrer() {
 	const zoneTalon = element('talon');
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
-	const audioSalle = zoneAudio ? monterAudioSalle(zoneAudio) : null;
+	const audioSalle = zoneAudio
+		? monterAudioSalle(zoneAudio, acces.soireeId, document.getElementById('titre-classement')) : null;
 	let suivi;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
@@ -123,6 +138,9 @@ async function demarrer() {
 	const photos = zonePhotos ? (await import(`./photos/${ecran}.mjs`))
 		.monter(zonePhotos, { ...contexte, chargerImage: transport.chargerImage }) : null;
 	const programme = ecran === 'console' ? monterProgramme(element('edition-programme'), contexte) : null;
+	const zoneDelegation = element('delegation');
+	const delegation = zoneDelegation ? monterDelegation(zoneDelegation, { ...contexte, chargerImage: transport.chargerImage },
+		{ refuge: element('titre') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
@@ -130,14 +148,17 @@ async function demarrer() {
 	const enregistrements = zoneEnregistrements
 		? monterEnregistrements(zoneEnregistrements, { repli: () => element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
-	boutonReprise?.addEventListener('click', contexte.resynchroniser);
+	let connexionRefusee = false;
+	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
 	suivi = suivreVue({ ...acces,
 		surVue(vue, origine) {
-			afficherCommun(vue);
+			afficherCommun(vue, origine);
+			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
 			photos?.afficher(vue);
+			delegation?.afficher(vue);
 			buzz?.afficher(vue);
 			pilotage?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
@@ -146,17 +167,24 @@ async function demarrer() {
 		},
 		surEtat(etat) {
 			changerEtat(etat);
-			etatConnexion.textContent = {
-				synchronisation: 'Synchronisation…', synchronisee: 'Vue synchronisée',
-				coupure: 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
-			}[etat];
+			if (etat === 'coupure' && connexionRefusee) return;
+			connexionRefusee = false;
+			afficherEtatConnexion(etat);
+		},
+		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
+		surRefus(motif) {
+			connexionRefusee = true;
+			afficherEtatConnexion('refusee');
+			afficherErreur(motif);
 		},
 	}, { transport });
 	addEventListener('pagehide', evenement => {
 		if (evenement.persisted) { audioSalle?.suspendre(true); return; }
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
-		pilotage?.demonter(); enregistrements?.demonter();
+		delegation?.demonter();
+		enregistrements?.demonter();
+		pilotage?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		void audioSalle?.detruire();
 	});
@@ -169,6 +197,6 @@ async function demarrer() {
 }
 
 demarrer().catch(erreur => {
-	etatConnexion.textContent = 'Connexion indisponible';
+	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });
