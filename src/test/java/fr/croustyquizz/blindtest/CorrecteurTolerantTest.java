@@ -46,6 +46,8 @@ class CorrecteurTolerantTest {
 		// Un nom fait d'articles reste entier.
 		"the the, The The",
 		"7 rings, 7 Rings",
+		"mambo n 5, Mambo No. 5",
+		"Mambo No.5, Mambo No. 5",
 		// Une liaison collée aux mots voisins, dans chacune de ses écritures (relecture de #293, point 3).
 		"SimonAndGarfunkel, Simon and Garfunkel",
 		"simonetgarfunkel, Simon & Garfunkel",
@@ -82,6 +84,11 @@ class CorrecteurTolerantTest {
 		"the, The The",
 		// Les chiffres restent des chiffres.
 		"seven rings, 7 Rings",
+		// Un nombre différent ou manquant est un autre Morceau, même à une seule faute (approbation de #293).
+		"Mambo No. 4, Mambo No. 5",
+		"Mambo No, Mambo No. 5",
+		"Mambo No. 55, Mambo No. 5",
+		"Symphonie n° 8, Symphonie n° 9",
 		// Champ vide une fois normalisé.
 		"'   ', Halo",
 		"'', Halo",

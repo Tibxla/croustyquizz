@@ -8,13 +8,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
 /**
  * Juge un champ de Proposition de titre (ADR 0009, point 7) en tolérant les écarts d'écriture. Saisie et réponse
  * attendue passent par la même normalisation : casse et accents ignorés, ponctuation changée en blanc, « & », « et »
  * et « and » équivalents, un article de tête retiré, puis espaces supprimés. Restent permises les fautes de frappe,
- * selon la longueur de la réponse sans son article : aucune jusqu'à 4 lettres, une de 5 à 8, deux au-delà.
+ * selon la longueur de la réponse sans son article : aucune jusqu'à 4 lettres, une de 5 à 8, deux au-delà. Les
+ * nombres, eux, doivent être identiques : « Mambo No. 4 » est un autre Morceau que « Mambo No. 5 ».
  */
 public final class CorrecteurTolerant {
 
@@ -37,6 +39,7 @@ public final class CorrecteurTolerant {
 	private static final Pattern SEPARATEURS = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+",
 			Pattern.UNICODE_CHARACTER_CLASS);
 	private static final Pattern BLANCS = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+	private static final Pattern NOMBRE = Pattern.compile("\\p{N}+", Pattern.UNICODE_CHARACTER_CLASS);
 	private static final int SANS_FAUTE_JUSQUA = 4;
 	private static final int UNE_FAUTE_JUSQUA = 8;
 
@@ -52,7 +55,8 @@ public final class CorrecteurTolerant {
 			return !cle.isEmpty() && cle.equals(simple(attendu));
 		}
 		Texte proposee = Texte.lire(saisie);
-		if (proposee.mots().isEmpty()) {
+		if (proposee.mots().isEmpty() || !nombres(proposee).equals(nombres(reponse))) {
+			// Une faute de frappe ne change jamais un nombre : « Part 2 » n'est pas « Part 3 ».
 			return false;
 		}
 		// L'article de tête ne compte pas dans la longueur : « The Pure » n'a pas de faute permise pour « The Cure ».
@@ -129,6 +133,11 @@ public final class CorrecteurTolerant {
 
 	private static int longueur(String texte) {
 		return texte.codePointCount(0, texte.length());
+	}
+
+	/** Suites de chiffres du texte sans espaces, dans l'ordre : « Mambo No. 5 » donne [5], « 1 2 3 » donne [123]. */
+	private static List<String> nombres(Texte texte) {
+		return NOMBRE.matcher(compacte(texte.mots())).results().map(MatchResult::group).toList();
 	}
 
 	private static String compacte(List<String> mots) {
