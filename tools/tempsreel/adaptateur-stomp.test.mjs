@@ -4,27 +4,28 @@ import { setImmediate } from 'node:timers/promises';
 import { suivreVue } from '../../src/main/resources/static/js/tempsreel.js';
 import { creerAdaptateurPilotable } from './adaptateur-pilotable.mjs';
 
+function remplacerGlobal(t, nom, valeur) {
+	const precedent = Object.getOwnPropertyDescriptor(globalThis, nom);
+	Object.defineProperty(globalThis, nom, { configurable: true, writable: true, value: valeur });
+	t.after(() => {
+		if (precedent) Object.defineProperty(globalThis, nom, precedent);
+		else delete globalThis[nom];
+	});
+}
+
 test('l’adapter réel abonne STOMP avant HTTP avec le même UUID et arrête ses ressources', async (t) => {
 	const clients = [];
 	const requetes = [];
 	const vues = [];
 	const etats = [];
-	function remplacerGlobal(nom, valeur) {
-		const precedent = Object.getOwnPropertyDescriptor(globalThis, nom);
-		Object.defineProperty(globalThis, nom, { configurable: true, writable: true, value: valeur });
-		t.after(() => {
-			if (precedent) Object.defineProperty(globalThis, nom, precedent);
-			else delete globalThis[nom];
-		});
-	}
-	remplacerGlobal('location', { protocol: 'https:', host: 'exemple.test', href: 'https://exemple.test/test/ecran.html' });
-	remplacerGlobal('StompJs', { Client: class {
+	remplacerGlobal(t, 'location', { protocol: 'https:', host: 'exemple.test', href: 'https://exemple.test/test/ecran.html' });
+	remplacerGlobal(t, 'StompJs', { Client: class {
 		constructor(options) { this.options = options; clients.push(this); }
 		activate() { this.active = true; }
 		subscribe(destination, recevoir, entetes) { this.abonnement = { destination, recevoir, entetes }; }
 		deactivate() { this.active = false; }
 	} });
-	remplacerGlobal('fetch', (url, options) => {
+	remplacerGlobal(t, 'fetch', (url, options) => {
 		assert.ok(clients[0].abonnement, 'SUBSCRIBE précède la capture HTTP');
 		return new Promise(resoudre => requetes.push({ url, options, resoudre }));
 	});
@@ -59,4 +60,64 @@ test('l’adapter réel abonne STOMP avant HTTP avec le même UUID et arrête se
 	assert.equal(etats.at(-1), 'coupure');
 	assert.equal(client.active, false);
 	assert.equal(requetes[0].options.signal.aborted, true);
+});
+
+test('la coquille réaffiche le statut lors d’un refus de connexion pendant le Podium', async (t) => {
+	const soiree = '00000000-0000-0000-0000-000000000001';
+	const annonces = [];
+	const connexion = { set textContent(message) { annonces.push(message); } };
+	const erreur = { hidden: true };
+	const reprise = new EventTarget();
+	const elements = {
+		'[data-connexion]': connexion,
+		'[data-erreur]': erreur,
+		'[data-reprise]': reprise,
+		'[data-principale]': { replaceChildren() {} },
+	};
+	const fenetre = new EventTarget();
+	const connexions = [];
+	remplacerGlobal(t, 'document', {
+		body: { dataset: { ecran: 'ecran' } },
+		querySelector: selecteur => elements[selecteur] ?? null,
+	});
+	remplacerGlobal(t, 'location', new URL(`https://exemple.test/ecran.html?soiree=${soiree}`));
+	remplacerGlobal(t, 'sessionStorage', { getItem: cle => cle === 'croustyquizz.jeton' ? `demo:ECRAN:${soiree}:${soiree}` : null });
+	remplacerGlobal(t, 'addEventListener', fenetre.addEventListener.bind(fenetre));
+	remplacerGlobal(t, 'StompJs', { Client: class {
+		constructor(options) { connexions.push(options); }
+		activate() {}
+		deactivate() {}
+	} });
+	t.after(() => fenetre.dispatchEvent(new Event('pagehide')));
+
+	await import('../../src/main/resources/static/js/page.mjs');
+	const motif = 'Cette Soirée n’accepte pas d’Écran de démonstration.';
+	// Le statut porte la classe qui le masque pendant le Podium.
+	connexion.className = 'coupure coupure--synchronisee';
+	connexions[0].onStompError({ headers: { message: motif } });
+
+	assert.deepEqual(annonces, ['Synchronisation…', 'Connexion refusée.']);
+	assert.equal(connexion.className, 'coupure');
+	assert.deepEqual(erreur, { hidden: false, textContent: motif });
+	reprise.dispatchEvent(new Event('click'));
+	connexions[1].onWebSocketClose();
+	assert.deepEqual(annonces.slice(-2), [
+		'Synchronisation…', 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
+	]);
+});
+
+test('la coquille réaffiche le statut lors d’un échec au démarrage', async (t) => {
+	const connexion = { className: 'coupure coupure--synchronisee' };
+	const erreur = { hidden: true };
+	const elements = { '[data-connexion]': connexion, '[data-erreur]': erreur };
+	remplacerGlobal(t, 'document', {
+		body: { dataset: { ecran: 'ecran' } },
+		querySelector: selecteur => elements[selecteur] ?? null,
+	});
+	remplacerGlobal(t, 'location', new URL('https://exemple.test/ecran.html'));
+
+	await import('../../src/main/resources/static/js/page.mjs?echec');
+	assert.deepEqual(connexion, { className: 'coupure', textContent: 'Connexion indisponible' });
+	assert.equal(erreur.hidden, false);
+	assert.match(erreur.textContent, /une Soirée valide est requise/);
 });

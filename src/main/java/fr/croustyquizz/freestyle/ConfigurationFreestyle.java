@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 class ConfigurationFreestyle {
     @Bean
     @ConditionalOnMissingBean(DictionnaireDeRimes.class)
-    DictionnaireDeRimes dictionnaireFreestyle() { return new DictionnaireFreestyleLocal(); }
+    DictionnaireDeRimes dictionnaireFreestyle() { return DictionnaireDeRimesFourni.partage(); }
 
     @Bean
     FabriqueFreestyle fabriqueFreestyle(DictionnaireDeRimes dictionnaire,

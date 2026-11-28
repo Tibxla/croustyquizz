@@ -9,15 +9,22 @@ export function installerScene(ui, invitation) {
 	const scene = e('div', 'karaoke__scene-manette'); scene.hidden = true;
 	ui.principale.append(scene);
 	let dernierCourant, descriptionTicket, ticketCourant, etiquette, minuterie, confirmerPresence, statutPresence, reessai;
+	let automatique = false;
 	function decompter() {
 		const p = ui.bloc?.courant;
 		if (p?.etat !== 'APPELE' || !minuterie) return;
 		const enPause = ui.bloc.etat === 'EN_PAUSE';
 		const restant = delaiAppelRestant({ ...p, maintenant: contexte.maintenantServeur(), enPause });
+		const expire = automatique && restant === 0;
 		minuterie.textContent = formaterTempsRestant(restant);
 		etiquette.classList.toggle('mon-ticket__etiquette--texte', enPause || restant === 0);
 		etiquette.textContent = enPause ? 'Pause : attends la reprise.'
+			: expire ? 'Le temps est écoulé.'
 			: restant === 0 ? 'Le temps est écoulé, tu peux encore confirmer.' : "C'est ton tour";
+		confirmerPresence.hidden = expire || !ui.bloc.peutConfirmerPresence || !ui.synchronisee || enPause;
+		reessai.hidden = expire || !ui.reessaiPossible(envoiPresence());
+		const actif = ui.document.activeElement;
+		if ((actif === confirmerPresence || actif === reessai) && actif.hidden) titreScene.focus();
 	}
 	function rendre(origine, titre) {
 		const p = ui.bloc.courant;
@@ -67,20 +74,22 @@ export function installerScene(ui, invitation) {
 		if (origine?.source === 'capture') ticketCourant?.classList.remove('mon-ticket--detachement');
 		const envoi = envoiPresence();
 		const texte = texteEnvoi(envoi);
-		if (statutPresence && statutPresence.textContent !== texte) statutPresence.textContent = texte;
-		if (confirmerPresence) {
-			confirmerPresence.hidden = !ui.bloc.peutConfirmerPresence || !ui.synchronisee || ui.bloc.etat === 'EN_PAUSE';
-			confirmerPresence.disabled = !ui.mutationsPermises || ['en-cours', 'accepte'].includes(envoi?.etat) || Boolean(peutReessayer(envoi));
-			reessai.hidden = !ui.reessaiPossible(envoi);
+		if (statutPresence) {
+			statutPresence.className = envoi?.etat === 'refuse' ? 'envoi envoi--refuse' : '';
+			if (statutPresence.textContent !== texte) statutPresence.textContent = texte;
 		}
+		if (confirmerPresence) {
+			confirmerPresence.disabled = !ui.mutationsPermises || ['en-cours', 'accepte'].includes(envoi?.etat) || Boolean(peutReessayer(envoi));
+		}
+		decompter();
 		if (avaitFocus && (!actif.isConnected || actif.hidden || actif.disabled || ui.document.activeElement !== actif)) {
 			const cible = boutonCible === 'reessai' ? reessai : confirmerPresence;
 			(actif !== titreScene && cible && !cible.hidden && !cible.disabled ? cible : p ? titreScene : titre).focus();
 		}
-		decompter();
 	}
 	function envoiPresence() {
 		return ui.dernierEnvoi(e => e.commande.type === 'CONFIRMER_PRESENCE' && e.commande.passageId === ui.bloc.courant?.passageId);
 	}
-	return { rendre, decompter, reinitialiser() { dernierCourant = undefined; descriptionTicket = undefined; } };
+	return { rendre, decompter, actualiserPilotage(pilotage) { automatique = pilotage === 'AUTOMATIQUE'; },
+		reinitialiser() { dernierCourant = undefined; descriptionTicket = undefined; } };
 }

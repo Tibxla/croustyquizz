@@ -128,7 +128,7 @@ test('Manette : l’inscripteur voit l’état de chaque Invitation et sa confir
 	b.connecter('synchronisee');
 	assert.deepEqual(b.principale.querySelector('.karaoke__etat-invitations').querySelectorAll('li').map(li => li.textContent),
 		['Basile : a accepté', 'Célia : a refusé']);
-	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo, Basile');
+	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo et Basile');
 	bouton(b.principale, 'Me désinscrire').click();
 	assert.match(b.principale.querySelector('dialog').textContent, /Basile perd aussi ce Passage/);
 	bouton(b.principale, 'Confirmer la désinscription').click();
@@ -218,7 +218,7 @@ test('les pseudos se tronquent un par un et restent tous dans l’aria-label du 
 	b.module.afficher(vue({ mesPassagesEnAttente: [{ ...passage('groupe', 30), interpretes: longs }] }), capture);
 	const ligne = b.principale.querySelector('.karaoke__interpretes');
 	assert.deepEqual(ligne.querySelectorAll('.karaoke__pseudo').map(x => x.getAttribute('title')), longs.map(i => i.pseudo));
-	assert.equal(ligne.textContent, longs.map(i => i.pseudo).join(', '));
+	assert.equal(ligne.textContent, 'Alexandrine-Éléonore, Bartholomé-Maximilien, Clémentine-Apolline et Dieudonné-Marcellin');
 	assert.match(b.principale.querySelector('.mon-ticket').getAttribute('aria-label'), /Dieudonné-Marcellin/);
 });
 
