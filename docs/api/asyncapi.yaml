@@ -27,11 +27,12 @@ channels:
       avant son installation par le broker.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier, les commandes du lecteur
       de l’Écran de salle passant par HTTP. Une révision est propre à cette destination et à cette
-      Soirée. musique-attente-modifiee après changement du réglage de l’Animateur ou de la disponibilité
+      Soirée. En Libre-service, annoncePilotage donne le pseudo du Joueur qui lance une Manche ou passe un Passage.
+      musique-attente-modifiee après changement du réglage de lecture ou de la disponibilité
       signalée par l’Écran de salle, y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait, placement ou
       priorité ; limite-passages-modifiee après changement utile de limite ; passage-appele,
       passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
-      En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
+      En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si une inscription, une
       fin de lecture, une fin prévue, PASSER_ETAPE, une clôture de vote ou une reprise appelle le
       suivant ; la vue montre le nouveau courant APPELE à la place du Passage précédent clos ;
       vote-enregistre actualise le nombre de votes de la salle, vote-clos apporte la moyenne à la clôture ;
@@ -53,12 +54,12 @@ channels:
     address: /topic/soirees/{soireeId}/console
     description: "Animateur du Lieu uniquement. Messages serveur → écran exclusivement ; aucun SEND
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
-      musique-attente-modifiee transporte la vue complète après changement du réglage de l’Animateur
+      musique-attente-modifiee transporte la vue complète après changement du réglage de lecture
       ou de la disponibilité signalée par l’Écran de salle, y compris hors Manche. Karaoké :
       file-attente-modifiee après inscription, désinscription, retrait, placement ou priorité ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute pour le cycle du Passage.
-      En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une fin
+      En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si une inscription, une fin
       de lecture, une fin prévue, PASSER_ETAPE, une clôture de vote ou une reprise appelle le suivant ;
       la vue montre le nouveau courant APPELE à la place du Passage précédent clos ;
       vote-enregistre actualise le nombre de votes sur la Console et la salle, vote-clos apporte la moyenne
@@ -81,10 +82,12 @@ channels:
     address: /topic/joueurs/{joueurId}
     description: "Joueur correspondant au jeton uniquement ; connaître un UUID ne donne aucun droit.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier. Une révision est
-      propre à cette destination et à cette Soirée. Karaoké : file-attente-modifiee après
+      propre à cette destination et à cette Soirée. En Libre-service, programme-modifie et
+      musique-attente-modifiee actualisent la prochaine Manche et l’état de la Musique d’attente.
+      Karaoké : file-attente-modifiee après
       inscription, désinscription, retrait, placement ou priorité ; limite-passages-modifiee après
       changement utile de limite ; passage-appele, passage-demarre, passage-termine et passage-saute
-      pour le cycle du Passage. En Pilotage Automatique, passage-appele est aussi l’unique cause si
+      pour le cycle du Passage. En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si
       une inscription, une fin de lecture, une fin prévue, PASSER_ETAPE, une clôture de vote ou une
       reprise appelle le suivant ; la vue montre le nouveau courant APPELE à la place du Passage
       précédent clos. lecture-chanson-modifiee après erreur ou reprise en paroles seules,

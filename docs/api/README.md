@@ -17,6 +17,23 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 
 Les opérations HTTP sont identifiées par leur `operationId` : les exemples utilisent ces identifiants pour rester vérifiables lorsque les routes évoluent. OpenAPI 3.1 et AsyncAPI 3.1 sont retenus ; les schémas partagés sont compatibles avec JSON Schema 2020-12. Les références de schéma restent locales au dépôt.
 
+## Pilotage Libre-service (#315)
+
+L’Animateur choisit `LIBRE_SERVICE` à la création. Une fois la Soirée ouverte, tout Joueur présent peut la piloter avec son jeton de reconnexion. Les routes de l’Animateur restent les mêmes. Sa session exige le CSRF sur chaque mutation. En Manuel et en Automatique, un Joueur qui tente un de ces gestes reçoit `403 ACCES_REFUSE`.
+
+| Route | Corps envoyé par la Manette | Reçu |
+|---|---|---|
+| `POST /api/soirees/{soireeId}/commandes` | `LANCER` ou `MANCHE_SUIVANTE` avec `mancheId`, la première Manche en attente de la vue | `200 AccuseCommande` |
+| `POST /api/soirees/{soireeId}/manches` | Le `mode` seul. Karaoké : limite initiale configurée. Blind test : dix Morceaux du genre Deezer `132` | `201 Manche` |
+| `POST /api/soirees/{soireeId}/manches/{mancheId}/commandes` | `METTRE_EN_PAUSE`, `REPRENDRE`, `TERMINER` ou `PASSER_ETAPE` au Karaoké, avec l’`etapeId` courant quand il existe | `200 AccuseCommande` |
+| `PUT /api/soirees/{soireeId}/musique-attente` | `etat` souhaité et `etatAttendu`, l’état affiché au moment du geste | `200` avec `etat` |
+
+La Manette ajoute `Idempotency-Key` aux quatre requêtes. Le même acteur et la même clé sur la même route retrouvent le reçu initial pour un corps identique. Un corps différent donne `409 ENVOI_REUTILISE`. Pour arbitrer des gestes concurrents, la cible est comparée sous le verrou de la Soirée, sans utiliser la révision STOMP. Deux envois distincts qui visent la même Manche suivante donnent un succès et un `409 COMMANDE_PERIMEE`. Un Passage dépassé, une Manche terminée, une pause ou une reprise déjà appliquée et un état musical changé donnent également `409 COMMANDE_PERIMEE` en Libre-service.
+
+L’ajout se fait en fin de programme, y compris pendant la Soirée. Le retrait et le réordonnancement restent accessibles à l’Animateur avant le lancement. Quand le programme est épuisé, la Soirée reste en cours. L’Animateur conserve la commande `TERMINER` de Soirée, l’Exclusion, l’Avertissement, les Délégations et les réglages du Lieu. Les Passages du Karaoké et les Morceaux du Blind test s’enchaînent dans leur Manche. Le lancement de chaque Manche reste un geste explicite.
+
+La vue privée d’une Manette porte `libreService` avec `prochaineMancheId` et `musiqueAttente` quand la Soirée est ouverte ou en cours en Libre-service. `programme-modifie` et `musique-attente-modifiee` mettent à jour ce bloc. Les événements de l’Écran de salle peuvent porter `annoncePilotage` avec le pseudo public du Joueur et le geste `LANCER_MANCHE` ou `PASSER_PASSAGE`. Les captures et les rejeux de commande ne réémettent pas l’annonce.
+
 ## Périmètre
 
 Le premier parcours commence par l’inscription du premier Animateur d’un Lieu, qui ouvre sa session. Il se poursuit par la création d’une Soirée **Solo / Manuel**, la préparation d’une Manche de **Quiz**, l’ouverture aux Joueurs, le lancement, trois Questions et le Classement général final. Les Questions de ce parcours sont rédigées par l’Animateur. La banque française et l’import relèvent des extensions du Quiz.
@@ -225,7 +242,7 @@ Une transaction unique enregistre la mutation. Après validation de cette transa
 
 | Méthode et route | operationId | Acteur et entrée | Succès | Refus |
 |---|---|---|---|---|
-| POST `/api/soirees/{soireeId}/manches` | `ajouterManche` | A, `CreationManche` accepte KARAOKE | 201 `Manche` | Inchangés ; limite hors 1..20 : 400 `REQUETE_INVALIDE` ; aucun Idempotency-Key ajouté |
+| POST `/api/soirees/{soireeId}/manches` | `ajouterManche` | A, `CreationManche` accepte KARAOKE | 201 `Manche` | Inchangés ; limite hors 1..20 : 400 `REQUETE_INVALIDE` ; clé requise pour un Joueur en Libre-service |
 | GET `M/chansons` | `rechercherChansons` | A/J, query `recherche` et `rechercheId` requis | 200 `ResultatsChansons` | N,V,T,S ; aucun 422 |
 | GET `M/chansons/{chansonId}` | `consulterChanson` | A/J, `chansonId` opaque de 1 à 128 caractères, sans corps | 200 `FicheChanson` | N,V,T,S ; aucun 422 |
 | POST `M/passages` | `inscrirePassage` | J, `InscriptionPassage` | 201 `AccusePassage` | N,V,X,D,T,S ; 409 `PASSAGE_DEJA_INSCRIT`/`LIMITE_ATTEINTE` ; 422 `CHANSON_INDISPONIBLE` |
