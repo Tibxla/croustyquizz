@@ -26,8 +26,13 @@
  * les connexions de la Console. Le Buzz anonyme /api/test conserve ses vues et son cache
  * distincts du métier sur les mêmes canaux.
  *
- * <p>LimiteDeRequetes, filtre placé devant les contrôleurs, limite le Buzz, les Réponses et
- * l'accès à une Soirée (#4) : 429 TROP_DE_REQUETES avec Retry-After, seuils dans
+ * <p>PresenceDesManettes suit les connexions STOMP des Joueurs dans ConnexionsDesManettes, que lit
+ * FournisseurCommunSoiree pour le champ connecte : la fermeture de la dernière connexion d'une
+ * Manette, puis son retour, publient joueurs-modifies sous le verrou de la Soirée (#8).
+ *
+ * <p>LimiteDeRequetes, filtre placé devant les contrôleurs, protège le Buzz, les Réponses,
+ * l'accès à une Soirée (#4), la connexion et l'inscription de l'Animateur (#238).
+ * Un refus rend 429 TROP_DE_REQUETES avec Retry-After. Les seuils sont dans
  * ReglagesDesLimites ({@code croustyquizz.limites}).
  *
  * <p>Propriétaire : Tibxla.

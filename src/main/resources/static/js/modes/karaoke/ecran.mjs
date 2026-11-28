@@ -1,7 +1,7 @@
 import { creerInterface, creerTicket, creerUuid, texteAutresPassages } from './commun.mjs';
 import { creerCycleLecture } from './cycle-lecture.mjs';
 import { delaiAppelRestant, determinerLignes, positionChronologique } from './paroles.mjs';
-import { formaterTempsRestant, passageActif, teintePassage, libelleEtatTicketPublic } from './presentation.mjs';
+import { enumererInterpretes, formaterTempsRestant, passageActif, teintePassage, libelleEtatTicketPublic } from './presentation.mjs';
 import { delaiVoteRestant, formaterMoyenne, formaterNombreVotes, votesVisiblesSalle } from './vote.mjs';
 
 const designations = new WeakMap();
@@ -37,10 +37,17 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
 	let votesChronometres = false;
-	function actualiserDossier({ fichiers, sonDebloque } = audio.etat()) {
+	const reprendreDesignation = () => { if (ui.synchronisee) void cycle.debloquer(); };
+	function proposerActivationSon({ relaisEchoue }) {
+		audio.proposerActivationSon?.(relaisEchoue && ui.synchronisee ? reprendreDesignation : null);
+	}
+	function actualiserDossier({ fichiers, dossier, sonDebloque } = audio.etat()) {
 		if (ui.synchronisee && fichiers !== designation.fichiers) {
 			designation.fichiers = fichiers;
-			cycle.choisirDossier(fichiers);
+			if (dossier === null && fichiers) {
+				cycle.reprendreDossier({ fichiers, dossier, sonDebloque, aEteLectrice: designation.aEteLectrice });
+				if (ui.bloc) cycle.surVue(ui.bloc);
+			} else cycle.choisirDossier(fichiers);
 		}
 		if (sonDebloque && !cycle.etat().sonDebloque) void cycle.debloquer({ attendreVue: () => !ui.synchronisee });
 	}
@@ -49,11 +56,17 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		const signal = requetes.signal;
 		cycle = creerCycleLecture({
 			lecteur, lecteurId,
-			envoyer: (methode, chemin, corps) => contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
-				{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false }),
+			attendreDisparitionLecteur: audio.attendreDisparitionLecteur,
+			peutDesigner: () => ui.synchronisee,
+			envoyer(methode, chemin, corps) {
+				if (chemin === '/lecteur') audio.memoriserDesignation?.();
+				return contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
+					{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false });
+			},
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
 				autreLecteur.hidden = !etat.autreLecteur;
+				proposerActivationSon(etat);
 			},
 		});
 		const dossier = audio.etat();
@@ -65,6 +78,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	function detruireCycle() {
 		requetes.abort();
 		cycle.detruire();
+		audio.proposerActivationSon?.(null);
 	}
 	monterCycle();
 	const retirerAudio = audio.surChangement(actualiserDossier);
@@ -106,7 +120,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 				fiche.bandeau.style.setProperty('--teinte', `var(--${teintePassage(vote.numero)})`);
 				fiche.numero.textContent = vote.numero;
 				fiche.chanson.textContent = vote.chanson.titre;
-				fiche.interpretes.textContent = vote.interpretes.map(interprete => interprete.pseudo).join(', ');
+				fiche.interpretes.textContent = enumererInterpretes(vote.interpretes);
 				fiche.invitationVote.hidden = fiche.temps.hidden = !ouvert;
 				fiche.moyenne.hidden = ouvert || vote.moyenneDixiemes == null;
 				fiche.moyenne.textContent = fiche.moyenne.hidden ? '' : formaterMoyenne(vote.moyenneDixiemes);
@@ -212,6 +226,8 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			if (!sonDeManche) void contexte.signalerSonDeManche(false);
 		}
 		actualiserDossier();
+		cycle.actualiserRelais();
+		proposerActivationSon(cycle.etat());
 		const enErreur = lecture?.etat === 'EN_ERREUR';
 		if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
 		else if (enErreur) invitation.textContent = "La musique ne se lance pas. L'Animateur choisit la suite.";
@@ -222,6 +238,11 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		prochain.replaceChildren(...(prochain.hidden ? [] : [creerTicket(ui, passages[0])]));
 		minutes.hidden = !appel || enErreur;
 		paroles.hidden = !actif || appel || enErreur || !bloc.paroles;
+		// Crédit exigé par la licence d'une Chanson de la Bibliothèque de base, pendant tout son Passage : la coquille
+		// l'affiche dans le pied à la place de celui de la Musique d'attente (ADR 0011).
+		const libre = actif && !appel && actif.chanson.origine === 'BIBLIOTHEQUE' ? actif.chanson.bibliotheque : null;
+		contexte.crediterSonDeManche(libre ? { nature: 'Chanson', titre: actif.chanson.titre, artiste: actif.chanson.artiste,
+			licence: libre.licence } : null);
 		if (paroles.hidden) {
 			paroles.replaceChildren();
 			versionParoles = indexAffiche = undefined;
@@ -240,6 +261,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		if (trame !== undefined) cancelAnimationFrame(trame);
 		retirerAudio();
 		detruireCycle();
+		contexte.crediterSonDeManche(null);
 		void contexte.signalerSonDeManche(false);
 	};
 	return { afficher: ui.afficher, demonter: ui.demonter };

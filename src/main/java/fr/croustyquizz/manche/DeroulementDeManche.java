@@ -17,6 +17,13 @@ public interface DeroulementDeManche {
 	ResultatDeCommande terminer(CommandePilotage commande);
 	/** Vérifie la cible du pilotage avant toute mutation ; les modes à étapes la redéfinissent. */
 	default boolean viseEtape(java.util.UUID etapeId) { return etapeId == null; }
+	/**
+	 * Phase de l’étape active telle qu’elle figure dans la Console.
+	 * Renvoie {@code null} hors d’une étape active (Manche terminée, en pause ou entre deux étapes),
+	 * pour laisser le déroulement rendre ses refus d’état.
+	 * Un Mode de jeu sans garde de phase renvoie aussi {@code null}.
+	 */
+	default String phaseCourante() { return null; }
 	/** Capture immuable à égalité par valeur, utilisée pour les vues, la persistance et les rappels de minuteur. */
 	Object instantane();
 	boolean estTerminee();

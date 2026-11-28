@@ -13,6 +13,10 @@
 <body class="salle salle--coquille" data-ecran="ecran">
 <main class="salle__scene">
   <section class="salle__principal" aria-label="Soirée et mode en cours">
+    <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
+      <p class="salle__transition-annonce" data-transition-annonce></p>
+      <p class="salle__transition-delai" data-transition-delai></p>
+    </section>
     <div class="coquille__commun">
       <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
       <p data-manche>En attente de la prochaine Manche</p>
@@ -20,8 +24,14 @@
     <p class="coupure" role="status" data-connexion>Synchronisation…</p><p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
+    <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
+      <h2 id="titre-palmares">Palmarès du Karaoké</h2>
+      <ul data-palmares role="list"></ul>
+      <p class="palmares__suite" data-palmares-suite hidden></p>
+      <p data-palmares-vide hidden>Aucun Passage noté.</p>
+    </section>
     <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
-      <h2 id="titre-classement">Classement général</h2>
+      <h2 id="titre-classement" tabindex="-1">Classement général</h2>
       <ol class="commun__liste" role="list"></ol>
       <p hidden>Aucun point attribué.</p>
     </section>
@@ -33,7 +43,7 @@
       <p data-son-bloque hidden>Son bloqué</p>
       <button class="bouton" type="button" data-activer-son hidden>Activer le son</button>
     </div>
-    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><p class="salle__credit" data-credit-salle hidden></p><span><span class="salle__pied-nom">Écran de salle · </span><a class="salle__credits" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a></span></footer>
   </section>
   <aside class="salle__cote" aria-label="La salle">
     <div class="coquille__mode" data-laterale></div>
