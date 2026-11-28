@@ -73,7 +73,7 @@ Classement du Freestyle d'une Soirée selon le Vote du public, séparé du Class
 _Éviter_ : classement freestyle, score de rap
 
 **Délégation** :
-Pouvoirs limités que l'Animateur confie, le temps d'une Soirée, à la Manette d'un Joueur, par exemple gérer la File d'attente, et qu'il retire quand il veut. Elle ne crée pas de compte et ne permet ni l'Exclusion ni la fin de la Soirée.
+Pouvoirs limités que l'Animateur confie, le temps d'une Soirée, à la Manette d'un Joueur présent, et qu'il modifie ou retire quand il veut. Les pouvoirs forment une liste fermée : gérer la File d'attente (placer, prioriser, appeler et passer un Passage), couper ou relancer la Musique d'attente, accepter ou refuser les photos. Au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir une. Elle ne crée pas de compte et disparaît à la fin de la Soirée. L'Exclusion, l'Avertissement, la commande de fin de Manche et le pilotage de la Soirée restent réservés à l'Animateur.
 _Éviter_ : co-animateur, modérateur, admin
 
 ## Modes de jeu
@@ -133,6 +133,9 @@ _Éviter_ : beat, prod, piste
 **Grille de rimes** :
 Suite de mesures affichée pendant un Passage de Freestyle, qui place sur les temps des mots qui riment entre eux, montrés ou à trouver selon la difficulté choisie.
 _Éviter_ : pattern, partition
+
+**Famille de rimes** :
+Ensemble de mots qui se prononcent de la même façon à partir de leur dernière voyelle prononcée. Une Grille de rimes en AAAA garde la même Famille de rimes à chaque mesure.
 
 **Couplet** :
 Suite de mesures qu'un seul Interprète rappe avant de laisser la place au suivant, dans un Passage de Freestyle à plusieurs.

@@ -22,6 +22,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
     private final Duration delaiAppel;
     private final Supplier<UUID> identifiants;
     private final FileAttente file;
+    private final CommandesDeFileAttente commandesDeFile;
     private final CycleDePassage cycle;
     private final VoteDuPublic vote;
     private final Map<UUID, ContenuKaraoke> contenus = new HashMap<>();
@@ -84,16 +85,19 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         this.delaiAppel = delaiAppel;
         this.identifiants = Objects.requireNonNull(identifiants);
         this.file = FileAttente.depuis(persiste.file());
+        this.commandesDeFile = new CommandesDeFileAttente(file, contexte.soireeId(), contexte.mancheId());
         this.contenus.putAll(persiste.contenus());
         this.lectures.putAll(persiste.lectures());
         this.lecteurDesigneId = persiste.lecteurDesigneId();
         this.etat = Objects.requireNonNull(etatManche);
         Horloge horloge = horlogeAvecEnchainement(contexte.horloge());
-        this.cycle = new CycleDePassage(file, horloge, delaiAppel, persiste.cycle(), this::surCloture);
+        this.cycle = new CycleDePassage(file, horloge, delaiAppel, persiste.cycle(), this::surCloture,
+                contexte.pilotageAutomatique());
         this.vote = new VoteDuPublic(file, horloge, dureeVote, persiste.voteDuPublic(),
                 cloture -> { derniereCauseMinuteur = "vote-clos"; });
         if (etatManche == EtatManche.EN_COURS) {
             cycle.reprogrammerFin();
+            cycle.reprogrammerEcheanceAppel();
             vote.reprogrammer(contexte.horloge().maintenant());
         }
     }
@@ -150,21 +154,19 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (resultat instanceof ResultatFile.SansEffet) {
             return new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Joueur n’a aucun Passage en attente ni Invitation en suspens.");
         }
-        return accepter(resultat, null, FILE_MODIFIEE);
+        return new Accepte(null, ECRANS, FILE_MODIFIEE, 200);
     }
 
     private ResultatDeCommande appliquerAction(ActionJoueur action) {
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
-        if (action instanceof VoterPassage notation) { return voter(notation); }
+        if (action instanceof VoterPassage notation) { return vote.recevoir(notation, etat == EtatManche.EN_PAUSE); }
         if (action instanceof ConfirmerPresencePassage confirmation) { return confirmer(confirmation); }
         if (action instanceof RepondreInvitation reponse) {
-            return resultatPassage(file.repondreInvitation(reponse.joueurId(), reponse.cible(), reponse.accepte()),
-                    reponse.envoiId(), reponse.recueLe(), reponse.cible(), reponse.action());
+            return commandesDeFile.repondreInvitation(reponse);
         }
         if (action instanceof DesinscrirePassage desinscription) {
-            return resultatPassage(file.desinscrire(desinscription.joueurId(), desinscription.cible(), desinscription.recueLe()),
-                    desinscription.envoiId(), desinscription.recueLe(), desinscription.cible(), "DESINSCRIRE");
+            return commandesDeFile.desinscrire(desinscription);
         }
         if (!(action instanceof InscrirePassage inscription)) { return incompatible(); }
         Chanson chanson = inscription.contenu().chanson();
@@ -186,29 +188,42 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
             return new Refuse(422, "DONNEES_INVALIDES", "Tu ne peux pas t’inviter toi-même.");
         }
         if (!inscription.invitesPresents()) { return new Refuse(404, "RESSOURCE_INTROUVABLE", "Un Joueur invité est introuvable."); }
-        ResultatFile resultat = file.inscrire(new NouveauPassage(inscription.faits().passageId(),
+        var nouveau = new NouveauPassage(inscription.faits().passageId(),
                 contexte.soireeId(), contexte.mancheId(), inscription.joueurId(), List.of(inscription.joueurId()),
-                inscription.chansonId(), Duration.ofMillis(chanson.dureeMs()), inscription.faits().numeroPropose(), inscription.recueLe()),
-                inscription.invitesIds());
-        if (resultat instanceof ResultatFile.Refus r) { return r.refus(); }
-        contenus.put(inscription.faits().passageId(), inscription.contenu());
-        return new Accepte(new AccusePassage(inscription.envoiId(), contexte.soireeId(), contexte.mancheId(),
-                inscription.faits().passageId(), 0, "INSCRIRE", inscription.recueLe(), EtatPassage.EN_ATTENTE),
-                ECRANS, FILE_MODIFIEE, 201);
-    }
-
-    private ResultatDeCommande apres(ResultatDeCommande resultat, Instant maintenant) {
-        if (resultat instanceof Accepte accepte && enchainer(maintenant)) {
-            return new Accepte(accepte.accuse(), ECRANS, PASSAGE_APPELE, accepte.statutHttp());
-        }
+                inscription.chansonId(), Duration.ofMillis(chanson.dureeMs()), inscription.faits().numeroPropose(), inscription.recueLe());
+        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId(), inscription.invitesIds());
+        if (resultat instanceof Accepte) { contenus.put(nouveau.id(), inscription.contenu()); }
         return resultat;
     }
 
+    private ResultatDeCommande apres(ResultatDeCommande resultat, Instant maintenant) {
+        if (!(resultat instanceof Accepte accepte)) { return resultat; }
+        // Seule la commande qui provoque la fin publie manche-terminee.
+        boolean dejaTerminee = estTerminee();
+        boolean aAppele = enchainer(maintenant);
+        if (!dejaTerminee && estTerminee()) {
+            return new Accepte(accepte.accuse(), ECRANS, "manche-terminee", accepte.statutHttp());
+        }
+        if (aAppele) { return new Accepte(accepte.accuse(), ECRANS, PASSAGE_APPELE, accepte.statutHttp()); }
+        return accepte;
+    }
+
     boolean enchainer(Instant maintenant) {
-        if (!contexte.pilotageAutomatique() || etat != EtatManche.EN_COURS
-                || !cycle.appelerSuivantSiLibre(identifiants, maintenant)) { return false; }
-        lectures.clear();
-        return true;
+        if (!contexte.pilotageAutomatique() || etat != EtatManche.EN_COURS) { return false; }
+        if (cycle.appelerSuivantSiLibre(identifiants, maintenant)) {
+            lectures.clear();
+            return true;
+        }
+        // Un courant clos exclut un Passage actif. Sans appel, la File est alors vide.
+        var chronologie = cycle.etat();
+        Passage dernier = file.trouver(chronologie.passageId());
+        if (chronologie.clotureLe() != null && dernier != null
+                && (dernier.etat() == EtatPassage.TERMINE || dernier.etat() == EtatPassage.SAUTE)
+                && !vote.aUnVoteOuvert()) {
+            etat = EtatManche.TERMINEE;
+            contexte.signalerFin().run();
+        }
+        return false;
     }
 
     private Horloge horlogeAvecEnchainement(Horloge horloge) {
@@ -228,15 +243,6 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (enchainer(contexte.horloge().maintenant())) { derniereCauseMinuteur = PASSAGE_APPELE; }
     }
 
-    private ResultatDeCommande voter(VoterPassage action) {
-        var refus = vote.voter(action.joueurId(), action.cible(), action.note(), action.recueLe(), etat == EtatManche.EN_PAUSE);
-        if (refus.isPresent()) { return refus.get(); }
-        var accuse = new AccuseVote(action.envoiId(), contexte.soireeId(), contexte.mancheId(),
-                action.cible().passageId(), action.note(), action.recueLe());
-        return new Accepte(accuse, Set.of(Destination.SALLE, Destination.CONSOLE, Destination.joueur(action.joueurId())),
-                "vote-enregistre", 200);
-    }
-
     @Override public ResultatDeCommande commander(CommandeDeManche commande) {
         return apres(appliquerCommande(commande), commande == null ? null : commande.recueLe());
     }
@@ -248,28 +254,11 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (commande instanceof AppelerPassage appel) { return appeler(appel); }
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
-        if (commande instanceof RetirerPassage retrait) {
-            return resultatPassage(file.retirer(retrait.acteur().identifiant(), retrait.cible(), retrait.recueLe()),
-                    retrait.envoiId(), retrait.recueLe(), retrait.cible(), "RETIRER");
-        }
-        if (commande instanceof DeplacerPassage placement) {
-            return resultatPassage(file.deplacer(placement.cible(), placement.tour(), placement.avant()),
-                    placement.envoiId(), placement.recueLe(), placement.cible(), "DEPLACER");
-        }
-        if (commande instanceof DefinirPrioritePassage priorite) {
-            ResultatFile resultat = file.definirPriorite(priorite.passage(), priorite.prioritaire());
-            if (resultat instanceof ResultatFile.Refus r) { return r.refus(); }
-            Passage passage = passage(priorite.passage());
-            return accepter(resultat, new AccuseFileAttente(priorite.envoiId(), contexte.soireeId(), contexte.mancheId(),
-                    "DEFINIR_PRIORITE", priorite.recueLe(), new CiblePassage(passage.id(), passage.numeroModification())),
-                    FILE_MODIFIEE);
-        }
-        if (commande instanceof ReglerLimitePassages limite) {
-            ResultatFile resultat = file.reglerLimite(limite.limitePassagesEnAttente());
-            return accepter(resultat, new AccuseFileAttente(limite.envoiId(), contexte.soireeId(), contexte.mancheId(),
-                    "REGLER_LIMITE", limite.recueLe(), null), "limite-passages-modifiee");
-        }
         return switch (commande) {
+            case RetirerPassage retrait -> commandesDeFile.retirer(retrait);
+            case DeplacerPassage placement -> commandesDeFile.deplacer(placement);
+            case DefinirPrioritePassage priorite -> commandesDeFile.definirPriorite(priorite);
+            case ReglerLimitePassages limite -> commandesDeFile.reglerLimite(limite);
             case DesignerLecteurChanson designation -> designer(designation);
             case DeclarerLectureChanson declaration -> declarer(declaration);
             case SignalerFinLectureChanson fin -> signalerFin(fin);
@@ -293,7 +282,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         ResultatFile resultat = cycle.appeler(cible, commande.recueLe(), identifiants);
         if (resultat instanceof ResultatFile.Refus r) { return r.refus(); }
         lectures.clear();
-        return accepterCycle(commande.envoiId(), commande.recueLe(), "APPELER", PASSAGE_APPELE);
+        return cycle.acquitter(commande.envoiId(), commande.recueLe(), "APPELER", PASSAGE_APPELE);
     }
 
     private ResultatDeCommande confirmer(ConfirmerPresencePassage action) {
@@ -301,6 +290,9 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (passage == null || !passage.interpretes().contains(action.joueurId())) { return introuvable(); }
         if (etat == EtatManche.EN_PAUSE) { return incompatible(); }
         if (!viseAppel(action.cible(), action.etapeId())) { return perimee(); }
+        if (contexte.pilotageAutomatique() && !action.recueLe().isBefore(cycle.etat().echeanceAppelLe())) {
+            return new Refuse(409, "HORS_DELAI", "Le temps pour confirmer est écoulé.");
+        }
         LecturePassage lecture = lectures.get(passage.id());
         LecturePassage demarree = lecture != null && lecture.etat() == EtatLecture.PREPAREE
                 ? lecture.passerA(EtatLecture.DEMARREE) : parolesDInscription(passage.id());
@@ -309,7 +301,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (resultat instanceof ResultatFile.Refus r) { return r.refus(); }
         vote.signalerDemarrage(passage.id());
         lectures.put(passage.id(), demarree);
-        return accepterCycle(action.envoiId(), action.recueLe(), "CONFIRMER_PRESENCE", "passage-demarre");
+        return cycle.acquitter(action.envoiId(), action.recueLe(), "CONFIRMER_PRESENCE", "passage-demarre");
     }
 
     private boolean viseAppel(CiblePassage cible, UUID etapeId) {
@@ -325,12 +317,6 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         return new LecturePassage(lectureId, passageId, null, EtatLecture.DEMARREE, SourceLecture.PAROLES_SEULES,
                 null, MotifParolesSeules.ECRAN_NON_PRET, OrigineParoles.INSCRIPTION,
                 paroles, contenu.chanson().idLrclib(), 0, 0, null, null);
-    }
-
-    private Accepte accepterCycle(UUID envoiId, Instant recueLe, String action, String cause) {
-        Passage courant = cycle.courantActif();
-        return new Accepte(new AccuseCyclePassage(envoiId, contexte.soireeId(), contexte.mancheId(), courant.id(),
-                cycle.etat().etapeId(), courant.numeroModification(), action, recueLe, courant.etat()), ECRANS, cause);
     }
 
     private ResultatDeCommande designer(DesignerLecteurChanson commande) {
@@ -396,7 +382,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (lecture.etat() != EtatLecture.EN_ERREUR) { return incompatible(); }
         lectures.put(lecture.passageId(), lecture.reprendreEnParolesSeules());
         reprendreManche(commande.recueLe());
-        return accepterCycle(commande.envoiId(), commande.recueLe(), "REPRENDRE_EN_PAROLES_SEULES", LECTURE_MODIFIEE);
+        return cycle.acquitter(commande.envoiId(), commande.recueLe(), "REPRENDRE_EN_PAROLES_SEULES", LECTURE_MODIFIEE);
     }
 
     private LecturePassage lectureCourante(UUID passageId, UUID etapeId, UUID lectureId) {
@@ -498,22 +484,6 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
                 change ? SALLE_ET_CONSOLE : Set.of(), CALAGE_MODIFIE);
     }
 
-    private Passage passage(CiblePassage cible) {
-        return file.etat().passages().stream().filter(p -> p.id().equals(cible.passageId())).findFirst().orElseThrow();
-    }
-
-    private ResultatDeCommande resultatPassage(ResultatFile resultat, UUID envoiId, Instant recueLe,
-            CiblePassage cible, String action) {
-        if (resultat instanceof ResultatFile.Refus r) { return r.refus(); }
-        Passage passage = passage(cible);
-        return accepter(resultat, new AccusePassage(envoiId, contexte.soireeId(), contexte.mancheId(), passage.id(),
-                passage.numeroModification(), action, recueLe, passage.etat()), FILE_MODIFIEE);
-    }
-
-    private Accepte accepter(ResultatFile resultat, Object accuse, String typeEvenement) {
-        return new Accepte(accuse, resultat instanceof ResultatFile.Modifiee ? ECRANS : Set.of(), typeEvenement, 200);
-    }
-
     @Override public ResultatDeCommande mettreEnPause(CommandePilotage commande) {
         Refuse refus = gardeCommune(); if (refus != null) { return refus; }
         if (etat != EtatManche.EN_COURS) { return incompatible(); }
@@ -546,7 +516,10 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
     @Override public ResultatDeCommande passerEtape(CommandePilotage commande) {
         Refuse refus = gardeCommune(); if (refus != null) { return refus; }
         if (cycle.courantActif() == null) { return inactive(); }
-        cycle.clore(EtatPassage.SAUTE, TraceTerminale.PASSE_PAR_ANIMATEUR, commande.acteur().identifiant(), commande.recueLe());
+        // Seul un Joueur délégué de la File d'attente atteint ce point sans être l'Animateur (#67).
+        String motif = commande.acteur().type() == Acteur.Type.JOUEUR
+                ? TraceTerminale.PASSE_PAR_DELEGUE : TraceTerminale.PASSE_PAR_ANIMATEUR;
+        cycle.clore(EtatPassage.SAUTE, motif, commande.acteur().identifiant(), commande.recueLe());
         return apres(new Accepte(commande.accuse(), ECRANS, "passage-saute"), commande.recueLe());
     }
 
@@ -567,6 +540,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
             vote.ouvrir(cloture.passageId(), cloture.instant(), etat == EtatManche.EN_PAUSE);
         }
         if (TraceTerminale.FIN_PREVUE.equals(cloture.motif())) { derniereCauseMinuteur = "passage-termine"; }
+        if (TraceTerminale.ECHEANCE_APPEL.equals(cloture.motif())) { derniereCauseMinuteur = "passage-saute"; }
     }
 
     public String causeDernierMinuteur() { return derniereCauseMinuteur; }

@@ -1,18 +1,14 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
-import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic } from './presentation.mjs';
+import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
+	decomposerEnumerationInterpretes, enumererInterpretes } from './presentation.mjs';
+import { creerUuid } from '../../uuid.mjs';
+
+// Réexport pour les modules du Karaoké qui l'importent d'ici.
+export { creerUuid };
 
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
-
-export function creerUuid(cryptoDisponible = globalThis.crypto) {
-	if (cryptoDisponible.randomUUID) return cryptoDisponible.randomUUID();
-	const octets = cryptoDisponible.getRandomValues(new Uint8Array(16));
-	octets[6] = (octets[6] & 15) | 64;
-	octets[8] = (octets[8] & 63) | 128;
-	const hex = Array.from(octets, octet => octet.toString(16).padStart(2, '0')).join('');
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 const styles = new WeakMap();
 const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
@@ -60,7 +56,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				d.fermer(); ui.messageInvalidation();
 			} else if (d.confirmer) d.confirmer.disabled = !d.confirmationPermise();
 		}
-		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue, on réessaie.';
+		connexion.hidden = etatConnexion !== 'coupure'; connexion.textContent = 'Connexion perdue.';
 		ui.surRendu(origine);
 		// Les listes réécrites ne gardent pas leurs anciens écouteurs en mémoire.
 		for (let i = ecouteurs.length - 1; i >= 0; i--) if (!ecouteurs[i][0].isConnected) {
@@ -160,12 +156,18 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			const id = actif?.getAttribute('data-passage-id') ?? actif?.getAttribute('data-chanson-id');
 			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
-			if (avaitFocus) {
-				(Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).find(e =>
-					!e.disabled && !e.hidden && e.tagName === actif.tagName
-					&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
-					&& e.getAttribute('data-action') === action) ?? titre)?.focus();
+			if (!avaitFocus) return;
+			const elements = Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).filter(e => !e.hidden);
+			let cible = elements.find(e => e.tagName === actif.tagName
+				&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
+				&& e.getAttribute('data-action') === action);
+			if (cible?.disabled) {
+				const commande = cible;
+				cible = elements.find(e => e.tagName === 'ARTICLE' && e.contains(commande));
 			}
+			// Le ticket garde le focus pendant l’envoi, sans ajouter d’arrêt à la tabulation.
+			if (cible?.tagName === 'ARTICLE') cible.tabIndex = -1;
+			(cible ?? titre)?.focus();
 		},
 		afficher(vue, origine) {
 			if (detruite) return;
@@ -224,12 +226,11 @@ function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 // dans son aria-label (#135).
 function lignePseudos(e, classe, interpretes) {
 	const ligne = e('p', classe);
-	interpretes.forEach((interprete, index) => {
-		if (index) ligne.append(e('span', 'karaoke__separateur', ', '));
-		const pseudo = e('span', 'karaoke__pseudo', interprete.pseudo);
-		pseudo.setAttribute('title', interprete.pseudo);
-		ligne.append(pseudo);
-	});
+	for (const { type, value } of decomposerEnumerationInterpretes(interpretes)) {
+		const partie = e('span', type === 'element' ? 'karaoke__pseudo' : 'karaoke__separateur', value);
+		if (type === 'element') partie.setAttribute('title', value);
+		ligne.append(partie);
+	}
 	return ligne;
 }
 
@@ -239,7 +240,7 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
 	ticket.style.setProperty('--teinte', `var(--${teinte})`);
 	ticket.setAttribute('data-passage-id', passage.passageId);
-	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${passage.interpretes.map(i => i.pseudo).join(', ')} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
+	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${enumererInterpretes(passage.interpretes)} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
 	const haut = e(personnel ? 'div' : 'span', personnel ? 'mon-ticket__haut' : 'ticket__numero', personnel ? undefined : passage.numero);
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));

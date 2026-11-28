@@ -60,7 +60,7 @@ public final class FileAttente {
         for (UUID interprete : nouveau.interpretes()) {
             Optional<Refuse> refus = verifierInscription(interprete, nouveau.contenuId());
             if (refus.isPresent()) { return new ResultatFile.Refus(refus.get()); }
-            tour = Math.max(tour, tourReservable(interprete, null));
+            tour = Math.max(tour, tourReservable(interprete));
         }
         if (invitesIds.stream().anyMatch(nouveau.interpretes()::contains)) { return new ResultatFile.Refus(autoInvitation()); }
         if (new HashSet<>(invitesIds).size() != invitesIds.size()
@@ -81,10 +81,10 @@ public final class FileAttente {
         return Math.max(tourOuvert, consommations.getOrDefault(interprete, 0L) + 1);
     }
 
-    /** Premier Tour que l’Interprète peut réserver après ses attentes, sans compter le Passage exclu. */
-    private long tourReservable(UUID interprete, UUID passageExclu) {
+    /** Premier Tour que l’Interprète peut réserver après ses attentes. */
+    private long tourReservable(UUID interprete) {
         long dernierTourReserve = passages.stream().filter(p -> p.etat() == EtatPassage.EN_ATTENTE
-                && !p.id().equals(passageExclu) && p.interpretes().contains(interprete))
+                && p.interpretes().contains(interprete))
                 .mapToLong(Passage::tourNormal).max().orElse(0L);
         return Math.max(premierTourDisponible(interprete), dernierTourReserve + 1);
     }
@@ -102,15 +102,16 @@ public final class FileAttente {
 
         List<UUID> interpretes = new ArrayList<>(passage.interpretes());
         interpretes.add(interpreteId);
-        // Seul le Passage accepté peut reculer ; les autres attentes gardent leur Tour et leur compteur (#135).
-        long tour = passage.tourNormal();
-        if (tourReservable(interpreteId, passage.id()) > tour) {
-            for (UUID interprete : interpretes) { tour = Math.max(tour, tourReservable(interprete, passage.id())); }
+        Passage enrichi = avecInterpretes(passage, passage.inscripteurId(), interpretes);
+        List<Passage> ordre = new ArrayList<>(ordreNormal());
+        int position = ordre.indexOf(passage);
+        if (tourReservable(interpreteId) > passage.tourNormal()) {
+            ordre.remove(position);
+            ordre.add(enrichi);
+        } else {
+            ordre.set(position, enrichi);
         }
-        long cle = passage.cleOrdre();
-        if (tour != passage.tourNormal()) { cle = prochaineCle; prochaineCle++; }
-        remplacer(modifier(avecInterpretes(passage, passage.inscripteurId(), interpretes), tour, cle,
-                passage.etat(), passage.tourConsomme(), passage.traceTerminale(), true));
+        recalculerReservations(ordre, Set.of(passage.id()));
         return new ResultatFile.Modifiee();
     }
 
@@ -182,9 +183,7 @@ public final class FileAttente {
         List<Passage> attentes = passages.stream().filter(p -> p.etat() == EtatPassage.EN_ATTENTE
                 && p.interpretes().contains(joueurId)).toList();
         boolean invite = invitations.stream().anyMatch(i -> i.enSuspens() && i.inviteId().equals(joueurId));
-        Set<UUID> inscrits = new HashSet<>();
-        attentes.stream().filter(p -> p.inscripteurId().equals(joueurId)).forEach(p -> inscrits.add(p.id()));
-        expirerInvitations(i -> i.inviteId().equals(joueurId) || inscrits.contains(i.passageId()));
+        expirerInvitations(i -> i.inviteId().equals(joueurId));
         if (attentes.isEmpty()) { return invite ? new ResultatFile.Modifiee() : new ResultatFile.SansEffet(); }
         retirerInterpreteDesAttentes(joueurId, recueLe, attentes);
         // Comme pour une désinscription, l’Interprète accepté qui part retire son accord (#135).
@@ -202,7 +201,11 @@ public final class FileAttente {
             if (restants.isEmpty()) {
                 retirerPassage(passage, new TraceTerminale("DEPART_INTERPRETE", joueurId, recueLe));
             } else {
-                UUID inscripteur = passage.inscripteurId().equals(joueurId) ? restants.getFirst() : passage.inscripteurId();
+                UUID inscripteur = passage.inscripteurId();
+                if (inscripteur.equals(joueurId)) {
+                    expirerInvitations(passage.id());
+                    inscripteur = restants.getFirst();
+                }
                 remplacer(avecInterpretes(passage, inscripteur, restants));
                 passagesModifies.add(passage.id());
             }
@@ -280,13 +283,14 @@ public final class FileAttente {
         remplacer(modifier(p, p.tourNormal(), p.cleOrdre(), p.etat(), p.tourConsomme(), p.traceTerminale(), true));
     }
 
-    /**
-     * Réserve dans l’ordre normal courant, et non dans l’ordre d’inscription : un Passage accepté reste derrière les
-     * attentes qu’il a contournées. Seules les attentes changeant de Tour rejoignent sa fin.
-     */
     private void recalculerReservations(Set<UUID> passagesModifies) {
+        recalculerReservations(ordreNormal(), passagesModifies);
+    }
+
+    /** Réserve les Tours dans l’ordre fourni. Un Passage qui change de Tour rejoint la fin de son nouveau Tour. */
+    private void recalculerReservations(List<Passage> ordre, Set<UUID> passagesModifies) {
         Map<UUID, Long> prochainsTours = new HashMap<>();
-        for (Passage passage : ordreNormal()) {
+        for (Passage passage : ordre) {
             long tour = tourOuvert;
             for (UUID interprete : passage.interpretes()) {
                 tour = Math.max(tour, prochainsTours.getOrDefault(interprete, premierTourDisponible(interprete)));
@@ -438,7 +442,9 @@ public final class FileAttente {
     public ResultatFile clorePassage(CiblePassage cible, EtatPassage etatTerminal, TraceTerminale trace) {
         Set<EtatPassage> departs = switch (etatTerminal) {
             case TERMINE -> Set.of(EtatPassage.EN_COURS);
-            case SAUTE, ANNULE -> Set.of(EtatPassage.APPELE, EtatPassage.EN_COURS);
+            case SAUTE -> trace != null && TraceTerminale.ECHEANCE_APPEL.equals(trace.motif())
+                    ? Set.of(EtatPassage.APPELE) : Set.of(EtatPassage.APPELE, EtatPassage.EN_COURS);
+            case ANNULE -> Set.of(EtatPassage.APPELE, EtatPassage.EN_COURS);
             default -> Set.of();
         };
         return transiter(cible, etatTerminal, trace, departs);

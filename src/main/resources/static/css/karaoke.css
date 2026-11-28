@@ -182,6 +182,10 @@
   white-space: nowrap;
   vertical-align: bottom;
 }
+/* Garder deux pseudos et leurs séparateurs sur une ligne, même avec « et ». */
+.karaoke .karaoke__pseudo:not(:only-child) {
+  max-width: min(13ch, calc(50% - 1em));
+}
 .karaoke__invitations { display: grid; gap: var(--espace-3); }
 .karaoke__texte-invitation { font-weight: 700; }
 .karaoke__etat-invitations { margin: 0; padding: 0; list-style: none; color: var(--encre-2); font-size: 0.9375rem; }

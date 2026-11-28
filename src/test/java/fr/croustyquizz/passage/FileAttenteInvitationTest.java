@@ -128,6 +128,23 @@ class FileAttenteInvitationTest {
     }
 
     @Test
+    void retirerUneAttenteSansLienNeChangePasLesReservationsPublieesALAcceptation() {
+        UUID groupe = inscrire("Groupe", List.of(BORIS), ANA);
+        UUID ana = inscrire("Ana", ANA);
+        UUID boris = inscrire("Boris", BORIS);
+        UUID autre = inscrire("Célia", CELIA);
+
+        assertThat(accepter(BORIS, groupe)).isInstanceOf(ResultatFile.Modifiee.class);
+        var reservations = file.ordreEffectif().stream().filter(p -> !p.id().equals(autre)).toList();
+
+        assertThat(file.retirer(UUID.randomUUID(), cible(autre), RECU)).isInstanceOf(ResultatFile.Modifiee.class);
+
+        assertThat(file.ordreEffectif()).containsExactlyElementsOf(reservations);
+        assertThat(file.ordreEffectif()).extracting(Passage::id, Passage::tourNormal, Passage::numeroModification)
+                .containsExactly(tuple(boris, 1L, 0L), tuple(ana, 1L, 1L), tuple(groupe, 2L, 1L));
+    }
+
+    @Test
     void uneAcceptationQuiNImposeRienNeReculePasLePassageDerriereLesAutresAttentesDeLInscripteur() {
         UUID groupe = inscrire("Groupe", List.of(BORIS), ANA);
         UUID solo = inscrire("Ana", ANA);
@@ -251,7 +268,7 @@ class FileAttenteInvitationTest {
     }
 
     @Test
-    void leDepartDeLInscripteurDonneLePassageAuPremierAccepte() {
+    void leDepartDeLInscripteurDonneLePassageAuPremierAccepteEtExpireSesInvitationsOuvertes() {
         UUID groupe = inscrire("Groupe", List.of(BORIS, CELIA, DINA), ANA);
         UUID seul = inscrire("Seul", List.of(ELI), BORIS);
         accepter(DINA, groupe);
@@ -261,13 +278,18 @@ class FileAttenteInvitationTest {
 
         assertThat(file.trouver(groupe).inscripteurId()).isEqualTo(DINA);
         assertThat(file.trouver(groupe).interpretes()).containsExactly(DINA, CELIA);
+        assertThat(invitations()).containsExactly(
+                new InvitationPassage(groupe, BORIS, Etat.EXPIREE),
+                new InvitationPassage(groupe, CELIA, Etat.ACCEPTEE),
+                new InvitationPassage(groupe, DINA, Etat.ACCEPTEE),
+                new InvitationPassage(seul, ELI, Etat.EN_ATTENTE));
+        refuserSansMutation(() -> accepter(BORIS, groupe), "COMMANDE_PERIMEE");
         assertThat(file.retirerJoueurParti(ELI, RECU)).isInstanceOf(ResultatFile.Modifiee.class);
         assertThat(file.etat().invitations()).contains(new InvitationPassage(seul, ELI, Etat.EXPIREE));
         assertThat(file.retirerJoueurParti(ELI, RECU)).isInstanceOf(ResultatFile.SansEffet.class);
         file.retirerJoueurParti(DINA, RECU);
         file.retirerJoueurParti(CELIA, RECU);
         assertThat(file.trouver(groupe).etat()).isEqualTo(EtatPassage.RETIRE);
-        assertThat(file.etat().invitations()).contains(new InvitationPassage(groupe, BORIS, Etat.EXPIREE));
     }
 
     /** L’Invitation disait « Ana t’invite » : sans Ana, elle n’a plus d’auteur et expire (#205). */

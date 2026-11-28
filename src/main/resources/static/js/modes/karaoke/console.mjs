@@ -1,7 +1,6 @@
 import { creerInterface, creerTicket, creerCatalogue, texteEnvoi } from './commun.mjs';
-import { joindrePseudos } from './invitations.mjs';
 import { preparerPlacement } from './placement.mjs';
-import { formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
+import { enumererInterpretes, formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
 import { delaiAppelRestant, tempsAvantFinPrevue } from './paroles.mjs';
 import { delaiVoteRestant, formaterMoyenne, formaterNombreVotes } from './vote.mjs';
 
@@ -30,7 +29,9 @@ function installerPassage(ui, commande) {
 	const identite = e('p'), phase = e('p'), temps = e('p', 'chiffres'), source = e('p'), lecteur = e('p'),
 		decalage = e('p'), mesure = e('p'), erreur = e('p');
 	erreur.setAttribute('role', 'status');
-	fiche.append(titre, identite, phase, temps, source, lecteur, decalage, mesure, erreur);
+	const noteFin = e('p', 'console__note');
+	noteFin.hidden = true;
+	fiche.append(titre, identite, phase, temps, source, lecteur, decalage, mesure, erreur, noteFin);
 	const votes = e('section', 'karaoke__votes');
 	const titreVotes = e('h2', '', 'Vote du public');
 	titreVotes.id = 'karaoke-votes-console';
@@ -103,6 +104,10 @@ function installerPassage(ui, commande) {
 		rendre(automatique) {
 			const bloc = ui.bloc, permis = ui.mutationsPermises, p = bloc.courant, lecture = bloc.lecture;
 			const enPause = bloc.etat === 'EN_PAUSE';
+			const voteOuvert = bloc.votes?.some(vote => vote.etat === 'OUVERT');
+			const fin = automatique && bloc.passagesEnAttente.length === 0 ? texteFinAutomatique(passageActif(p), voteOuvert) : '';
+			noteFin.hidden = !fin;
+			if (noteFin.textContent !== fin) noteFin.textContent = fin;
 			const focusPilotage = boutonsPilotage.indexOf(ui.document.activeElement);
 			basculer.textContent = enPause ? 'Reprendre' : 'Pause';
 			basculer.disabled = !permis || !(enPause ? bloc.peutReprendre : bloc.etat === 'EN_COURS');
@@ -139,7 +144,7 @@ function installerPassage(ui, commande) {
 				if (ui.document.activeElement === reessayer) titre.focus();
 				reessayer.remove(); reessayer = undefined;
 			}
-			identite.textContent = p ? `N° ${p.numero} · ${p.interpretes.map(i => i.pseudo).join(', ')} · ${p.chanson.titre} · ${p.chanson.artiste}`
+			identite.textContent = p ? `N° ${p.numero} · ${enumererInterpretes(p.interpretes)} · ${p.chanson.titre} · ${p.chanson.artiste}`
 				: 'Aucun Passage appelé.';
 			phase.textContent = p ? phases[p.etat] : '';
 			if (enPause && p?.etat !== 'EN_PAUSE') phase.textContent = phase.textContent ? phase.textContent + ' · En pause' : 'En pause';
@@ -242,9 +247,9 @@ export function monter(zones, contexte) {
 			const li = e('li');
 			const ticket = creerTicket(ui, p, { estimation: true, details: true, selectionner: id => { selection = id; message.textContent = ''; ui.rendre(); } });
 			// Les Invitations en suspens ne sont pas encore des Interprètes : la Console les nomme à part (#135).
-			const enSuspens = (ui.bloc.invitationsEnAttente ?? []).filter(i => i.passageId === p.passageId).map(i => i.invite.pseudo);
+			const enSuspens = (ui.bloc.invitationsEnAttente ?? []).filter(i => i.passageId === p.passageId).map(i => i.invite);
 			if (enSuspens.length) {
-				const texte = `Invités sans réponse : ${joindrePseudos(enSuspens)}`;
+				const texte = `Invités sans réponse : ${enumererInterpretes(enSuspens)}`;
 				ticket.querySelector('.ticket__corps').append(e('p', 'karaoke__attente', texte));
 				// L'aria-label du ticket masque son contenu : il nomme aussi les invités en suspens.
 				ticket.setAttribute('aria-label', `${ticket.getAttribute('aria-label')} · ${texte}`);
@@ -293,4 +298,14 @@ export function monter(zones, contexte) {
 		},
 		demonter: ui.demonter,
 	};
+}
+
+// Un saut n’ouvre aucun vote : seul un Passage déjà chanté en promet un.
+function texteFinAutomatique(actif, voteOuvert) {
+	const debut = "File d'attente vide : la Manche se terminera";
+	if (actif?.etat === 'APPELE') {
+		return `${debut} après ce Passage${voteOuvert ? ' et le vote en cours' : ''}, puis son vote s'il est chanté.`;
+	}
+	if (actif) return `${debut} après ce Passage et son vote.`;
+	return voteOuvert ? `${debut} à la clôture du vote en cours.` : '';
 }

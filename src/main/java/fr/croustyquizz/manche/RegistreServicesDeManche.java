@@ -36,12 +36,19 @@ public final class RegistreServicesDeManche {
 		if (service == null) { throw new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Mode de jeu n'est pas encore disponible.").exception(); }
 		return service;
 	}
+	/**
+	 * Lit le mode de la Manche dans sa propre transaction en lecture seule (#240), refermée avant le refus et avant le
+	 * service, qui ouvre la sienne et recharge la Manche.
+	 */
 	public ServiceDeManche<?, ?> pourManche(UUID soireeId, UUID mancheId) {
-		var manche = depot.charger(mancheId);
-		if (manche == null || !manche.getSoireeId().equals(soireeId)) {
+		ModeDeJeu mode = lecture.execute(statut -> {
+			var manche = depot.charger(mancheId);
+			return manche == null || !manche.getSoireeId().equals(soireeId) ? null : manche.getMode();
+		});
+		if (mode == null) {
 			throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche introuvable.").exception();
 		}
-		return pourMode(manche.getMode());
+		return pourMode(mode);
 	}
 
 	/**
