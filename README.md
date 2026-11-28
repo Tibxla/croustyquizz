@@ -20,11 +20,12 @@ Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
 |---|---|---|
 | Sur l'ordinateur du bar. L'animateur prépare le programme, lance les Manches, appelle les chanteurs et garde la main à tout moment. | Sur le téléphone de chaque client, ouvert par le QR code. On s'inscrit, on buzze, on vote. | Sur la télé du bar, lisible à cinq mètres dans la pénombre. Paroles, file d'attente, scores et podium. |
 
-<p>
-  <img src="docs/images/console-file-attente.png" alt="La Console d'animation : la file d'attente du Karaoké à gauche, le catalogue et le programme à droite." width="62%">
-  &nbsp;
-  <img src="docs/images/manette-vote.png" alt="La Manette pendant le Vote du public : une note de 1 à 5 et le bouton « Envoyer ma note »." width="22%">
-</p>
+<table>
+  <tr>
+    <td valign="top" width="72%"><img src="docs/images/console-file-attente.png" alt="La Console d'animation : la file d'attente du Karaoké à gauche, le catalogue et le programme à droite."><br><sub>La Console d'animation pendant un Karaoké</sub></td>
+    <td valign="top" width="28%"><img src="docs/images/manette-vote.png" alt="La Manette pendant le Vote du public : une note de 1 à 5 et le bouton « Envoyer ma note »."><br><sub>La Manette pendant le Vote du public</sub></td>
+  </tr>
+</table>
 
 ## Les Modes de jeu
 
