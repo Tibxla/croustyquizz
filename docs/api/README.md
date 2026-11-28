@@ -493,7 +493,8 @@ de pouvoirs pris dans une liste fermée (`Pouvoir`). `attribuerDelegation` rempl
 une. Elle ne crée aucun compte. Elle est conservée en base avec la Soirée et effacée à sa fin. Un Joueur
 exclu perd son jeton, donc sa Délégation. Les deux routes sont réglées par valeur, sans `Idempotency-Key` :
 un ensemble déjà en vigueur réussit sans publication. Seules les Soirées enregistrées acceptent une
-Délégation, car seul un vrai Joueur la reçoit.
+Délégation, car seul un vrai Joueur la reçoit. En préparation ou après la fin de la Soirée,
+l’attribution renvoie `409 ETAT_INCOMPATIBLE`.
 
 | Pouvoir | Opérations ouvertes au Joueur délégué |
 |---|---|
@@ -505,8 +506,12 @@ Le Joueur délégué envoie les mêmes commandes que l’Animateur, sur les mêm
 Joueur, sans `X-CSRF-TOKEN` puisqu’il n’a pas de session. Le serveur vérifie le pouvoir à chaque commande,
 sous le verrou de la Soirée qui sérialise aussi l’attribution et le retrait : un retrait vaut dès la commande
 suivante. Un pouvoir absent donne `403 ACCES_REFUSE`, avec un `detail` affichable et sans reçu : la même
-clé réussira si le pouvoir est rendu. Le retrait d’un Passage, la limite de la File d’attente, le calage, la
-reprise en paroles seules, la pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée, le
+clé réussira si le pouvoir est rendu. Pour `piloterManche`, ce contrôle précède la recherche de la Manche.
+Le Joueur délégué reçoit aussi `403 ACCES_REFUSE` sans reçu s’il tente d’accepter ou de refuser une photo
+qu’il a envoyée, ou de placer un Passage dont il est Interprète ou d’en modifier la priorité.
+
+Le retrait d’un Passage, la limite de la File d’attente, le calage, la reprise en paroles seules, la
+pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée, le
 programme, les réglages des photos, l’Exclusion, l’Avertissement et l’invitation d’Animateurs restent à
 l’Animateur. En Pilotage Automatique, un saut délégué peut déclencher la fin de la Manche selon les
 conditions de File d’attente et de Vote du public décrites ci-dessus.
