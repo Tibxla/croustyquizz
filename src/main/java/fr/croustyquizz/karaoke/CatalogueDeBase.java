@@ -132,7 +132,11 @@ public final class CatalogueDeBase {
                 if (!fiche.path(URL).isString() || !officielle.toString().equals(fiche.path(URL).asString())) {
                     throw new CatalogueDeBaseInvalide(nommee + " : lien officiel attendu, " + officielle);
                 }
-                noms.put(code, texteRequis(fiche, "nom"));
+                try {
+                    noms.put(code, texteRequis(fiche, "nom"));
+                } catch (IllegalArgumentException erreur) {
+                    throw new CatalogueDeBaseInvalide(nommee + " : " + erreur.getMessage(), erreur);
+                }
             }
             return noms;
         }

@@ -70,15 +70,18 @@ export function creerMusiqueDAttente({ lecteur, hasard = Math.random, surSonBloq
 	const retirerErreur = lecteur.surErreur(erreur => { if (lecture) traiterErreur(erreur); });
 
 	return {
-		choisirFichiers(nouveauxFichiers, { conserverErreurs = false } = {}) {
-			liberer();
+		choisirFichiers(nouveauxFichiers, { conserverErreurs = false, conserverMorceau = false } = {}) {
+			const courant = fichiers[index];
+			const garderLecture = conserverMorceau && lecture && nouveauxFichiers.includes(courant);
+			if (!garderLecture) liberer();
 			if (!conserverErreurs) erreursDeLecture.clear();
 			fichiers = [...nouveauxFichiers];
 			for (let i = fichiers.length - 1; i > 0; i--) {
 				const j = Math.floor(hasard() * (i + 1));
 				[fichiers[i], fichiers[j]] = [fichiers[j], fichiers[i]];
 			}
-			index = position = 0;
+			if (garderLecture) index = fichiers.indexOf(courant);
+			else index = position = 0;
 			void jouer();
 		},
 		autoriserLecture(valeur) {

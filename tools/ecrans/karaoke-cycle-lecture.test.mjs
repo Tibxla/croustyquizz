@@ -513,6 +513,35 @@ test('sans fichier du Lieu, une Chanson de la Bibliothèque de base se prépare 
 	assert.equal(avecDossier.chargements[0].f, lieu);
 });
 
+test('sans dossier, une désignation perdue peut repartir à la vue suivante', async () => {
+	const b = banc();
+	const sansLecteur = bloc(null, null, { lecteurDesigneId: null });
+	b.cycle.reprendreDossier({ fichiers: [], dossier: null, sonDebloque: true, aEteLectrice: false });
+	b.cycle.surVue(sansLecteur, capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur']);
+	b.commandes[0].reject(new Error('Réseau coupé'));
+	await terminerMicrotaches();
+	assert.equal(b.commandes.length, 1, 'la réponse perdue ne déclenche aucune commande');
+	b.cycle.surVue(sansLecteur, capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur', '/lecteur']);
+	b.commandes[1].resolve({ statut: 200 });
+	await terminerMicrotaches();
+	b.cycle.surVue(sansLecteur, capture);
+	assert.equal(b.commandes.length, 2, 'un reçu 2xx attend la vue de désignation');
+});
+
+test('sans dossier, un geste peut relancer une désignation refusée même avec le son actif', async () => {
+	const b = banc();
+	b.cycle.reprendreDossier({ fichiers: [], dossier: null, sonDebloque: true, aEteLectrice: false });
+	b.cycle.surVue(bloc(null, null, { lecteurDesigneId: 'ailleurs' }), capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur']);
+	b.commandes[0].resolve({ statut: 409 });
+	await terminerMicrotaches();
+	assert.equal(b.commandes.length, 1, 'le refus ne déclenche aucune commande');
+	await b.cycle.debloquer();
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur', '/lecteur']);
+});
+
 test('un fichier du Lieu illisible laisse sa chance à la Bibliothèque de base avant les paroles seules', async () => {
 	const url = '/bibliotheque/chansons/la-lanterne.mp3';
 	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE',

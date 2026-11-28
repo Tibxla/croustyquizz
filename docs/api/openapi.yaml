@@ -2684,10 +2684,13 @@ paths:
       description: 'Manche Karaoké active en Soirée EN_COURS. Écran lecteur désigné, pendant l’appel. FICHIER_LOCAL avec
         le seul nom, la taille et la durée du fichier trouvé (le serveur ne reçoit aucun son), ou
         PAROLES_SEULES avec son motif. Rend un nouveau lectureId ; une déclaration répétée par le même
-        lecteur remplace la précédente. En fichier local, les paroles retenues sont la version de durée la
-        plus proche du fichier (VERSION_ADAPTEE), sinon celles de l’inscription (REPLI_INSCRIPTION) : le
-        choix ne refuse jamais la déclaration, et jamais par SOURCE_PAROLES_INDISPONIBLE. Le décalage
-        mémorisé pour la même Chanson, la même version et le même fichier devient le decalageMs initial.
+        lecteur remplace la précédente. Pour une Chanson de LRCLIB déclarée avec un fichier, les paroles
+        retenues sont la version de durée la plus proche du fichier (VERSION_ADAPTEE), sinon celles de
+        l’inscription (REPLI_INSCRIPTION). Pour une Chanson de la Bibliothèque de base, les paroles
+        d’inscription sont conservées et valent VERSION_ADAPTEE si le nom et la taille déclarés correspondent
+        au fichier du catalogue, et REPLI_INSCRIPTION dans les autres cas. Le choix des paroles ne refuse
+        jamais la déclaration. Le décalage mémorisé pour la même Chanson, la même version et le même
+        fichier devient le decalageMs initial.
         Publie lecture-chanson-modifiee sur la salle et la Console. Une déclaration arrivée après « Je suis
         prêt » est périmée et ne lance jamais le fichier. Propres, dans l’ordre : 409 COMMANDE_PERIMEE
         (Passage non APPELE, compteur ou étape) ; 409 LECTEUR_NON_DESIGNE (autre lecteurId que le désigné).

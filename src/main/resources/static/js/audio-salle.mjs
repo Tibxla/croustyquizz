@@ -35,20 +35,20 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliot
 		notifier();
 	}, surMorceauEcarte(morceau, nombreRestants) {
 		morceauxIllisibles.add(morceau);
-		actualiserMorceaux(nombreRestants);
+		actualiserMorceaux({ nombreRestants });
 	}, surMorceau(morceau) {
 		morceauEnCours = morceau;
 		notifier();
 	} });
 	// Sans dossier ni bibliothèque, la fenêtre ne sait rien de ses morceaux et ne signale rien.
-	function actualiserMorceaux(nombreRestants) {
+	function actualiserMorceaux({ nombreRestants, conserverMorceau = false } = {}) {
 		const lisible = morceau => !morceauxIllisibles.has(morceau);
 		const morceaux = fusionnerMorceauxDAttente(bibliotheque.filter(lisible), (dossier ?? []).filter(lisible));
 		morceauxDuLieu = morceaux.some(morceau => !morceau.url);
 		morceauxDisponibles = dossier !== null || bibliotheque.length > 0 ? morceaux.length > 0 : null;
 		// Après un échec, ne recharger la liste que si un homonyme de la bibliothèque y revient.
 		if (morceaux.length !== nombreRestants) {
-			musique.choisirFichiers(morceaux, { conserverErreurs: nombreRestants !== undefined });
+			musique.choisirFichiers(morceaux, { conserverMorceau, conserverErreurs: conserverMorceau || nombreRestants !== undefined });
 		}
 		if (morceauxDisponibles !== null) coordination.annoncerMorceaux(morceauxDisponibles);
 		actualiserCandidature();
@@ -77,7 +77,7 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliot
 		recevoirBibliotheque(nouveau) {
 			if (detruit) return;
 			lireCatalogue(nouveau);
-			actualiserMorceaux();
+			actualiserMorceaux({ conserverMorceau: true });
 		},
 		reglerMusiqueDAttente(autorisee) {
 			musiqueAutorisee = autorisee;
@@ -154,18 +154,26 @@ export function monterAudioSalle(zone, soireeId, { bibliotheque = chargerBibliot
 	const aide = zone.querySelector('[data-aide-son]');
 	const alerte = zone.querySelector('[data-son-bloque]');
 	const credit = zone.querySelector('[data-credit-salle]') ?? document.querySelector('[data-credit-salle]');
+	let reprendreSon;
 	choisir.addEventListener('click', () => { void audio.activerSon(); choix.click(); });
-	activer.addEventListener('click', audio.activerSon);
+	activer.addEventListener('click', async () => {
+		const reprendre = reprendreSon;
+		await audio.activerSon();
+		if (audio.etat().sonDebloque && reprendre === reprendreSon) reprendre?.();
+	});
 	choix.addEventListener('change', () => {
 		audio.choisirDossier(Array.from(choix.files));
 		choix.value = '';
 	});
-	function afficher({ fichiers, dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche }) {
+	function afficherBouton(sonDebloque) {
 		const avaitFocus = document.activeElement === activer;
 		// « Activer le son » se propose dès l'ouverture, pour la Bibliothèque de base et le Blind test.
-		activer.hidden = sonDebloque;
-		alerte.hidden = sonDebloque || fichiers === null;
+		activer.hidden = sonDebloque && !reprendreSon;
 		if (avaitFocus && activer.hidden) choisir.focus();
+	}
+	function afficher({ fichiers, dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche }) {
+		afficherBouton(sonDebloque);
+		alerte.hidden = sonDebloque || fichiers === null;
 		const nombre = dossier?.length;
 		const lieu = nombre === undefined ? '' : `${nombre} fichier${nombre > 1 ? 's' : ''} audio`;
 		let texteAide = libre ? (lieu ? `${lieu} en plus de la Bibliothèque de base` : 'Bibliothèque de base') : lieu;
@@ -191,7 +199,10 @@ export function monterAudioSalle(zone, soireeId, { bibliotheque = chargerBibliot
 	afficher(audio.etat());
 	void Promise.resolve(bibliotheque).then(catalogue => audio.recevoirBibliotheque(catalogue));
 	zone.hidden = false;
-	return audio;
+	return { ...audio, proposerActivationSon(rappel) {
+		reprendreSon = rappel;
+		afficherBouton(audio.etat().sonDebloque);
+	} };
 }
 
 function navigateurDe(zone) { return zone.ownerDocument.defaultView; }

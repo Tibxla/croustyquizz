@@ -17,6 +17,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.transaction.*;
 import org.springframework.transaction.support.*;
@@ -443,6 +445,27 @@ class ServiceKaraokeTest {
         var salle = (VuesKaraoke.BlocKaraokeSalle) banc.bloc.fournir(soiree, Destination.SALLE);
         assertThat(salle.courant().chanson().origine()).isEqualTo(OrigineChanson.BIBLIOTHEQUE);
         assertThat(salle.courant().chanson().bibliotheque().licence()).isEqualTo("CC BY-SA 4.0");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "Les Lucioles - La lanterne.wav, 32044,", "les-lucioles-la-lanterne.wav, 32045, 4000" })
+    void unFichierDuLieuPourUneChansonDeLaBibliothequeReprendLesParolesDInscription(String nom, long taille, Long dureeMs) {
+        UUID manche = demarrer();
+        var inscription = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoderBibliotheque(1));
+        var resultat = (Accepte) banc.service.inscrirePassage(manche,
+                envoi(joueur, inscription.envoiId(), "POST", "/passages", inscription), inscription);
+        UUID passage = ((AccusePassage) resultat.accuse()).passageId();
+        var appel = appeler(manche, passage);
+        var ecran = new Acteur(Acteur.Type.ECRAN, UUID.randomUUID(), soiree);
+        UUID lecteur = designer(manche, ecran);
+        var declaration = new CorpsKaraoke.DeclarationLectureChanson(lecteur, appel.etapeId(), 1L, "FICHIER_LOCAL",
+                new CorpsKaraoke.Fichier(nom, taille, dureeMs), null);
+
+        assertThat(banc.service.declarerLectureChanson(manche, passage, envoi(ecran, UUID.randomUUID(), "POST", "/lecture",
+                declaration), declaration)).isInstanceOf(Accepte.class);
+        assertThat(lectureDe(manche, appel).origineParoles()).isEqualTo(OrigineParoles.REPLI_INSCRIPTION);
+        assertThat(lectureDe(manche, appel).paroles().lignes()).isEqualTo(CATALOGUE.contenu(1).orElseThrow().lignes());
+        verifyNoInteractions(banc.source);
     }
 
     @Test void uneChansonDeLrclibNePorteNiOrigineDeBibliothequeNiCredit() {

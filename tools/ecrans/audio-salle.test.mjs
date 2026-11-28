@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { creerAudioSalle, monterAudioSalle } from '../../src/main/resources/static/js/audio-salle.mjs';
 import { creerCoordinationSon } from '../../src/main/resources/static/js/coordination-son.mjs';
 import { creerContexte } from '../../src/main/resources/static/js/contexte.mjs';
+import { creerEcranKaraoke } from '../../src/main/resources/static/js/modes/karaoke/ecran.mjs';
 import { monterMusiqueDAttenteSalle } from '../../src/main/resources/static/js/pilotage-musique-attente.mjs';
-import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
+import { creerBanc, creerDocument, terminerMicrotaches, vue } from './karaoke-dom-factice.mjs';
 
 test('le même lecteur joue la Musique d’attente pendant la préparation puis la Chanson au départ', { timeout: 3000 }, async t => {
 	const attente = { name: 'Ambiance.ogg', webkitRelativePath: 'Musique/Attente/Ambiance.ogg' };
@@ -375,6 +376,57 @@ function ecranDeSalle(t, ouverteA, {
 		},
 	});
 }
+
+test('« Activer le son » redevient disponible après un refus de désignation au Karaoké', async t => {
+	const ecran = ecranDeSalle(t, 100, { verrous: null, bibliotheque: AVEC_CHANSON });
+	const { salle } = ecran;
+	const document = ecran.zone.ownerDocument;
+	const b = creerBanc((zones, contexte) => creerEcranKaraoke(zones, Object.assign(contexte, { audioSalle: salle,
+		signalerSonDeManche: salle.signalerSonDeManche, crediterSonDeManche: salle.crediterSonDeManche }),
+	{ document, requestAnimationFrame() {}, cancelAnimationFrame() {} }), 'ECRAN', document);
+	t.after(() => b.module.demonter());
+	b.connecter('synchronisee');
+	b.module.afficher(vue({ lecteurDesigneId: 'ailleurs' }), { source: 'capture' });
+	await terminerMicrotaches();
+	ecran.activer.click();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 1);
+	assert.equal(ecran.activer.hidden, true);
+	b.appels[0].resolve({ statut: 409 });
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 1);
+	assert.equal(ecran.activer.hidden, false);
+	ecran.activer.click();
+	await terminerMicrotaches();
+	assert.deepEqual(b.appels.map(({ args: [methode, chemin] }) => [methode, chemin.split('/').at(-1)]),
+		[['PUT', 'lecteur'], ['PUT', 'lecteur']]);
+});
+
+test('un catalogue reçu en cours de Musique d’attente ajoute ses morceaux sans couper le morceau du Lieu', async t => {
+	const catalogue = Promise.withResolvers();
+	const ecran = ecranDeSalle(t, 100, { verrous: null, bibliotheque: catalogue.promise });
+	const lecture = ecran.attendreLecture();
+	ecran.choisirDossier([morceauAttente('Fête')]);
+	ecran.activer.click();
+	assert.equal(await lecture, 'blob:Fête.ogg');
+	ecran.audio.currentTime = 1.5;
+	const pause = ecran.audio.pause;
+	let coupures = 0;
+	ecran.audio.pause = () => { coupures++; pause(); };
+
+	catalogue.resolve(CATALOGUE);
+	await terminerMicrotaches();
+	assert.equal(coupures, 0);
+	assert.equal(ecran.audio.src, 'blob:Fête.ogg');
+	assert.equal(ecran.audio.currentTime, 1.5);
+	assert.equal(ecran.audio.paused, false);
+
+	const suivante = ecran.attendreLecture();
+	ecran.audio.dispatchEvent({ type: 'ended' });
+	await terminerMicrotaches();
+	assert.equal(ecran.audio.src, libre.url);
+	assert.equal(await suivante, libre.url);
+});
 
 test('deux Soirées du même navigateur signalent chacune la disponibilité de leurs morceaux', { timeout: 3000 }, async t => {
 	const soireeA = 'ed44a21d-dc1c-4245-8bc3-ec7e91594210', soireeB = 'ed44a21d-dc1c-4245-8bc3-ec7e91594211';

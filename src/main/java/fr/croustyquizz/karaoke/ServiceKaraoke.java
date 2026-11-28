@@ -199,8 +199,13 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         if (fichier == null) { return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.INSCRIPTION); }
         if (!vise) { return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.REPLI_INSCRIPTION); }
         // Le LRC du catalogue est calé sur son fichier : aucune version de LRCLIB ne s'en rapprocherait (ADR 0011).
-        if (OrigineChanson.de(inscription.chanson().chansonId()) == OrigineChanson.BIBLIOTHEQUE) {
-            return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.VERSION_ADAPTEE);
+        String chansonId = inscription.chanson().chansonId();
+        if (OrigineChanson.de(chansonId) == OrigineChanson.BIBLIOTHEQUE) {
+            boolean fichierDuCatalogue = chansons.catalogue().bibliotheque(chansonId)
+                    .filter(chanson -> chanson.fichier().endsWith("/" + fichier.nom()) && chanson.tailleOctets() == fichier.tailleOctets())
+                    .isPresent();
+            var origine = fichierDuCatalogue ? OrigineParoles.VERSION_ADAPTEE : OrigineParoles.REPLI_INSCRIPTION;
+            return new ChoixDeVersionParoles.ResultatChoix(inscription, origine);
         }
         if (fichier.dureeMs() == null) {
             return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.REPLI_INSCRIPTION);

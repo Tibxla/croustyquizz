@@ -105,6 +105,12 @@ class CatalogueDeBaseTest {
                         .replace("licenses/by-sa/4.0", "licenses/by-nd/4.0"), "licence"),
                 Arguments.of("lien de licence qui n'est pas l'officiel", (UnaryOperator<String>) t -> t
                         .replace("https://creativecommons.org/licenses/by/4.0/deed.fr", "https://example.org/cc-by"), "licence"),
+                Arguments.of("nom de licence vide", (UnaryOperator<String>) t -> t
+                        .replace("\"nom\": \"CC BY 4.0\"", "\"nom\": \"  \""), "licence « CC-BY-4.0 » : nom"),
+                Arguments.of("nom de licence non textuel", (UnaryOperator<String>) t -> t
+                        .replace("\"nom\": \"CC BY 4.0\"", "\"nom\": 4"), "licence « CC-BY-4.0 » : nom"),
+                Arguments.of("nom de licence absent", (UnaryOperator<String>) t -> t
+                        .replace("\"nom\": \"CC BY 4.0\",", ""), "licence « CC-BY-4.0 » : champs requis manquants : nom"),
                 Arguments.of("licence non déclarée", (UnaryOperator<String>) t -> t
                         .replace("\"licence\": \"CC-BY-4.0\"", "\"licence\": \"CC0-1.0\""), "licence"),
                 Arguments.of("fichier absent", (UnaryOperator<String>) t -> t

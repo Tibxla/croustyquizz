@@ -37,6 +37,10 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
 	let votesChronometres = false;
+	const reprendreDesignation = () => { if (ui.synchronisee) void cycle.debloquer(); };
+	function proposerActivationSon({ relaisEchoue }) {
+		audio.proposerActivationSon?.(relaisEchoue && ui.synchronisee ? reprendreDesignation : null);
+	}
 	function actualiserDossier({ fichiers, dossier, sonDebloque } = audio.etat()) {
 		if (ui.synchronisee && fichiers !== designation.fichiers) {
 			designation.fichiers = fichiers;
@@ -62,6 +66,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
 				autreLecteur.hidden = !etat.autreLecteur;
+				proposerActivationSon(etat);
 			},
 		});
 		const dossier = audio.etat();
@@ -73,6 +78,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	function detruireCycle() {
 		requetes.abort();
 		cycle.detruire();
+		audio.proposerActivationSon?.(null);
 	}
 	monterCycle();
 	const retirerAudio = audio.surChangement(actualiserDossier);
@@ -221,6 +227,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		}
 		actualiserDossier();
 		cycle.actualiserRelais();
+		proposerActivationSon(cycle.etat());
 		const enErreur = lecture?.etat === 'EN_ERREUR';
 		if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
 		else if (enErreur) invitation.textContent = "La musique ne se lance pas. L'Animateur choisit la suite.";
