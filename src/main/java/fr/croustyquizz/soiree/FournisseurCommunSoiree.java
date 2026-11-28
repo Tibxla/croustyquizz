@@ -88,6 +88,12 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 				.toList());
 		vue.put("classement", classement(soiree, programme, joueurs));
 		vue.put("dernierBuzz", soiree.getDernierBuzz());
+		if (soiree.getPilotage() == Pilotage.LIBRE_SERVICE && soiree.accepteLesArrivees()) {
+			var libreService = new LinkedHashMap<String, Object>();
+			libreService.put("prochaineMancheId", programme.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE)
+					.map(ManchePersistante::getMancheId).findFirst().orElse(null));
+			vue.put("libreService", libreService);
+		}
 		Map<Destination, Map<String, Object>> parties = new LinkedHashMap<>();
 		for (Destination destination : destinations) {
 			parties.put(destination, completer(soireeId, destination, vue, programme, active != null, soiree.accepteLesArrivees()));
@@ -99,6 +105,9 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 			List<ManchePersistante> programme, boolean mancheActive, boolean accepteLesArrivees) {
 		Map<String, Object> vue = new LinkedHashMap<>(commun);
 		vue.put("photos", photos.projection(soireeId, destination, accepteLesArrivees, mancheActive));
+		if (destination.type() != Destination.Type.JOUEUR) {
+			vue.remove("libreService");
+		}
 		if (destination.type() == Destination.Type.CONSOLE) {
 			vue.put("programme", programme.stream().map(manche -> ProjectionManche.de(manche, json)).toList());
 		}

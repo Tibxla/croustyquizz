@@ -25,11 +25,15 @@ public class PilotageMancheControleur {
 	@PostMapping("/api/soirees/{soireeId}/manches/{mancheId}/commandes")
 	public ResponseEntity<?> piloter(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
 			@RequestHeader("Idempotency-Key") UUID envoiId, @Valid @RequestBody InterventionDeManche intervention, Acteur acteur) {
-		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+		AccesAuxVues.verifier(acteur, soireeId, null);
 		String route = "/api/soirees/" + soireeId + "/manches/" + mancheId + "/commandes";
 		var envoi = new EnvoiDeCommande(acteur, route, envoiId, intervention);
 		ResultatDeCommande resultat = socle.verrous().executer(soireeId, () -> {
+			AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
 			var service = services.pourManche(soireeId, mancheId);
+			if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE && service.mode() != ModeDeJeu.KARAOKE) {
+				AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+			}
 			if (soirees.estEnCours(soireeId)) {
 				return service.piloter(mancheId, envoi, intervention);
 			}

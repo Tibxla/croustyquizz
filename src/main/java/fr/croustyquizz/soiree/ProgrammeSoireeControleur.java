@@ -13,16 +13,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.manche.EnvoiDeCommande;
+import fr.croustyquizz.manche.ReponsesDeCommande;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import fr.croustyquizz.tempsreel.VueSynchronisee;
 import tools.jackson.databind.JsonNode;
 
-/** Commandes du programme, réservées à l'Animateur de la Soirée. */
+/** Ajout au programme, retrait et réordonnancement pendant la préparation. */
 @RestController
 @RequestMapping("/api/soirees/{soireeId}")
 class ProgrammeSoireeControleur {
@@ -38,10 +41,16 @@ class ProgrammeSoireeControleur {
 	}
 
 	@PostMapping("/manches")
-	ResponseEntity<ProjectionManche> ajouter(@PathVariable UUID soireeId, @RequestBody JsonNode demande, Acteur acteur) {
-		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+	ResponseEntity<?> ajouter(@PathVariable UUID soireeId, @RequestBody JsonNode demande, Acteur acteur,
+			@RequestHeader(value = "Idempotency-Key", required = false) UUID envoiId) {
+		AccesAuxVues.verifier(acteur, soireeId, null);
+		service.verifierAccesAjout(acteur);
 		JsonNode reglages = demande.path("reglages");
-		if (!demande.isObject() || demande.size() != 2 || !reglages.isObject()) {
+		boolean parDefaut = demande.isObject() && demande.size() == 1 && reglages.isMissingNode();
+		if (acteur.type() == Acteur.Type.JOUEUR && (!parDefaut || envoiId == null)) {
+			throw new Refuse(400, "REQUETE_INVALIDE", "Indique seulement le Mode de jeu et une clé d’envoi.").exception();
+		}
+		if (!parDefaut && (!demande.isObject() || demande.size() != 2 || !reglages.isObject())) {
 			throw reglagesInvalides();
 		}
 		ModeDeJeu mode = switch (demande.path("mode").asString("")) {
@@ -50,14 +59,19 @@ class ProgrammeSoireeControleur {
 			case "BLIND_TEST" -> ModeDeJeu.BLIND_TEST;
 			default -> throw reglagesInvalides();
 		};
+		if (parDefaut && mode == ModeDeJeu.QUIZ) {
+			throw reglagesInvalides();
+		}
 		if (mode == ModeDeJeu.QUIZ && (reglages.size() != 2 || !entierPositif(reglages.path("nombreEtapes"), 100)
 				|| !entierPositif(reglages.path("tempsParEtapeSecondes"), 3600))) {
 			throw reglagesInvalides();
 		}
-		if (mode == ModeDeJeu.BLIND_TEST && !reglagesBlindTestValides(reglages)) {
+		if (!parDefaut && mode == ModeDeJeu.BLIND_TEST && !reglagesBlindTestValides(reglages)) {
 			throw reglagesInvalides();
 		}
-		return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(service.ajouter(soireeId, mode, reglages));
+		String route = "/api/soirees/" + soireeId + "/manches";
+		var envoi = envoiId == null ? null : new EnvoiDeCommande(acteur, route, envoiId, demande);
+		return ReponsesDeCommande.http(service.ajouter(acteur, mode, parDefaut ? null : reglages, envoi), route);
 	}
 
 	@DeleteMapping("/manches/{mancheId}")

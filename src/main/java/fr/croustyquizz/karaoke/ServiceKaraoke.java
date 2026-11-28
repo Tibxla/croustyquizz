@@ -51,11 +51,11 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
     }
 
     @Override public ResultatDeCommande demarrer(UUID mancheId, EnvoiDeCommande envoi) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        verifierEntreePilotage(mancheId, envoi);
         return super.demarrer(mancheId, envoi);
     }
     @Override public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        verifierEntreePilotage(mancheId, envoi);
         return super.piloter(mancheId, envoi, intervention);
     }
     @Override protected Refuse verifierEtat(ManchePersistante manche, boolean demarrage) {
@@ -315,6 +315,12 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             }
             return new VuesKaraoke.FicheChanson(VuesKaraoke.ResumeChanson.de(chanson), motif == null, motif);
         });
+    }
+
+    private void verifierEntreePilotage(UUID mancheId, EnvoiDeCommande envoi) {
+        var acteur = envoi.acteur();
+        AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
+        verifierAcces(acteur, acteur.soireeId(), mancheId);
     }
 
     private void verifierEntree(UUID mancheId, EnvoiDeCommande envoi, Acteur.Type role) {

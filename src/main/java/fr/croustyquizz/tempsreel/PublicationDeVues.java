@@ -32,12 +32,16 @@ public final class PublicationDeVues {
 		publier(soireeId, resultat, false);
 	}
 	public void publier(UUID soireeId, Accepte resultat, boolean classementModifie) {
-		publier(soireeId, resultat.aRepublier(), resultat.typeEvenement(), classementModifie);
+		publier(soireeId, resultat, classementModifie, null);
+	}
+	public void publier(UUID soireeId, Accepte resultat, boolean classementModifie, GesteDePilotage geste) {
+		publier(soireeId, resultat.aRepublier(), resultat.typeEvenement(), classementModifie, geste);
 	}
 	void publier(UUID soireeId, Set<Destination> aRepublier, String typeEvenement) {
-		publier(soireeId, aRepublier, typeEvenement, false);
+		publier(soireeId, aRepublier, typeEvenement, false, null);
 	}
-	private void publier(UUID soireeId, Set<Destination> aRepublier, String typeEvenement, boolean classementModifie) {
+	private void publier(UUID soireeId, Set<Destination> aRepublier, String typeEvenement, boolean classementModifie,
+			GesteDePilotage geste) {
 		Set<Destination> destinations = new LinkedHashSet<>(aRepublier);
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
@@ -52,6 +56,9 @@ public final class PublicationDeVues {
 			captures.putAll(assembleur.assembler(soireeId, autres, "classement-modifie"));
 		}
 		var salle = captures.get(Destination.SALLE);
+		if (salle != null && geste != null) {
+			captures.put(Destination.SALLE, salle.annoncer(geste));
+		}
 		apresCommit.publier(() -> {
 			captures.forEach((destination, vue) -> {
 				try { envoyer(soireeId, destination, vue); }

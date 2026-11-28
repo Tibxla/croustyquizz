@@ -13,6 +13,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.AjoutDeManche;
+import fr.croustyquizz.manche.Acteur;
+import fr.croustyquizz.manche.EnvoiDeCommande;
+import fr.croustyquizz.manche.RefusDeCommande;
+import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.ManchePersistante;
@@ -20,14 +24,14 @@ import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.RegistreServicesDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
+import fr.croustyquizz.tempsreel.AccesAuxVues;
 import fr.croustyquizz.tempsreel.DiffuseurStomp;
 import fr.croustyquizz.tempsreel.VueSynchronisee;
 import tools.jackson.databind.JsonNode;
 
-/** Composition du programme d'une Soirée avant son lancement. */
+/** Composition du programme et ajout de Manches pendant le Libre-service. */
 @Service
 class ServiceProgramme {
-	private static final Accepte PROGRAMME_MODIFIE = new Accepte(null, Set.of(Destination.CONSOLE), "programme-modifie");
 	private final DepotDeSoirees soirees;
 	private final SocleDeManche socle;
 	private final RegistreServicesDeManche modes;
@@ -47,21 +51,91 @@ class ServiceProgramme {
 		this.lecture.setReadOnly(true);
 	}
 
-	ProjectionManche ajouter(UUID soireeId, ModeDeJeu mode, JsonNode reglages) {
-		// Un programme figé refuse avant tout appel externe : Deezer en panne ne masque pas le 409. Revérifié sous le verrou.
-		lecture.executeWithoutResult(statut -> verifierModifiable(
-				soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId)),
-				socle.depot().deLaSoiree(soireeId)));
-		// Hors du verrou : un mode peut consulter un service externe (le tirage Deezer du Blind test, ADR 0009).
-		AjoutDeManche ajout = mode == ModeDeJeu.QUIZ
-				// Le Quiz peut être préparé avant la livraison de son service de déroulement.
+	void verifierAccesAjout(Acteur acteur) {
+		AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
+	}
+
+	ResultatDeCommande ajouter(Acteur acteur, ModeDeJeu mode, JsonNode reglages, EnvoiDeCommande envoi) {
+		UUID soireeId = acteur.soireeId();
+		// Écarte le rejeu et les états incompatibles avant la préparation externe.
+		ResultatDeCommande precedent = socle.verrous().executer(soireeId, () -> verifierAvantAjout(acteur, envoi));
+		if (precedent != null) {
+			return precedent;
+		}
+		AjoutDeManche ajout = preparerAjout(soireeId, mode, reglages == null ? reglagesParDefaut(mode) : reglages);
+		return socle.verrous().executer(soireeId, () -> transaction.execute(statut -> {
+			verifierAccesAjout(acteur);
+			var dejaRecu = retrouver(envoi);
+			if (dejaRecu != null) {
+				return dejaRecu;
+			}
+			Soiree soiree = soirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
+			try {
+				verifierAjoutPossible(soiree);
+			} catch (RefusDeCommande refus) {
+				return conserver(envoi, refus.refus());
+			}
+			ajout.enregistrer(socle.depot());
+			var resultat = new Accepte(ProjectionManche.de(ajout.manche(), socle.json()), destinations(soiree),
+					"programme-modifie", 201);
+			socle.vues().publier(soireeId, resultat);
+			return conserver(envoi, resultat);
+		}));
+	}
+
+	private ResultatDeCommande verifierAvantAjout(Acteur acteur, EnvoiDeCommande envoi) {
+		verifierAccesAjout(acteur);
+		var precedent = retrouver(envoi);
+		if (precedent != null) {
+			return precedent;
+		}
+		try {
+			lecture.executeWithoutResult(statut -> verifierAjoutPossible(soirees.findById(acteur.soireeId())
+					.orElseThrow(() -> new SoireeIntrouvable(acteur.soireeId()))));
+			return null;
+		} catch (RefusDeCommande refus) {
+			return transaction.execute(statut -> conserver(envoi, refus.refus()));
+		}
+	}
+
+	private AjoutDeManche preparerAjout(UUID soireeId, ModeDeJeu mode, JsonNode reglages) {
+		// Le Quiz peut être préparé avant la livraison de son service de déroulement.
+		return mode == ModeDeJeu.QUIZ
 				? new AjoutDeManche(new ManchePersistante(UUID.randomUUID(), soireeId, mode, reglages.toString(),
 						socle.horloge().maintenant()), manche -> { })
 				: modes.pourMode(mode).preparerAjout(soireeId, reglages);
-		return socle.verrous().executer(soireeId, () -> modifier(soireeId, programme -> {
-			ajout.enregistrer(socle.depot());
-			return ProjectionManche.de(ajout.manche(), socle.json());
-		}));
+	}
+
+	private JsonNode reglagesParDefaut(ModeDeJeu mode) {
+		return switch (mode) {
+			case KARAOKE -> socle.json().createObjectNode();
+			case BLIND_TEST -> socle.json().valueToTree(Map.of("nombreMorceaux", 10,
+					"source", Map.of("type", "GENRE", "idDeezer", 132)));
+			default -> throw new Refuse(400, "REQUETE_INVALIDE", "Ce Mode de jeu ne propose pas de réglages par défaut.").exception();
+		};
+	}
+
+	private void verifierAjoutPossible(Soiree soiree) {
+		if (soiree.getPilotage() == Pilotage.LIBRE_SERVICE && soiree.getEtat() == EtatSoiree.EN_COURS) {
+			return;
+		}
+		verifierModifiable(soiree, socle.depot().deLaSoiree(soiree.getId()));
+	}
+
+	private ResultatDeCommande retrouver(EnvoiDeCommande envoi) {
+		return envoi == null ? null : socle.envois().retrouver(envoi);
+	}
+
+	private ResultatDeCommande conserver(EnvoiDeCommande envoi, ResultatDeCommande resultat) {
+		if (envoi != null) {
+			socle.envois().enregistrer(envoi, resultat, socle.horloge().maintenant());
+		}
+		return resultat;
+	}
+
+	private static Set<Destination> destinations(Soiree soiree) {
+		return soiree.getPilotage() == Pilotage.LIBRE_SERVICE
+				? Set.of(Destination.CONSOLE, Destination.TOUTES_LES_MANETTES) : Set.of(Destination.CONSOLE);
 	}
 
 	void retirer(UUID soireeId, UUID mancheId) {
@@ -94,8 +168,11 @@ class ServiceProgramme {
 	/** À appeler sous le verrou de la Soirée. */
 	private <T> T modifier(UUID soireeId, Function<List<ManchePersistante>, T> mutation) {
 		return transaction.execute(statut -> {
-			T resultat = mutation.apply(programmeModifiable(soireeId));
-			socle.vues().publier(soireeId, PROGRAMME_MODIFIE);
+			Soiree soiree = soirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
+			var programme = socle.depot().deLaSoiree(soireeId);
+			verifierModifiable(soiree, programme);
+			T resultat = mutation.apply(programme);
+			socle.vues().publier(soireeId, new Accepte(null, destinations(soiree), "programme-modifie"));
 			return resultat;
 		});
 	}
@@ -104,13 +181,6 @@ class ServiceProgramme {
 		for (int position = 0; position < programme.size(); position++) {
 			programme.get(position).placerDansLeProgramme(position);
 		}
-	}
-
-	private List<ManchePersistante> programmeModifiable(UUID soireeId) {
-		Soiree soiree = soirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
-		List<ManchePersistante> programme = socle.depot().deLaSoiree(soireeId);
-		verifierModifiable(soiree, programme);
-		return programme;
 	}
 
 	private static void verifierModifiable(Soiree soiree, List<ManchePersistante> programme) {
