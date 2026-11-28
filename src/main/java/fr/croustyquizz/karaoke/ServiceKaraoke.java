@@ -363,12 +363,13 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         try { nettoyee = RechercheKaraoke.nettoyer(recherche, proprietesSource.longueurRechercheMax()); }
         catch (IllegalArgumentException erreur) { throw new Refuse(400, "REQUETE_INVALIDE", "La recherche est invalide.").exception(erreur); }
         var chansons = appelerSource(() -> RechercheKaraoke.classer(nettoyee, source.rechercher(nettoyee)));
+        var ordrePertinence = chansons.stream().map(Chanson::chansonId).toList();
         return lecture(soireeId, () -> {
             verifierLecture(acteur, soireeId, mancheId);
             Set<String> favoris = Set.copyOf(catalogue.favoris(soireeId));
             return new VuesKaraoke.ResultatsChansons(rechercheId, nettoyee, chansons.stream()
                     .sorted(Comparator.comparing(chanson -> !favoris.contains(chanson.chansonId())))
-                    .map(VuesKaraoke.ResumeChanson::de).toList());
+                    .map(VuesKaraoke.ResumeChanson::de).toList(), ordrePertinence);
         });
     }
     public VuesKaraoke.FicheChanson consulterChanson(Acteur acteur, UUID soireeId, UUID mancheId, String chansonId) {

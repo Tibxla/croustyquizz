@@ -1909,8 +1909,11 @@ paths:
         extrémités supprimées, puis limite configurée 1..120 sans troncature ; vide, sans lettre ni
         chiffre Unicode ou trop longue : REQUETE_INVALIDE. rechercheId client renvoyé tel quel, sans
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
-        README, avec les Chansons favorites de la Soirée en tête pour la Console et la Manette ; interprétations distinctes et Chansons non inscriptibles conservées, seul le malformé
-        est exclu. Aucun résultat : 200 chansons:[]. Aucune publication. Animateur du Lieu ou Joueur
+        README, avec les Chansons favorites de la Soirée en tête dans chansons pour la Console et la
+        Manette. ordrePertinence donne les mêmes identifiants dans l’ordre du classement habituel,
+        indépendamment des favoris. Les interprétations distinctes et les Chansons non inscriptibles sont
+        conservées, seules les entrées malformées sont exclues. Aucun résultat donne 200 avec deux
+        listes vides. Aucune publication. Animateur du Lieu ou Joueur
         présent, retardataire compris. Refus (groupes N, V, T, S) : 400 REQUETE_INVALIDE, 401
         AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 503
         SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE ; aucun 422. Conditions de chaque code :

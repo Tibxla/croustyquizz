@@ -520,6 +520,11 @@ class KaraokeTempsReelTest {
                 .isEqualTo(seconde);
         assertThat(rechercher(catalogue, animateur)).containsExactly(seconde, premiere);
         assertThat(rechercher(catalogue, joueur)).containsExactly(seconde, premiere);
+        var rechercheAvecFavori = envoyer(HttpMethod.GET, catalogue + "?recherche=Chanson&rechercheId=" + UUID.randomUUID(),
+                animateur, null, null);
+        KaraokeHttpTest.verifier("rechercherChansons", rechercheAvecFavori, 200);
+        assertThat(json.readTree(rechercheAvecFavori.getBody()).path("ordrePertinence").valueStream()
+                .map(JsonNode::asString).toList()).containsExactly(premiere, seconde);
 
         UUID autreSoiree = UUID.randomUUID();
         var autreAnimateur = new Acteur(Acteur.Type.ANIMATEUR, animateur.identifiant(), autreSoiree);

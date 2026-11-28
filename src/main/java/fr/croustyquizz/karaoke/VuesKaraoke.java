@@ -18,8 +18,11 @@ public final class VuesKaraoke {
                     chanson.dureeMs() != null && chanson.dureeMs() > 0 ? chanson.dureeMs() : null, chanson.etatParoles());
         }
     }
-    public record ResultatsChansons(UUID rechercheId, String recherche, List<ResumeChanson> chansons) {
-        public ResultatsChansons { chansons = List.copyOf(chansons); }
+    public record ResultatsChansons(UUID rechercheId, String recherche, List<ResumeChanson> chansons, List<String> ordrePertinence) {
+        public ResultatsChansons {
+            chansons = List.copyOf(chansons);
+            ordrePertinence = List.copyOf(ordrePertinence);
+        }
     }
     public record FicheChanson(ResumeChanson chanson, boolean inscriptionPossible, MotifIndisponibilite motifIndisponibilite) { }
     public record SuggestionChansonConsole(UUID suggestionId, String titre, String artiste, long nombreJoueurs) { }

@@ -208,7 +208,7 @@ Le titre et l’artiste doivent chacun compter de 1 à 120 points de code à la 
 
 Un Joueur participe à 5 groupes ouverts au plus, et la Soirée en compte 50 au plus. Au-delà, la commande rend `409 LIMITE_ATTEINTE`, sans mutation ni publication. Le retrait utilise le compteur affiché pour protéger une demande arrivée depuis.
 
-Les Chansons favorites de la Soirée remontent en tête des résultats pour les deux interfaces. À l’intérieur de chaque groupe, le classement habituel s’applique. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Le rattachement au Lieu suivra #180.
+Les Chansons favorites de la Soirée remontent en tête de `chansons` pour les deux interfaces. À l’intérieur de chaque groupe, le classement habituel s’applique. `ordrePertinence` contient les identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Elle utilise `ordrePertinence` pour retrier les résultats affichés à chaque changement de favoris. Le rattachement au Lieu suivra #180.
 
 Les trois commandes rendent un reçu JSON après validation de la transaction, selon `Idempotency-Key`. Les événements `suggestions-chansons-modifiees` et `favoris-chansons-modifies` ne sont diffusés qu’à la Console, après un changement effectif. Une suggestion et les identifiants de ses auteurs restent hors des vues de la salle et des Manettes.
 

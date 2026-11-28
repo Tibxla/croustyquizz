@@ -2437,10 +2437,17 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/ResumeChanson'
+      ordrePertinence:
+        description: Identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris.
+        type: array
+        uniqueItems: true
+        items:
+          $ref: '#/$defs/ResumeChanson/properties/chansonId'
     required:
     - rechercheId
     - recherche
     - chansons
+    - ordrePertinence
   MotifIndisponibilite:
     type: string
     enum:
