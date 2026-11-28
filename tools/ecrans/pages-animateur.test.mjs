@@ -10,7 +10,7 @@ import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 const lire = nom => readFile(new URL(`../../src/main/resources/static/${nom}`, import.meta.url), 'utf8');
 const [accueil, connexion, inscription, soirees, preparation, compteCss] = await Promise.all(
 	['index.html', 'connexion.html', 'inscription.html', 'soirees.html', 'preparer-soiree.html', 'css/compte.css'].map(lire));
-const lien = (page, href) => page.match(new RegExp(`<a [^>]*href="${href.replace(/[?.]/g, '\\$&')}"[^>]*>[\\s\\S]*?</a>`))?.[0];
+const lien = (page, href) => page.match(new RegExp(`<a [^>]*href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>[\\s\\S]*?</a>`))?.[0];
 
 test('l’accueil suit la charte : feuille commune, mot-symbole, aucune ancienne couleur violette', () => {
 	assert.match(accueil, /<html lang="fr">/);

@@ -91,13 +91,6 @@ function memoireLocale(navigateur) {
 	};
 }
 
-async function lireBibliotheque(navigateur, audio, signal) {
-	const reponse = await navigateur.fetch('/audio/premieres-lueurs.ogg', { signal });
-	if (!reponse.ok) throw new Error('Bibliothèque de base indisponible.');
-	const fichier = new navigateur.File([await reponse.blob()], 'Premières lueurs.ogg', { type: 'audio/ogg' });
-	audio.choisirBibliotheque([fichier]);
-}
-
 export async function monterEcranInstalle(document, monterSoiree) {
 	const navigateur = document.defaultView;
 	const lire = nom => document.querySelector(`[data-${nom}]`);
@@ -108,7 +101,7 @@ export async function monterEcranInstalle(document, monterSoiree) {
 	const terminer = lire('terminer-installation');
 	const dossier = lire('dossier-installation');
 	const fichiers = lire('fichiers-installation');
-	const base = lire('bibliotheque-installation');
+	const retirerDossier = lire('retirer-dossier-installation');
 	const activer = lire('son-installation');
 	const message = lire('salle-message');
 	const memoire = memoireLocale(navigateur);
@@ -130,15 +123,11 @@ export async function monterEcranInstalle(document, monterSoiree) {
 		return;
 	}
 
-	const audio = monterAudioSalle(document, { ecranInstalle: true });
+	const audio = monterAudioSalle(lire('audio-salle'), null, { ecranInstalle: true });
 	let sourceMusique = BASE;
 	let arreterSoiree, minuteur, suivi, salleEnCours, handleChoisi;
 	let sonEnCours = false, dossierEnCours = false;
 	let fichiersChoisis;
-	const choisirBase = () => {
-		sourceMusique = BASE;
-		if (!signal.aborted) void lireBibliotheque(navigateur, audio, signal).catch(() => {});
-	};
 
 	function afficherAttente(texte) {
 		scene.hidden = true;
@@ -180,6 +169,7 @@ export async function monterEcranInstalle(document, monterSoiree) {
 				arreterSoiree = null;
 				salleEnCours = salle.soireeId;
 				afficherAttente('La prochaine Soirée commence bientôt');
+				audio.suivreSoiree(salle.soireeId);
 				if (!salle.soireeId) return;
 				arreterSoiree = await monterSoiree({ soireeId: salle.soireeId, installation: {
 					audio, jeton, signal,
@@ -210,17 +200,16 @@ export async function monterEcranInstalle(document, monterSoiree) {
 		const handle = await avecDossier(navigateur.indexedDB, magasin => magasin.get('dossier')).catch(() => null);
 		if (signal.aborted) return;
 		try {
-			if (!handle || await handle.queryPermission({ mode: 'read' }) !== 'granted') {
-				choisirBase();
-			} else {
+			if (handle && await handle.queryPermission({ mode: 'read' }) === 'granted') {
 				const selection = await lireFichiersDuDossier(handle);
 				if (signal.aborted) return;
 				audio.choisirDossier(selection);
 				sourceMusique = DOSSIER;
 			}
 		} catch {
-			choisirBase();
+			// La Bibliothèque de base reste disponible si le dossier ne se relit pas.
 		}
+		if (signal.aborted) return;
 		commencerSuivi();
 		return;
 	}
@@ -247,9 +236,9 @@ export async function monterEcranInstalle(document, monterSoiree) {
 		fichiersChoisis = selection;
 		handleChoisi = handle;
 		sourceMusique = DOSSIER;
-		aide.textContent = handle ? `Dossier choisi : ${handle.name}`
-			: 'Dossier choisi pour cette ouverture. Le navigateur ne peut pas le mémoriser.';
-		base.hidden = false;
+		aide.textContent = handle ? `Dossier choisi : ${handle.name}, en plus de la Bibliothèque de base.`
+			: 'Dossier ajouté pour cette ouverture. Le navigateur ne peut pas le mémoriser.';
+		retirerDossier.hidden = false;
 	}
 
 	dossier.addEventListener('click', async () => {
@@ -271,15 +260,15 @@ export async function monterEcranInstalle(document, monterSoiree) {
 		fichiers.value = '';
 	}, { signal });
 
-	base.addEventListener('click', () => {
+	retirerDossier.addEventListener('click', () => {
 		handleChoisi = fichiersChoisis = null;
 		sourceMusique = BASE;
 		aide.textContent = 'Bibliothèque de base sélectionnée.';
-		base.hidden = true;
+		retirerDossier.hidden = true;
 	}, { signal });
 
 	terminer.addEventListener('click', async () => {
-		terminer.disabled = dossier.disabled = base.disabled = activer.disabled = true;
+		terminer.disabled = dossier.disabled = retirerDossier.disabled = activer.disabled = true;
 		aide.textContent = 'Installation en cours…';
 		const resultat = await appeler('POST', '/api/ecrans-de-salle/appairage', {
 			corps: { cle }, signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
@@ -287,7 +276,7 @@ export async function monterEcranInstalle(document, monterSoiree) {
 		if (signal.aborted) return;
 		if (!resultat.ok || !resultat.corps?.jeton) {
 			aide.textContent = resultat.detail ?? 'Impossible de terminer l’installation. Réessaie.';
-			dossier.disabled = base.disabled = activer.disabled = false;
+			dossier.disabled = retirerDossier.disabled = activer.disabled = false;
 			terminer.disabled = resultat.statut === 404;
 			return;
 		}
@@ -297,7 +286,6 @@ export async function monterEcranInstalle(document, monterSoiree) {
 			magasin => handleChoisi ? magasin.put(handleChoisi, 'dossier') : magasin.delete('dossier')).catch(() => null);
 		if (signal.aborted) return;
 		if (fichiersChoisis) audio.choisirDossier(fichiersChoisis);
-		else choisirBase();
 		message.hidden = false;
 		if (!conserve) {
 			lire('installation-avertissement').hidden = false;

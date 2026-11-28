@@ -2172,6 +2172,30 @@ evenements:
       musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
       dernierBuzz: *buzzDuSocle
 cases:
+- nom: Une phase nulle est admise dans une commande de Manche
+  schema: CommandeManche
+  valide: true
+  valeur:
+    action: PASSER_ETAPE
+    phase: null
+- nom: Une phase vide est refusée dans une commande de Manche
+  schema: CommandeManche
+  valide: false
+  valeur:
+    action: PASSER_ETAPE
+    phase: ''
+  correction:
+    chemin: [phase]
+    valeur: QUESTION_OUVERTE
+- nom: Une phase composée uniquement de blancs est refusée dans une commande de Manche
+  schema: CommandeManche
+  valide: false
+  valeur:
+    action: PASSER_ETAPE
+    phase: " \t\u00A0\u202F"
+  correction:
+    chemin: [phase]
+    valeur: QUESTION_OUVERTE
 - nom: Une commande périmée utilise le corps Probleme commun
   schema: Probleme
   valide: true

@@ -11,10 +11,13 @@ import java.util.*;
  */
 public final class VuesKaraoke {
     private VuesKaraoke() { }
-    public record ResumeChanson(String chansonId, String titre, String artiste, String album, Long dureeMs, EtatParoles etatParoles) {
-        public static ResumeChanson de(Chanson chanson) {
+    /** L'origine se lit dans le chansonId ; fichier et crédit viennent du catalogue, sans rien persister (ADR 0011). */
+    public record ResumeChanson(String chansonId, String titre, String artiste, String album, Long dureeMs, EtatParoles etatParoles,
+            OrigineChanson origine, ChansonDeBibliotheque bibliotheque) {
+        public static ResumeChanson de(Chanson chanson, CatalogueDeBase catalogue) {
             return new ResumeChanson(chanson.chansonId(), chanson.titre(), chanson.artiste(), chanson.album(),
-                    chanson.dureeMs() != null && chanson.dureeMs() > 0 ? chanson.dureeMs() : null, chanson.etatParoles());
+                    chanson.dureeMs() != null && chanson.dureeMs() > 0 ? chanson.dureeMs() : null, chanson.etatParoles(),
+                    OrigineChanson.de(chanson.chansonId()), catalogue.bibliotheque(chanson.chansonId()).orElse(null));
         }
     }
     public record ResultatsChansons(UUID rechercheId, String recherche, List<ResumeChanson> chansons) {
@@ -22,6 +25,8 @@ public final class VuesKaraoke {
     }
     public record FicheChanson(ResumeChanson chanson, boolean inscriptionPossible, MotifIndisponibilite motifIndisponibilite) { }
     public record InterpretePublic(UUID joueurId, String pseudo) { }
+    public record LignePalmaresKaraoke(UUID passageId, long numero, Long rang, ResumeChanson chanson,
+            List<InterpretePublic> interpretes, long nombreVotes, Integer moyenneDixiemes) { }
     public record ConfigurationInterfaceKaraoke(int longueurRechercheMax, long delaiConsultationNavigateurMs, long delaiConfirmationNavigateurMs,
             long delaiAppelMs, long dureeVoteMs, long dureeAffichageMoyenneMs) { }
     public record PassageEnAttentePublic(UUID passageId, long numeroModification, long numero, ResumeChanson chanson,
@@ -52,13 +57,28 @@ public final class VuesKaraoke {
             List<PassageEnAttentePublic> mesPassagesEnAttente, long nombrePersonnelEnAttente,
             boolean peutRechercher, boolean peutInscrire, String motifInscriptionRefusee, boolean peutConfirmerPresence,
             List<VoteDuPassageManette> votes) { }
+    /**
+     * File d'attente du pouvoir délégué FILE_ATTENTE (#67) : la partie de la Console qui sert à placer, prioriser,
+     * appeler et passer, sans lecture, fichier local, paroles ni votes.
+     */
+    public record FileAttenteDeleguee(UUID mancheId, EtatManche etat, long limitePassagesEnAttente, long nombreEnAttente,
+            long tourOuvert, UUID passagePrioritaireId, CourantPourFile courant,
+            ConfigurationInterfaceKaraoke configurationInterface, List<PassageEnAttentePublic> passagesEnAttente,
+            boolean peutGererFile, boolean peutAppeler, boolean peutPasser) {
+        static FileAttenteDeleguee de(BlocKaraokeConsole console) {
+            return new FileAttenteDeleguee(console.mancheId(), console.etat(), console.limitePassagesEnAttente(),
+                    console.nombreEnAttente(), console.tourOuvert(), console.passagePrioritaireId(), console.courant(),
+                    console.configurationInterface(), console.passagesEnAttente(), console.peutGererFile(),
+                    console.peutAppeler(), console.peutPasser());
+        }
+    }
     public record DemandePositionLecture(UUID demandeId, Instant demandeeLe) { }
     public record LectureDeChanson(UUID lectureId, UUID lecteurId, EtatLecture etat, SourceLecture source,
             MotifParolesSeules motifParolesSeules, OrigineParoles origineParoles, long decalageMs,
             long numeroModificationCalage, DemandePositionLecture demandePosition) { }
 
     public static Object projeter(InstantaneKaraoke instantane, Destination destination, Map<UUID, String> pseudos,
-            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source) {
+            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source, CatalogueDeBase catalogue) {
         var etat = instantane.file();
         if (destination.type() == Destination.Type.JOUEUR && !pseudos.containsKey(destination.joueurId())) {
             throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Joueur introuvable.").exception();
@@ -67,13 +87,13 @@ public final class VuesKaraoke {
         boolean enPause = instantane.etatManche() == EtatManche.EN_PAUSE;
         boolean enCours = instantane.etatManche() == EtatManche.EN_COURS;
         var projection = CycleDePassage.projeter(etat, instantane.cycle(), enPause, maintenant);
-        var courant = courant(instantane, projection, pseudos);
+        var courant = courant(instantane, projection, pseudos, catalogue);
         var positions = file.positions();
         var delaiAppel = Duration.ofSeconds(proprietes.passage().delaiAppelSecondes());
         var attentes = file.estimerAttentes(maintenant, enPause, projection.prochainAppelPrevuLe(), projection.actif(), delaiAppel);
         List<PassageEnAttentePublic> publics = file.ordreEffectif().stream()
                 .map(p -> new PassageEnAttentePublic(p.id(), p.numeroModification(), p.numero(),
-                        ResumeChanson.de(instantane.contenus().get(p.id()).chanson()), interpretes(p, pseudos),
+                        ResumeChanson.de(instantane.contenus().get(p.id()).chanson(), catalogue), interpretes(p.interpretes(), pseudos),
                         positions.get(p.id()), p.tourNormal(), p.id().equals(etat.passagePrioritaireId()), attentes.get(p.id())))
                 .toList();
         var configuration = new ConfigurationInterfaceKaraoke(source.longueurRechercheMax(),
@@ -89,7 +109,7 @@ public final class VuesKaraoke {
                     etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, trois, publics.size() - trois.size(),
                     instantane.lecteurDesigneId(), lecturePublique,
                     lecture != null && projection.courant().etat() == EtatPassage.EN_COURS ? lecture.paroles() : null,
-                    projeterVotesPublics(instantane, file, pseudos, maintenant));
+                    projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue));
             case CONSOLE -> new BlocKaraokeConsole(etat.mancheId(), instantane.etatManche(), etat.limitePassagesEnAttente(), publics.size(),
                     etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, publics, true, true, true,
                     instantane.lecteurDesigneId() != null,
@@ -97,7 +117,7 @@ public final class VuesKaraoke {
                     projection.actif(), enPause && !lectureEnErreur, enCours && lecture != null
                             && projection.courant().etat() == EtatPassage.EN_COURS && lecture.etat() == EtatLecture.DEMARREE,
                     lectureEnErreur, lecturePublique, lecture == null ? null : lecture.fichier(),
-                    projeterVotesPublics(instantane, file, pseudos, maintenant));
+                    projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue));
             case JOUEUR -> {
                 UUID joueur = destination.joueurId();
                 var personnels = publics.stream().filter(p -> p.interpretes().stream().anyMatch(i -> i.joueurId().equals(joueur))).toList();
@@ -107,45 +127,33 @@ public final class VuesKaraoke {
                 yield new BlocKaraokeManette(etat.mancheId(), instantane.etatManche(), etat.limitePassagesEnAttente(), publics.size(),
                         etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, trois, publics.size() - trois.size(),
                         personnels, personnels.size(), true, peutInscrire, peutInscrire ? null : "LIMITE_ATTEINTE", peutConfirmer,
-                        votesVisibles(instantane, file).stream()
-                                .map(vote -> projeterVoteManette(instantane, file, pseudos, maintenant, vote, joueur)).toList());
+                        VoteDuPublic.visibles(instantane.voteDuPublic(), file).stream()
+                                .map(vote -> projeterVoteManette(instantane, file, pseudos, maintenant, vote, joueur, catalogue)).toList());
             }
             default -> throw new IllegalArgumentException("Une destination concrète est requise.");
         };
     }
 
     private static List<VoteDuPassage> projeterVotesPublics(InstantaneKaraoke instantane, FileAttente file,
-            Map<UUID, String> pseudos, Instant maintenant) {
-        return votesVisibles(instantane, file).stream()
-                .map(vote -> projeterVote(instantane, file, pseudos, maintenant, vote)).toList();
-    }
-
-    private static List<EtatVotePassage> votesVisibles(InstantaneKaraoke instantane, FileAttente file) {
-        var votes = instantane.voteDuPublic().votes();
-        var visibles = new ArrayList<>(votes.stream().filter(EtatVotePassage::ouvert).toList());
-        votes.stream().filter(vote -> !vote.ouvert())
-                .max(Comparator.comparing(EtatVotePassage::clotureLe)
-                        .thenComparingLong(vote -> file.trouver(vote.passageId()).numero()))
-                .ifPresent(visibles::add);
-        visibles.sort(Comparator.comparing(EtatVotePassage::ouvertLe).reversed()
-                .thenComparing(Comparator.comparingLong((EtatVotePassage vote) -> file.trouver(vote.passageId()).numero()).reversed()));
-        return visibles;
+            Map<UUID, String> pseudos, Instant maintenant, CatalogueDeBase catalogue) {
+        return VoteDuPublic.visibles(instantane.voteDuPublic(), file).stream()
+                .map(vote -> projeterVote(instantane, file, pseudos, maintenant, vote, catalogue)).toList();
     }
 
     private static VoteDuPassage projeterVote(InstantaneKaraoke instantane, FileAttente file,
-            Map<UUID, String> pseudos, Instant maintenant, EtatVotePassage vote) {
+            Map<UUID, String> pseudos, Instant maintenant, EtatVotePassage vote, CatalogueDeBase catalogue) {
         Passage passage = file.trouver(vote.passageId());
         var projection = VoteDuPublic.projeter(vote, maintenant);
         return new VoteDuPassage(passage.id(), passage.numero(),
-                ResumeChanson.de(instantane.contenus().get(passage.id()).chanson()), interpretes(passage, pseudos),
+                ResumeChanson.de(instantane.contenus().get(passage.id()).chanson(), catalogue), interpretes(passage.interpretes(), pseudos),
                 projection.ouvert() ? "OUVERT" : "CLOS", projection.delaiRestantMs(), projection.calculeLe(),
                 projection.clotureLe(), projection.nombreVotes(), projection.suivantDemarre(), projection.moyenneDixiemes());
     }
 
     private static VoteDuPassageManette projeterVoteManette(InstantaneKaraoke instantane, FileAttente file,
-            Map<UUID, String> pseudos, Instant maintenant, EtatVotePassage vote, UUID joueur) {
+            Map<UUID, String> pseudos, Instant maintenant, EtatVotePassage vote, UUID joueur, CatalogueDeBase catalogue) {
         Passage passage = file.trouver(vote.passageId());
-        var publicVote = projeterVote(instantane, file, pseudos, maintenant, vote);
+        var publicVote = projeterVote(instantane, file, pseudos, maintenant, vote, catalogue);
         Integer maNote = vote.votes().stream().filter(note -> note.joueurId().equals(joueur))
                 .map(VoteRecu::note).findFirst().orElse(null);
         boolean peutVoter = vote.ouvert() && instantane.etatManche() == EtatManche.EN_COURS
@@ -156,18 +164,27 @@ public final class VuesKaraoke {
                 publicVote.moyenneDixiemes());
     }
 
-    private static CourantPourFile courant(InstantaneKaraoke instantane, ProjectionCycle cycle, Map<UUID, String> pseudos) {
+    private static CourantPourFile courant(InstantaneKaraoke instantane, ProjectionCycle cycle, Map<UUID, String> pseudos,
+            CatalogueDeBase catalogue) {
         Passage passage = cycle.courant();
         if (passage == null) { return null; }
         return new CourantPourFile(passage.id(), passage.numeroModification(), passage.numero(),
-                ResumeChanson.de(instantane.contenus().get(passage.id()).chanson()), interpretes(passage, pseudos),
+                ResumeChanson.de(instantane.contenus().get(passage.id()).chanson(), catalogue), interpretes(passage.interpretes(), pseudos),
                 cycle.etapeId(), cycle.etat(), cycle.prochainAppelPrevuLe(), cycle.appeleLe(), cycle.echeanceAppelLe(),
                 cycle.delaiAppelRestantMs(), cycle.demarreLe(), cycle.finPrevueLe(), cycle.positionChronologiqueMs(),
                 cycle.tempsPauseMs(), cycle.calculeLe(), cycle.clotureLe());
     }
 
-    private static List<InterpretePublic> interpretes(Passage passage, Map<UUID, String> pseudos) {
-        return passage.interpretes().stream()
+    static LignePalmaresKaraoke lignePalmares(RangPassage ligne, ContenuKaraoke contenu, Map<UUID, String> pseudos,
+            CatalogueDeBase catalogue) {
+        var resultat = ligne.resultat();
+        return new LignePalmaresKaraoke(resultat.passageId(), resultat.numero(), ligne.rang(),
+                ResumeChanson.de(contenu.chanson(), catalogue), interpretes(resultat.interpretes(), pseudos),
+                resultat.nombreVotes(), resultat.moyenneDixiemes());
+    }
+
+    private static List<InterpretePublic> interpretes(List<UUID> interpretes, Map<UUID, String> pseudos) {
+        return interpretes.stream()
                 .map(id -> new InterpretePublic(id, pseudos.getOrDefault(id, ParticipantsDePassage.JOUEUR_PARTI))).toList();
     }
 
