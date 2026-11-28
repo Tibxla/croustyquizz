@@ -887,6 +887,27 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
                 409, "ETAT_INCOMPATIBLE", null);
     }
 
+    @Test
+    void lAccordRestePersonnelSansAppelerUnPassageEnPilotageAutomatique() {
+        deroulement.demarrer();
+        inscrire(PASSAGE);
+        var instantaneManuel = karaoke().instantane();
+        var contexte = new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, true);
+        var fabrique = new FabriqueKaraoke(Duration.ofSeconds(30));
+        // Restaurer une File avec un Passage en attente, sans Passage courant.
+        var persiste = new EtatKaraokePersiste(instantaneManuel.file(), instantaneManuel.contenus());
+        deroulement = fabrique.restaurer(contexte, new ReglagesKaraoke(2), persiste, EtatManche.EN_COURS);
+        var avant = karaoke().instantane();
+
+        var resultat = accorder(INTERPRETE, cible(PASSAGE), true, false, true);
+
+        assertThat(resultat).isInstanceOfSatisfying(Accepte.class, accepte -> {
+            assertThat(accepte.typeEvenement()).isEqualTo("accord-enregistrement-modifie");
+            assertThat(accepte.aRepublier()).containsExactly(Destination.joueur(JOUEUR));
+        });
+        assertThat(karaoke().instantane()).isEqualTo(avant);
+    }
+
     private ResultatDeCommande accorder(Acteur joueur, CiblePassage cible, boolean accord, boolean precedent,
             boolean autorise) {
         return deroulement.recevoir(new DefinirAccordEnregistrement(joueur.identifiant(), horloge.maintenant(), ENVOI,

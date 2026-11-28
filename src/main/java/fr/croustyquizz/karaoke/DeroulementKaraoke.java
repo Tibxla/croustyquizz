@@ -136,6 +136,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
     }
 
     @Override public ResultatDeCommande recevoir(ActionJoueur action) {
+        // L'accord relève de la seule Manette de l'Interprète et ne déclenche aucun enchaînement.
         if (action instanceof DefinirAccordEnregistrement choix) { return definirAccord(choix); }
         return apres(appliquerAction(action), action == null ? null : action.recueLe());
     }
