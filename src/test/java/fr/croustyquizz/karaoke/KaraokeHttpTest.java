@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doThrow;
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.*;
+import fr.croustyquizz.passage.CorpsPassage;
 import fr.croustyquizz.passage.PortsDePassageFactices;
 import java.time.Duration;
 import java.util.*;
@@ -634,7 +635,8 @@ class KaraokeHttpTest {
         void lesCorpsInvalidesSontRefusesAvantDeResoudreLIdentite(String typeContenu) throws Exception {
             var banc = new ServiceKaraokeTest.BancKaraoke();
             var resolution = new java.util.concurrent.atomic.AtomicInteger();
-            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service))
+            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service),
+                            new fr.croustyquizz.passage.PassagesControleur((soiree, mancheId) -> banc.service))
                     .setControllerAdvice(new ErreursHttp())
                     .setMessageConverters(new ConvertisseurCorpsKaraoke(banc.json), new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(banc.json))
                     .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {
@@ -690,25 +692,26 @@ class KaraokeHttpTest {
         // Comme les corps voisins, ceux de l'Enregistrement se valident eux-mêmes, sans compter sur le convertisseur.
         @Test void lesCorpsDeLEnregistrementRefusentUnChampManquantOuHorsBornes() {
             List<org.assertj.core.api.ThrowableAssert.ThrowingCallable> invalides = List.of(
-                    () -> new CorpsKaraoke.AccordEnregistrement(null, 0L),
-                    () -> new CorpsKaraoke.AccordEnregistrement(true, null),
-                    () -> new CorpsKaraoke.AccordEnregistrement(true, -3L),
-                    () -> new CorpsKaraoke.AccordEnregistrement(true, 9007199254740992L),
+                    () -> new CorpsPassage.AccordEnregistrement(null, 0L),
+                    () -> new CorpsPassage.AccordEnregistrement(true, null),
+                    () -> new CorpsPassage.AccordEnregistrement(true, -3L),
+                    () -> new CorpsPassage.AccordEnregistrement(true, 9007199254740992L),
                     () -> new CorpsKaraoke.AutorisationEnregistrement(null),
-                    () -> new CorpsKaraoke.AccordEnregistrement(true, 0L).refuserChampInconnu("audio", "blob:x"),
+                    () -> new CorpsPassage.AccordEnregistrement(true, 0L).refuserChampInconnu("audio", "blob:x"),
                     () -> new CorpsKaraoke.AutorisationEnregistrement(true).refuserChampInconnu("lieuId", "x"));
             for (var invalide : invalides) {
                 assertThatThrownBy(invalide).isInstanceOfSatisfying(RefusDeCommande.class,
                         refus -> assertThat(refus.refus().code()).isEqualTo("REQUETE_INVALIDE"));
             }
-            assertThat(new CorpsKaraoke.AccordEnregistrement(false, 0L).accord()).isFalse();
+            assertThat(new CorpsPassage.AccordEnregistrement(false, 0L).accord()).isFalse();
             assertThat(new CorpsKaraoke.AutorisationEnregistrement(false).autorise()).isFalse();
         }
         @Test void lesHuitRoutesLientLesCorpsEtRendentLesReponsesDuService() throws Exception {
             var parcours = new ServiceKaraokeTest();
             UUID manche = parcours.demarrer();
             var banc = parcours.banc;
-            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service))
+            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service),
+                            new fr.croustyquizz.passage.PassagesControleur((soiree, mancheId) -> banc.service))
                     .setControllerAdvice(new ErreursHttp())
                     .setMessageConverters(new ConvertisseurCorpsKaraoke(banc.json), new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(banc.json))
                     .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {
