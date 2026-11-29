@@ -1145,7 +1145,10 @@ $defs:
         format: uuid
       musiqueAttente:
         $ref: '#/$defs/EtatMusiqueDAttente'
-    required: [prochaineMancheId, musiqueAttente]
+      peutAjouterManche:
+        type: boolean
+        description: Vrai si moins de deux Manches ajoutées par des Joueurs sont encore en attente dans la Soirée.
+    required: [prochaineMancheId, musiqueAttente, peutAjouterManche]
   VueSalle:
     allOf:
     - $ref: '#/$defs/BlocsDeMode'
@@ -1291,6 +1294,13 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/Manche'
+      manchesRetirables:
+        description: En Libre-service pendant la Soirée, identifiants des Manches en attente ajoutées par des Joueurs.
+        type: array
+        uniqueItems: true
+        items:
+          type: string
+          format: uuid
       delegations:
         type: array
         items:

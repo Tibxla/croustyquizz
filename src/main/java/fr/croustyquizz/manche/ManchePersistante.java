@@ -26,6 +26,7 @@ public class ManchePersistante {
 	private Instant creeLe;
 	private Instant modifieLe;
 	private Integer positionProgramme;
+	private boolean ajouteeParUnJoueur;
 	protected ManchePersistante() { }
 	public ManchePersistante(UUID mancheId, UUID soireeId, ModeDeJeu mode, String reglages, Instant maintenant) {
 		this.mancheId = mancheId; this.soireeId = soireeId; this.mode = mode; this.reglages = reglages;
@@ -39,6 +40,8 @@ public class ManchePersistante {
 	public List<AttributionDePoints> getPoints() { return List.copyOf(points); }
 	public Instant getModifieLe() { return modifieLe; }
 	public Integer getPositionProgramme() { return positionProgramme; }
+	public boolean estAjouteeParUnJoueur() { return ajouteeParUnJoueur; }
+	public void marquerAjouteeParUnJoueur() { ajouteeParUnJoueur = true; }
 	public void placerDansLeProgramme(int position) { positionProgramme = position; }
 	public void changerEtat(EtatManche valeur, Instant maintenant) { etat = valeur; modifieLe = maintenant.truncatedTo(MICROS); }
 

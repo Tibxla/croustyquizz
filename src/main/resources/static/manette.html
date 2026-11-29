@@ -38,7 +38,8 @@
           <option value="KARAOKE">Karaoké</option>
           <option value="BLIND_TEST">Blind test</option>
         </select>
-        <button class="bouton" type="button" data-libre-action="AJOUTER" disabled>Ajouter une Manche</button>
+        <button class="bouton" type="button" data-libre-action="AJOUTER" aria-describedby="limite-libre-service" disabled>Ajouter une Manche</button>
+        <p class="champ__aide" id="limite-libre-service" data-libre-limite role="status" hidden></p>
       </div>
     </div>
     <dialog class="dialogue" aria-labelledby="titre-libre-confirmation">

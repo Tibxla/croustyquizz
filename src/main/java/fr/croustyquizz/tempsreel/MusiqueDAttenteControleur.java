@@ -31,6 +31,7 @@ class MusiqueDAttenteControleur {
 	}
 
 	@PutMapping
+	@GesteLibreService
 	ResponseEntity<?> regler(@PathVariable UUID soireeId, @Valid @RequestBody Reglage reglage, Acteur acteur,
 			@RequestHeader(value = "Idempotency-Key", required = false) UUID envoiId) {
 		AccesAuxVues.verifier(acteur, soireeId, null);

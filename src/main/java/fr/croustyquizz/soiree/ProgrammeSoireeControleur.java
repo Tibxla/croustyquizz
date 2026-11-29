@@ -22,10 +22,11 @@ import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.EnvoiDeCommande;
 import fr.croustyquizz.manche.ReponsesDeCommande;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
+import fr.croustyquizz.tempsreel.GesteLibreService;
 import fr.croustyquizz.tempsreel.VueSynchronisee;
 import tools.jackson.databind.JsonNode;
 
-/** Ajout au programme, retrait et réordonnancement pendant la préparation. */
+/** Ajout, retrait et réordonnancement des Manches du programme. */
 @RestController
 @RequestMapping("/api/soirees/{soireeId}")
 class ProgrammeSoireeControleur {
@@ -41,6 +42,7 @@ class ProgrammeSoireeControleur {
 	}
 
 	@PostMapping("/manches")
+	@GesteLibreService
 	ResponseEntity<?> ajouter(@PathVariable UUID soireeId, @RequestBody JsonNode demande, Acteur acteur,
 			@RequestHeader(value = "Idempotency-Key", required = false) UUID envoiId) {
 		AccesAuxVues.verifier(acteur, soireeId, null);

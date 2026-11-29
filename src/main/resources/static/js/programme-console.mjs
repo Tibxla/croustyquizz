@@ -63,15 +63,19 @@ export function monterProgramme(panneau, contexte) {
 	const route = `/api/soirees/${contexte.soireeId}`;
 	let modifiable = false;
 	let ajoutAutorise = false;
+	let manchesRetirables = new Set();
 	let synchronisee = false;
 	let envoi;
 	let dernierProgramme;
 
 	const commandes = () => [...liste.querySelectorAll('[data-action-programme]')];
-	const peutEnvoyer = (pourAjout = false) => (pourAjout ? ajoutAutorise : modifiable) && synchronisee && !envoi;
+	const peutRetirer = id => modifiable || manchesRetirables.has(id);
+	const peutEnvoyer = autorise => autorise && synchronisee && !envoi;
 	function actualiserCommandes() {
 		for (const bouton of [ajout, ...commandes()]) {
-			bouton.setAttribute('aria-disabled', String(!peutEnvoyer(bouton === ajout) || bouton.disabled));
+			const autorise = bouton === ajout ? ajoutAutorise : bouton.getAttribute('data-action-programme') === 'retirer'
+				? peutRetirer(bouton.getAttribute('data-manche')) : modifiable;
+			bouton.setAttribute('aria-disabled', String(!peutEnvoyer(autorise) || bouton.disabled));
 		}
 	}
 
@@ -83,7 +87,6 @@ export function monterProgramme(panneau, contexte) {
 	 * toujours ce qui a été envoyé. Sinon, un refus tardif passe par le bandeau de la coquille.
 	 */
 	async function modifier(methode, chemin, corps, surRequeteInvalide, encoreAffiche = () => true) {
-		if (!peutEnvoyer(methode === 'POST')) return;
 		const annulation = new AbortController();
 		envoi = annulation;
 		actualiserCommandes();
@@ -152,7 +155,7 @@ export function monterProgramme(panneau, contexte) {
 
 	function ajouter(evenement) {
 		evenement.preventDefault();
-		if (!peutEnvoyer(true)) return;
+		if (!peutEnvoyer(ajoutAutorise)) return;
 		effacerErreurs();
 		const modeDemande = mode.value;
 		const reglagesDuMode = REGLAGES_DES_MODES[modeDemande];
@@ -186,11 +189,13 @@ export function monterProgramme(panneau, contexte) {
 			texte.append(detail);
 		}
 		li.append(texte);
-		if (!modifiable) return li;
+		if (!peutRetirer(manche.id)) return li;
 
 		const actions = document.createElement('div');
 		actions.className = 'programme__commandes';
-		for (const [action, libelle, decalage] of [['monter', 'Monter', -1], ['descendre', 'Descendre', 1], ['retirer', 'Retirer', 0]]) {
+		const gestes = modifiable ? [['monter', 'Monter', -1], ['descendre', 'Descendre', 1]] : [];
+		gestes.push(['retirer', 'Retirer', 0]);
+		for (const [action, libelle, decalage] of gestes) {
 			const bouton = document.createElement('button');
 			bouton.type = 'button';
 			bouton.className = 'bouton';
@@ -201,6 +206,7 @@ export function monterProgramme(panneau, contexte) {
 			const position = index + decalage;
 			bouton.disabled = position < 0 || position >= programme.length;
 			bouton.addEventListener('click', () => {
+				if (bouton.disabled || !peutEnvoyer(decalage ? modifiable : peutRetirer(manche.id))) return;
 				if (!decalage) {
 					void modifier('DELETE', `/manches/${manche.id}`);
 					return;
@@ -229,7 +235,8 @@ export function monterProgramme(panneau, contexte) {
 			modifiable = ['PREPARATION', 'OUVERTE'].includes(vue.soiree.etat)
 				&& programme.every(manche => manche.etat === 'EN_ATTENTE');
 			ajoutAutorise = modifiable || (vue.soiree.pilotage === 'LIBRE_SERVICE' && vue.soiree.etat === 'EN_COURS');
-			const signature = JSON.stringify([modifiable, ajoutAutorise, programme]);
+			manchesRetirables = new Set(vue.manchesRetirables);
+			const signature = JSON.stringify([modifiable, ajoutAutorise, vue.manchesRetirables, programme]);
 			if (signature === dernierProgramme) return;
 			dernierProgramme = signature;
 			const focus = document.activeElement;
@@ -241,7 +248,7 @@ export function monterProgramme(panneau, contexte) {
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
 			actualiserCommandes();
 
-			if ((!modifiable && focusListe) || (!ajoutAutorise && focusFormulaire)) {
+			if (!ajoutAutorise && (focusListe || focusFormulaire)) {
 				panneau.querySelector('h2').focus();
 			} else if (focusListe) {
 				const equivalents = commandes().filter(bouton => !bouton.disabled

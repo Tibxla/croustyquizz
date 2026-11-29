@@ -66,6 +66,26 @@ function banc({ envoyer, surEnvoi } = {}) {
 
 const manche = (id, ordre, mode = 'QUIZ') => ({ id, ordre, mode, etat: 'EN_ATTENTE', reglages: {} });
 
+test('pendant le Libre-service, seul le retrait des Manches désignées est proposé', () => {
+	const b = banc();
+	const vue = { soiree: { etat: 'EN_COURS', pilotage: 'LIBRE_SERVICE' },
+		programme: [{ ...manche('en-cours', 0), etat: 'EN_COURS' }, manche('animateur', 1), manche('joueur', 2)],
+		manchesRetirables: ['joueur'] };
+	b.programme.afficher(vue);
+	const bouton = b.liste.querySelector('[data-action-programme="retirer"]');
+	assert.equal(b.liste.querySelectorAll('[data-action-programme]').length, 1);
+	assert.equal(bouton.getAttribute('data-manche'), 'joueur');
+	assert.equal(bouton.getAttribute('aria-disabled'), 'true');
+	bouton.click();
+	assert.equal(b.appels.length, 0);
+
+	b.connecter('synchronisee');
+	bouton.click();
+	assert.deepEqual(b.appels[0].args.slice(0, 2), ['DELETE', '/api/soirees/s/manches/joueur']);
+	b.programme.afficher({ ...vue, manchesRetirables: [] });
+	assert.equal(b.liste.querySelectorAll('[data-action-programme]').length, 0);
+});
+
 test('guide la correction des réglages du Quiz avant tout envoi', () => {
 	const b = banc();
 	b.afficher([]);
