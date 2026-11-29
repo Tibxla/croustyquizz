@@ -28,7 +28,7 @@ class DepotDeDelegations {
 	/** Pouvoirs du Joueur dans cette Soirée, vide sans Délégation. */
 	Set<Pouvoir> pouvoirs(UUID soireeId, UUID joueurId) {
 		return jdbc.sql("""
-				select file_attente, musique_attente, photos from tempsreel_delegation
+				select file_attente, musique_attente, photos, equipes from tempsreel_delegation
 				where soiree_id = :soiree and joueur_id = :joueur
 				""").param(SOIREE, soireeId).param("joueur", joueurId)
 				.query((ligne, numero) -> lire(ligne)).optional().orElse(EnumSet.noneOf(Pouvoir.class));
