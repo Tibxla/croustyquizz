@@ -21,4 +21,7 @@ public interface EtatDeSoiree {
 	/** La Soirée est terminée. */
 	boolean estTerminee(UUID soireeId);
 
+	/** La Soirée est enregistrée et se trouve dans l’état {@code OUVERTE} ou {@code EN_COURS}. */
+	boolean accepteLesDelegations(UUID soireeId);
+
 }

@@ -23,8 +23,6 @@ import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.Pouvoir;
 import fr.croustyquizz.passage.ParticipantsDePassage;
-import fr.croustyquizz.soiree.ServiceSoiree;
-import fr.croustyquizz.soiree.Soiree;
 
 /** Délégations gardées en mémoire pour les vues (#67) : une lecture par Soirée, oubliée à chaque changement. */
 class ControleDesDelegationsTest {
@@ -74,10 +72,7 @@ class ControleDesDelegationsTest {
 	void uneAttributionAnnuleeNeLaissePasSaLectureEnMemoire() {
 		var participants = mock(ParticipantsDePassage.class);
 		var publication = mock(PublicationDeVues.class);
-		var soireesEnregistrees = mock(ServiceSoiree.class);
-		var soiree = mock(Soiree.class);
-		when(soireesEnregistrees.consulter(SOIREE)).thenReturn(soiree);
-		when(soiree.accepteLesArrivees()).thenReturn(true);
+		when(soirees.accepteLesDelegations(SOIREE)).thenReturn(true);
 		when(participants.pseudos(SOIREE)).thenReturn(Map.of(ALIZE, "Alizé"));
 		when(depot.pouvoirs(SOIREE, ALIZE)).thenReturn(EnumSet.noneOf(Pouvoir.class));
 		// La publication lit la ligne écrite dans la transaction, puis échoue : la transaction est annulée.
@@ -86,7 +81,7 @@ class ControleDesDelegationsTest {
 			assertThat(controle.deLaSoiree(SOIREE)).containsOnlyKeys(ALIZE);
 			throw new IllegalStateException("diffusion impossible");
 		}).when(publication).publier(any(), any(Set.class), anyString());
-		var service = new ServiceDesDelegations(depot, controle, soireesEnregistrees, participants, publication, verrous,
+		var service = new ServiceDesDelegations(depot, controle, soirees, participants, publication, verrous,
 				mock(Horloge.class), mock(PlatformTransactionManager.class));
 
 		var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), SOIREE);
