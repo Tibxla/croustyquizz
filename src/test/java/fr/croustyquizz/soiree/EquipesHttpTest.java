@@ -134,7 +134,8 @@ class EquipesHttpTest {
 		verifier("exclureJoueur", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/exclusions/" + idLea, null, null), 204);
 		assertThat(console(id).path("equipes")).isEmpty();
 
-		for (int i = 1; i < ServiceDesEquipes.EQUIPES_MAX; i++) {
+		// Après l'Exclusion de Léa, la Soirée n'a plus d'Équipe : on la remplit jusqu'au plafond.
+		for (int i = 0; i < ServiceDesEquipes.EQUIPES_MAX; i++) {
 			jdbc.update("insert into equipe (id, soiree_id, nom, nom_normalise, creee_le) values (?, ?::uuid, ?, ?, now())",
 					UUID.randomUUID(), id, "Équipe " + i, "equipe " + i);
 		}
