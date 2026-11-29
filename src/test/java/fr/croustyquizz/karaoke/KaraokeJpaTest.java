@@ -130,7 +130,7 @@ class KaraokeJpaTest {
         assertThat(duo.interpretes()).containsExactly(celia, boris);
         assertThat(duo.inscripteurId()).isEqualTo(celia);
 
-        var appel = new CorpsKaraoke.AppelPassage(duo.numeroModification());
+        var appel = new CorpsPassage.AppelPassage(duo.numeroModification());
         assertThat(service.appelerPassage(manche, passage, envoi(animateur, "/appel", appel), appel))
                 .isInstanceOf(Accepte.class);
         assertThat(verifierRestauration(soiree, manche).file().derniersToursConsommes())
@@ -146,18 +146,18 @@ class KaraokeJpaTest {
         var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
         UUID manche = service.creer(soiree, Map.of());
         service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
-        var limite = new CorpsKaraoke.LimitePassages(2L);
+        var limite = new CorpsPassage.LimitePassages(2L);
         assertThat(service.reglerLimitePassages(manche, envoi(animateur, "/file-attente/limite", limite), limite)).isInstanceOf(Accepte.class);
         UUID passageCelia = inscrire(manche, celia, 1);
         var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(2), List.of(boris.identifiant()));
         UUID groupe = ((AccusePassage) ((Accepte) service.inscrirePassage(manche, envoi(ana, "/passages", corps), corps)).accuse()).passageId();
         UUID passageBoris = inscrire(manche, boris, 3);
-        var reponse = new CorpsKaraoke.ReponseInvitation(UUID.randomUUID(), 0L, "ACCEPTER");
+        var reponse = new CorpsPassage.ReponseInvitation(UUID.randomUUID(), 0L, "ACCEPTER");
         assertThat(service.repondreInvitation(manche, groupe, envoi(boris, "/invitation", reponse), reponse)).isInstanceOf(Accepte.class);
 
         var restauree = verifierRestauration(soiree, manche).file();
         assertThat(FileAttente.depuis(restauree).ordreEffectif()).extracting(Passage::id).containsExactly(passageCelia, passageBoris, groupe);
-        var appel = new CorpsKaraoke.AppelPassage(0L);
+        var appel = new CorpsPassage.AppelPassage(0L);
         assertThat(service.appelerPassage(manche, passageCelia, envoi(animateur, "/appel", appel), appel)).isInstanceOf(Accepte.class);
 
         var apresAppel = FileAttente.depuis(verifierRestauration(soiree, manche).file());
@@ -189,9 +189,33 @@ class KaraokeJpaTest {
                 new InvitationPassage(passage, celia, InvitationPassage.Etat.ACCEPTEE),
                 new InvitationPassage(passage, boris, InvitationPassage.Etat.REFUSEE));
 
-        var appel = new CorpsKaraoke.AppelPassage(1L);
+        var appel = new CorpsPassage.AppelPassage(1L);
         assertThat(service.appelerPassage(manche, passage, envoi(animateur, "/appel", appel), appel)).isInstanceOf(Accepte.class);
         assertThat(verifierRestauration(soiree, manche).file().passages().getFirst().interpretes()).containsExactly(ana, celia);
+    }
+
+    @Test void lAccordDEnregistrementSurvitALaReecritureDesInterpretesEtPartAvecCeluiQuiQuitteLePassage() {
+        UUID soiree = UUID.randomUUID();
+        UUID ana = joueursDe(soiree).getFirst();
+        UUID boris = joueursDe(soiree).get(1);
+        var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
+        UUID manche = service.creer(soiree, Map.of());
+        service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
+        UUID passage = inscrire(manche, new Acteur(Acteur.Type.JOUEUR, ana, soiree), 1);
+        var file = FileAttente.depuis(((InstantaneKaraoke) service.instantane(soiree, manche)).file());
+        file.ajouterInterprete(new CiblePassage(passage, 0), boris);
+        var duo = enregistrerFilePuisRestaurer(file.etat());
+        var transaction = new TransactionTemplate(socle.transactions());
+        transaction.executeWithoutResult(s -> List.of(ana, boris).forEach(j -> contenus.enregistrerAccord(passage, j, true)));
+
+        // [Ana, Boris] devient [Boris] : Boris est réécrit à la position 0 et garde son accord.
+        var restauree = FileAttente.depuis(duo);
+        restauree.retirerJoueurParti(ana, socle.horloge().maintenant());
+        assertThat(enregistrerFilePuisRestaurer(restauree.etat()).passages().getFirst().interpretes()).containsExactly(boris);
+        assertThat(transaction.<Boolean>execute(s -> contenus.accordEnregistrement(passage, boris))).isTrue();
+        assertThat(transaction.<Boolean>execute(s -> contenus.accordEnregistrement(passage, ana))).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accord_enregistrement_passage WHERE passage_id = ?",
+                Long.class, passage)).isEqualTo(1);
     }
 
     private EtatFileAttente enregistrerFilePuisRestaurer(EtatFileAttente file) {
@@ -215,7 +239,7 @@ class KaraokeJpaTest {
         var secondCorps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(2));
         var second = (AccusePassage) ((Accepte) service.inscrirePassage(manche,
                 new EnvoiDeCommande(joueur, "/passages", secondCorps.envoiId(), secondCorps), secondCorps)).accuse();
-        var priorite = new CorpsKaraoke.PrioritePassage(new CorpsKaraoke.Cible(second.passageId(), 0L), true);
+        var priorite = new CorpsPassage.PrioritePassage(new CorpsPassage.Cible(second.passageId(), 0L), true);
         service.definirPrioritePassage(manche, envoi(animateur, "/priorite", priorite), priorite);
         var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
         service.piloter(manche, envoi(animateur, "/commandes", pause), pause);
@@ -283,7 +307,7 @@ class KaraokeJpaTest {
         service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
         UUID premier = inscrire(manche, joueur, 1);
         UUID second = inscrire(manche, joueur, 2);
-        var appel = new CorpsKaraoke.AppelPassage(0L);
+        var appel = new CorpsPassage.AppelPassage(0L);
         var accuse = (AccuseCyclePassage) ((Accepte) service.appelerPassage(manche, premier,
                 envoi(animateur, "/premier/appel", appel), appel)).accuse();
         UUID etape = accuse.etapeId();
@@ -297,7 +321,7 @@ class KaraokeJpaTest {
                 new CorpsKaraoke.Fichier("Un.mp3", 120L, 186_750L), null);
         var lecture = (AccuseLectureChanson) ((Accepte) service.declarerLectureChanson(manche, premier,
                 envoi(ecran, "/premier/lecture", corps), corps)).accuse();
-        var presence = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), etape, 1L);
+        var presence = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), etape, 1L);
         service.confirmerPresencePassage(manche, premier, envoi(joueur, "/premier/presence", presence), presence);
         var geste = new CorpsKaraoke.MarqueDebutParoles(etape, lecture.lectureId());
         var demande = (AccuseCalage) ((Accepte) service.marquerDebutParoles(manche, premier,

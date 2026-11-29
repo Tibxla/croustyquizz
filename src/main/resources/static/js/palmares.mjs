@@ -6,16 +6,17 @@ function creerElement(document, champ, valeur) {
 	return span;
 }
 
-export function creerLignePalmaresSalle(document, { numero, rang, titre, interpretes, moyenne, votes, texte }) {
+export function creerLignePalmaresSalle(document, { numero, rang, titre, interpretes, nombreInterpretes, moyenne, votes, texte }) {
 	const li = document.createElement('li');
 	li.setAttribute('data-teinte', String((numero ?? rang ?? 0) % 4));
 	const presentation = document.createElement('div');
 	presentation.className = 'palmares__ligne';
 	presentation.setAttribute('aria-hidden', 'true');
 	if (rang !== null) presentation.append(creerElement(document, 'rang', `${rang}.`));
-	// Une ligne de victoires du Freestyle (#74) n'a pas de numéro de Passage.
 	if (numero !== null) presentation.append(creerElement(document, 'numero', `n° ${numero}`));
-	presentation.append(creerElement(document, 'interpretes', interpretes), creerElement(document, 'chanson', titre));
+	const noms = creerElement(document, 'interpretes', interpretes);
+	noms.classList.toggle('palmares__interpretes--plusieurs', nombreInterpretes > 1);
+	presentation.append(noms, creerElement(document, 'chanson', titre));
 	if (moyenne !== null) {
 		// Le chiffre en grand, « sur 5 » en petit : la note tient dans sa colonne.
 		const note = document.createElement('span');
@@ -42,7 +43,9 @@ export function resumerPalmaresDeSalle(palmares) {
 	return { lignes, texteAutres: lignes.length > 0 && autres > 0 ? texteAutresPassages(autres) : '' };
 }
 
-export function afficherPalmaresDeSalle(document, { liste, suite, vide }, palmares, mode = 'karaoke') {
+export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares, mode = 'karaoke') {
+	zone.hidden = palmares === null;
+	zone.parentNode.classList.toggle('salle__principal--palmares', !zone.hidden);
 	const { lignes, texteAutres } = mode === 'freestyle'
 		? { lignes: palmares ?? [], texteAutres: '' }
 		: resumerPalmaresDeSalle(palmares ?? []);

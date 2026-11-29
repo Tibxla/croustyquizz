@@ -9,6 +9,7 @@
 **Des soirées Quiz, Blind test, Karaoké et Freestyle pour les bars, jouées depuis le téléphone de chaque client.**
 
 L'animateur pilote la soirée depuis un ordinateur, la salle suit sur la télé, et chaque client joue en scannant un QR code. Personne n'installe d'application ni ne crée de compte pour jouer.
+Pour organiser une Soirée, l'Animateur se connecte au compte de son Lieu.
 
 ![L'Écran de salle pendant un Karaoké : les paroles défilent en mesure, la file d'attente et le QR code restent visibles.](docs/images/ecran-de-salle-karaoke.png)
 
@@ -38,7 +39,7 @@ Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
 
 Une Soirée enchaîne plusieurs Manches, du même mode ou non. À la fin, un Podium final récompense les meilleurs joueurs de toute la soirée.
 
-> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 0.3.0.
+> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 1.0.0.
 
 ## Pensé pour un vrai bar
 

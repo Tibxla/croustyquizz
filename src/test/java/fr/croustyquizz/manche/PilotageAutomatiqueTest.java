@@ -24,12 +24,13 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.RestClient;
 import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.soiree.Format;
 import fr.croustyquizz.soiree.Pilotage;
@@ -465,8 +466,14 @@ class PilotageAutomatiqueTest {
 		pilotageAutomatique.reprendre();
 	}
 
-	private Banc soiree(Pilotage pilotage, int... dureesSecondes) {
-		UUID soiree = soirees.creer("Soirée enchaînée", Format.SOLO, pilotage).getId();
+	private Banc soiree(Pilotage pilotage, int... dureesSecondes) throws Exception {
+		var animateur = SessionAnimateurHttp.ouvrir(port, json);
+		var creation = RestClient.create("http://localhost:" + port).post().uri("/api/soirees")
+				.headers(entetes -> entetes.addAll(animateur.entetes()))
+				.body(Map.of("titre", "Soirée enchaînée", "format", Format.SOLO.name(), "pilotage", pilotage.name()))
+				.retrieve().toEntity(String.class);
+		ContratApi.verifier(CONTRAT, "creerSoiree", creation);
+		UUID soiree = UUID.fromString(json.readTree(creation.getBody()).path("id").asString());
 		String code = soirees.ouvrir(soiree).getCodeAcces();
 		String jetonJoueur = soirees.rejoindre(code, "Léa").jeton().valeur();
 		String cleEcran = acces.ouvrirEcran(soiree).cle();
@@ -474,7 +481,7 @@ class PilotageAutomatiqueTest {
 		for (int duree : dureesSecondes) {
 			manches.add(service.creer(soiree, new ModeFacticeDuSocle.Reglages(1, duree)));
 		}
-		return new Banc(soiree, manches, "demo:ANIMATEUR:" + soiree + ":" + UUID.randomUUID(), cleEcran, jetonJoueur);
+		return new Banc(soiree, manches, animateur, cleEcran, jetonJoueur);
 	}
 
 	private void piloterSoiree(Banc banc, String action, int statut) throws Exception {
@@ -487,9 +494,8 @@ class PilotageAutomatiqueTest {
 
 	private void commander(String operation, String route, Banc banc, String action, int statut) throws Exception {
 		var reponse = RestClient.create("http://localhost:" + port).post().uri(route)
-				.header("Authorization", "Bearer " + banc.animateur())
+				.headers(entetes -> entetes.addAll(banc.animateur().entetes()))
 				.header("Idempotency-Key", UUID.randomUUID().toString())
-				.header("X-CSRF-TOKEN", "csrf_demo_000000000")
 				.contentType(MediaType.APPLICATION_JSON).body(Map.of("action", action))
 				.retrieve().onStatus(code -> code.isError(), (demande, resultat) -> { }).toEntity(String.class);
 		ContratApi.verifier(CONTRAT, operation, reponse);
@@ -502,19 +508,24 @@ class PilotageAutomatiqueTest {
 	}
 
 	private JsonNode capturer(Banc banc, String destination) throws Exception {
-		String jeton = switch (destination) {
-			case "salle" -> banc.cleEcran();
-			case "console" -> banc.animateur();
-			default -> banc.jetonJoueur();
-		};
 		String operation = "retrouverEtat" + Character.toUpperCase(destination.charAt(0)) + destination.substring(1);
-		return lire(banc.soiree(), "/etat/" + destination, jeton, operation);
+		String chemin = "/etat/" + destination;
+		if ("console".equals(destination)) {
+			return lire(banc.soiree(), chemin, banc.animateur().entetes(), operation);
+		}
+		return lire(banc.soiree(), chemin, "salle".equals(destination) ? banc.cleEcran() : banc.jetonJoueur(), operation);
 	}
 
 	private JsonNode lire(UUID soiree, String chemin, String jeton, String operation) throws Exception {
-		var reponse = RestClient.create("http://localhost:" + port).method(HttpMethod.GET)
+		var entetes = new HttpHeaders();
+		entetes.setBearerAuth(jeton);
+		return lire(soiree, chemin, entetes, operation);
+	}
+
+	private JsonNode lire(UUID soiree, String chemin, HttpHeaders entetes, String operation) throws Exception {
+		var reponse = RestClient.create("http://localhost:" + port).get()
 				.uri("/api/soirees/" + soiree + chemin)
-				.header("Authorization", "Bearer " + jeton)
+				.headers(envoi -> envoi.addAll(entetes))
 				.retrieve().onStatus(statut -> statut.isError(), (requete, refus) -> { }).toEntity(String.class);
 		ContratApi.verifier(CONTRAT, operation, reponse);
 		assertThat(reponse.getStatusCode().value()).as(operation).isEqualTo(200);
@@ -537,7 +548,7 @@ class PilotageAutomatiqueTest {
 		return jdbc.queryForObject("select count(*) from manche_transition where soiree_id = ?", Integer.class, soiree);
 	}
 
-	private record Banc(UUID soiree, List<UUID> manches, String animateur, String cleEcran, String jetonJoueur) {
+	private record Banc(UUID soiree, List<UUID> manches, SessionAnimateurHttp animateur, String cleEcran, String jetonJoueur) {
 		UUID manche(int ordre) { return manches.get(ordre); }
 	}
 }

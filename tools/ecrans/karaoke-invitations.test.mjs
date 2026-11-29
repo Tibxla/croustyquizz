@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { creerBanc, terminerMicrotaches, chanson, passage, vue } from './karaoke-dom-factice.mjs';
 import { monter as manette } from '../../src/main/resources/static/js/modes/karaoke/manette.mjs';
 import { monter as consoleKaraoke } from '../../src/main/resources/static/js/modes/karaoke/console.mjs';
-import { estInscripteur, joindrePseudos, lignesInvitations, texteDesinscription, texteInvitation }
+import { estInscripteur, lignesInvitations, texteDesinscription, texteInvitation }
 	from '../../src/main/resources/static/js/modes/karaoke/invitations.mjs';
 import { invitesPossibles } from '../../src/main/resources/static/js/modes/karaoke/commun.mjs';
 
@@ -15,11 +15,9 @@ const duo = (interpretes = [jo, basile]) => ({ ...passage('duo', 21), interprete
 const recue = { passage: { passageId: 'invite', numeroModification: 0 }, numero: 22, chanson: { ...chanson, chansonId: 'invite' },
 	inscrivant: basile, interpretes: [basile, celia] };
 
-test('règles pures : inscripteur, pseudos joints, états et confirmations nommant les autres Interprètes', () => {
+test('règles pures : inscripteur, états et confirmations nommant les autres Interprètes', () => {
 	assert.equal(estInscripteur(duo(), 'j'), true);
 	assert.equal(estInscripteur(duo([basile, jo]), 'j'), false);
-	assert.equal(joindrePseudos(['A']), 'A');
-	assert.equal(joindrePseudos(['A', 'B', 'C']), 'A, B et C');
 	assert.deepEqual(lignesInvitations([{ passageId: 'duo', invite: basile, etat: 'ACCEPTEE' },
 		{ passageId: 'duo', invite: celia, etat: 'EN_ATTENTE' }, { passageId: 'autre', invite: celia, etat: 'REFUSEE' }], 'duo'),
 	['Basile : a accepté', 'Célia : pas encore répondu']);
@@ -84,6 +82,24 @@ test('Manette : une vue reçue pendant que Refuser a le focus le laisse sur Refu
 	bouton(b.principale, 'Accepter').focus();
 	b.module.afficher(vue({ invitationsRecues: [recue] }), evenement);
 	assert.equal(b.document.activeElement, bouton(b.principale, 'Accepter'));
+});
+
+test('Manette : le focus reste sur le ticket tant que l’Invitation est affichée pendant l’envoi', t => {
+	const b = creerBanc(manette);
+	t.after(() => b.module.demonter());
+	const avecInvitation = vue({ invitationsRecues: [recue] });
+	b.module.afficher(avecInvitation, capture);
+	b.connecter('synchronisee');
+	const accepter = bouton(b.principale, 'Accepter');
+	accepter.focus();
+	accepter.click();
+
+	assert.equal(bouton(b.principale, 'Accepter').disabled, true);
+	assert.equal(b.document.activeElement.tagName, 'ARTICLE');
+	assert.equal(b.document.activeElement.tabIndex, -1);
+	assert.ok(b.document.activeElement.contains(bouton(b.principale, 'Accepter')));
+	b.module.afficher(avecInvitation, evenement);
+	assert.ok(b.document.activeElement.contains(bouton(b.principale, 'Accepter')));
 });
 
 test('Manette : après Refuser, le focus reste dans Invitations tant qu’il en reste', async t => {

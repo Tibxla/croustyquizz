@@ -269,7 +269,7 @@ class FreestyleAPlusieursTest {
 
     private Map<String, Object> vue(Destination destination) {
         return VuesFreestyle.projeter(instantane(), destination, PSEUDOS,
-                new VuesFreestyle.Catalogue(List.of(INSTRUMENTALE), LECTEUR), horloge.maintenant())
+                new VuesFreestyle.Catalogue(List.of(INSTRUMENTALE), LECTEUR), horloge.maintenant(), Duration.ofSeconds(10))
                 .orElseThrow();
     }
 

@@ -2,13 +2,13 @@
 
 Ouvrir `/test/identite.html?soiree=<UUID>` en profil `dev` ou `recette`. Pour ouvrir deux Manettes, charger la page dans deux onglets avec le même UUID de Soirée, choisir le rôle Joueur dans chacun, puis sélectionner « Joueur 1 » dans le premier et « Joueur 2 » dans le second. Quatre Joueurs de démonstration sont disponibles. La page lit l’UUID stable du Joueur choisi dans la vue du serveur. Le jeton `demo:TYPE:soireeId:acteurId` reste dans le `sessionStorage` de l’onglet (`croustyquizz.jeton`), jamais dans l’URL. La page est stockée dans `resources/demonstration/`, hors de `static/`, et servie par un contrôleur `@Profile({"dev", "recette"})`.
 
-Les destinations et captures sont celles de `docs/api/`. Les trois pages lisent `?soiree=<UUID>`. Le formulaire d’identité vérifie le jeton de l’Animateur par la capture de la Console. Sans ce jeton, la Console demande `/api/csrf` et transmet session et CSRF, en prévision de #5. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
+Les destinations et captures sont celles de `docs/api/`. Les trois pages lisent `?soiree=<UUID>`. La Console utilise la session Animateur sur une Soirée enregistrée et le Bearer de démonstration sur une Soirée absente de la base en dev/recette. Avec une session, elle récupère `/api/csrf` pour les mutations et la connexion STOMP. Le serveur vérifie le Lieu pour chaque abonnement de l’Animateur. Le formulaire d’identité vérifie le jeton de l’Animateur de démonstration par la capture de la Console. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
 
 Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les WebJars à chaque chargement (`Cache-Control: no-cache` et `Last-Modified`) : après un déploiement, il ne mélange pas un module ancien et un module neuf (#132). Un fichier inchangé coûte une réponse `304`. La page `/test/identite.html` reste en `no-store`. Cette revalidation repose sur la date des fichiers dans le JAR : ne pas ajouter `project.build.outputTimestamp` au `pom.xml` (builds reproductibles) sans passer à un ETag calculé sur le contenu, sinon tous les fichiers garderaient la même date et le navigateur resservirait d'anciens modules.
 
 ## Recette de bout en bout avant une livraison
 
-Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et deux téléphones. Compter de 30 à 45 minutes.
+Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et trois Manettes sur téléphone. Compter de 30 à 45 minutes.
 
 ### Le parcours
 
@@ -16,7 +16,7 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et l'Écran de salle, avec le nombre de Joueurs en ligne.
 3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
 4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
-5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Sur un téléphone, chercher et inscrire une Chanson de la Bibliothèque de base, en duo avec l'autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
+5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
 7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
@@ -38,16 +38,40 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 
 Noter chaque écart avec une capture, l'écran, la taille et l'étape, puis ouvrir une issue par écart.
 
+## Recette du compte du Lieu (#5)
+
+Avec l’application sur le port 8080, `playwright-cli run-code --filename=tools/ecrans/compte-recette-navigateur.mjs` (après `playwright-cli open`) joue l’inscription, le refus du mot de passe, la connexion, la création, la synchronisation de la Console et la déconnexion dans un contexte isolé. Le script crée un compte et une Soirée fictifs dans la base de développement.
+
+La Console connectée consulte sa session toutes les cinq minutes (`maintenirSession` de `js/compte.mjs`) : sans requête HTTP pendant 30 minutes, Tomcat l’expirerait en plein Pilotage Automatique et fermerait la connexion STOMP de la Console.
+
+1. En navigation privée, ouvre `/preparer-soiree.html`. La page de connexion doit s’ouvrir avec le chemin demandé dans `retour`.
+2. Suis « Créer un compte ». Envoie le formulaire vide, puis une inscription valide. Vérifie au clavier le focus sur le premier champ en erreur et l’association du message au champ. L’inscription réussie ramène à la connexion.
+3. Saisis un mauvais mot de passe. Vérifie le message en français et le retour du focus au mot de passe. Connecte-toi avec le bon mot de passe : la préparation doit s’ouvrir.
+4. Crée et ouvre une Soirée, ouvre l’Écran de salle, puis ouvre la Console depuis la préparation. Vérifie le passage à « Vue synchronisée ». Depuis un autre profil de navigateur connecté à un second Lieu, essaie d’ouvrir les mêmes liens de préparation et de Console : la Soirée doit être signalée introuvable.
+5. Dans la Console, clique « Se déconnecter ». La page de connexion doit s’ouvrir et une nouvelle connexion doit ramener à la même Console. Avec un paramètre `retour` qui contient une URL absolue, la connexion doit ouvrir la préparation.
+6. En `dev` ou `recette`, reprends le parcours de démonstration avec un UUID absent de la base.
+
+## Recette du parcours du jalon 1 avec un vrai Animateur (#8)
+
+Le test `SoireeDeBoutEnBoutTest` joue ce parcours en profil `prod`, en HTTP et STOMP, sans identité de démonstration. Dans le navigateur, garder la Console et l’Écran de salle côte à côte, et la Manette dans un autre profil (ou sur un téléphone), sans passer par `/test/identite.html`.
+
+1. Inscris un Lieu, connecte-toi, puis crée et ouvre une Soirée depuis `/preparer-soiree.html` (recette #5, étapes 1 à 4). Ouvre l’Écran de salle et la Console depuis la préparation. L’Écran affiche le code et le QR code ; « Joueurs (0) » et « Aucun Joueur pour le moment. » sur les deux écrans.
+2. Rejoins la Soirée avec le code dans `/rejoindre.html` sous le pseudo « Léa ». Sans recharger, la Console et l’Écran de salle passent à « Joueurs (1) » avec « Léa · connecté ».
+3. Sur la Manette, appuie sur « Buzzer ». Les trois écrans affichent « Dernier Buzz : Léa », sans rechargement.
+4. Ferme l’onglet de la Manette. En quelques secondes, la Console et l’Écran de salle affichent « Léa · déconnecté » ; le compteur reste à 1 et le dernier Buzz ne change pas. Un téléphone mis en veille ou privé de réseau peut garder sa connexion ouverte jusqu’à ce que le serveur constate l’absence de battements STOMP, soit trois intervalles de dix secondes : l’indication arrive alors au bout d’une trentaine de secondes.
+5. Rouvre la Manette depuis `/rejoindre.html` ou en rescannant le QR code. Elle retrouve Léa sans redemander de pseudo, et les deux écrans repassent à « Léa · connecté ». Ouvre la même Manette dans deux onglets, ferme-en un : Léa reste connectée ; ferme le second : elle passe hors ligne.
+6. Recharge l’Écran de salle pendant que Léa est hors ligne : la capture affiche toujours « Léa · déconnecté ».
+
 ## Recette du programme de la Soirée (#9)
 
-1. Créer une Soirée dans `/preparer-soiree.html`. Reprendre son UUID dans `/test/identite.html?soiree=<UUID>`, choisir le rôle Animateur, garder le Pilotage actuel et décocher le module factice.
+1. Connecté comme Animateur, créer une Soirée dans `/preparer-soiree.html`, puis ouvrir sa Console depuis la préparation.
 2. Dans « Programme », ajouter un Quiz avec 3 étapes de 20 secondes puis un Karaoké. Déplacer le Karaoké en tête au clavier et vérifier le retour du focus à une commande de la même Manche.
 3. Ouvrir la Soirée depuis la page de préparation. Dans la Console, vérifier le passage à « Ouverte », retirer le Quiz et recharger pour vérifier l’ordre enregistré.
-4. Couper la connexion, vérifier que la Console suspend les commandes puis que la reconnexion restaure le programme. Démarrer ensuite le Karaoké par la route de test de la recette #114, avec l’identifiant de la Manche ajoutée, et vérifier que le programme reste visible avec la mention « Le programme est figé. ».
+4. Couper la connexion, vérifier que la Console suspend les commandes puis que la reconnexion restaure le programme. Cliquer sur « Lancer la Soirée » pour démarrer le Karaoké, puis vérifier que le programme reste visible avec la mention « Le programme est figé. ».
 
 ## Recette du déroulement manuel d’une Soirée (#12)
 
-1. En profil `dev`, créer une Soirée en Pilotage Manuel dans `/preparer-soiree.html`. Ouvrir sa Console via `/test/identite.html?soiree=<UUID>`, rôle Animateur, Pilotage actuel et module factice décoché. Ajouter deux Manches de Karaoké, puis déplacer la seconde en tête. Ouvrir la Soirée aux Joueurs depuis la préparation.
+1. En profil `dev`, se connecter au compte du Lieu, créer une Soirée en Pilotage Manuel dans `/preparer-soiree.html`, puis ouvrir sa Console depuis la préparation. Ajouter deux Manches de Karaoké, puis déplacer la seconde en tête. Ouvrir la Soirée aux Joueurs depuis la préparation.
 2. Depuis la préparation, ouvrir l’Écran de salle et vérifier que `#cle=…` disparaît de l’adresse. Rejoindre la Soirée avec le QR code de cet Écran ou saisir le code dans `/rejoindre.html`. Vérifier que la Manette affiche le pseudo choisi, puis rescanner le QR code dans le même navigateur pour retrouver le même Joueur. Garder la Manette et la salle ouvertes pendant le parcours.
 3. Dans la Console, lancer la Soirée. Vérifier le bandeau d’envoi puis le reçu HTTP. Les trois écrans affichent la première Manche du programme et la Console fige l’ordre. Pendant cette Manche, « Manche suivante » est désactivé. Avec un Passage actif, exercer Pause, Reprendre et Passer dans le module Karaoké. Recharger l’Écran de salle en cours de Manche et vérifier la capture.
 4. Terminer la Manche avec le bouton du Karaoké, puis cliquer sur « Manche suivante » dans la barre. Vérifier que la deuxième Manche arrive sur les trois écrans. Couper puis rétablir la connexion de la Console. Vérifier que les commandes se réactivent après la capture.
@@ -117,7 +141,9 @@ Pour lancer la vérification automatisée sur les feuilles de style et les modul
 
 ### Énumération des Interprètes (#237)
 
-Les trois écrans énumèrent les Interprètes d’un Passage à la française avec `enumererInterpretes` de `vue-commune.mjs`. Selon le nombre d’Interprètes, on lit « Alizé », « Alizé et Basile » ou « Alizé, Basile et Chloé ». Pour reprendre la recette du Passage (#112) avec son réseau simulé, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`. Choisir des `joueurId` distincts de ceux des Manettes simulées pour conserver les vérifications du script, par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`.
+Les trois écrans énumèrent les Interprètes d’un Passage à la française avec `enumererInterpretes` de `vue-commune.mjs`. Selon le nombre d’Interprètes, on lit « Alizé », « Alizé et Basile » ou « Alizé, Basile et Chloé ». Les tickets conservent la troncature de chaque pseudo et un nom accessible complet. Reprendre la recette du Passage (#112) et inviter depuis la Manette un puis deux Joueurs qui acceptent leur Invitation.
+
+Pour la recette avec réseau simulé, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`. Choisir des `joueurId` distincts de ceux des Manettes simulées, par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`.
 
 1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
 2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
@@ -261,9 +287,32 @@ depuis une Manette, avec des notes différentes pour départager les rangs. Fair
    pseudos de 30 caractères, puis une deuxième fois avec un trio. Ouvrir une Manette de plus pour
    un Joueur qui ne chante pas : les Interprètes ne votent pas pour leur propre Passage, et sans
    ce votant les Passages resteraient sans rang, donc absents de la salle. Vérifier à 1920 × 1080 puis à
-   1280 × 720 que les Interprètes tiennent sur une ligne terminée par « … », que chaque ligne du
-   Palmarès garde la hauteur qu’elle a avec des noms courts, et que le talon d’accès reste entier
-   à l’écran. Avec un lecteur d’écran, vérifier que chaque ligne annonce les noms complets.
+   1280 × 720 que les noms occupent une ligne pour un solo et deux au plus pour un duo ou un trio.
+   La hauteur d’un ticket dépend du nombre de lignes occupées. Les solos gardent un corps de
+   2,15 vw. Les duos et trios, même courts, utilisent 1,6 vw pour donner plus de place à chaque
+   pseudo et garantir une taille stable d’un Passage à l’autre au sein de ces groupes. Avec les
+   pseudos de la recette, vérifier qu’on voit au moins le début de chaque nom. Vérifier que
+   « Élodie Ângström » s’affiche avec ses accents et ses jambages entiers. Avec un lecteur d’écran,
+   vérifier que chaque ticket annonce les noms complets.
+8. **Palmarès avec bandeaux et son bloqué (#259).** Aux deux résolutions, afficher trois trios
+   de pseudos longs et « et 2 autres Passages ». Refaire la mesure avec le bandeau de coupure,
+   puis avec un bandeau d’envoi visible. Pour chaque bandeau, faire aussi la mesure avec les
+   commandes de son et le message « Son bloqué » affichés. Vérifier que le talon d’accès reste
+   entier, puis lancer ce contrôle dans la console du navigateur. Les trois résultats doivent
+   être vrais et la marge doit être positive.
+
+   ```js
+   const dernierPassage = document.querySelector('[data-palmares] > :last-child');
+   const suite = document.querySelector('[data-palmares-suite]');
+   const pied = document.querySelector('.salle__pied').getBoundingClientRect();
+   const marge = pied.top - (suite.hidden ? dernierPassage : suite).getBoundingClientRect().bottom;
+   console.table({
+     sansDefilement: document.documentElement.scrollHeight === innerHeight,
+     palmaresAuDessusDuPied: marge > 0,
+     piedDansLEcran: pied.bottom <= innerHeight,
+     margeEnPixels: marge,
+   });
+   ```
 
 ### Musique d'attente (#140)
 
@@ -304,6 +353,40 @@ La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, 
 3. Couper de nouveau et redémarrer le serveur avec la même base. Après resynchronisation, vérifier que la Console propose toujours de relancer et que la salle reste silencieuse. Choisir un dossier sans morceaux dans `Attente` et vérifier le message dans la Console.
 4. Avec un dossier contenant des morceaux, vérifier que la relance pendant un Passage laisse la Chanson audible seule et que la Musique d’attente reprend à la clôture.
 
+### Enregistrement (#71)
+
+Le son reste sur le téléphone de l’Interprète : la Manette capte le micro avec `MediaRecorder`, et le serveur ne reçoit que l’autorisation de la Soirée et l’accord de l’Interprète (ADR 0005, `docs/api/README.md`, « Enregistrement d’un Passage »). La machine d’états de la prise (`modes/karaoke/enregistrement.mjs`) et sa mise en page sur la Manette (`enregistrement-manette.mjs`) sont testées dans `tools/ecrans/karaoke-enregistrement.test.mjs`, avec un faux `MediaRecorder`. Les fichiers prêts vivent dans un registre de la page (`js/enregistrements.mjs`) : le module du Karaoké présente « Tes Enregistrements » pendant sa Manche, la coquille de la Manette le fait sinon (#208, `tools/ecrans/enregistrements-manette.test.mjs`). Le micro n’existe que dans un contexte sécurisé : sur un vrai téléphone, passer par la recette en HTTPS (Render) ou par un tunnel HTTPS, pas par l’adresse locale du poste en HTTP.
+
+Reprendre la Soirée de démonstration de la recette #114 avec la Console, l’Écran de salle et deux Manettes.
+
+1. Sur la Manette du Joueur 1, inscrire une Chanson. Le ticket en attente propose « Enregistrer mon Passage ». Le toucher : après le reçu, le bouton devient « Retirer mon accord » et « Autoriser le micro » apparaît. Aucun dialogue du navigateur ne s’ouvre avant ce second geste.
+2. Toucher « Autoriser le micro » et accepter. La Manette affiche « Micro prêt » et garde l’écran allumé (verrou d’écran) jusqu’à la fin de la prise. Vérifier que la Manette du Joueur 2 et l’Écran de salle n’affichent rien de l’accord, et que la Console ne montre que son bouton « Interdire les Enregistrements ».
+3. Appeler le Passage, confirmer « Je suis prêt » et chanter quelques secondes. La Manette affiche « Enregistrement en cours ». Mettre la Manche en pause puis la reprendre, et laisser le Passage se terminer. La Manette annonce « Ton Enregistrement est prêt », et « Tes Enregistrements » propose « Télécharger mon Enregistrement », un lecteur et « Retirer ». Le retrait demande une confirmation. Écouter la prise : la pause n’y laisse pas de blanc. Le fichier porte le titre de la Chanson et la date du Passage.
+4. Rejouer en refusant le micro. La Manette affiche « Le micro est refusé. Ton Passage aura lieu sans Enregistrement. » et le Passage se déroule normalement.
+5. Rejouer en rechargeant la Manette pendant le Passage. La prise est perdue et la Manette affiche « Le Passage a déjà commencé. Une prise ne redémarre pas après un rechargement. » Couper puis rétablir le réseau pendant une autre prise : elle continue, car le micro ne dépend pas de la connexion. Faire manquer `passage-demarre` à la Manette (couper le réseau juste après « Je suis prêt », puis le rétablir dans les secondes qui suivent) : la capture de reprise lance la prise, en retard. Au-delà de 15 secondes après le départ, la Manette dit que la prise n’a pas pu démarrer avec le Passage. Laisser partir un Passage sans avoir autorisé le micro, puis pendant la demande du navigateur : chaque cas a son propre message, sans parler de rechargement.
+6. Depuis la Console, choisir « Interdire les Enregistrements » pendant qu’un Joueur a donné son accord. L’option disparaît des Manettes sans accord. Si une prise tournait, elle s’arrête : la prise interrompue par l’interdiction reste proposée au Joueur, avec la mention « Cette prise a été interrompue. » Pendant l’interdiction, l’Interprète qui avait donné son accord garde seulement « Retirer mon accord », avec « Ton accord est suspendu » ; « Autoriser le micro » ne revient pas. Réautoriser : l’accord donné avant l’interdiction revient, sauf si l’Interprète l’a retiré entre-temps, et le micro attend de nouveau son geste.
+7. Terminer la Manche avant de télécharger. Hors Manche, « Tes Enregistrements » reste sur la Manette, sous la zone du Mode de jeu, avec « Télécharger mon Enregistrement », le lecteur et « Retirer » (confirmation comprise). Démarrer une Manche de Quiz : la liste reste en dessous, sans rien changer à la Manette du Quiz. Démarrer une autre Manche de Karaoké : la liste passe dans le module du Karaoké et n’apparaît qu’une fois. Terminer la Soirée : le fichier reste téléchargeable. Il vit dans la page, hors du module de la Manche, jusqu’au retrait ou à la fermeture de la page. Rien n’est écrit sur le téléphone : un rechargement le perd, et la Manette le dit sous « Tes Enregistrements ».
+   Terminer aussi la Manche pendant une prise : la Manette arrête le micro, puis la coquille annonce le fichier interrompu. Après le retrait du dernier fichier, le focus revient au titre de la Soirée.
+   Au clavier, terminer la Manche avec le focus sur « Retirer » ou « Télécharger mon Enregistrement » : le focus passe au même geste dans la liste de la coquille, sans tomber sur la page. Ouvrir ensuite la confirmation du retrait dans la coquille et démarrer une Manche de Karaoké : la confirmation se ferme sans rien retirer, et le focus va au « Retirer » du même fichier dans le module. Chanter deux Passages de la même Chanson : le lecteur d'écran annonce chaque fichier prêt.
+8. Verrouiller l’écran pendant « Micro prêt » : si le système coupe le micro, la Manette revient à « Autoriser le micro ». Pendant la prise, un micro coupé arrête la prise, et le fichier partiel est proposé comme interrompu. Une prise sans aucun son reste affichée comme un échec.
+9. Ouvrir la Manette en HTTP, sur l’adresse locale du poste : « Enregistrer mon Passage » n’est pas proposé, et la Manette explique que la page n’est pas en HTTPS.
+
+L’interdiction ne se règle que depuis la Console, pendant une Manche de Karaoké active, en attendant #180 qui la rattachera au Lieu. Hors Manche de Karaoké, le dernier réglage de la Soirée reste en vigueur.
+
+Le serveur gère déjà un accord par Interprète dans un Passage à plusieurs, mais l’inscription à plusieurs arrive avec #66 : ce cas reste à vérifier à ce moment-là.
+
+À vérifier à la main, sur un téléphone Android (Chrome) et sur un iPhone (Safari) :
+
+- la demande de permission au geste, puis son refus et son blocage durable dans les réglages du site ;
+- le format choisi : `audio/mp4` (fichier `.m4a`) dès que le navigateur le sait, sinon `audio/webm;codecs=opus` (fichier `.webm`) ; le fichier se lit hors du navigateur (Fichiers, lecteur du téléphone) ;
+- le téléchargement : sur iPhone, le lien `blob:` ouvre un aperçu ou propose « Télécharger » selon la version d’iOS ; vérifier que le fichier arrive dans Fichiers avec son nom ;
+- la prise quand l’écran se verrouille ou que l’Interprète change d’application, malgré le verrou d’écran : iOS coupe le micro d’une page en arrière-plan, Android peut le garder ; noter ce qui reste dans le fichier partiel ;
+- le micro ouvert entre « Autoriser le micro » et le départ : l’indicateur du système reste allumé pendant l’attente de l’appel ;
+- le niveau du son dans un Lieu bruyant, près des enceintes, et la durée d’une prise de quatre minutes ;
+- le mode silencieux de l’iPhone et un casque Bluetooth branché pendant la prise.
+
+Recette exécutée le 24/11/2026 sur l'application réelle (PostgreSQL), dans Chromium sans interface, avec le faux micro de Chromium (`--use-fake-device-for-media-stream`). Le Joueur 1 s'inscrit, donne son accord, puis autorise le micro (« Micro prêt »). « Je suis prêt » lance la prise (« Enregistrement en cours »). La pause de la Manche la suspend, et la reprise la relance. Après « Passer », la Manette propose « Télécharger mon Enregistrement » : un WebM d'environ 97 Ko, nommé `Metro Station - Shake It - 2026-11-24.webm`, avec « Écouter ». « Interdire les Enregistrements » retire l'option des Manettes. Rien ne déborde à 390 px. Le format MP4 de Safari, le micro réel et le téléchargement sur iOS restent à vérifier sur téléphone.
+
 ### Recharger l’Écran pendant l’appel (#144)
 
 1. Appeler un Passage dont la Chanson correspond à un fichier audio lisible. Pendant l’appel, recharger l’Écran de salle.
@@ -312,6 +395,19 @@ La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, 
 4. Sur un autre Passage, confirmer avant que l’Écran ait déclaré une lecture. Vérifier que les paroles défilent et que la Console affiche « Paroles seules : Écran lecteur pas prêt ». Si le chargement finit ensuite, vérifier que le fichier reste silencieux.
 
 L’échéance de l’appel sert de repère. Tant que le Passage est appelé, l’Écran prépare le fichier et déclare le résultat de la recherche et du chargement, même si les métadonnées arrivent après l’échéance.
+
+### Recette des suggestions et des favoris (#73)
+
+Sur une Soirée de démonstration avec une Manche de Karaoké démarrée (voir « Recette du Passage de Karaoké »), ouvrir la Console à 1440 px et deux Manettes à 390 × 844.
+
+1. Sur la Manette du Joueur 1, retarder de 2 s la réponse de `…/suggestions`, puis « Suggérer une Chanson » avec un titre et un artiste absents du catalogue. Pendant l'attente, le statut indique « Envoi en cours… ». « Suggestion envoyée. » n'apparaît qu'après le reçu.
+2. Sur la Manette du Joueur 2, suggérer le même titre avec une autre casse et des espaces en trop. La Console n'affiche qu'un groupe, avec « 2 Joueurs » et sans pseudo. Les Manettes n'affichent aucune liste de suggestions.
+3. « Retirer » vide la liste (« Aucune suggestion. »).
+4. Chercher le même mot fréquent dans la Console et sur la Manette. Dans la Console, ouvrir la fiche du quatrième résultat et choisir « Ajouter aux favoris ». La Chanson passe aussitôt en tête dans la Console. Sur la Manette, la liste déjà affichée garde son ordre. Relancer la recherche pour voir la Chanson en tête.
+5. Dans la Console, fermer la fiche, relancer la même recherche puis rouvrir la fiche de la Chanson favorite. Choisir « Retirer des favoris » et fermer la fiche. La Chanson reprend sa quatrième place dans la Console. Sur la Manette, la liste déjà affichée garde son ordre. Relancer la recherche pour retrouver la quatrième place.
+6. Sur une Manette, ouvrir l'onglet Réseau puis envoyer trois suggestions refusées par le serveur (#211) : un titre fait d'une espace sans chasse U+200B (à coller, par exemple depuis la console avec `copy('\u200B')`), un artiste « !?… », puis un titre de 61 U+0958 (`copy('\u0958'.repeat(61))`), que NFC décompose en 122 points de code. Chacune affiche son erreur sous le champ concerné (« Retire les caractères invisibles ou de contrôle. », « Ajoute au moins une lettre ou un chiffre. », « Certains caractères comptent pour plusieurs : raccourcis ce texte à 120 caractères au plus. »), le champ est annoncé invalide et reçoit le focus, et aucune requête `…/suggestions` ne part. Saisir dans le champ efface son erreur.
+
+La recette du 24/11/2026 dans Chromium a révélé qu'un titre long élargissait la Manette à 499 px, parce que `.bouton` reste sur une ligne. Les titres des résultats passent maintenant à la ligne, et la page tient en 390 px.
 
 ## Blind test (#178)
 
@@ -329,11 +425,11 @@ Les modules `modes/blindtest/` ne contiennent aucune règle de jeu : ils lisent 
 2. Ouvrir la Soirée, puis l'Écran de salle depuis la préparation, sur `localhost`. Vérifier que « Activer le son » est proposé sans choisir de dossier. Choisir un dossier qui contient `Attente` : la Musique d'attente joue. Rejoindre la Soirée avec deux téléphones par le QR code (pseudos « Léa » et « Sam »).
 3. Lancer la Soirée. La Musique d'attente se tait, l'Écran de salle passe de « Le Morceau arrive… » à « Écoutez et buzzez ! » et l'extrait démarre avec le temps restant. Les deux Manettes montrent « Buzzer ».
 4. Buzzer avec Léa. L'extrait se met en pause, la salle affiche « Léa a la main » avec le compte à rebours, la Manette de Léa ouvre la saisie avec le focus et celle de Sam affiche « Léa a la main ». Taper l'artiste seul, recharger la Manette de Léa en pleine saisie : la saisie, les champs demandés et le temps restant reviennent. Couper le Wi-Fi du téléphone, modifier la saisie, puis le rétablir : la saisie part au retour de la connexion.
-5. Valider. La salle et les Manettes affichent « Artiste trouvé par Léa : … » ; la Manette de Léa dit « Artiste trouvé, +30 points. Le reste est faux : tu es bloqué sur ce Morceau. » et ne propose plus le Buzz. L'extrait reprend d'où il était.
+5. Valider. La salle et les Manettes affichent « Artiste trouvé par Léa : … » ; la Manette de Léa dit « Artiste trouvé, +40 points. Le reste est faux : tu es bloqué sur ce Morceau. » et ne propose plus le Buzz. L'extrait reprend d'où il était.
 6. Recharger l'Écran de salle pendant l'extrait : il reprend à la bonne position après l'activation du son. Le recharger pendant la saisie de Sam : l'extrait reste en pause.
 7. Buzzer avec Sam et laisser passer les 20 s avec un titre juste dans la saisie : le brouillon est jugé, puis la Révélation montre titre, artiste et pochette, et l'extrait continue jusqu'à sa fin. « Morceau suivant » dans la barre du module Console mène au Morceau suivant ; mettre la Manche en pause pendant un extrait, vérifier que la salle et la Manette affichent « Pause » et que « Valider » est désactivé pendant une saisie.
 8. Ouvrir une seconde fenêtre d'Écran de salle dans le même navigateur et y activer le son : une seule fenêtre joue l'extrait. Fermer celle qui joue : l'autre prend la relève aussitôt. Sur Safari (Mac ou iPhone), vérifier que l'extrait joue après « Activer le son », ou après « Lancer l'extrait » si la salle le propose.
-9. Arbitrage (#294) : sur un Morceau, faire proposer à Léa le bon titre et un surnom de l'artiste que la correction refuse (« Queen B » pour Beyoncé). Dans « Propositions » de la Console, cliquer « Accorder » sur l'artiste : la Révélation part, la salle annonce « L'Animateur accorde l'artiste à Léa. », la Manette de Léa le dit et le Classement gagne 30 points. « Refuser » l'artiste : les 30 points repartent et la Révélation reste affichée. Vérifier que le texte saisi n'apparaît ni sur la salle ni sur les Manettes.
+9. Arbitrage (#294) : sur un Morceau, faire proposer à Léa le bon titre et un surnom de l'artiste que la correction refuse (« Queen B » pour Beyoncé). Dans « Propositions » de la Console, cliquer « Accorder » sur l'artiste : la Révélation part, la salle annonce « L'Animateur accorde l'artiste à Léa. », la Manette de Léa le dit et le Classement gagne 40 points. « Refuser » l'artiste : les 40 points repartent et la Révélation reste affichée. Vérifier que le texte saisi n'apparaît ni sur la salle ni sur les Manettes.
 10. Après le dernier Morceau, la Manche se termine : les modules se retirent, la Musique d'attente reprend et le Classement général montre les points de Léa et Sam.
 
 Vérifier aussi la Manette à 390 × 844, la Console à 1440 × 900 et 1024 × 768 et la salle à 1920 × 1080 : focus clavier, textes longs, contraste et mouvement réduit.
@@ -456,9 +552,11 @@ dans l’[ADR 0010](adr/0010-source-des-instrumentales-du-freestyle.md).
    bouton **Retirer** d’un Passage en attente sur la Console.
 
 6. Laisse un Passage arriver à sa fin prévue. Vote d’une autre Manette
-   avec une note de 1 à 5. Termine la Manche depuis la Console. Vérifie
-   l’ordre du Palmarès sur la Console et sur l’Écran de salle, puis
-   compare le Classement général avant et après.
+   avec une note de 1 à 5. L’Écran de salle affiche le vote ouvert au centre
+   tant qu’aucun Passage n’est en scène. Les résultats des votes précédents
+   restent dans la colonne pendant leur durée d’affichage. Termine la Manche
+   depuis la Console. Vérifie l’ordre du Palmarès sur la Console et sur
+   l’Écran de salle, puis compare le Classement général avant et après.
 
 7. Termine la Soirée juste après une Manche de Freestyle notée. Vérifie
    que la salle affiche le « Podium final » sans le Palmarès, et que la
@@ -486,7 +584,7 @@ Les amorces thématiques et les familles de rimes proviennent du dictionnaire fo
 
 ### Recette du Freestyle à plusieurs (#74)
 
-Reprendre la préparation ci-dessus avec la Console, l’Écran de salle et les Manettes de quatre Joueurs : trois Interprètes et un Joueur du public. Prendre une Instrumentale à 120 BPM, départ du beat à 250 ms, une Grille de 8 mesures et **Mesures par Couplet** à 2 : une mesure dure alors 2 s et la Grille compte quatre Couplets.
+Reprendre le parcours ci-dessus avec une Soirée enregistrée, la Console ouverte depuis la préparation avec la session Animateur, l’Écran de salle et les Manettes de quatre Joueurs. Trois seront Interprètes et le quatrième votera. Prendre une Instrumentale à 120 BPM, départ du beat à 250 ms, une Grille de 8 mesures et **Mesures par Couplet** à 2. Une mesure dure alors 2 s et la Grille compte quatre Couplets.
 
 1. Dans la Console, vérifier que **Mesures par Couplet** propose 2, 4 et 8, avec 4 par défaut, puis ajouter la Manche à 2.
 2. Sur la Manette du Joueur 1, vérifier que « Rapper avec (trois au plus) » liste les autres Joueurs présents, sans le Joueur 1, et qu’une quatrième case se désactive. Cocher les Joueurs 2 et 3, puis **M’inscrire**. La Console affiche « Joueur 2 n’a pas encore répondu (Passage 1) » ; l’Écran de salle ne montre aucune Invitation.
@@ -505,7 +603,7 @@ Recette exécutée le 25/11/2026 sur l’application réelle (PostgreSQL), dans 
 
 En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (`croustyquizz.manche.dureeTransitionSecondes`). Les trois coquilles la rendent dans leur zone `data-zone-transition` par `js/transition.mjs`. Chaque rendu calcule le délai depuis `contexte.maintenantServeur()` et programme le suivant à la prochaine seconde du compte à rebours. La minuterie s’arrête à zéro, quand `transitionManche` redevient nul ou au départ de la page. Sur l’Écran de salle, l’annonce et le compte à rebours ouvrent la scène. Dessous, le Palmarès du Karaoké affiche jusqu’à trois Passages classés et, si nécessaire, le nombre d’autres Passages. Le Palmarès du Freestyle affiche jusqu’à trois Interprètes classés par victoires et trois Passages à un seul Interprète classés par note. En l’absence de Palmarès, la salle montre jusqu’à trois lignes du Classement général. À la fin de la Soirée, le Podium final prend la place de la transition et du Palmarès sur la salle. La Console affiche « Transition : Prochaine Manche : Karaoké dans 12 s » dans son panneau principal, la Manette « Prochaine Manche dans 12 s » ou « Fin de la Soirée dans 12 s ».
 
-1. En profil `dev`, créer dans `/preparer-soiree.html` une Soirée en Pilotage Automatique. Ouvrir sa Console par `/test/identite.html?soiree=<UUID>`, rôle Animateur, Pilotage actuel et module factice décoché, puis ajouter deux Manches de Karaoké. Ouvrir la Soirée aux Joueurs, ouvrir l’Écran de salle depuis la préparation, puis une Manette par le QR code ou `/rejoindre.html`.
+1. En profil `dev`, se connecter au compte du Lieu et créer dans `/preparer-soiree.html` une Soirée en Pilotage Automatique. Ouvrir sa Console depuis la préparation et ajouter deux Manches de Karaoké. Ouvrir la Soirée aux Joueurs, ouvrir l’Écran de salle depuis la préparation, puis une Manette par le QR code ou `/rejoindre.html`.
 2. Lancer la Soirée. Inscrire un Passage depuis la Manette, le jouer et attendre la clôture du vote avec la File vide. Rejouer en cliquant sur « Terminer la Manche » pendant un Passage pour vérifier la transition après une intervention de l’Animateur.
 3. Vérifier sur l’Écran de salle, en 1920 × 1080 : en tête « Prochaine Manche : Karaoké » et « dans 15 s », qui décompte chaque seconde ; dessous le Palmarès du Karaoké, sans aplat citron. Sur la Console : « Transition : Prochaine Manche : Karaoké dans 14 s », avec « Manche suivante » et « Terminer la Soirée » toujours disponibles. Sur la Manette, en 390 × 844 : « Prochaine Manche dans 14 s ».
 4. Recharger l’Écran de salle pendant la transition : le compte à rebours reprend où il en était, sans repartir de 15.
@@ -581,8 +679,8 @@ L’Animateur confie à un Joueur présent une Délégation : `FILE_ATTENTE`, `M
 
 L’écran d’attribution et de retrait relève de la Console (`animateur`). Il appelle `attribuerDelegation` (`PUT /api/soirees/{soireeId}/delegations/{joueurId}`, corps `{ "pouvoirs": [...] }`) et `retirerDelegation` (`DELETE`, même route). Il lit la liste en cours dans le champ `delegations` de la vue de la Console, avec le pseudo de chaque Joueur. En attendant cet écran, la recette passe par la console de développement du navigateur de la Console.
 
-1. En `dev` ou `recette`, créer une Soirée Solo en Pilotage Manuel dans `/preparer-soiree.html`, ajouter un Karaoké, puis l’ouvrir. Ouvrir la Console avec l’identité Animateur de `/test/identite.html?soiree=<UUID>`. Faire arriver Alizé et Basile par `/rejoindre.html`, chacun dans son navigateur, et lancer la Soirée. Chacun inscrit une Chanson.
-2. Dans la console de développement de la Console, lire l’UUID d’Alizé dans `vue.joueurs` de `GET /api/soirees/<UUID>/etat/console` (avec le même en-tête `Authorization`), puis appeler `fetch('/api/soirees/<UUID>/delegations/<joueurId>', { method: 'PUT', headers: { Authorization: 'Bearer <jeton de la Console>', 'Content-Type': 'application/json' }, body: JSON.stringify({ pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] }) })`. Le jeton de la Console est dans `sessionStorage` (`croustyquizz.jeton`).
+1. En `dev` ou `recette`, se connecter au compte du Lieu, créer une Soirée Solo en Pilotage Manuel dans `/preparer-soiree.html`, ajouter un Karaoké, puis ouvrir la Soirée. Ouvrir la Console depuis la préparation. Faire arriver Alizé et Basile par `/rejoindre.html`, chacun dans son navigateur, et lancer la Soirée. Chacun inscrit une Chanson.
+2. Dans la console de développement de la Console, lire l’UUID d’Alizé dans `vue.joueurs` de `GET /api/soirees/<UUID>/etat/console`. Récupérer le jeton de la session avec `const { token } = await (await fetch('/api/csrf')).json()`, puis appeler `fetch('/api/soirees/<UUID>/delegations/<joueurId>', { method: 'PUT', headers: { 'X-CSRF-TOKEN': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ pouvoirs: ['FILE_ATTENTE', 'PHOTOS'] }) })`. Envoyer le même en-tête CSRF pour les mutations suivantes de la Console.
 3. Vérifier que la Manette d’Alizé affiche « Ta Délégation » et « L’Animateur t’a confié la File d’attente et les photos. », la File d’attente complète et aucune commande de Musique d’attente. La Manette de Basile ne montre rien. La Console liste « Alizé · File d’attente, Photos ».
 4. Depuis la Manette d’Alizé, appeler le Passage en tête puis le passer. Vérifier que la Console et l’Écran de salle suivent. Depuis la Console, sans resynchroniser, rejouer l’appel du même Passage dans la console de développement : le serveur répond `409 COMMANDE_PERIMEE` et rien ne change.
 5. Basile envoie une photo. Vérifier qu’elle apparaît chez Alizé, que « Accepter » reste indisponible jusqu’à l’affichage de la vignette, puis l’accepter.

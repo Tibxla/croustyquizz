@@ -130,6 +130,8 @@ http:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -597,6 +599,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: true
         peutAppeler: false
