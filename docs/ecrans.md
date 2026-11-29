@@ -383,6 +383,19 @@ Recette exécutée le 24/11/2026 sur l'application réelle (PostgreSQL), dans Ch
 
 L’échéance de l’appel sert de repère. Tant que le Passage est appelé, l’Écran prépare le fichier et déclare le résultat de la recherche et du chargement, même si les métadonnées arrivent après l’échéance.
 
+### Recette des suggestions et des favoris (#73)
+
+Sur une Soirée de démonstration avec une Manche de Karaoké démarrée (voir « Recette du Passage de Karaoké »), ouvrir la Console à 1440 px et deux Manettes à 390 × 844.
+
+1. Sur la Manette du Joueur 1, retarder de 2 s la réponse de `…/suggestions`, puis « Suggérer une Chanson » avec un titre et un artiste absents du catalogue. Pendant l'attente, le statut indique « Envoi en cours… ». « Suggestion envoyée. » n'apparaît qu'après le reçu.
+2. Sur la Manette du Joueur 2, suggérer le même titre avec une autre casse et des espaces en trop. La Console n'affiche qu'un groupe, avec « 2 Joueurs » et sans pseudo. Les Manettes n'affichent aucune liste de suggestions.
+3. « Retirer » vide la liste (« Aucune suggestion. »).
+4. Chercher le même mot fréquent dans la Console et sur la Manette. Dans la Console, ouvrir la fiche du quatrième résultat et choisir « Ajouter aux favoris ». La Chanson passe aussitôt en tête dans la Console. Sur la Manette, la liste déjà affichée garde son ordre. Relancer la recherche pour voir la Chanson en tête.
+5. Dans la Console, fermer la fiche, relancer la même recherche puis rouvrir la fiche de la Chanson favorite. Choisir « Retirer des favoris » et fermer la fiche. La Chanson reprend sa quatrième place dans la Console. Sur la Manette, la liste déjà affichée garde son ordre. Relancer la recherche pour retrouver la quatrième place.
+6. Sur une Manette, ouvrir l'onglet Réseau puis envoyer trois suggestions refusées par le serveur (#211) : un titre fait d'une espace sans chasse U+200B (à coller, par exemple depuis la console avec `copy('\u200B')`), un artiste « !?… », puis un titre de 61 U+0958 (`copy('\u0958'.repeat(61))`), que NFC décompose en 122 points de code. Chacune affiche son erreur sous le champ concerné (« Retire les caractères invisibles ou de contrôle. », « Ajoute au moins une lettre ou un chiffre. », « Certains caractères comptent pour plusieurs : raccourcis ce texte à 120 caractères au plus. »), le champ est annoncé invalide et reçoit le focus, et aucune requête `…/suggestions` ne part. Saisir dans le champ efface son erreur.
+
+La recette du 24/11/2026 dans Chromium a révélé qu'un titre long élargissait la Manette à 499 px, parce que `.bouton` reste sur une ligne. Les titres des résultats passent maintenant à la ligne, et la page tient en 390 px.
+
 ## Blind test (#178)
 
 Les modules `modes/blindtest/` ne contiennent aucune règle de jeu : ils lisent le bloc `blindtest` (contrat de #174, ADR 0009). `logique.mjs` regroupe les calculs purs (position de l'extrait, comptes à rebours, verdict lu dans la vue, envoi espacé du brouillon) et `lecteur-extrait.mjs` le son de la salle. Le module charge `css/blindtest.css` par un unique `<link data-mode="blindtest">`. Les tests `node --test` sont dans `tools/ecrans/blindtest-*.test.mjs`.

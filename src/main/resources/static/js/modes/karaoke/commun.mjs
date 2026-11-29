@@ -19,6 +19,13 @@ export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autr
 
 const styles = new WeakMap();
 
+// Un bouton inactif reste focalisable : aria-disabled plutôt que disabled, et une garde dans son gestionnaire.
+export function marquerInactif(bouton, inactif) {
+	if (inactif) bouton.setAttribute('aria-disabled', 'true');
+	else bouton.removeAttribute('aria-disabled');
+}
+export const estInactif = bouton => bouton.getAttribute('aria-disabled') === 'true';
+
 export function texteEnvoi(e) {
 	if (!e) return '';
 	if (e.etat === 'en-cours') return 'Envoi en cours…';
@@ -101,6 +108,9 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 		capacite(commande) {
 			if (!bloc) return false;
 			switch (commande.type) {
+				case 'SUGGERER_CHANSON':
+				case 'RETIRER_SUGGESTION_CHANSON':
+				case 'DEFINIR_FAVORI_CHANSON': return bloc.peutRechercher;
 				case 'ACCORD_ENREGISTREMENT': {
 					const passage = cibleAccord(bloc, contexte.acteur.identifiant, commande.passageId);
 					// L'interdiction bloque un nouvel accord, jamais le retrait d'un accord suspendu.
@@ -157,14 +167,22 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			function terminer() {
 				if (!dialogues.delete(d)) return;
 				fermer(); dialog.remove();
-				if (!declencheur?.isConnected) (principale.querySelector('input') ?? principale.querySelector('h2'))?.focus();
+				// Déclencheur connecté : ouvrirDialogue lui rend le focus. Sinon, son équivalent redessiné.
+				if (declencheur?.isConnected) return;
+				const id = declencheur?.getAttribute('data-chanson-id');
+				const equivalent = id == null ? null : [principale, laterale].filter(Boolean)
+					.flatMap(zone => Array.from(zone.querySelectorAll('[data-chanson-id]')))
+					.find(e => e.getAttribute('data-chanson-id') === id);
+				(equivalent ?? principale.querySelector('input') ?? principale.querySelector('h2'))?.focus();
 			}
 			dialog.append(titreElement, contenu, annuler); principale.append(dialog);
 			dialogues.add(d); ecouter(dialog, 'close', terminer); ouvrirDialogue(dialog, declencheur); return d;
 		},
 		remplacerListe(liste, enfants, titre) {
 			const actif = document.activeElement, avaitFocus = liste.contains(actif);
-			const id = actif?.getAttribute('data-passage-id') ?? actif?.getAttribute('data-chanson-id');
+			const attributs = ['data-passage-id', 'data-chanson-id', 'data-suggestion-id'];
+			const attribut = attributs.find(nom => actif?.getAttribute(nom) != null);
+			const id = attribut && actif.getAttribute(attribut);
 			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
 			if (!avaitFocus) return;
@@ -172,9 +190,9 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				actif.focus();
 				return;
 			}
-			const elements = Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).filter(e => !e.hidden);
+			const elements = attribut ? Array.from(liste.querySelectorAll(`[${attribut}]`)).filter(e => !e.hidden) : [];
 			let cible = elements.find(e => e.tagName === actif.tagName
-				&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
+				&& e.getAttribute(attribut) === id
 				&& e.getAttribute('data-action') === action);
 			if (cible?.disabled) {
 				const commande = cible;
@@ -342,6 +360,10 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 	const resultats = e(inscrire ? 'ul' : 'table', `karaoke__resultats${inscrire ? '' : ' resultats'}`);
 	parent.append(titre, formulaire, etatLecture, resultats);
 	let composition = false, recherche, fiche, dialogue, boutonInscription, motif, etatAction, reessai, declencheur, invitations;
+	let boutonFavori, statutFavori, reessaiFavori, favorisVus, lignesResultats = new Map();
+	const estFavorite = chansonId => ui.bloc.chansonsFavorites?.includes(chansonId) ?? false;
+	const envoiFavori = () => ui.dernierEnvoi(e => e.commande.type === 'DEFINIR_FAVORI_CHANSON'
+		&& e.commande.chansonId === fiche?.chansonId);
 	const machine = creerMachineRecherche({ envoyer: (...args) => ui.contexte.envoyer(...args), creerUuid,
 		programmerDelai: (f, ms) => setTimeout(f, ms), annulerDelai: clearTimeout,
 		surEtat(etat) {
@@ -362,7 +384,7 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		if (erreur.hidden) champ.removeAttribute('aria-invalid'); else champ.setAttribute('aria-invalid', 'true');
 		etatLecture.textContent = !recherche ? '' : recherche.etat === 'chargement' ? 'Recherche en cours…' :
 			recherche.etat === 'vide' ? 'Aucune Chanson trouvée.' : recherche.etat === 'erreur' && erreur.hidden ? (recherche.detail ?? 'La recherche est indisponible.') : '';
-		const lignes = [];
+		lignesResultats = new Map();
 		for (const chanson of recherche?.donnees?.chansons ?? []) {
 			const ligne = e(inscrire ? 'li' : 'tr');
 			const cellule = inscrire ? ligne : e('td');
@@ -373,14 +395,29 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			cellule.append(e('p', 'artiste', chanson.artiste));
 			if (chanson.album) cellule.append(e('p', '', chanson.album));
 			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
-			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
+			if (!inscrire) ligne.append(cellule);
+			lignesResultats.set(chanson.chansonId, ligne);
 		}
+		const lignes = inscrire ? [...lignesResultats.values()] : lignesParFavori();
 		if (recherche?.origineErreur === 'delai') {
 			const ligne = e(inscrire ? 'li' : 'tr'), cellule = inscrire ? ligne : e('td');
 			cellule.append(bouton('Réessayer', () => { void machine.chercher(champ.value, contexteLecture()); }));
 			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
 		}
 		ui.remplacerListe(resultats, lignes, titre);
+	}
+	function lignesParFavori() {
+		const favorites = [], autres = [];
+		const ordrePertinence = recherche?.donnees?.ordrePertinence ?? lignesResultats.keys();
+		for (const chansonId of ordrePertinence) {
+			(estFavorite(chansonId) ? favorites : autres).push(lignesResultats.get(chansonId));
+		}
+		return [...favorites, ...autres];
+	}
+	function trierResultatsAffiches() {
+		const triees = lignesParFavori();
+		if (triees.every((ligne, i) => ligne === resultats.children[i])) return;
+		ui.remplacerListe(resultats, triees, titre);
 	}
 	function ouvrirFiche() {
 		const courante = fiche;
@@ -420,11 +457,27 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			etatAction = e('p'); etatAction.setAttribute('role', 'status');
 			reessai = bouton('Réessayer le même envoi', () => ui.reessayer(ui.envoiInscription(fiche.chansonId)?.cle));
 			contenu.append(boutonInscription, etatAction, reessai);
+		} else {
+			boutonFavori = bouton('', () => {
+				if (estInactif(boutonFavori)) return;
+				const id = fiche.chansonId;
+				ui.commande({ type: 'DEFINIR_FAVORI_CHANSON', methode: 'PUT', acteurType: 'ANIMATEUR',
+					chemin: `${ui.racine()}/chansons/${encodeURIComponent(id)}/favori`,
+					mancheId: ui.bloc.mancheId, chansonId: id, corps: { favorite: !estFavorite(id) } });
+			});
+			statutFavori = e('p'); statutFavori.setAttribute('role', 'status');
+			reessaiFavori = bouton('Réessayer le favori', () => ui.reessayer(envoiFavori()?.cle));
+			contenu.append(boutonFavori, statutFavori, reessaiFavori);
 		}
 		rendre();
 	}
 	function rendre() {
 		chercher.disabled = !ui.bloc?.peutRechercher;
+		if (!inscrire) {
+			const precedents = favorisVus;
+			favorisVus = JSON.stringify(ui.bloc?.chansonsFavorites ?? []);
+			if (precedents != null && favorisVus !== precedents) trierResultatsAffiches();
+		}
 		if (!dialogue || !fiche?.donnees) return;
 		const etat = etatInscription(fiche.donnees, ui.bloc, ui.mutationsPermises);
 		motif.textContent = etat.motif ?? '';
@@ -434,6 +487,15 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			boutonInscription.disabled = !etat.possible || Boolean(cle);
 			etatAction.textContent = texteEnvoi(envoi);
 			reessai.hidden = !ui.reessaiPossible(envoi);
+		} else {
+			const recu = envoiFavori();
+			const libelle = estFavorite(fiche.chansonId) ? 'Retirer des favoris' : 'Ajouter aux favoris';
+			if (boutonFavori.textContent !== libelle) boutonFavori.textContent = libelle;
+			marquerInactif(boutonFavori, !ui.mutationsPermises || !ui.bloc.peutRechercher
+				|| recu?.etat === 'en-cours' || Boolean(peutReessayer(recu)));
+			const texte = texteEnvoi(recu);
+			if (statutFavori.textContent !== texte) statutFavori.textContent = texte;
+			reessaiFavori.hidden = !ui.reessaiPossible(recu);
 		}
 	}
 	ecouter(formulaire, 'submit', evenement => {

@@ -37,16 +37,29 @@ class BibliothequeDeBaseHttpTest {
 
     @Test void laRechercheLaFicheEtLInscriptionDUneChansonDeLaBibliothequeSuiventLeContrat() throws Exception {
         String racine = "/api/soirees/" + soiree + "/manches/" + demarrer();
-        var recherche = envoyer(HttpMethod.GET, racine + "/chansons?recherche=Lanterne&rechercheId=" + UUID.randomUUID(),
-                joueur, null, null);
+        String routeRecherche = racine + "/chansons?recherche=Lanterne&rechercheId=" + UUID.randomUUID();
+        var recherche = envoyer(HttpMethod.GET, routeRecherche, joueur, null, null);
         verifier("rechercherChansons", recherche, 200);
         JsonNode chansons = json.readTree(recherche.getBody()).path("chansons");
-        JsonNode lanterne = chansons.valueStream().filter(c -> c.path("chansonId").asString().equals(chansonId)).findFirst().orElseThrow();
+        JsonNode lanterne = chansons.get(0);
+        assertThat(lanterne.path("chansonId").asString()).isEqualTo(chansonId);
         assertThat(lanterne.path("origine").asString()).isEqualTo("BIBLIOTHEQUE");
         assertThat(lanterne.path("bibliotheque").path("fichier").asString())
                 .isEqualTo("/bibliotheque/chansons/les-lucioles-la-lanterne.wav");
         assertThat(chansons.valueStream().filter(c -> c.path("origine").asString().equals("LRCLIB")))
                 .allSatisfy(c -> assertThat(c.path("bibliotheque").isNull()).isTrue());
+
+        var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
+        String chansonLrclib = IdentifiantsChanson.encoder(1);
+        verifier("definirFavoriChanson", envoyer(HttpMethod.PUT, racine + "/chansons/" + chansonLrclib + "/favori",
+                animateur, Map.of("favorite", true), UUID.randomUUID()), 200);
+        var avecFavori = envoyer(HttpMethod.GET, routeRecherche, joueur, null, null);
+        verifier("rechercherChansons", avecFavori, 200);
+        JsonNode resultats = json.readTree(avecFavori.getBody());
+        assertThat(resultats.path("chansons").valueStream().map(c -> c.path("chansonId").asString()))
+                .containsExactly(chansonLrclib, chansonId);
+        assertThat(resultats.path("ordrePertinence").valueStream().map(JsonNode::asString))
+                .containsExactly(chansonId, chansonLrclib);
 
         var fiche = envoyer(HttpMethod.GET, racine + "/chansons/" + chansonId, joueur, null, null);
         verifier("consulterChanson", fiche, 200);

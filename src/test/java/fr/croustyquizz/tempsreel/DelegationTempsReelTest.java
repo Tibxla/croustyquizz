@@ -326,6 +326,41 @@ class DelegationTempsReelTest {
 		await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(1)).until(() -> manetteBasile.messages().isEmpty());
 	}
 
+	@Test void lesEvenementsDuCatalogueRestentSurLaConsoleEnPresenceDUneDelegation() throws Exception {
+		String manche = lancerKaraoke();
+		var console = abonner(null, Canaux.console(UUID.fromString(soiree)), "console");
+		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), null,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+		evenement(console, "delegation-modifiee");
+		evenement(manetteAlize, "delegation-modifiee");
+		var revision = capturer(manetteAlize).path("revision");
+
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(basile), null,
+				Map.of("pouvoirs", List.of("PHOTOS")), null));
+		evenement(console, "delegation-modifiee");
+		assertThat(capturer(manetteAlize).path("revision")).isEqualTo(revision);
+
+		verifier("suggererChanson", 200, envoyer(HttpMethod.POST, routeManche(manche) + "/suggestions", jeton(basile),
+				Map.of("titre", "Chanson fictive", "artiste", "Groupe fictif"), UUID.randomUUID()));
+		assertThat(evenement(console, "suggestions-chansons-modifiees").at("/karaoke/suggestions/0/titre").asString())
+				.isEqualTo("Chanson fictive");
+		assertThat(capturer(manetteAlize).path("revision")).isEqualTo(revision);
+
+		String chanson = IdentifiantsChanson.encoder(1);
+		verifier("definirFavoriChanson", 200, envoyer(HttpMethod.PUT, routeManche(manche) + "/chansons/" + chanson + "/favori",
+				null, Map.of("favorite", true), UUID.randomUUID()));
+		assertThat(evenement(console, "favoris-chansons-modifies").at("/karaoke/chansonsFavorites/0").asString())
+				.isEqualTo(chanson);
+		assertThat(capturer(manetteAlize).path("revision")).isEqualTo(revision);
+
+		inscrire(manche, basile, chanson);
+		var file = evenement(manetteAlize, "file-attente-modifiee").at("/delegation/fileAttente");
+		assertThat(file.path("passagesEnAttente")).hasSize(1);
+		assertThat(file.has("suggestions")).isFalse();
+		assertThat(file.has("chansonsFavorites")).isFalse();
+	}
+
 	@Test void uneJoueuseSansPouvoirFileAttenteNePeutPasDistinguerUneMancheInconnue() throws Exception {
 		String manche = lancerKaraoke();
 		var refusMancheConnue = verifier("piloterManche", 403, envoyer(HttpMethod.POST, routeManche(manche) + "/commandes",
