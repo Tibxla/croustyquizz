@@ -68,7 +68,8 @@ export async function monterPreparation(document) {
 			renvoyerVersConnexion();
 			return;
 		}
-		erreur.textContent = resultat.detail ?? MESSAGES[resultat.code] ?? 'L’action n’a pas abouti. Réessaie dans un instant.';
+		element('erreur-detail').textContent = resultat.detail ?? MESSAGES[resultat.code] ?? 'L’action n’a pas abouti. Réessaie dans un instant.';
+		element('preparer-autre-salle').hidden = resultat.code !== 'SALLE_OCCUPEE';
 		erreur.hidden = false;
 	}
 

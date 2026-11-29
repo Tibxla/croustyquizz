@@ -91,7 +91,7 @@ export async function monterSalles(document) {
 		if (enCours) return;
 		aRetirer = salle;
 		element('retrait-consigne').textContent =
-			`Retirer « ${salle.nom} » ? Les Soirées en préparation dans cette Salle ne pourront plus être ouvertes.`;
+			`Retirer « ${salle.nom} » ? Le retrait est possible si aucune Soirée n’y est en préparation, ouverte ou en cours.`;
 		erreurRetrait.hidden = true;
 		statut.hidden = true;
 		ouvrirDialogue(dialogue, bouton);

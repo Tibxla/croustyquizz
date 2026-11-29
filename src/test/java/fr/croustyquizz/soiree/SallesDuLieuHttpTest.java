@@ -80,17 +80,50 @@ class SallesDuLieuHttpTest {
 	void retirerLaSalleParDefautFaitDeLaSuivanteLaSalleParDefaut() throws Exception {
 		JsonNode commune = salles().get(0);
 		JsonNode box = declarer("Box 1");
-		JsonNode preparation = creerSoiree(null);
 		String route = SALLES + "/" + commune.path("id").asString();
 		envoyer(DELETE, route, null, "retirerSalle", 204);
 		assertThat(salles().valueStream().toList()).containsExactly(box);
-		verifierSalle(creerSoiree(null), box);
-		verifierSalle(preparation, commune);
-		assertCode(envoyer(POST, SOIREES + "/" + preparation.path("id").asString() + "/ouverture",
-				null, "ouvrirSoiree", 409), "SALLE_RETIREE");
 		assertCode(envoyer(DELETE, route, null, "retirerSalle", 404), "RESSOURCE_INTROUVABLE");
 		assertCode(envoyer(DELETE, SALLES + "/" + box.path("id").asString(), null, "retirerSalle", 409),
 				"DERNIERE_SALLE");
+		verifierSalle(creerSoiree(null), box);
+	}
+
+	@Test
+	void leRetraitCompteLesSoireesEnPreparationDansLaSalle() throws Exception {
+		String salleId = declarer("Box 1").path("id").asString();
+		String autreSalleId = salles().get(0).path("id").asString();
+		creerSoiree(autreSalleId);
+		creerSoiree(salleId);
+		creerSoiree(salleId);
+
+		JsonNode probleme = envoyer(DELETE, SALLES + "/" + salleId, null, "retirerSalle", 409);
+		assertCode(probleme, "SALLE_OCCUPEE");
+		assertThat(probleme.path("detail").asString()).isEqualTo("2 Soirées sont en préparation dans cette Salle.");
+		assertThat(salles()).hasSize(2);
+	}
+
+	@Test
+	void uneSecondeSoireeAttendQueSaSalleSeLiberePourOuvrir() throws Exception {
+		String salleId = declarer("Box 1").path("id").asString();
+		String premiere = SOIREES + "/" + creerSoiree(salleId).path("id").asString();
+		String seconde = SOIREES + "/" + creerSoiree(salleId).path("id").asString();
+		String autre = SOIREES + "/" + creerSoiree(null).path("id").asString();
+		envoyer(POST, premiere + "/manches", Map.of("mode", "KARAOKE", "reglages", Map.of()), "ajouterManche", 201);
+		String code = envoyer(POST, premiere + "/ouverture", null, "ouvrirSoiree", 200).path("codeAcces").asString();
+
+		assertCode(envoyer(POST, seconde + "/ouverture", null, "ouvrirSoiree", 409), "SALLE_OCCUPEE");
+		assertThat(envoyer(POST, premiere + "/ouverture", null, "ouvrirSoiree", 200).path("codeAcces").asString())
+				.isEqualTo(code);
+		envoyer(POST, autre + "/ouverture", null, "ouvrirSoiree", 200);
+		envoyer(POST, premiere + "/commandes", Map.of("action", "LANCER"), "piloterSoiree", 200);
+		assertCode(envoyer(POST, seconde + "/ouverture", null, "ouvrirSoiree", 409), "SALLE_OCCUPEE");
+		JsonNode preparation = envoyer(GET, seconde, null, "consulterSoiree", 200);
+		assertThat(preparation.path("etat").asString()).isEqualTo("PREPARATION");
+		assertThat(preparation.path("codeAcces").isNull()).isTrue();
+
+		envoyer(POST, premiere + "/commandes", Map.of("action", "TERMINER"), "piloterSoiree", 200);
+		envoyer(POST, seconde + "/ouverture", null, "ouvrirSoiree", 200);
 	}
 
 	@Test

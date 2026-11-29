@@ -19,6 +19,8 @@ interface DepotDeSoirees extends JpaRepository<Soiree, UUID> {
 
 	boolean existsBySalleIdAndEtatIn(UUID salleId, Collection<EtatSoiree> etats);
 
+	long countBySalleIdAndEtat(UUID salleId, EtatSoiree etat);
+
 	Optional<Soiree> findFirstBySalleIdAndEtatInOrderByOuverteLeDescIdDesc(UUID salleId, Collection<EtatSoiree> etats);
 
 	Optional<Soiree> findFirstBySalleIdAndTermineeLeAfterOrderByTermineeLeDescIdDesc(UUID salleId, Instant borne);

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { afficherChoixDesSalles, decrirePreparation } from '../../src/main/resources/static/js/preparation-soiree.mjs';
+import { afficherChoixDesSalles, decrirePreparation, monterPreparation } from '../../src/main/resources/static/js/preparation-soiree.mjs';
 import { monterMenuCompte } from '../../src/main/resources/static/js/menu-compte.mjs';
 import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 
@@ -112,6 +112,50 @@ test('le pilotage automatique se résume en toutes lettres', () => {
 test('la préparation d’une Soirée enregistrée indique sa Salle', () => {
 	const vue = decrirePreparation({ ...soiree('PREPARATION'), salle: { id: 'b', nom: 'Box du fond' } });
 	assert.equal(vue.resume, 'Box du fond · Solo · Pilotage manuel');
+});
+
+test('une ouverture refusée pour Salle occupée propose de préparer une Soirée ailleurs', async t => {
+	const document = creerDocument();
+	for (const [, balise, id] of preparation.matchAll(/<(\w+)[^<>]*\bid="([^"]+)"/g)) {
+		const noeud = document.createElement(balise);
+		noeud.id = id;
+		document.body.append(noeud);
+	}
+	const element = id => document.querySelector(`#${id}`);
+	document.getElementById = element;
+	globalThis.location = new URL('http://localhost/preparer-soiree.html?soiree=s');
+	globalThis.history = { replaceState() {} };
+	t.after(() => {
+		delete globalThis.location;
+		delete globalThis.history;
+	});
+	let occupee = true;
+	t.mock.method(globalThis, 'fetch', async route => {
+		switch (route) {
+			case '/api/animateurs/session': return Response.json({});
+			case '/api/csrf': return Response.json({ token: 'jeton' });
+			case '/api/soirees/s': return Response.json(soiree('PREPARATION'));
+			case '/api/soirees/s/ouverture': return occupee
+				? Response.json({ code: 'SALLE_OCCUPEE', detail: 'Cette Salle a une Soirée ouverte ou en cours.' }, { status: 409 })
+				: Response.json(soiree('OUVERTE'));
+			default: throw new Error(`Route inattendue : ${route}`);
+		}
+	});
+	await monterPreparation(document);
+	element('ouvrir').click();
+	await terminerMicrotaches();
+
+	assert.equal(element('erreur').hidden, false);
+	assert.equal(element('etat').textContent, 'En préparation');
+	assert.match(lien(preparation, '/preparer-soiree.html') ?? '', /Préparer une Soirée dans une autre Salle/);
+	assert.equal(element('erreur-detail').textContent, 'Cette Salle a une Soirée ouverte ou en cours.');
+	assert.equal(element('preparer-autre-salle').hidden, false);
+
+	occupee = false;
+	element('ouvrir').click();
+	await terminerMicrotaches();
+	assert.equal(element('erreur').hidden, true);
+	assert.equal(element('etat').textContent, 'Ouverte');
 });
 
 test('les cartes Salle sont masquées avec une seule Salle et présélectionnent la première avec plusieurs Salles', () => {

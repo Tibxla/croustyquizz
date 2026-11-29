@@ -81,16 +81,20 @@ test('un retrait refusé laisse le dialogue et la Salle en place, un retrait con
 	simulerRequetes(t, [COMMUNE, BOX], (route, { method }) => {
 		assert.equal(route, '/api/salles/b');
 		assert.equal(method, 'DELETE');
-		return occupee ? Response.json({ code: 'SALLE_OCCUPEE', detail: 'La Salle est occupée.' }, { status: 409 })
+		return occupee ? Response.json({
+			code: 'SALLE_OCCUPEE', detail: '2 Soirées sont en préparation dans cette Salle.',
+		}, { status: 409 })
 			: new Response(null, { status: 204 });
 	});
 	await monterSalles(document);
 	document.querySelector('[aria-label="Retirer la Salle « Box 1 »"]').click();
 	assert.equal(document.activeElement, element('annuler-retrait'));
+	assert.match(element('retrait-consigne').textContent,
+		/Le retrait est possible si aucune Soirée n’y est en préparation, ouverte ou en cours\./);
 	element('valider-retrait').click();
 	await terminerMicrotaches();
 	assert.equal(element('confirmation-retrait').open, true);
-	assert.equal(element('retrait-erreur').textContent, 'La Salle est occupée.');
+	assert.equal(element('retrait-erreur').textContent, '2 Soirées sont en préparation dans cette Salle.');
 	assert.equal(liste.children.length, 2);
 
 	occupee = false;

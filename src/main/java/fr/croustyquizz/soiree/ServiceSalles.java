@@ -54,6 +54,7 @@ public class ServiceSalles {
 		verrouillerLieu(lieuId);
 		Salle salle = active(lieuId, salleId);
 		salle.retirer(soirees.existsBySalleIdAndEtatIn(salleId, EtatSoiree.AVEC_CODE_ACTIF),
+				soirees.countBySalleIdAndEtat(salleId, EtatSoiree.PREPARATION),
 				salles.countByLieuIdAndRetireeFalse(lieuId) == 1);
 		ecrans.revoquer(lieuId, salleId);
 	}
@@ -67,11 +68,14 @@ public class ServiceSalles {
 		return salles.findFirstByLieuIdAndRetireeFalseOrderByOrdreAsc(lieuId).orElseThrow();
 	}
 
-	/** Le retrait et l’ouverture d’une Soirée se départagent sous le même verrou. */
+	/** Les ouvertures et le retrait de la Salle se départagent sous le verrou du Lieu. */
 	void verifierPourOuverture(UUID lieuId, Salle salle) {
 		verrouillerLieu(lieuId);
 		if (!salles.existsByIdAndRetireeFalse(salle.getId())) {
 			throw new Refuse(409, "SALLE_RETIREE", "La Salle de cette Soirée a été retirée.").exception();
+		}
+		if (soirees.existsBySalleIdAndEtatIn(salle.getId(), EtatSoiree.AVEC_CODE_ACTIF)) {
+			throw Salle.REFUS_SOIREE_ACTIVE.exception();
 		}
 	}
 

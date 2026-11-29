@@ -33,10 +33,10 @@ class SalleTest {
 
 	@Test
 	void unRetraitRefuseLaisseLaSalleActive() {
-		assertThatThrownBy(() -> salle.retirer(true, false))
+		assertThatThrownBy(() -> salle.retirer(true, 0, false))
 				.isInstanceOfSatisfying(RefusDeCommande.class,
 						erreur -> assertThat(erreur.refus().code()).isEqualTo("SALLE_OCCUPEE"));
-		assertThatThrownBy(() -> salle.retirer(false, true))
+		assertThatThrownBy(() -> salle.retirer(false, 0, true))
 				.isInstanceOfSatisfying(RefusDeCommande.class,
 						erreur -> assertThat(erreur.refus().code()).isEqualTo("DERNIERE_SALLE"));
 		assertThat(salle.estRetiree()).isFalse();
@@ -44,7 +44,7 @@ class SalleTest {
 
 	@Test
 	void retirerPreserveLeNomPourLesSoireesRattachees() {
-		salle.retirer(false, false);
+		salle.retirer(false, 0, false);
 		assertThat(salle.estRetiree()).isTrue();
 		assertThat(salle.getNom()).isEqualTo("Salle commune");
 	}
