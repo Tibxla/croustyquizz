@@ -42,6 +42,30 @@ test('le même lecteur joue la Musique d’attente pendant la préparation puis 
 	assert.equal(await debut.promise, attente);
 });
 
+test('le catalogue mesure ses fichiers un par un, hors du lecteur de Passage', { timeout: 3000 }, async t => {
+	const charges = [];
+	let enCours = 0;
+	const mesureur = {
+		async charger(fichier) {
+			enCours++;
+			assert.equal(enCours, 1);
+			charges.push(fichier.name);
+			await new Promise(resolve => setTimeout(resolve, 5));
+			enCours--;
+			if (fichier.name === 'illisible.mp3') throw new Error('illisible');
+			return { dureeMs: fichier.name === 'court.mp3' ? 1000 : null };
+		},
+		detruire() {},
+	};
+	const audio = creerAudioSalle({ lecteur: { detruire() {}, surFin: () => () => {}, surErreur: () => () => {} },
+		sonde: { detruire() {} }, mesureur, lecteurId: 'lecteur',
+		coordonner: () => ({ activer() {}, signalerSonDeManche() {}, attendreSonDeManche: async () => true, detruire() {} }) });
+	t.after(() => audio.detruire());
+	const durees = await Promise.all(['court.mp3', 'illisible.mp3', 'inconnu.mp3'].map(name => audio.mesurerDuree({ name })));
+	assert.deepEqual(durees, [1000, null, null]);
+	assert.deepEqual(charges, ['court.mp3', 'illisible.mp3', 'inconnu.mp3']);
+});
+
 // Préfixe des verrous de présence de `coordination-son.mjs` ; chaque test vérifie d'abord qu'il trouve la fenêtre qui joue.
 const PRESENCE = 'croustyquizz:son:fenetre:';
 const morceauAttente = nom => ({ name: `${nom}.ogg`, webkitRelativePath: `Musique/Attente/${nom}.ogg` });
@@ -550,6 +574,7 @@ test('l’Écran de salle affiche le crédit du morceau de la bibliothèque qui 
 	assert.equal(await lecture, '/bibliotheque/attente/kevin-macleod-ambiance.mp3');
 	await terminerMicrotaches();
 	assert.equal(ecran.credit.hidden, false);
+	assert.equal(ecran.salle.etatLecteur().sonAutorise, true);
 	assert.equal(ecran.credit.textContent, 'Musique : « Ambiance\u00a0», Kevin MacLeod · CC BY 4.0');
 	const relais = ecran.attendreLecture();
 	ecran.choisirDossier([{ name: 'Kevin MacLeod - Ambiance.ogg', webkitRelativePath: 'Musique/Attente/Kevin MacLeod - Ambiance.ogg' }]);

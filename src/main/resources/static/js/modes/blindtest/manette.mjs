@@ -1,6 +1,7 @@
 import { creerUuid } from '../karaoke/commun.mjs';
 import { creerSocle, ecrire, rendreParties } from './commun.mjs';
-import { creerEnvoiBrouillon, formaterSecondes, tempsRestantMs, texteNumero, verdictPersonnel } from './logique.mjs';
+import { creerEnvoiBrouillon, formaterSecondes, libellesArtistes, nommerArtistes, tempsRestantMs, texteNumero,
+	verdictPersonnel } from './logique.mjs';
 
 const INCONNU = 'Confirmation à vérifier.';
 
@@ -31,7 +32,10 @@ export function monter(zones, contexte, dependances = {}) {
 	const formulaire = e('form', 'blindtest__proposition');
 	formulaire.setAttribute('novalidate', '');
 	const temps = e('p', 'blindtest__temps chiffres');
-	const champs = { TITRE: champ('Titre', 'blindtest-titre'), ARTISTE: champ('Artiste', 'blindtest-artiste') };
+	const champTitre = champ('Titre', 'blindtest-titre');
+	// Un champ par artiste encore à trouver, interchangeables (ADR 0009, point 6, #327).
+	const zoneArtistes = e('div', 'blindtest__artistes');
+	let champsArtistes = [];
 	const valider = e('button', 'bouton bouton--action bouton--grand', 'Valider');
 	valider.type = 'submit';
 	// Le serveur juge le dernier brouillon reçu à l'échéance : un échec se dit près des champs.
@@ -41,7 +45,7 @@ export function monter(zones, contexte, dependances = {}) {
 	const renvoyer = e('button', 'bouton', 'Enregistrer ma saisie');
 	renvoyer.type = 'button';
 	brouillon.append(brouillonTexte, renvoyer);
-	formulaire.append(temps, champs.TITRE.conteneur, champs.ARTISTE.conteneur, brouillon, valider);
+	formulaire.append(temps, champTitre.conteneur, zoneArtistes, brouillon, valider);
 
 	const statut = e('p', 'blindtest__statut');
 	statut.setAttribute('role', 'status');
@@ -65,16 +69,49 @@ export function monter(zones, contexte, dependances = {}) {
 		entree.setAttribute('spellcheck', 'false');
 		label.setAttribute('for', id);
 		conteneur.append(label, entree);
-		return { conteneur, entree };
+		return { conteneur, label, entree };
 	}
 
 	const racine = () => `/api/soirees/${encodeURIComponent(contexte.soireeId)}/manches/${encodeURIComponent(bloc.mancheId)}`
 		+ `/morceaux/${encodeURIComponent(bloc.etapeId)}`;
 	const demandes = () => bloc.champsDemandes;
 	const saisie = () => ({
-		titre: demandes().includes('TITRE') ? champs.TITRE.entree.value : '',
-		artiste: demandes().includes('ARTISTE') ? champs.ARTISTE.entree.value : '',
+		titre: demandes().includes('TITRE') ? champTitre.entree.value : '',
+		artistes: demandes().includes('ARTISTE') && champsArtistes.length
+			? champsArtistes.map(({ entree }) => entree.value) : [''],
 	});
+
+	/**
+	 * Autant de champs Artiste que le formulaire en demande. Quand un arbitrage en retire, les champs remplis restent,
+	 * dans leur ordre, puis le champ qui a le focus : une saisie n'est perdue que si le formulaire en a moins que de
+	 * champs remplis. Les champs gardés ne sont jamais recréés ni déplacés, pour garder leur valeur et le focus. Si le
+	 * champ actif disparaît, le focus passe au premier champ Artiste restant, sinon au titre encore demandé.
+	 */
+	function ajusterArtistes(nombre) {
+		const libelles = libellesArtistes(nombre);
+		if (libelles.length === champsArtistes.length
+			&& libelles.every((libelle, i) => champsArtistes[i].label.textContent === libelle)) return;
+		const actif = socle.document.activeElement;
+		const priorite = ({ entree }) => (entree.value.trim() ? 0 : entree === actif ? 1 : 2);
+		const gardes = new Set([...champsArtistes].sort((a, b) => priorite(a) - priorite(b)).slice(0, nombre));
+		const retires = champsArtistes.filter(existant => !gardes.has(existant));
+		for (const retire of retires) retire.conteneur.remove();
+		champsArtistes = champsArtistes.filter(existant => gardes.has(existant));
+		if (retires.some(({ entree }) => entree === actif)) {
+			(champsArtistes[0] ?? (demandes().includes('TITRE') ? champTitre : undefined))?.entree.focus();
+		}
+		while (champsArtistes.length < libelles.length) {
+			const nouveau = champ('', '');
+			socle.ecouter(nouveau.entree, 'input', surSaisie);
+			zoneArtistes.append(nouveau.conteneur);
+			champsArtistes.push(nouveau);
+		}
+		champsArtistes.forEach(({ label, entree }, i) => {
+			ecrire(label, libelles[i]);
+			entree.id = `blindtest-artiste-${i + 1}`;
+			label.setAttribute('for', entree.id);
+		});
+	}
 	// Même règle que la coquille : un 503, ou un 5xx sans code du contrat, peut suivre une commande appliquée.
 	const inconnu = (code, corps) => code === 503 || (code >= 500 && !corps?.code);
 	// Un reçu arrivé après la vue suivante ne s'affiche plus : cette vue a déjà dit la suite.
@@ -98,28 +135,54 @@ export function monter(zones, contexte, dependances = {}) {
 		main = { cle, envoi, requetes, url, differe: false };
 		const retenu = bloc.monBrouillon;
 		envoi.reprendre(retenu?.numero);
-		champs.TITRE.entree.value = retenu?.titre ?? '';
-		champs.ARTISTE.entree.value = retenu?.artiste ?? '';
+		champTitre.entree.value = retenu?.titre ?? '';
+		ajusterArtistes(bloc.champsArtiste ?? 0);
+		champsArtistes.forEach(({ entree }, i) => { entree.value = retenu?.artistes?.[i] ?? ''; });
 		// Le Buzz vient d'être accepté : la saisie prend le focus ; une capture ne déplace rien.
 		if (origine?.source === 'evenement') {
 			queueMicrotask(() => {
-				if (main?.cle === cle) (demandes().includes('TITRE') ? champs.TITRE : champs.ARTISTE).entree.focus();
+				if (main?.cle === cle) (demandes().includes('TITRE') ? champTitre : champsArtistes[0])?.entree.focus();
 			});
 		}
 	}
 
 	function surSaisie() {
-		if (!main || validation) return;
+		// Pendant la pause, la saisie est figée : le serveur refuserait le brouillon (#334).
+		if (!main || validation || bloc.etat === 'EN_PAUSE') return;
 		// Pendant une coupure, rien ne part : la saisie courante partira au retour de la synchronisation.
 		if (!socle.synchronisee) { main.differe = true; return; }
 		main.envoi.saisir(saisie());
 	}
 
+	/**
+	 * Pendant la pause, la file de brouillons est suspendue, saisie gardée (#334) : un délai lancé juste avant la pause
+	 * ou une reconnexion sur une capture en pause n'envoient rien que le serveur refuserait.
+	 */
+	function suivrePause() {
+		if (main && bloc.etat === 'EN_PAUSE' && main.envoi.suspendre()) main.differe = true;
+	}
+
+	/**
+	 * De retour sur une vue EN_COURS synchronisée, ce qui restait part aussitôt, sans attendre le délai : l'échéance a
+	 * repris, et le serveur doit juger ce que le Joueur voit.
+	 */
+	function relancerEnvoi() {
+		if (!main || validation || !socle.synchronisee || bloc.etat !== 'EN_COURS') return;
+		main.envoi.relancer();
+		if (!main.differe) return;
+		main.differe = false;
+		main.envoi.renvoyer(saisie());
+	}
+
+	/** Les champs passent en lecture seule ou s'ouvrent sous le focus : la région de statut le dit, une fois. */
+	function annoncerPause(precedent) {
+		if (!main || precedent?.etapeId !== bloc.etapeId || precedent.etat === bloc.etat) return;
+		if (bloc.etat === 'EN_PAUSE') ecrire(statut, 'Pause : ta saisie est gardée, tu pourras la compléter à la reprise.');
+		else if (precedent.etat === 'EN_PAUSE' && bloc.etat === 'EN_COURS') ecrire(statut, 'Reprise : tu peux compléter ta saisie.');
+	}
+
 	function surConnexion() {
-		if (main?.differe && socle.synchronisee && !validation) {
-			main.differe = false;
-			main.envoi.saisir(saisie());
-		}
+		relancerEnvoi();
 		rendre();
 	}
 
@@ -133,13 +196,16 @@ export function monter(zones, contexte, dependances = {}) {
 		evenement.preventDefault();
 		if (valider.disabled || !main) return;
 		const courante = main, depuis = instant();
-		validation = { envoiId: validation?.envoiId ?? creerId(), enVol: true };
+		// Après une confirmation inconnue, le même envoiId repart avec exactement le même corps : un arbitrage qui a
+		// changé le nombre de champs entre-temps ne doit pas en faire un autre contenu (409 ENVOI_REUTILISE).
+		const envoiId = validation?.envoiId ?? creerId();
+		validation = { envoiId, corps: validation?.corps ?? { envoiId, ...saisie() }, enVol: true };
 		const tentative = validation;
 		ecrire(statut, 'Envoi en cours…');
 		rendre();
 		try {
 			const { statut: code, corps } = await contexte.envoyer('POST', `${courante.url}/proposition`,
-				{ envoiId: tentative.envoiId, ...saisie() }, { signal: courante.requetes.signal, annoncer: false });
+				tentative.corps, { signal: courante.requetes.signal, annoncer: false });
 			if (validation !== tentative) return;
 			if (code >= 200 && code < 300) {
 				// Jugée : la saisie s'arrête là, la vue publiée apportera le verdict.
@@ -230,22 +296,22 @@ export function monter(zones, contexte, dependances = {}) {
 		if (!bloc || detruit) return;
 		ecrire(numero, texteNumero(bloc));
 		ecrire(titre, texteTitre());
-		rendreParties(socle, parties, bloc.partiesTrouvees);
+		rendreParties(socle, parties, bloc.partiesTrouvees, bloc.artistesRestants);
 		const personnel = verdictPersonnel(bloc, vue.joueurId);
 		ecrire(verdict, personnel?.texte ?? '');
 		verdict.hidden = !personnel;
 		verdict.className = `blindtest__verdict${personnel ? ` blindtest__verdict--${personnel.ton}` : ''}`;
 		revelation.hidden = !bloc.revelation;
 		ecrire(revelationTitre, bloc.revelation?.titre ?? '');
-		ecrire(revelationArtiste, bloc.revelation?.artiste ?? '');
+		ecrire(revelationArtiste, nommerArtistes(bloc.revelation));
 
 		masquer(formulaire, !main);
 		// Une Proposition envoyée fige la saisie : jugée, ou à confirmation inconnue, elle ne change plus.
-		const figee = Boolean(validation);
-		for (const [partie, { conteneur, entree }] of Object.entries(champs)) {
-			conteneur.hidden = !main || !demandes().includes(partie);
-			entree.readOnly = figee;
-		}
+		const figee = Boolean(validation) || bloc.etat === 'EN_PAUSE';
+		if (main) ajusterArtistes(bloc.champsArtiste ?? 0);
+		champTitre.conteneur.hidden = !main || !demandes().includes('TITRE');
+		zoneArtistes.hidden = !main || !demandes().includes('ARTISTE');
+		for (const { entree } of [champTitre, ...champsArtistes]) entree.readOnly = figee;
 		valider.disabled = !main || !socle.synchronisee || bloc.etat !== 'EN_COURS'
 			|| Boolean(validation?.enVol || validation?.acceptee);
 		masquer(brouillon, !main?.envoi.echec || figee);
@@ -262,8 +328,7 @@ export function monter(zones, contexte, dependances = {}) {
 
 	socle.ecouter(buzz, 'click', buzzer);
 	socle.ecouter(formulaire, 'submit', proposer);
-	socle.ecouter(champs.TITRE.entree, 'input', surSaisie);
-	socle.ecouter(champs.ARTISTE.entree, 'input', surSaisie);
+	socle.ecouter(champTitre.entree, 'input', surSaisie);
 	socle.ecouter(renvoyer, 'click', renvoyerBrouillon);
 	socle.surConnexion = surConnexion;
 
@@ -276,6 +341,9 @@ export function monter(zones, contexte, dependances = {}) {
 			// Un reçu ou un doute ne vaut que pour la phase où il a été écrit : la vue suivante dit la suite.
 			if (precedent && (precedent.etapeId !== bloc.etapeId || precedent.phase !== bloc.phase)) ecrire(statut, '');
 			suivreMain(origine);
+			suivrePause();
+			relancerEnvoi();
+			annoncerPause(precedent);
 			rendre();
 		},
 		demonter() {

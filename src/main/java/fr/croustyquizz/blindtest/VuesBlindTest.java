@@ -40,7 +40,7 @@ final class VuesBlindTest {
 				// Le texte saisi ne sort que vers la Console, pour l'arbitrage (ADR 0009, point 15).
 				bloc.put("propositions", courant.propositions().stream().map(VuesBlindTest::proposition).toList());
 			}
-			case JOUEUR -> completerManette(bloc, instantane.etatManche(), courant, destination.joueurId());
+			case JOUEUR -> completerManette(bloc, instantane.etatManche(), courant, morceau, destination.joueurId());
 			case TOUTES_LES_MANETTES -> throw new IllegalArgumentException("Chaque Manette reçoit sa propre vue.");
 		}
 		return bloc;
@@ -58,17 +58,26 @@ final class VuesBlindTest {
 		bloc.put("lecture", lecture(courant));
 		bloc.put("main", main(courant.main()));
 		bloc.put("partiesTrouvees", courant.partiesTrouvees().stream().map(VuesBlindTest::partie).toList());
+		// Le nombre d'artistes ne s'annonce qu'après le premier trouvé : avant, il trahirait un featuring (#327).
+		bloc.put("artistesRestants", courant.unArtisteTrouve()
+				? courant.artistesRestants(morceau.artistes()).size() : null);
 		bloc.put("revelation", courant.phase() == PhaseBlindTest.REVELATION ? revelation(morceau) : null);
-		bloc.put("arbitrage", arbitrage(courant.arbitrage()));
+		bloc.put("arbitrage", arbitrage(courant.arbitrage(), courant.phase()));
 		return bloc;
 	}
 
-	private static Object arbitrage(ArbitrageMorceau arbitrage) {
+	/**
+	 * Annonce publique d'un arbitrage. Un artiste refusé avant la Révélation redevient à trouver : son nom n'est pas
+	 * publié, sinon un Joueur le lirait dans sa capture ; accordé, il est déjà public parmi les parties trouvées.
+	 */
+	private static Object arbitrage(ArbitrageMorceau arbitrage, PhaseBlindTest phase) {
 		if (arbitrage == null) {
 			return null;
 		}
+		boolean nomPublic = arbitrage.verdict() == VerdictChamp.JUSTE || phase == PhaseBlindTest.REVELATION;
 		Map<String, Object> vue = new LinkedHashMap<>();
 		vue.put("partie", arbitrage.partie().name());
+		vue.put("artiste", nomPublic ? arbitrage.artiste() : null);
 		vue.put(JOUEUR_ID, arbitrage.joueurId());
 		vue.put(PSEUDO, arbitrage.pseudo());
 		vue.put("verdict", arbitrage.verdict().name());
@@ -81,8 +90,22 @@ final class VuesBlindTest {
 		vue.put(JOUEUR_ID, proposition.joueurId());
 		vue.put(PSEUDO, proposition.pseudo());
 		vue.put("titre", champ(proposition.titre()));
-		vue.put("artiste", champ(proposition.artiste()));
+		vue.put("artistes", artistes(proposition.artistes()));
 		vue.put("points", proposition.points());
+		return vue;
+	}
+
+	private static Map<String, Object> artistes(ArtistesJuges artistes) {
+		Map<String, Object> vue = new LinkedHashMap<>();
+		vue.put("saisies", artistes.saisies());
+		vue.put("verdict", artistes.verdict().name());
+		vue.put("trouves", artistes.trouves().stream().map(trouve -> {
+			Map<String, Object> credit = new LinkedHashMap<>();
+			credit.put("artiste", trouve.artiste());
+			credit.put("points", trouve.points());
+			credit.put("arbitre", trouve.arbitre());
+			return credit;
+		}).toList());
 		return vue;
 	}
 
@@ -95,7 +118,7 @@ final class VuesBlindTest {
 	}
 
 	private static void completerManette(Map<String, Object> bloc, EtatManche etat, MorceauEnCours courant,
-			UUID joueurId) {
+			Morceau morceau, UUID joueurId) {
 		boolean bloque = courant.bloques().contains(joueurId);
 		MainBlindTest main = courant.main();
 		boolean aLaMain = main != null && main.joueurId().equals(joueurId);
@@ -105,8 +128,12 @@ final class VuesBlindTest {
 		bloc.put("bloque", bloque);
 		bloc.put("aLaMain", aLaMain);
 		// Le Joueur qui a la main voit les parties de son formulaire, celles qui seront jugées.
-		var demandees = aLaMain ? main.demandeesParmi(courant.partiesDemandees()) : courant.partiesDemandees();
+		var encore = courant.partiesDemandees(morceau.artistes());
+		var formulaire = aLaMain ? main.formulaire(encore, courant.artistesRestants(morceau.artistes())) : null;
+		var demandees = aLaMain ? formulaire.parties() : encore;
 		bloc.put("champsDemandes", demandees.stream().sorted().map(Enum::name).toList());
+		// Un champ par artiste de son formulaire encore à trouver, pour le seul Joueur qui a la main (#327).
+		bloc.put("champsArtiste", aLaMain ? formulaire.champsArtiste() : null);
 		bloc.put("monBrouillon", aLaMain && main.numeroBrouillon() > 0 ? brouillon(main) : null);
 	}
 
@@ -155,6 +182,7 @@ final class VuesBlindTest {
 		Map<String, Object> vue = new LinkedHashMap<>();
 		vue.put("titre", morceau.titre());
 		vue.put("artiste", morceau.artiste());
+		vue.put("artistes", morceau.artistes());
 		vue.put("pochette", morceau.pochette() == null ? null : morceau.pochette().toString());
 		return vue;
 	}
@@ -163,7 +191,7 @@ final class VuesBlindTest {
 		Map<String, Object> vue = new LinkedHashMap<>();
 		vue.put("numero", main.numeroBrouillon());
 		vue.put("titre", main.brouillon().titre());
-		vue.put("artiste", main.brouillon().artiste());
+		vue.put("artistes", main.brouillon().artistes());
 		return vue;
 	}
 

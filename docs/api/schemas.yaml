@@ -450,9 +450,10 @@ $defs:
         minLength: 1
       connecte:
         type: boolean
-        description: Vrai dès l’arrivée. Passe à faux à la fermeture de la dernière connexion STOMP de la Manette,
-          jusqu’à son retour. Ce changement est diffusé à la salle et à la Console. La Manette le lit dans sa
-          prochaine vue (README, « Vues par blocs »).
+        description: Vrai dès l’arrivée, même avant toute connexion STOMP. Passe à faux à la fermeture de la dernière
+          connexion STOMP de la Manette, jusqu’à son retour sur une connexion encore ouverte. Chaque changement
+          est diffusé à la salle et à la Console. La Manette le lit dans sa prochaine vue publiée pour une autre cause.
+          Le suivi cesse à la fin de la Soirée (README, « Vues par blocs »).
     required:
     - id
     - pseudo
@@ -536,7 +537,7 @@ $defs:
       reglages:
         oneOf:
         - $ref: '#/$defs/ReglagesQuiz'
-        - $ref: '#/$defs/ReglagesBlindTest'
+        - $ref: '#/$defs/ReglagesBlindTestDemandes'
         - $ref: '#/$defs/ReglagesKaraoke'
         - $ref: '#/$defs/ReglagesFreestyle'
     required:
@@ -558,7 +559,7 @@ $defs:
       then:
         properties:
           reglages:
-            $ref: '#/$defs/ReglagesBlindTest'
+            $ref: '#/$defs/ReglagesBlindTestDemandes'
     - if:
         properties:
           mode:
@@ -1313,6 +1314,23 @@ $defs:
         type: [array, 'null']
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
+      palmaresFreestyle:
+        type: [array, 'null']
+        description: Palmarès de la dernière Manche de Freestyle terminée, entre deux Manches. Les trois premiers
+          Interprètes par victoires, puis les trois premiers Passages à un seul Interprète par note.
+        items:
+          oneOf:
+          - allOf:
+            - $ref: '#/$defs/LigneVictoiresFreestyle'
+            - properties:
+                rang:
+                  type: integer
+          - allOf:
+            - $ref: '#/$defs/LignePalmaresFreestyle'
+            - properties:
+                rang:
+                  type: integer
+        maxItems: 6
       classement:
         type: array
         description: Classement général complet par rang croissant.
@@ -1379,6 +1397,14 @@ $defs:
         type: [array, 'null']
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
+      palmaresFreestyle:
+        type: [array, 'null']
+        description: Palmarès de la dernière Manche de Freestyle terminée, entre deux Manches. Tous les Interprètes
+          des Passages à plusieurs par victoires, puis tous les Passages à un seul Interprète par note.
+        items:
+          oneOf:
+          - $ref: '#/$defs/LigneVictoiresFreestyle'
+          - $ref: '#/$defs/LignePalmaresFreestyle'
       classement:
         type: array
         description: Classement général complet par rang croissant, y compris après la Soirée.
@@ -1624,12 +1650,15 @@ $defs:
         - limite-passages-modifiee
         - passage-appele
         - passage-demarre
+        - couplet-annonce
+        - couplet-commence
         - passage-termine
         - vote-enregistre
         - vote-clos
         - passage-saute
         - lecture-chanson-modifiee
         - calage-chanson-modifie
+        - instrumentales-modifiees
         - musique-attente-modifiee
       soireeId:
         type: string
@@ -1679,14 +1708,19 @@ $defs:
         - verdict-renverse
         - file-attente-modifiee
         - limite-passages-modifiee
+        - autorisation-enregistrement-modifiee
         - passage-appele
         - passage-demarre
+        - couplet-annonce
+        - couplet-commence
         - passage-termine
         - vote-enregistre
         - vote-clos
         - passage-saute
         - lecture-chanson-modifiee
         - calage-chanson-modifie
+        - suggestions-chansons-modifiees
+        - favoris-chansons-modifies
         - instrumentales-modifiees
         - musique-attente-modifiee
         - delegation-modifiee
@@ -1741,8 +1775,12 @@ $defs:
         - resultat-personnel
         - file-attente-modifiee
         - limite-passages-modifiee
+        - autorisation-enregistrement-modifiee
+        - accord-enregistrement-modifie
         - passage-appele
         - passage-demarre
+        - couplet-annonce
+        - couplet-commence
         - passage-termine
         - vote-enregistre
         - vote-clos
@@ -1826,14 +1864,24 @@ $defs:
         - ROTATION_PROTEGEE
         - CHANSON_INDISPONIBLE
         - INSTRUMENTALE_INDISPONIBLE
+        - INSTRUMENTALE_TROP_COURTE
         - GRILLE_INDISPONIBLE
         - SOURCE_PAROLES_INDISPONIBLE
         - SOURCE_MUSICALE_INDISPONIBLE
         - SOURCE_MUSICALE_INVALIDE
+        - SELECTION_INVALIDE
         - LECTEUR_NON_DESIGNE
         - VOTE_INTERDIT
         - VOTE_DEJA_ENREGISTRE
         - VOTE_CLOS
+        - ENREGISTREMENT_INTERDIT
+        - TEXTE_SMS_INVALIDE
+        - AUCUN_CONTACT_ELIGIBLE
+        - CLE_IDEMPOTENCE_REUTILISEE
+        - CONSENTEMENT_REQUIS
+        - MENTION_MODIFIEE
+        - NUMERO_INVALIDE
+        - LIEN_INVALIDE
       detail:
         type: string
         minLength: 1
@@ -1849,11 +1897,12 @@ $defs:
     - instance
     description: Erreur JSON Problem Details. Ne contient ni secret, ni solution de Question, ni
       information sur un autre Lieu.
-  ReglagesBlindTest:
+  ReglagesBlindTestDemandes:
     type: object
     additionalProperties: false
-    description: Réglages publics d’une Manche de Blind test, publiés tels quels à toutes les destinations par
-      mancheActive.reglages. La sélection des Morceaux tirés n’y figure jamais (ADR 0009, point 1).
+    description: 'Réglages d’une Manche de Blind test demandés à l’ajout. Pour une source SELECTION, nombreMorceaux
+      est absent (400 REQUETE_INVALIDE s’il est fourni) : le serveur le tient égal à la taille de la Sélection
+      composée. Pour une playlist ou un genre, il est demandé, de 1 à 50.'
     properties:
       source:
         $ref: '#/$defs/SourceDeMorceaux'
@@ -1863,25 +1912,158 @@ $defs:
         maximum: 50
     required:
     - source
-    - nombreMorceaux
-  SourceDeMorceaux:
+    if:
+      properties:
+        source:
+          properties:
+            type:
+              const: SELECTION
+    then:
+      not:
+        required:
+        - nombreMorceaux
+    else:
+      required:
+      - nombreMorceaux
+  ReglagesBlindTest:
     type: object
     additionalProperties: false
-    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
-      extrait. Visible comme un thème annoncé ; ni la sélection ni l’ordre.
+    description: 'Réglages publics d’une Manche de Blind test, publiés tels quels à toutes les destinations par
+      mancheActive.reglages. Les Morceaux de la Sélection n’y figurent jamais (ADR 0009, point 1). nombreMorceaux
+      est toujours rendu : pour une source SELECTION, le serveur le tient égal à la taille de la Sélection
+      composée, de 0 à 50 ; pour une playlist ou un genre, de 1 à 50.'
     properties:
-      type:
-        type: string
-        enum:
-        - PLAYLIST
-        - GENRE
+      source:
+        $ref: '#/$defs/SourceDeMorceaux'
+      nombreMorceaux:
+        type: integer
+        minimum: 0
+        maximum: 50
+    required:
+    - source
+    - nombreMorceaux
+    if:
+      properties:
+        source:
+          properties:
+            type:
+              const: SELECTION
+    then: {}
+    else:
+      properties:
+        nombreMorceaux:
+          minimum: 1
+  SourceDeMorceaux:
+    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
+      extrait ; ou SELECTION, composée par l’Animateur depuis le catalogue (#295). Visible comme un thème annoncé ;
+      ni la Sélection ni l’ordre.
+    oneOf:
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - PLAYLIST
+          - GENRE
+        idDeezer:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+      - type
+      - idDeezer
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          const: SELECTION
+      required:
+      - type
+  MorceauDuCatalogue:
+    type: object
+    additionalProperties: false
+    description: Morceau du catalogue qui a un extrait, tel que la Console le montre pour composer une Sélection.
+      Privé à l’Animateur du Lieu ; jamais dans une vue ni un événement.
+    properties:
       idDeezer:
         type: integer
         minimum: 0
         maximum: 9007199254740991
+      titre:
+        type: string
+        minLength: 1
+      artiste:
+        type: string
+        minLength: 1
+      pochette:
+        oneOf:
+        - type: string
+          format: uri
+        - type: 'null'
     required:
-    - type
     - idDeezer
+    - titre
+    - artiste
+    - pochette
+  ResultatsCatalogueMusical:
+    type: object
+    additionalProperties: false
+    description: Au plus 20 Morceaux qui ont un extrait, dans l’ordre de pertinence du catalogue.
+    properties:
+      rechercheId:
+        type: string
+        format: uuid
+      morceaux:
+        type: array
+        maxItems: 20
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - rechercheId
+    - morceaux
+  SelectionDemandee:
+    type: object
+    additionalProperties: false
+    description: Sélection voulue, dans l’ordre où les Morceaux seront joués. Remplace la précédente d’un bloc.
+    properties:
+      version:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+        description: Version de la Sélection relue par la Console, sur laquelle l’Animateur a décidé.
+      idsDeezer:
+        type: array
+        maxItems: 50
+        uniqueItems: true
+        items:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+    required:
+    - version
+    - idsDeezer
+  SelectionComposee:
+    type: object
+    additionalProperties: false
+    description: Sélection d’une Manche de Blind test, dans l’ordre joué, avec ses réponses. Privée à l’Animateur
+      du Lieu ; jamais dans une vue ni un événement.
+    properties:
+      version:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+        description: Version de la Sélection, à renvoyer avec le prochain remplacement ; elle augmente
+          à chaque changement.
+      morceaux:
+        type: array
+        maxItems: 50
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - version
+    - morceaux
   BrouillonProposition:
     type: object
     additionalProperties: false
@@ -1898,13 +2080,20 @@ $defs:
       titre:
         type: string
         maxLength: 200
-      artiste:
-        type: string
-        maxLength: 200
+      artistes:
+        type: array
+        minItems: 1
+        maxItems: 10
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
+        items:
+          type: string
+          maxLength: 200
     required:
     - numero
     - titre
-    - artiste
+    - artistes
   PropositionSaisie:
     type: object
     additionalProperties: false
@@ -1917,13 +2106,20 @@ $defs:
       titre:
         type: string
         maxLength: 200
-      artiste:
-        type: string
-        maxLength: 200
+      artistes:
+        type: array
+        minItems: 1
+        maxItems: 10
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
+        items:
+          type: string
+          maxLength: 200
     required:
     - envoiId
     - titre
-    - artiste
+    - artistes
   VerdictChamp:
     type: string
     enum:
@@ -1953,11 +2149,9 @@ $defs:
         $ref: '#/$defs/VerdictChamp'
       pointsGagnes:
         type: integer
-        enum:
-        - 0
-        - 30
-        - 70
-        - 100
+        minimum: 0
+        maximum: 100
+        description: Titre 60, et la part de chaque artiste trouvé dans les 40 points d’artiste (ADR 0009, point 8).
     required:
     - envoiId
     - etapeId
@@ -2017,6 +2211,11 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        type: string
+        minLength: 1
+        maxLength: 200
+        description: Artiste attendu visé, pour la partie ARTISTE seulement (n° 327).
       verdict:
         type: string
         enum:
@@ -2026,6 +2225,17 @@ $defs:
     - propositionId
     - partie
     - verdict
+    if:
+      properties:
+        partie:
+          const: ARTISTE
+    then:
+      required:
+      - artiste
+    else:
+      not:
+        required:
+        - artiste
   AccuseArbitrage:
     type: object
     additionalProperties: false
@@ -2049,6 +2259,11 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        type: string
+        minLength: 1
+        maxLength: 200
+        description: Artiste attendu visé, pour la partie ARTISTE seulement (n° 327).
       verdict:
         type: string
         enum:
@@ -2065,6 +2280,17 @@ $defs:
     - partie
     - verdict
     - modifie
+    if:
+      properties:
+        partie:
+          const: ARTISTE
+    then:
+      required:
+      - artiste
+    else:
+      not:
+        required:
+        - artiste
   ChampJuge:
     type: object
     additionalProperties: false
@@ -2090,6 +2316,59 @@ $defs:
         properties:
           arbitre:
             const: false
+  ArtistesJuges:
+    type: object
+    additionalProperties: false
+    description: Champs Artiste d’une Proposition jugée, réservés à la Console (n° 327). verdict vaut JUSTE dès qu’un
+      artiste est crédité à ce Joueur, FAUX sinon, NON_DEMANDE si aucun artiste n’était à trouver ; trouves liste les
+      artistes attendus qui lui sont crédités, avec leur part des points, et marque ceux que l’Animateur a accordés.
+    properties:
+      saisies:
+        type: array
+        maxItems: 10
+        items:
+          type: string
+          maxLength: 200
+      verdict:
+        $ref: '#/$defs/VerdictChamp'
+      trouves:
+        type: array
+        maxItems: 10
+        items:
+          type: object
+          additionalProperties: false
+          properties:
+            artiste:
+              type: string
+              minLength: 1
+            points:
+              type: integer
+              minimum: 1
+              maximum: 40
+            arbitre:
+              type: boolean
+              description: Vrai si l’Animateur a accordé cet artiste.
+          required:
+          - artiste
+          - points
+          - arbitre
+    required:
+    - saisies
+    - verdict
+    - trouves
+    allOf:
+    - if:
+        properties:
+          verdict:
+            const: JUSTE
+      then:
+        properties:
+          trouves:
+            minItems: 1
+      else:
+        properties:
+          trouves:
+            maxItems: 0
   PropositionJugee:
     type: object
     additionalProperties: false
@@ -2106,21 +2385,19 @@ $defs:
         minLength: 1
       titre:
         $ref: '#/$defs/ChampJuge'
-      artiste:
-        $ref: '#/$defs/ChampJuge'
+      artistes:
+        $ref: '#/$defs/ArtistesJuges'
       points:
         type: integer
-        enum:
-        - 0
-        - 30
-        - 70
-        - 100
+        minimum: 0
+        maximum: 100
+        description: Titre 60, et la part de chaque artiste trouvé dans les 40 points d’artiste (ADR 0009, point 8).
     required:
     - propositionId
     - joueurId
     - pseudo
     - titre
-    - artiste
+    - artistes
     - points
   ArbitrageMorceau:
     type: object
@@ -2132,6 +2409,13 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        oneOf:
+        - type: string
+          minLength: 1
+        - type: 'null'
+        description: Artiste visé pour la partie ARTISTE, null pour le titre (n° 327). Un artiste refusé avant la
+          Révélation redevient à trouver, donc son nom n’est pas publié (null) et l’annonce reste générique.
       joueurId:
         type: string
         format: uuid
@@ -2145,6 +2429,7 @@ $defs:
         - FAUX
     required:
     - partie
+    - artiste
     - joueurId
     - pseudo
     - verdict
@@ -2210,9 +2495,8 @@ $defs:
         minLength: 1
       points:
         type: integer
-        enum:
-        - 30
-        - 70
+        minimum: 1
+        maximum: 60
     required:
     - partie
     - valeur
@@ -2227,11 +2511,11 @@ $defs:
       then:
         properties:
           points:
-            const: 70
+            const: 60
       else:
         properties:
           points:
-            const: 30
+            maximum: 40
   RevelationMorceau:
     type: object
     additionalProperties: false
@@ -2242,6 +2526,17 @@ $defs:
       artiste:
         type: string
         minLength: 1
+        description: Artiste principal, toujours le premier d’artistes.
+      artistes:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        description: Tous les artistes du Morceau (rôles Main et Featured de Deezer), l’artiste principal en premier
+          (ADR 0009, point 6, n° 326). Lus à la préparation du Morceau ; avant, ou pour un Morceau préparé avant n° 326,
+          l’artiste principal seul.
+        items:
+          type: string
+          minLength: 1
       pochette:
         oneOf:
         - type: string
@@ -2250,12 +2545,14 @@ $defs:
     required:
     - titre
     - artiste
+    - artistes
     - pochette
   BlindTestCommun:
     type: object
     description: Partie du bloc blindtest commune aux trois destinations. revelation n’est non nul qu’en phase
-      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION et au plus une en
-      EXTRAIT ou PROPOSITION, la seconde déclenchant la Révélation. Pendant une pause de la Manche, main porte
+      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION ; en EXTRAIT ou
+      PROPOSITION, le titre et chaque artiste déjà trouvés (n° 327), la Révélation partant quand le titre et tous les
+      artistes le sont. Pendant une pause de la Manche, main porte
       tempsRestantMs, jamais d’échéance absolue ; hors pause, l’inverse.
     properties:
       mancheId:
@@ -2295,13 +2592,19 @@ $defs:
         - type: 'null'
       partiesTrouvees:
         type: array
-        maxItems: 2
         items:
           $ref: '#/$defs/PartieTrouvee'
       revelation:
         oneOf:
         - $ref: '#/$defs/RevelationMorceau'
         - type: 'null'
+      artistesRestants:
+        oneOf:
+        - type: integer
+          minimum: 0
+        - type: 'null'
+        description: Artistes encore à trouver, annoncés seulement après le premier artiste trouvé ; null avant, pour
+          ne pas trahir un featuring (ADR 0009, point 10, n° 327).
       arbitrage:
         oneOf:
         - $ref: '#/$defs/ArbitrageMorceau'
@@ -2318,9 +2621,43 @@ $defs:
     - lecture
     - main
     - partiesTrouvees
+    - artistesRestants
     - revelation
     - arbitrage
     allOf:
+    - if:
+        properties:
+          partiesTrouvees:
+            not:
+              contains:
+                properties:
+                  partie:
+                    const: ARTISTE
+      then:
+        properties:
+          artistesRestants:
+            type: 'null'
+    - if:
+        properties:
+          phase:
+            enum:
+            - EXTRAIT
+            - PROPOSITION
+      then:
+        description: Avant la Révélation, le titre et tous les artistes ne sont jamais tous trouvés ; le dernier
+          trouvé déclenche la Révélation.
+        not:
+          required:
+          - partiesTrouvees
+          - artistesRestants
+          properties:
+            partiesTrouvees:
+              contains:
+                properties:
+                  partie:
+                    const: TITRE
+            artistesRestants:
+              const: 0
     - if:
         properties:
           phase:
@@ -2347,8 +2684,6 @@ $defs:
             type: object
           main:
             type: 'null'
-          partiesTrouvees:
-            maxItems: 1
           revelation:
             type: 'null'
     - if:
@@ -2364,8 +2699,6 @@ $defs:
                 const: EN_PAUSE
           main:
             type: object
-          partiesTrouvees:
-            maxItems: 1
           revelation:
             type: 'null'
     - if:
@@ -2463,6 +2796,14 @@ $defs:
           description: Parties encore à trouver sur ce Morceau ; une partie trouvée n’est plus demandée. Pour le
             Joueur qui a la main, parties de son formulaire, fixées au Buzz, qui restent à trouver ; une partie
             rouverte par un arbitrage pendant sa saisie n’y entre pas et ne sera pas jugée.
+        champsArtiste:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 10
+          - type: 'null'
+          description: Nombre de champs Artiste du formulaire, pour le seul Joueur qui a la main (0 si aucun artiste
+            n’est demandé) ; null pour les autres, à qui il trahirait un featuring (n° 327).
         monBrouillon:
           oneOf:
           - $ref: '#/$defs/BrouillonProposition'
@@ -2474,6 +2815,7 @@ $defs:
       - bloque
       - aLaMain
       - champsDemandes
+      - champsArtiste
       - monBrouillon
     - not:
         properties:
@@ -2491,6 +2833,8 @@ $defs:
       then:
         properties:
           monBrouillon:
+            type: 'null'
+          champsArtiste:
             type: 'null'
     - if:
         properties:
@@ -2574,9 +2918,37 @@ $defs:
         type: string
         minLength: 1
         maxLength: 128
+      invitesIds:
+        type: array
+        maxItems: 3
+        uniqueItems: true
+        items:
+          type: string
+          format: uuid
     required:
     - envoiId
     - chansonId
+  ReponseInvitation:
+    type: object
+    additionalProperties: false
+    description: Réponse du Joueur authentifié à son Invitation en suspens (#138).
+    properties:
+      envoiId:
+        type: string
+        format: uuid
+      numeroModification:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+      reponse:
+        type: string
+        enum:
+        - ACCEPTER
+        - REFUSER
+    required:
+    - envoiId
+    - numeroModification
+    - reponse
   DesinscriptionPassage:
     type: object
     additionalProperties: false
@@ -2642,6 +3014,50 @@ $defs:
         maximum: 20
     required:
     - limitePassagesEnAttente
+  ChampSuggestionChanson:
+    type: string
+    minLength: 1
+    maxLength: 120
+    pattern: '[^\s]'
+  SuggestionChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      titre:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      artiste:
+        $ref: '#/$defs/ChampSuggestionChanson'
+    required: [titre, artiste]
+  RetraitSuggestionChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      nombreJoueurs:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+    required: [nombreJoueurs]
+  SuggestionChansonConsole:
+    type: object
+    additionalProperties: false
+    properties:
+      suggestionId:
+        type: string
+        format: uuid
+      titre:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      artiste:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      nombreJoueurs:
+        $ref: '#/$defs/RetraitSuggestionChanson/properties/nombreJoueurs'
+    required: [suggestionId, titre, artiste, nombreJoueurs]
+  ChoixFavoriChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      favorite:
+        type: boolean
+    required: [favorite]
   ResumeChanson:
     type: object
     additionalProperties: false
@@ -2748,10 +3164,17 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/ResumeChanson'
+      ordrePertinence:
+        description: Identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris.
+        type: array
+        uniqueItems: true
+        items:
+          $ref: '#/$defs/ResumeChanson/properties/chansonId'
     required:
     - rechercheId
     - recherche
     - chansons
+    - ordrePertinence
   MotifIndisponibilite:
     type: string
     enum:
@@ -2824,6 +3247,8 @@ $defs:
         - DESINSCRIRE
         - RETIRER
         - DEPLACER
+        - ACCEPTER
+        - REFUSER
       recueLe:
         type: string
         format: date-time
@@ -3385,6 +3810,49 @@ $defs:
     - envoiId
     - numeroModification
     - note
+  DesignationMeilleurInterprete:
+    type: object
+    additionalProperties: false
+    description: Choix d’un seul Interprète d’un Passage de Freestyle à plusieurs (#74), qui remplace la note.
+    properties:
+      envoiId:
+        type: string
+        format: uuid
+      numeroModification:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+      interpreteId:
+        type: string
+        format: uuid
+    required:
+    - envoiId
+    - numeroModification
+    - interpreteId
+  AccuseDesignation:
+    type: object
+    additionalProperties: false
+    properties:
+      envoiId:
+        type: string
+        format: uuid
+      soireeId:
+        type: string
+        format: uuid
+      mancheId:
+        type: string
+        format: uuid
+      passageId:
+        type: string
+        format: uuid
+      interpreteId:
+        type: string
+        format: uuid
+      recueLe:
+        type: string
+        format: date-time
+        pattern: Z$
+    required: [envoiId, soireeId, mancheId, passageId, interpreteId, recueLe]
   AccuseVote:
     type: object
     additionalProperties: false
@@ -3707,11 +4175,102 @@ $defs:
             const: OUVERT
           maNote:
             type: "null"
+  InvitationEnAttente:
+    type: object
+    additionalProperties: false
+    description: Invitation en suspens d’un Passage en attente, vue par la seule Console.
+    properties:
+      passageId:
+        type: string
+        format: uuid
+      invite:
+        $ref: '#/$defs/InterpretePublic'
+    required:
+    - passageId
+    - invite
+  InvitationEmise:
+    type: object
+    additionalProperties: false
+    description: Dernier état d’une Invitation suivie par l’inscripteur. REFUSEE couvre aussi l’invité qui a quitté
+      le Passage après avoir accepté. Au Karaoké, EXPIREE reste visible si le Passage sort de la File ou si l’invité part.
+      Si l’inscripteur part et que le Passage reste en attente, son successeur voit les Invitations sans réponse à l’état EXPIREE.
+      Le pseudo d’un invité absent de la Soirée est remplacé par « Joueur parti ».
+    properties:
+      passageId:
+        type: string
+        format: uuid
+      numero:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+        description: Numéro du Passage, y compris après sa sortie de la File.
+      invite:
+        $ref: '#/$defs/InterpretePublic'
+      etat:
+        type: string
+        enum:
+        - EN_ATTENTE
+        - ACCEPTEE
+        - REFUSEE
+        - EXPIREE
+    required:
+    - passageId
+    - numero
+    - invite
+    - etat
+  InvitationRecue:
+    type: object
+    additionalProperties: false
+    description: Invitation en suspens adressée au seul Joueur de la Manette, avec la Chanson et le Joueur qui
+      l’invite. passage porte le compteur à renvoyer avec ACCEPTER ou REFUSER.
+    properties:
+      passage:
+        $ref: '#/$defs/CiblePassage'
+      numero:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+      chanson:
+        $ref: '#/$defs/ResumeChanson'
+      inscrivant:
+        $ref: '#/$defs/InterpretePublic'
+      interpretes:
+        type: array
+        items:
+          $ref: '#/$defs/InterpretePublic'
+        minItems: 1
+        maxItems: 3
+    required:
+    - passage
+    - numero
+    - chanson
+    - inscrivant
+    - interpretes
   BlocKaraokeConsole:
     allOf:
     - $ref: '#/$defs/KaraokeCommun'
     - type: object
       properties:
+        suggestions:
+          description: >-
+            Groupes de suggestions de la Soirée, sans identité de Joueur. La Soirée compte au plus
+            50 groupes ouverts.
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/$defs/SuggestionChansonConsole'
+        chansonsFavorites:
+          description: Identifiants des Chansons favorites du Lieu (de la Soirée si elle est sans Lieu).
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        enregistrementAutorise:
+          type: boolean
+          default: true
+          description: Autorisation valable pour la Soirée en attendant le Lieu (#180).
         votes:
           type: array
           items:
@@ -3720,6 +4279,11 @@ $defs:
           type: array
           items:
             $ref: '#/$defs/PassageEnAttentePublic'
+        invitationsEnAttente:
+          type: array
+          description: Invitations en suspens des Passages en attente, dans l’ordre de la File puis des invitations.
+          items:
+            $ref: '#/$defs/InvitationEnAttente'
         peutGererFile:
           type: boolean
         peutReglerLimite:
@@ -3756,6 +4320,7 @@ $defs:
             vaut FICHIER_LOCAL.
       required:
       - passagesEnAttente
+      - invitationsEnAttente
       - votes
       - peutGererFile
       - peutReglerLimite
@@ -3768,6 +4333,8 @@ $defs:
       - peutReprendreEnParolesSeules
       - lecture
       - fichierLocal
+      - suggestions
+      - chansonsFavorites
     - if:
         required:
         - lecture
@@ -3793,6 +4360,18 @@ $defs:
     - $ref: '#/$defs/KaraokeCommun'
     - type: object
       properties:
+        enregistrementAutorise:
+          type: boolean
+          default: true
+          description: Autorisation valable pour la Soirée en attendant le Lieu (#180).
+        mesAccordsEnregistrement:
+          type: array
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+            format: uuid
+          description: Identifiants des Passages en attente ou actifs pour lesquels ce Joueur a donné son accord. Pendant une interdiction, la liste garde ces accords suspendus, sans effet tant que enregistrementAutorise vaut false.
         votes:
           type: array
           items:
@@ -3810,6 +4389,18 @@ $defs:
           type: array
           items:
             $ref: '#/$defs/PassageEnAttentePublic'
+        invitationsEmises:
+          type: array
+          description: Invitations des Passages en attente dont ce Joueur est l’inscripteur, dans l’ordre de la File,
+            puis ses Invitations expirées pour des Passages sortis de la File, par numéro de Passage.
+            Pour un même Passage, les Invitations sont dans l’ordre d’émission.
+          items:
+            $ref: '#/$defs/InvitationEmise'
+        invitationsRecues:
+          type: array
+          description: Invitations en suspens adressées à ce seul Joueur, dans l’ordre de la File.
+          items:
+            $ref: '#/$defs/InvitationRecue'
         nombrePersonnelEnAttente:
           type: integer
           minimum: 0
@@ -3829,6 +4420,8 @@ $defs:
       - prochainsPassages
       - nombreAutresPassages
       - mesPassagesEnAttente
+      - invitationsEmises
+      - invitationsRecues
       - votes
       - nombrePersonnelEnAttente
       - peutRechercher
@@ -3850,6 +4443,39 @@ $defs:
           motifInscriptionRefusee:
             const: LIMITE_ATTEINTE
     unevaluatedProperties: false
+  AccordEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [accord, numeroModification]
+    properties:
+      accord: { type: boolean }
+      numeroModification: { type: integer, minimum: 0, maximum: 9007199254740991 }
+  AutorisationEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [autorise]
+    properties:
+      autorise: { type: boolean }
+  AccuseAccordEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [envoiId, soireeId, mancheId, passageId, accord, recueLe]
+    properties:
+      envoiId: { type: string, format: uuid }
+      soireeId: { type: string, format: uuid }
+      mancheId: { type: string, format: uuid }
+      passageId: { type: string, format: uuid }
+      accord: { type: boolean }
+      recueLe: { type: string, format: date-time }
+  AccuseAutorisationEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [envoiId, soireeId, autorise, recueLe]
+    properties:
+      envoiId: { type: string, format: uuid }
+      soireeId: { type: string, format: uuid }
+      autorise: { type: boolean }
+      recueLe: { type: string, format: date-time }
   AppelPassage:
     type: object
     additionalProperties: false
@@ -4410,6 +5036,34 @@ $defs:
     - parolesId
     - dureeMs
     - lignes
+  LigneVictoiresFreestyle:
+    type: object
+    additionalProperties: false
+    description: Interprète d’au moins un Passage à plusieurs clos. Une victoire revient à chaque Interprète qui a
+      reçu le plus de voix d’un Passage, égalité comprise ; un Passage sans voix n’en donne aucune. Rang nul sans
+      victoire.
+    properties:
+      rang: { type: [integer, 'null'], minimum: 1 }
+      interprete:
+        $ref: '#/$defs/InterpretePublic'
+      nombreVictoires: { type: integer, minimum: 0 }
+      nombrePassages: { type: integer, minimum: 1 }
+    required: [rang, interprete, nombreVictoires, nombrePassages]
+  LignePalmaresFreestyle:
+    type: object
+    additionalProperties: false
+    description: Passage à un seul Interprète, classé par la moyenne exacte de ses notes.
+    properties:
+      passageId: { type: string, format: uuid }
+      numero: { type: integer, minimum: 1, maximum: 9007199254740991 }
+      rang: { type: [integer, 'null'], minimum: 1 }
+      instrumentale:
+        $ref: '#/$defs/Instrumentale'
+      interprete:
+        $ref: '#/$defs/InterpretePublic'
+      nombreVotes: { type: integer, minimum: 0 }
+      moyenneDixiemes: { type: [integer, 'null'], minimum: 10, maximum: 50 }
+    required: [passageId, numero, rang, instrumentale, interprete, nombreVotes, moyenneDixiemes]
   IdentifiantInstrumentale:
     type: string
     format: uuid
@@ -4433,7 +5087,12 @@ $defs:
         type: integer
         minimum: 0
         maximum: 9007199254740991
-    required: [instrumentaleId, titre, tempoBpm, departBeatMs]
+      dureeMs:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+        description: Durée du fichier mesurée par l’Écran de salle. Une Grille ne doit pas finir après elle.
+    required: [instrumentaleId, titre, tempoBpm, departBeatMs, dureeMs]
   InstrumentalesDisponibles:
     type: object
     additionalProperties: false
@@ -4445,6 +5104,21 @@ $defs:
         items:
           $ref: '#/$defs/Instrumentale'
     required: [instrumentales]
+  DeclarationInstrumentales:
+    type: object
+    additionalProperties: false
+    properties:
+      lecteurId:
+        type: string
+        format: uuid
+        description: Fenêtre d’Écran de salle qui déclare son dossier. Elle devient le lecteur désigné du Freestyle dans la Soirée.
+      instrumentales:
+        type: array
+        uniqueItems: true
+        description: Les identifiants sont uniques dans la liste. Une liste vide retire la disponibilité de toutes les fiches.
+        items:
+          $ref: '#/$defs/Instrumentale'
+    required: [lecteurId, instrumentales]
   DifficulteFreestyle:
     type: string
     enum: [TOUS, PREMIER, DERNIER, AUCUN]
@@ -4452,6 +5126,10 @@ $defs:
   NombreMesuresFreestyle:
     type: integer
     enum: [8, 16, 32]
+  MesuresParCoupletFreestyle:
+    type: integer
+    enum: [2, 4, 8]
+    description: Longueur d’un Couplet en mesures (#74). nombreMesures doit en être un multiple.
   ReglagesFreestyle:
     type: object
     additionalProperties: false
@@ -4467,6 +5145,9 @@ $defs:
         $ref: '#/$defs/DifficulteFreestyle'
       nombreMesures:
         $ref: '#/$defs/NombreMesuresFreestyle'
+      mesuresParCouplet:
+        $ref: '#/$defs/MesuresParCoupletFreestyle'
+        description: Facultatif à la création, 4 par défaut ; toujours présent une fois la Manche créée.
       instrumentaleIds:
         type: array
         minItems: 1
@@ -4486,6 +5167,14 @@ $defs:
         - $ref: '#/$defs/IdentifiantInstrumentale'
         - type: 'null'
         description: Null pour tirer au hasard parmi les Instrumentales sélectionnées, disponibles et admissibles pour le Joueur.
+      invitesIds:
+        type: array
+        maxItems: 3
+        uniqueItems: true
+        description: Facultatif, comme au Karaoké (#66) ; au plus quatre Interprètes avec l’inscripteur.
+        items:
+          type: string
+          format: uuid
     required: [envoiId, instrumentaleId]
   InscriptionSelonMode:
     oneOf:
@@ -4560,9 +5249,14 @@ $defs:
         minimum: 1
       instrumentale:
         $ref: '#/$defs/Instrumentale'
-      interprete:
-        $ref: '#/$defs/InterpretePublic'
-    required: [passageId, numeroModification, numero, instrumentale, interprete]
+      interpretes:
+        type: array
+        minItems: 1
+        maxItems: 4
+        description: Interprètes acceptés, l’inscripteur en premier.
+        items:
+          $ref: '#/$defs/InterpretePublic'
+    required: [passageId, numeroModification, numero, instrumentale, interpretes]
   PassageFreestyleEnAttente:
     allOf:
     - $ref: '#/$defs/PassageFreestyle'
@@ -4600,8 +5294,61 @@ $defs:
         calculeLe:
           type: string
           format: date-time
-      required: [etapeId, etat, delaiAppelRestantMs, demarreLe, finPrevueLe, positionChronologiqueMs, calculeLe]
+        couplets:
+          oneOf:
+          - $ref: '#/$defs/CoupletsFreestyle'
+          - type: 'null'
+          description: Null pour un Passage à un seul Interprète, et avant « Je suis prêt ».
+      required: [etapeId, etat, delaiAppelRestantMs, demarreLe, finPrevueLe, positionChronologiqueMs, calculeLe, couplets]
     unevaluatedProperties: false
+  CoupletFreestyle:
+    type: object
+    additionalProperties: false
+    properties:
+      numero:
+        type: integer
+        minimum: 1
+        maximum: 16
+      interprete:
+        $ref: '#/$defs/InterpretePublic'
+      premiereMesure:
+        type: integer
+        minimum: 1
+        maximum: 32
+      derniereMesure:
+        type: integer
+        minimum: 2
+        maximum: 32
+    required: [numero, interprete, premiereMesure, derniereMesure]
+  CoupletsFreestyle:
+    type: object
+    additionalProperties: false
+    description: Couplets d’un Passage à plusieurs (#74). L’ordre des Interprètes est tiré au sort par le serveur à
+      « Je suis prêt », identique sur toutes les destinations, puis répété tant que la Grille compte des Couplets.
+      suivantAnnonce passe à true une mesure avant le changement (couplet-annonce), puis courant avance au
+      changement (couplet-commence).
+    properties:
+      mesuresParCouplet:
+        $ref: '#/$defs/MesuresParCoupletFreestyle'
+      nombreCouplets:
+        type: integer
+        minimum: 1
+        maximum: 16
+      ordre:
+        type: array
+        minItems: 2
+        maxItems: 4
+        items:
+          $ref: '#/$defs/InterpretePublic'
+      courant:
+        $ref: '#/$defs/CoupletFreestyle'
+      suivant:
+        oneOf:
+        - $ref: '#/$defs/CoupletFreestyle'
+        - type: 'null'
+      suivantAnnonce:
+        type: boolean
+    required: [mesuresParCouplet, nombreCouplets, ordre, courant, suivant, suivantAnnonce]
   CycleVoteFreestyle:
     type: object
     properties:
@@ -4618,16 +5365,56 @@ $defs:
         type: [string, 'null']
         format: date-time
     required: [etat, delaiRestantMs, calculeLe, clotureLe]
+  ScrutinFreestyle:
+    type: string
+    enum: [NOTE, MEILLEUR_INTERPRETE]
+    description: NOTE pour un Passage à un seul Interprète, MEILLEUR_INTERPRETE pour un Passage à plusieurs (#74).
+  VoixInterpreteFreestyle:
+    type: object
+    additionalProperties: false
+    properties:
+      interprete:
+        $ref: '#/$defs/InterpretePublic'
+      nombreVoix:
+        type: integer
+        minimum: 0
+    required: [interprete, nombreVoix]
   VoteFreestylePublic:
     allOf:
     - $ref: '#/$defs/PassageFreestyle'
     - $ref: '#/$defs/CycleVoteFreestyle'
     - type: object
       properties:
+        scrutin:
+          $ref: '#/$defs/ScrutinFreestyle'
         nombreVotes:
           type: integer
           minimum: 0
-      required: [nombreVotes]
+        voix:
+          type: [array, 'null']
+          description: Voix de chaque Interprète, dans l’ordre des Interprètes, une fois le vote clos d’un Passage à
+            plusieurs ; null sinon.
+          items:
+            $ref: '#/$defs/VoixInterpreteFreestyle'
+        suivantDemarre:
+          type: boolean
+          description: Devient vrai dès qu’un Passage suivant démarre et le reste.
+        moyenneDixiemes:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 50
+      required: [scrutin, nombreVotes, voix, suivantDemarre, moyenneDixiemes]
+      if:
+        properties:
+          scrutin: { const: NOTE }
+          etat: { const: CLOS }
+          nombreVotes: { minimum: 1 }
+      then:
+        properties:
+          moyenneDixiemes: { type: integer }
+      else:
+        properties:
+          moyenneDixiemes: { type: 'null' }
     unevaluatedProperties: false
   VoteFreestyleManette:
     allOf:
@@ -4635,14 +5422,44 @@ $defs:
     - $ref: '#/$defs/CycleVoteFreestyle'
     - type: object
       properties:
+        scrutin:
+          $ref: '#/$defs/ScrutinFreestyle'
         maNote:
           type: [integer, 'null']
           minimum: 1
           maximum: 5
+          description: Toujours null pour le scrutin MEILLEUR_INTERPRETE.
+        monChoix:
+          type: [string, 'null']
+          format: uuid
+          description: Interprète désigné par ce Joueur ; toujours null pour le scrutin NOTE.
         peutVoter:
           type: boolean
-      required: [maNote, peutVoter]
+      required: [scrutin, maNote, monChoix, peutVoter]
     unevaluatedProperties: false
+  InvitationRecueFreestyle:
+    type: object
+    additionalProperties: false
+    description: Invitation en suspens adressée au seul Joueur de la Manette, avec l’Instrumentale et l’inscripteur.
+      passage porte le compteur à renvoyer avec ACCEPTER ou REFUSER.
+    properties:
+      passage:
+        $ref: '#/$defs/CiblePassage'
+      numero:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+      instrumentale:
+        $ref: '#/$defs/Instrumentale'
+      inscrivant:
+        $ref: '#/$defs/InterpretePublic'
+      interpretes:
+        type: array
+        items:
+          $ref: '#/$defs/InterpretePublic'
+        minItems: 1
+        maxItems: 3
+    required: [passage, numero, instrumentale, inscrivant, interpretes]
   FreestyleCommun:
     type: object
     properties:
@@ -4724,20 +5541,41 @@ $defs:
                 items:
                   properties:
                     mot: { type: string }
+  VotesPublicsFreestyle:
+    type: object
+    properties:
+      votes:
+        type: array
+        items:
+          $ref: '#/$defs/VoteFreestylePublic'
+      configurationInterface:
+        type: object
+        additionalProperties: false
+        properties:
+          dureeAffichageMoyenneMs:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        required: [dureeAffichageMoyenneMs]
+    required: [votes, configurationInterface]
   BlocFreestyleSalle:
     allOf:
     - $ref: '#/$defs/GrilleFreestylePublique'
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     - type: object
       properties:
-        votes:
-          type: array
-          items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [votes]
+        lecteurDesigneId:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: Fenêtre d’Écran de salle qui a déclaré la dernière les Instrumentales de la Soirée, sinon null. Seule elle joue l’Instrumentale ; les autres affichent la Grille.
+      required: [lecteurDesigneId]
     unevaluatedProperties: false
   BlocFreestyleConsole:
     allOf:
     - $ref: '#/$defs/FreestyleCommun'
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     - type: object
       properties:
         grille:
@@ -4751,15 +5589,18 @@ $defs:
           items:
             $ref: '#/$defs/Instrumentale'
           description: Fiches disponibles pour la Soirée.
+        peutGererFile:
+          type: boolean
+          description: Vrai quand l’Animateur peut retirer un Passage en attente.
         peutAppeler:
           type: boolean
         peutPasser:
           type: boolean
-        votes:
+        invitationsEnAttente:
           type: array
           items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [instrumentales, peutAppeler, peutPasser, votes]
+            $ref: '#/$defs/InvitationEnAttente'
+      required: [instrumentales, peutGererFile, peutAppeler, peutPasser, invitationsEnAttente]
     unevaluatedProperties: false
   BlocFreestyleManette:
     allOf:
@@ -4775,15 +5616,29 @@ $defs:
           type: array
           items:
             $ref: '#/$defs/PassageFreestyleEnAttente'
+        invitationsEmises:
+          type: array
+          description: Invitations des Passages en attente dont ce Joueur est l’inscripteur et dont l’invité est présent.
+          items:
+            $ref: '#/$defs/InvitationEmise'
+        invitationsRecues:
+          type: array
+          items:
+            $ref: '#/$defs/InvitationRecueFreestyle'
         peutInscrire:
           type: boolean
         peutConfirmerPresence:
           type: boolean
+        monCoupletAnnonce:
+          type: boolean
+          description: true seulement sur la Manette de l’Interprète annoncé, entre couplet-annonce et
+            couplet-commence. La Manette vibre à l’événement couplet-annonce, jamais sur une capture.
         votes:
           type: array
           items:
             $ref: '#/$defs/VoteFreestyleManette'
-      required: [instrumentales, mesPassagesEnAttente, peutInscrire, peutConfirmerPresence, votes]
+      required: [instrumentales, mesPassagesEnAttente, invitationsEmises, invitationsRecues, peutInscrire,
+        peutConfirmerPresence, monCoupletAnnonce, votes]
     unevaluatedProperties: false
 
   ImageJpeg:
@@ -4854,6 +5709,136 @@ $defs:
         echeance:
           type: string
           format: date-time
+  TexteCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [texte]
+    properties:
+      texte: { type: string }
+  ApercuCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [exemple, destinataires, segments, coutEstimeCentimes, envoiPrevuLe, immediat, modeEnvoi]
+    properties:
+      exemple: { type: string }
+      destinataires: { type: integer, minimum: 0 }
+      segments: { type: integer, minimum: 1, maximum: 6 }
+      coutEstimeCentimes: { type: integer, minimum: 0 }
+      envoiPrevuLe: { type: string, format: date-time }
+      immediat: { type: boolean }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+  ModeEnvoiCampagneSms:
+    type: string
+    enum: [SIMULE, TWILIO, TWILIO_ESSAI]
+    description: >-
+      Mode d’envoi actif sur le serveur. TWILIO transmet le texte composé.
+      TWILIO_ESSAI transmet le nom d’un modèle prédéfini de Twilio.
+  CampagneSms:
+    type: object
+    additionalProperties: false
+    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues, confirmationsInconnues]
+    properties:
+      id: { type: string, format: uuid }
+      texte: { type: string, minLength: 1 }
+      demandeeLe: { type: string, format: date-time }
+      envoiPrevuLe: { type: string, format: date-time }
+      etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE, ECHOUEE] }
+      envoyes: { type: integer, minimum: 0 }
+      echoues: { type: integer, minimum: 0 }
+      confirmationsInconnues: { type: integer, minimum: 0 }
+  ListeCampagnesSms:
+    type: object
+    additionalProperties: false
+    required: [campagnes, destinatairesEligibles, modeEnvoi]
+    properties:
+      destinatairesEligibles: { type: integer, minimum: 0 }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+      campagnes:
+        type: array
+        items:
+          $ref: '#/$defs/CampagneSms'
+  DetailCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [campagne, envois]
+    properties:
+      campagne:
+        $ref: '#/$defs/CampagneSms'
+      envois:
+        type: array
+        items:
+          $ref: '#/$defs/EnvoiCampagneSms'
+  EnvoiCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [contactId, statut, envoyeLe, motif, identifiantPrestataire]
+    properties:
+      contactId: { type: string, format: uuid }
+      statut: { type: string, enum: [ENVOYE, ECHOUE, CONFIRMATION_INCONNUE] }
+      envoyeLe: { type: string, format: date-time, description: Date de la tentative d’envoi. }
+      motif: { type: [string, 'null'] }
+      identifiantPrestataire: { type: [string, 'null'] }
+    oneOf:
+    - properties:
+        statut: { const: ENVOYE }
+        motif: { type: 'null' }
+        identifiantPrestataire: { type: string, minLength: 1 }
+    - properties:
+        statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
+        motif: { type: string, minLength: 1 }
+        identifiantPrestataire: { type: 'null' }
+
+  InformationContact:
+    type: object
+    additionalProperties: false
+    required: [mention, declaration]
+    properties:
+      mention: { type: string, minLength: 1, maxLength: 600 }
+      declaration: { type: string, minLength: 1, maxLength: 120 }
+  InscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, mention, declaration]
+    properties:
+      prenom: { type: string, maxLength: 120 }
+      nom: { type: string, maxLength: 120 }
+      numero: { type: string, maxLength: 40 }
+      mention: { type: string, maxLength: 600 }
+      declaration: { type: string, maxLength: 120 }
+      consentement: { type: boolean, default: false }
+  RecuInscriptionContact:
+    type: object
+    const: { recu: true }
+  DesinscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [cle]
+    properties:
+      cle: { type: string, maxLength: 80 }
+  ContactDuLieu:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, consentiLe, mention]
+    properties:
+      prenom: { type: string, minLength: 1, maxLength: 120 }
+      nom: { type: string, minLength: 1, maxLength: 120 }
+      numero: { type: string, pattern: '^\+33[67][0-9]{8}$' }
+      consentiLe: { type: string, format: date-time }
+      mention: { type: string, minLength: 1, maxLength: 600 }
+  ListeContacts:
+    type: object
+    additionalProperties: false
+    required: [contacts]
+    properties:
+      contacts:
+        type: array
+        items: { $ref: '#/$defs/ContactDuLieu' }
+  ExportContactsCsv:
+    type: string
+    pattern: '^\uFEFF"Prénom","Nom","Téléphone","Consentement donné le","Mention acceptée"'
+
   Pouvoir:
     type: string
     enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]
@@ -4913,7 +5898,7 @@ $defs:
           description: Même règle que BlocKaraokeConsole.peutPasser ; courant.etapeId est celui à citer.
       required: [passagesEnAttente, peutGererFile, peutAppeler, peutPasser]
     unevaluatedProperties: false
-    description: File d’attente complète du pouvoir FILE_ATTENTE, sans lecture, fichier, paroles ni votes.
+    description: File d’attente complète du pouvoir FILE_ATTENTE, sans invitations en suspens, lecture, fichier, paroles ni votes.
   PhotosDeleguees:
     type: object
     additionalProperties: false

@@ -1,4 +1,8 @@
+import { monterSelection } from './selection-console.mjs';
 import { decrireManche } from './vue-commune.mjs';
+import { monterReglagesFreestyle } from './modes/freestyle/reglages-console.mjs';
+
+const estComposee = manche => manche.mode === 'BLIND_TEST' && manche.reglages?.source?.type === 'SELECTION';
 
 /**
  * Emplacement des réglages propres à chaque Mode de jeu (#9). Pour proposer un mode dans la Console, lui
@@ -17,16 +21,28 @@ export const REGLAGES_DES_MODES = {
 	BLIND_TEST: {
 		zone: 'reglages-blindtest',
 		lire: reglagesBlindTest,
-		decrire: ({ nombreMorceaux, source }) => nombreMorceaux === undefined ? ''
-			: `${nombreMorceaux} Morceau${nombreMorceaux === 1 ? '' : 'x'} · ${source.type === 'GENRE' ? 'genre' : 'playlist'} Deezer ${source.idDeezer}`,
+		decrire: decrireBlindTest,
 	},
 	KARAOKE: {
 		// Sans champ : le serveur applique sa limite de Passages en attente.
 		lire: () => ({}),
 		decrire: ({ limitePassagesEnAttente: limite }) => limite === undefined ? ''
-			: `Jusqu’à ${limite} Passage${limite === 1 ? '' : 's'} en attente`,
+			: `${limite} Passage${limite === 1 ? '' : 's'} en attente au plus par Joueur`,
+	},
+	FREESTYLE: {
+		zone: 'reglages-freestyle',
+		lire: ({ freestyle }) => freestyle?.valeurs(),
+		decrire: ({ nombreMesures, schemaDeRimes }) => nombreMesures === undefined ? ''
+			: `${nombreMesures} mesures · ${schemaDeRimes}`,
 	},
 };
+
+function decrireBlindTest({ nombreMorceaux, source }) {
+	if (nombreMorceaux === undefined) return '';
+	const morceaux = `${nombreMorceaux} Morceau${nombreMorceaux === 1 ? '' : 'x'}`;
+	if (source.type === 'SELECTION') return nombreMorceaux ? `${morceaux} · Sélection composée` : 'Sélection à composer';
+	return `${morceaux} · ${source.type === 'GENRE' ? 'genre' : 'playlist'} Deezer ${source.idDeezer}`;
+}
 
 function decrireReglages({ mode, reglages }) {
 	return REGLAGES_DES_MODES[mode]?.decrire(reglages) ?? '';
@@ -40,7 +56,9 @@ function reglagesQuiz({ lireEntier }) {
 	return { nombreEtapes, tempsParEtapeSecondes };
 }
 
+/** Une Sélection composée n'a ni identifiant Deezer ni nombre : le serveur le déduit de la Sélection (#295). */
 function reglagesBlindTest({ element }) {
+	if (element('source-blindtest').value === 'SELECTION') return { source: { type: 'SELECTION' } };
 	return {
 		source: { type: element('source-blindtest').value, idDeezer: Number(element('id-deezer').value) },
 		nombreMorceaux: Number(element('nombre-morceaux').value),
@@ -58,8 +76,15 @@ export function monterProgramme(panneau, contexte) {
 	const champAvecErreur = nom => ({ champ: element(nom), erreur: element(`${nom}-erreur`) });
 	const champsAvecErreur = ['mode-manche', 'nombre-etapes', 'temps-par-etape'].map(champAvecErreur);
 	const erreurAjout = element('ajout-manche-erreur');
+	const source = element('source-blindtest');
+	// Une Sélection composée n'a ni identifiant Deezer ni nombre : le serveur le déduit de la Sélection (#295).
+	const champsDeezer = ['id-deezer', 'nombre-morceaux'].map(element).filter(Boolean)
+		.map(champ => (champ.parentNode?.classList?.contains('champ') ? champ.parentNode : champ));
+	const selection = monterSelection(panneau, contexte);
 	const ajout = element('soumettre-manche');
 	const liste = element('programme');
+	const zoneFreestyle = element(REGLAGES_DES_MODES.FREESTYLE.zone);
+	const freestyle = zoneFreestyle ? monterReglagesFreestyle(zoneFreestyle, contexte, actualiserCommandes) : null;
 	const route = `/api/soirees/${contexte.soireeId}`;
 	let modifiable = false;
 	let synchronisee = false;
@@ -69,6 +94,7 @@ export function monterProgramme(panneau, contexte) {
 	const commandes = () => [...liste.querySelectorAll('[data-action-programme]')];
 	const peutEnvoyer = () => modifiable && synchronisee && !envoi;
 	function actualiserCommandes() {
+		ajout.disabled = mode.value === 'FREESTYLE' && !freestyle?.peutAjouter();
 		for (const bouton of [ajout, ...commandes()]) {
 			bouton.setAttribute('aria-disabled', String(!peutEnvoyer() || bouton.disabled));
 		}
@@ -88,7 +114,7 @@ export function monterProgramme(panneau, contexte) {
 		actualiserCommandes();
 		try {
 			const { statut, corps: reponse } = await contexte.envoyer(methode, route + chemin, corps, {
-				signal: annulation.signal,
+				signal: annulation.signal, recu: '',
 				annoncer: ({ statut }) => !aCorriger(statut) || !surRequeteInvalide || !modifiable || !encoreAffiche(),
 			});
 			if (annulation.signal.aborted) return;
@@ -107,11 +133,21 @@ export function monterProgramme(panneau, contexte) {
 	}
 
 	function actualiserReglages() {
-		effacerErreurs();
 		for (const [modeDeJeu, zone] of zonesDeReglages) {
+			if (!zone || zone === zoneFreestyle) continue;
 			zone.hidden = mode.value !== modeDeJeu;
 			zone.disabled = zone.hidden;
 		}
+		for (const champ of champsDeezer) {
+			champ.hidden = source?.value === 'SELECTION';
+		}
+		freestyle?.afficher(mode.value === 'FREESTYLE' && modifiable, synchronisee);
+		actualiserCommandes();
+	}
+
+	function changerMode() {
+		effacerErreurs();
+		actualiserReglages();
 	}
 
 	function effacerErreurs() {
@@ -146,12 +182,13 @@ export function monterProgramme(panneau, contexte) {
 	/** Saisie brute du formulaire, pour savoir si un refus tardif vise encore ce qui est affiché. */
 	function saisieCourante() {
 		return JSON.stringify([mode.value, element('nombre-etapes').value, element('temps-par-etape').value,
-			mode.value === 'BLIND_TEST' ? reglagesBlindTest({ element }) : null]);
+			mode.value === 'BLIND_TEST' ? reglagesBlindTest({ element }) : null,
+			mode.value === 'FREESTYLE' ? freestyle?.valeurs() : null]);
 	}
 
 	function ajouter(evenement) {
 		evenement.preventDefault();
-		if (!peutEnvoyer()) return;
+		if (!peutEnvoyer() || ajout.disabled) return;
 		effacerErreurs();
 		const modeDemande = mode.value;
 		const reglagesDuMode = REGLAGES_DES_MODES[modeDemande];
@@ -160,7 +197,7 @@ export function monterProgramme(panneau, contexte) {
 			erreurAjout.hidden = false;
 			return;
 		}
-		const reglages = reglagesDuMode.lire({ element, lireEntier });
+		const reglages = reglagesDuMode.lire({ element, lireEntier, freestyle });
 		if (reglages === undefined) return;
 		const envoyee = saisieCourante();
 		void modifier('POST', '/manches', { mode: modeDemande, reglages }, reponse => {
@@ -189,6 +226,20 @@ export function monterProgramme(panneau, contexte) {
 
 		const actions = document.createElement('div');
 		actions.className = 'programme__commandes';
+		if (estComposee(manche)) {
+			const composer = document.createElement('button');
+			composer.type = 'button';
+			composer.className = 'bouton';
+			composer.textContent = 'Composer';
+			composer.setAttribute('aria-label', `Composer la Sélection de la Manche ${manche.ordre + 1}`);
+			composer.setAttribute('aria-haspopup', 'dialog');
+			composer.setAttribute('data-action-programme', 'composer');
+			composer.setAttribute('data-manche', manche.id);
+			composer.addEventListener('click', () => {
+				if (peutEnvoyer()) selection.ouvrir(manche.id, composer);
+			});
+			actions.append(composer);
+		}
 		for (const [action, libelle, decalage] of [['monter', 'Monter', -1], ['descendre', 'Descendre', 1], ['retirer', 'Retirer', 0]]) {
 			const bouton = document.createElement('button');
 			bouton.type = 'button';
@@ -216,11 +267,12 @@ export function monterProgramme(panneau, contexte) {
 
 	const desabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
-		actualiserCommandes();
+		actualiserReglages();
 	});
 	formulaire.addEventListener('submit', ajouter);
-	mode.addEventListener('change', actualiserReglages);
-	actualiserReglages();
+	mode.addEventListener('change', changerMode);
+	source?.addEventListener('change', actualiserReglages);
+	changerMode();
 
 	return {
 		afficher(vue) {
@@ -237,7 +289,10 @@ export function monterProgramme(panneau, contexte) {
 			element('programme-fige').hidden = modifiable;
 			element('programme-vide').hidden = programme.length > 0;
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
-			actualiserCommandes();
+			// Programme vide : ajouter une Manche est l'action du moment ; ensuite, c'est le lancement (#282).
+			ajout.classList.toggle('bouton--action', programme.length === 0);
+			if (!ajout.classList.contains('bouton')) ajout.classList.add('bouton');
+			actualiserReglages();
 
 			if (!modifiable && (focusListe || focusFormulaire)) {
 				panneau.querySelector('h2').focus();
@@ -251,9 +306,12 @@ export function monterProgramme(panneau, contexte) {
 		},
 		demonter() {
 			envoi?.abort();
+			freestyle?.demonter();
 			desabonner();
 			formulaire.removeEventListener('submit', ajouter);
-			mode.removeEventListener('change', actualiserReglages);
+			mode.removeEventListener('change', changerMode);
+			source?.removeEventListener('change', actualiserReglages);
+			selection.demonter();
 			liste.replaceChildren();
 		},
 	};

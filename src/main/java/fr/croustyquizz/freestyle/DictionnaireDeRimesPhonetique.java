@@ -31,6 +31,7 @@ final class DictionnaireDeRimesPhonetique implements DictionnaireDeRimes {
             .thenComparing(Comparator.comparingDouble(Candidat::frequence).reversed())
             .thenComparing(Candidat::mot);
 
+    private final Map<ThemeDeRimes, List<String>> amorcesParTheme;
     private final Map<String, List<EntreePhonetique>> parMot;
     private final Map<List<String>, List<EntreePhonetique>> parFamille;
 
@@ -50,8 +51,18 @@ final class DictionnaireDeRimesPhonetique implements DictionnaireDeRimes {
         List<EntreePhonetique> entreesAdmises = entrees.stream()
                 .filter(entree -> !exclus.contains(cleDeFiltre(entree.mot())))
                 .toList();
+        var motsParTheme = entreesAdmises.stream()
+                .filter(entree -> !entree.generale())
+                .collect(groupingBy(EntreePhonetique::theme, Collectors.mapping(EntreePhonetique::mot, Collectors.toList())));
+        motsParTheme.replaceAll((theme, mots) -> mots.stream().distinct().toList());
+        amorcesParTheme = Map.copyOf(motsParTheme);
         parMot = entreesAdmises.stream().collect(groupingBy(entree -> normaliserMot(entree.mot())));
         parFamille = entreesAdmises.stream().collect(groupingBy(EntreePhonetique::famille));
+    }
+
+    @Override
+    public List<String> amorces(ThemeDeRimes theme) {
+        return amorcesParTheme.getOrDefault(theme, List.of());
     }
 
     @Override

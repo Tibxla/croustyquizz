@@ -13,15 +13,16 @@ const lectureEnCours = (positionMs, depuis = T0) => ({ etat: 'EN_LECTURE', posit
 const lectureEnPause = positionMs => ({ etat: 'EN_PAUSE', positionMs, depuisLe: null });
 const mainDe = (joueurId, pseudo, echeance = T0 + 20000) => ({ joueurId, pseudo, echeanceLe: new Date(echeance).toISOString(), tempsRestantMs: null });
 const commun = (phase, extra = {}) => ({ mancheId: 'm', etat: 'EN_COURS', etapeId: 'e1', numero: 2, total: 5, phase,
-	lecture: null, main: null, partiesTrouvees: [], revelation: null, ...extra });
+	lecture: null, main: null, partiesTrouvees: [], artistesRestants: null, revelation: null, ...extra });
 const joueurs = [{ id: 'lea', pseudo: 'Léa', connecte: true }, { id: 'sam', pseudo: 'Sam', connecte: true }];
 const vueManette = (phase, extra = {}) => ({ modeEnCours: 'BLIND_TEST', joueurId: 'lea', joueurs, dernierBuzz: null,
 	blindtest: { ...commun(phase), peutBuzzer: false, bloque: false, aLaMain: false, champsDemandes: ['TITRE', 'ARTISTE'],
+		champsArtiste: extra.aLaMain ? ((extra.champsDemandes ?? ['TITRE', 'ARTISTE']).includes('ARTISTE') ? 1 : 0) : null,
 		monBrouillon: null, ...extra } });
 const vueSalle = (phase, extra = {}) => ({ modeEnCours: 'BLIND_TEST', joueurs, dernierBuzz: null,
 	blindtest: { ...commun(phase), lienExtrait: ['EXTRAIT', 'PROPOSITION'].includes(phase) ? LIEN : null, ...extra } });
 const vueConsole = (phase, extra = {}) => ({ modeEnCours: 'BLIND_TEST', joueurs, dernierBuzz: null,
-	blindtest: { ...commun(phase), reponse: { titre: 'Halo', artiste: 'Beyoncé', pochette: null }, joueursBloques: [], ...extra } });
+	blindtest: { ...commun(phase), reponse: { titre: 'Halo', artiste: 'Beyoncé', artistes: ['Beyoncé'], pochette: null }, joueursBloques: [], ...extra } });
 const bouton = (zone, texte) => zone.querySelectorAll('button').find(b => b.textContent === texte);
 const texte = zone => zone.textContent;
 
@@ -132,12 +133,12 @@ test('Manette rechargée en pleine saisie : champs demandés, brouillon et éch�
 	b.connecter('synchronisee');
 	b.contexte.maintenantServeur = () => T0 + 7200;
 	b.module.afficher(vueManette('PROPOSITION', { lecture: lectureEnPause(9000), main: mainDe('lea', 'Léa'), aLaMain: true,
-		champsDemandes: ['TITRE'], monBrouillon: { numero: 3, titre: 'Hal', artiste: '' },
-		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'sam', pseudo: 'Sam', points: 30 }] }), capture);
-	const [titre, artiste] = b.principale.querySelectorAll('input');
+		champsDemandes: ['TITRE'], monBrouillon: { numero: 3, titre: 'Hal', artistes: [''] },
+		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'sam', pseudo: 'Sam', points: 40 }] }), capture);
+	const [titre, ...artistes] = b.principale.querySelectorAll('input');
 	assert.equal(titre.value, 'Hal');
 	assert.equal(titre.parentNode.hidden, false);
-	assert.equal(artiste.parentNode.hidden, true, 'Une partie trouvée n’est plus demandée.');
+	assert.equal(artistes.length, 0, 'Une partie trouvée n’est plus demandée : aucun champ Artiste.');
 	assert.match(texte(b.principale), /13 s pour répondre/);
 	assert.match(texte(b.principale), /Artiste trouvé par Sam : Beyoncé/);
 	assert.notEqual(b.document.activeElement, titre, 'Une capture ne déplace pas le focus.');
@@ -149,7 +150,7 @@ test('Manette rechargée en pleine saisie : champs demandés, brouillon et éch�
 	await terminerMicrotaches();
 	const [methode, chemin, corps, options] = b.appels[0].args;
 	assert.deepEqual([methode, chemin, corps, options.annoncer], ['PUT', '/api/soirees/s/manches/m/morceaux/e1/brouillon',
-		{ numero: 4, titre: 'Halo', artiste: '' }, false]);
+		{ numero: 4, titre: 'Halo', artistes: [''] }, false]);
 
 	b.contexte.maintenantServeur = () => T0 + 15100;
 	[...b.intervalles.values()][0].f();
@@ -174,16 +175,16 @@ test('Manette : le Buzz accepté donne le focus à la saisie ; Valider attend la
 	b.principale.querySelector('form').dispatchEvent({ type: 'submit' });
 	assert.equal(valider.disabled, true);
 	assert.deepEqual(b.appels[0].args.slice(0, 3), ['POST', '/api/soirees/s/manches/m/morceaux/e1/proposition',
-		{ envoiId: 'envoi-1', titre: '', artiste: 'Beyoncé' }]);
-	b.appels[0].resolve({ statut: 200, corps: { titre: 'FAUX', artiste: 'JUSTE', pointsGagnes: 30 } });
+		{ envoiId: 'envoi-1', titre: '', artistes: ['Beyoncé'] }]);
+	b.appels[0].resolve({ statut: 200, corps: { titre: 'FAUX', artiste: 'JUSTE', pointsGagnes: 40 } });
 	await terminerMicrotaches();
 	assert.doesNotMatch(texte(b.principale), /trouvé|bloqué/, 'L’accusé ne suffit pas à annoncer le verdict.');
 	assert.equal(valider.disabled, true, 'Une Proposition jugée ne se renvoie pas en attendant la vue.');
 
 	b.module.afficher(vueManette('EXTRAIT', { lecture: lectureEnCours(5000), bloque: true,
-		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 }] }),
+		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 }] }),
 	evenement('proposition-jugee'));
-	assert.match(texte(b.principale), /Artiste trouvé, \+30 points\. Le reste est faux : tu es bloqué sur ce Morceau\./);
+	assert.match(texte(b.principale), /Artiste trouvé, \+40 points\. Le reste est faux : tu es bloqué sur ce Morceau\./);
 	assert.equal(b.principale.querySelector('form').hidden, true);
 	b.module.demonter();
 });
@@ -225,7 +226,7 @@ test('Écran : le Buzz, la partie trouvée et la Révélation s’animent sur un
 	await terminerMicrotaches();
 	assert.equal(b.principale.querySelector('.blindtest__main').classList.contains('blindtest--arrivee'), true);
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(5000, T0 + 3000),
-		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 }] }),
+		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 }] }),
 	evenement('proposition-jugee'));
 	await terminerMicrotaches();
 	assert.equal(texte(b.laterale.querySelector('.blindtest__parties')), 'Artiste trouvé par Léa : Beyoncé');
@@ -262,7 +263,7 @@ test('Console : réponse attendue, qui a la main, parties trouvées et Joueurs b
 	const b = creerBanc(consoleBlindTest, 'ANIMATEUR');
 	b.contexte.maintenantServeur = () => T0 + 4000;
 	b.module.afficher(vueConsole('PROPOSITION', { lecture: lectureEnPause(12000), main: mainDe('sam', 'Sam'),
-		joueursBloques: ['lea'], partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 }] }),
+		joueursBloques: ['lea'], partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 }] }),
 	capture);
 	const contenu = texte(b.principale);
 	assert.match(contenu, /Morceau 2 sur 5/);
@@ -332,16 +333,18 @@ test('Console : pause et reprise, « Passer » refusé pendant la pause, nouvel 
 	assert.equal(b.appels[2].args[3].signal.aborted, true, 'Le démontage annule la commande en cours.');
 });
 
-const propositionLea = { propositionId: 'p-lea', joueurId: 'lea', pseudo: 'Léa', points: 70,
-	titre: { saisie: 'halo', verdict: 'JUSTE', arbitre: false }, artiste: { saisie: 'Beyonse', verdict: 'FAUX', arbitre: false } };
+const propositionLea = { propositionId: 'p-lea', joueurId: 'lea', pseudo: 'Léa', points: 60,
+	titre: { saisie: 'halo', verdict: 'JUSTE', arbitre: false },
+	artistes: { saisies: ['Beyonse'], verdict: 'FAUX', trouves: [] } };
 
 test('Console : en Pilotage Manuel, l’Animateur accorde un champ jugé faux, avec la même clé après une panne', async () => {
 	const b = bancConsole();
 	const vue = (extra = {}) => ({ ...vueConsole('EXTRAIT', { lecture: lectureEnCours(0), joueursBloques: ['lea'],
 		propositions: [propositionLea], ...extra }), soiree: { pilotage: 'MANUEL' } });
 	b.module.afficher(vue(), capture);
-	assert.match(texte(b.principale), /Léa · \+70 points/);
+	assert.match(texte(b.principale), /Léa · \+60 points/);
 	assert.match(texte(b.principale), /Artiste : « Beyonse », faux/);
+	assert.match(texte(b.principale), /Beyoncé : non trouvé/);
 	const accorder = bouton(b.principale, 'Accorder');
 	assert.equal(accorder.disabled, true, 'Rien ne part avant la synchronisation.');
 	assert.ok(bouton(b.principale, 'Refuser'), 'Un champ juste peut être refusé.');
@@ -350,7 +353,7 @@ test('Console : en Pilotage Manuel, l’Animateur accorde un champ jugé faux, a
 	bouton(b.principale, 'Accorder').click();
 	const [methode, chemin, corps, options] = b.appels[0].args;
 	assert.deepEqual([methode, chemin, corps, options.entetes], ['POST', '/api/soirees/s/manches/m/morceaux/e1/arbitrage',
-		{ propositionId: 'p-lea', partie: 'ARTISTE', verdict: 'JUSTE' }, { 'Idempotency-Key': 'cle-1' }]);
+		{ propositionId: 'p-lea', partie: 'ARTISTE', artiste: 'Beyoncé', verdict: 'JUSTE' }, { 'Idempotency-Key': 'cle-1' }]);
 	assert.equal(bouton(b.principale, 'Accorder').disabled, true, 'Une commande à la fois.');
 	b.appels[0].reject(new TypeError('réseau'));
 	await terminerMicrotaches();
@@ -360,11 +363,46 @@ test('Console : en Pilotage Manuel, l’Animateur accorde un champ jugé faux, a
 	await terminerMicrotaches();
 
 	b.module.afficher(vue({ phase: 'REVELATION', lecture: null, joueursBloques: [],
-		propositions: [{ ...propositionLea, points: 100, artiste: { saisie: 'Beyonse', verdict: 'JUSTE', arbitre: true } }] }),
+		propositions: [{ ...propositionLea, points: 100, artistes: { saisies: ['Beyonse'], verdict: 'JUSTE',
+			trouves: [{ artiste: 'Beyoncé', points: 40, arbitre: true }] } }] }),
 	evenement('morceau-revele'));
-	assert.match(texte(b.principale), /Artiste : « Beyonse », juste \(arbitré\)/);
+	assert.match(texte(b.principale), /Artiste : « Beyonse », juste/);
+	assert.match(texte(b.principale), /Beyoncé : trouvé, \+40 points \(arbitré\)/);
 	assert.equal(bouton(b.principale, 'Accorder'), undefined);
 	b.module.demonter();
+});
+
+test('Console : un guillemet dans le nom d’un artiste n’empêche ni l’arbitrage ni le retour du focus', async () => {
+	const b = bancConsole();
+	// Comme un navigateur : un sélecteur dont la valeur d'attribut casse ses guillemets lève une SyntaxError.
+	const prototype = Object.getPrototypeOf(b.principale);
+	const { querySelector } = prototype;
+	prototype.querySelector = function (selecteur) {
+		if (/="[^"\]]*"[^\]]/.test(selecteur)) throw new SyntaxError(`Sélecteur invalide : ${selecteur}`);
+		return querySelector.call(this, selecteur);
+	};
+	const artiste = 'Ty "Dolla" Sign';
+	try {
+	const vue = () => ({ ...vueConsole('EXTRAIT', { lecture: lectureEnCours(0), joueursBloques: ['lea'],
+		reponse: { titre: 'Halo', artiste: 'Beyoncé', artistes: ['Beyoncé', artiste], pochette: null },
+		propositions: [propositionLea] }), soiree: { pilotage: 'MANUEL' } });
+	b.module.afficher(vue(), capture);
+	b.connecter('synchronisee');
+	const accorder = [...b.principale.querySelectorAll('button')]
+		.find(geste => geste.getAttribute('data-arbitrage') === `p-lea/ARTISTE/${artiste}`);
+	accorder.focus();
+
+	accorder.click();
+	assert.equal(b.appels.length, 1, 'La commande part.');
+	assert.equal(b.appels[0].args[2].artiste, artiste);
+	b.appels[0].resolve({ statut: 200, corps: { modifie: true } });
+	await terminerMicrotaches();
+	b.module.afficher({ ...vue(), revision: 2 }, evenement('verdict-renverse'));
+	assert.equal(b.document.activeElement.getAttribute('data-arbitrage'), `p-lea/ARTISTE/${artiste}`);
+	} finally {
+		prototype.querySelector = querySelector;
+		b.module.demonter();
+	}
 });
 
 test('Console : en Pilotage Automatique, aucun geste d’arbitrage', () => {
@@ -380,13 +418,13 @@ test('Console : en Pilotage Automatique, aucun geste d’arbitrage', () => {
 
 test('Écran : un verdict renversé est annoncé et animé sur son événement, gardé sans animation sur une capture', async () => {
 	const b = bancEcran();
-	const arbitrage = { partie: 'ARTISTE', joueurId: 'lea', pseudo: 'Léa', verdict: 'JUSTE' };
+	const arbitrage = { partie: 'ARTISTE', artiste: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', verdict: 'JUSTE' };
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0), arbitrage: null }), capture);
 	const annonce = b.principale.querySelector('.blindtest__arbitrage');
 	assert.equal(annonce.hidden, true);
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0), arbitrage }), evenement('verdict-renverse'));
 	assert.equal(annonce.hidden, false);
-	assert.equal(annonce.textContent, 'L’Animateur accorde l’artiste à Léa.');
+	assert.equal(annonce.textContent, 'L’Animateur accorde Beyoncé à Léa.');
 	assert.equal(annonce.classList.contains('blindtest--arrivee'), true);
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0), arbitrage }), capture);
 	assert.equal(annonce.hidden, false);
@@ -461,11 +499,11 @@ test('Écran : un Morceau sauté est annoncé pendant la préparation du suivant
 
 test('Écran : une capture qui suit un événement ne rejoue ni ne prolonge aucune animation', async () => {
 	const b = bancEcran();
-	const trouvee = [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 }];
+	const trouvee = [{ partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 }];
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(5000), partiesTrouvees: trouvee }), evenement('proposition-jugee'));
 	assert.equal(b.laterale.querySelector('.blindtest__parties').classList.contains('blindtest--arrivee'), true);
 	b.module.afficher(vueSalle('REVELATION', { partiesTrouvees: [...trouvee,
-		{ partie: 'TITRE', valeur: 'Halo', joueurId: 'sam', pseudo: 'Sam', points: 70 }],
+		{ partie: 'TITRE', valeur: 'Halo', joueurId: 'sam', pseudo: 'Sam', points: 60 }],
 	revelation: { titre: 'Halo', artiste: 'Beyoncé', pochette: null } }), capture);
 	await terminerMicrotaches();
 	assert.equal(b.principale.querySelectorAll('.blindtest--arrivee').length
@@ -477,7 +515,7 @@ test('Manette : un brouillon en échec se dit près des champs et se renvoie à 
 	const b = bancManette();
 	b.connecter('synchronisee');
 	b.module.afficher(vueManette('PROPOSITION', { lecture: lectureEnPause(5000), main: mainDe('lea', 'Léa'), aLaMain: true,
-		monBrouillon: { numero: 2, titre: 'Hal', artiste: '' } }), capture);
+		monBrouillon: { numero: 2, titre: 'Hal', artistes: [''] } }), capture);
 	const [titre] = b.principale.querySelectorAll('input');
 	const zone = b.principale.querySelector('.blindtest__brouillon');
 	assert.equal(zone.hidden, true);
@@ -493,7 +531,7 @@ test('Manette : un brouillon en échec se dit près des champs et se renvoie à 
 
 	bouton(zone, 'Enregistrer ma saisie').click();
 	await terminerMicrotaches();
-	assert.deepEqual(b.appels[1].args[2], { numero: 4, titre: 'Halo', artiste: '' });
+	assert.deepEqual(b.appels[1].args[2], { numero: 4, titre: 'Halo', artistes: [''] });
 	b.appels[1].resolve({ statut: 204, corps: null });
 	await terminerMicrotaches();
 	assert.equal(zone.hidden, true);
@@ -514,7 +552,7 @@ test('Manette : pendant une coupure, le brouillon attend la synchronisation pour
 	b.connecter('synchronisee');
 	b.declencherDelais();
 	await terminerMicrotaches();
-	assert.deepEqual(b.appels[0].args[2], { numero: 1, titre: 'Halo', artiste: '' });
+	assert.deepEqual(b.appels[0].args[2], { numero: 1, titre: 'Halo', artistes: [''] });
 	b.module.demonter();
 });
 
@@ -536,7 +574,7 @@ test('Manette : une Proposition à confirmation inconnue fige la saisie ; un ref
 	assert.equal(b.appels.length, 1, 'Aucun brouillon pendant le doute.');
 
 	formulaire.dispatchEvent({ type: 'submit' });
-	assert.deepEqual(b.appels[1].args[2], { envoiId: 'envoi-1', titre: 'Halo', artiste: '' });
+	assert.deepEqual(b.appels[1].args[2], { envoiId: 'envoi-1', titre: 'Halo', artistes: [''] });
 	b.appels[1].resolve({ statut: 409, corps: { code: 'ETAT_INCOMPATIBLE', detail: 'Tu n’as pas la main.' } });
 	await terminerMicrotaches();
 	assert.match(texte(b.principale), /Tu n’as pas la main\./);
@@ -577,5 +615,180 @@ test('Manette : un reçu arrivé après la vue suivante ne s’affiche pas', asy
 	b.appels[0].resolve({ statut: 200, corps: { rang: 1 } });
 	await terminerMicrotaches();
 	assert.equal(b.principale.querySelector('[role=status]').textContent, '');
+	b.module.demonter();
+});
+
+test('Manette : pendant la pause, la saisie est figée puis rendue à la reprise, sans rien envoyer', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = etat => vueManette('PROPOSITION', { etat, lecture: lectureEnPause(5000), aLaMain: true,
+		main: etat === 'EN_PAUSE' ? { joueurId: 'lea', pseudo: 'Léa', echeanceLe: null, tempsRestantMs: 12000 } : mainDe('lea', 'Léa'),
+		monBrouillon: { numero: 1, titre: 'Hal', artistes: [''] } });
+	b.module.afficher(proposition('EN_PAUSE'), capture);
+	const [titre] = b.principale.querySelectorAll('input');
+	assert.equal(titre.readOnly, true);
+	assert.match(texte(b.principale), /Pause/);
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Aucun brouillon ne part pendant la pause.');
+
+	b.module.afficher(proposition('EN_COURS'), evenement('manche-reprise'));
+	assert.equal(titre.readOnly, false);
+	b.module.demonter();
+});
+
+const propositionDeLea = (etat, monBrouillon = null) => vueManette('PROPOSITION', { etat, lecture: lectureEnPause(5000),
+	aLaMain: true, monBrouillon,
+	main: etat === 'EN_PAUSE' ? { joueurId: 'lea', pseudo: 'Léa', echeanceLe: null, tempsRestantMs: 12000 } : mainDe('lea', 'Léa') });
+
+test('Manette : un brouillon lancé juste avant la pause attend la reprise, puis part aussitôt (#334)', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	b.module.afficher(propositionDeLea('EN_COURS'), capture);
+	const [titre] = b.principale.querySelectorAll('input');
+	const statut = b.principale.querySelector('[role=status]');
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.module.afficher(propositionDeLea('EN_PAUSE'), evenement('manche-en-pause'));
+	assert.match(statut.textContent, /Pause : ta saisie est gardée/);
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Le délai lancé avant la pause ne part pas.');
+	assert.equal(titre.value, 'Halo', 'La saisie locale reste affichée.');
+
+	b.module.afficher(propositionDeLea('EN_COURS'), evenement('manche-reprise'));
+	await terminerMicrotaches();
+	assert.match(statut.textContent, /Reprise : tu peux compléter ta saisie\./);
+	assert.deepEqual(b.appels.map(a => a.args[2]), [{ numero: 1, titre: 'Halo', artistes: [''] }],
+		'Sans attendre le délai : l’échéance a repris.');
+	b.module.demonter();
+});
+
+test('Manette : une reconnexion sur une capture en pause n’envoie rien avant la reprise (#334)', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	b.module.afficher(propositionDeLea('EN_COURS', { numero: 3, titre: 'Hal', artistes: [''] }), capture);
+	b.connecter('coupure');
+	const [titre] = b.principale.querySelectorAll('input');
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.module.afficher(propositionDeLea('EN_PAUSE', { numero: 3, titre: 'Hal', artistes: [''] }), capture);
+	b.connecter('synchronisee');
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Une capture en pause ne programme aucun envoi.');
+
+	b.module.afficher(propositionDeLea('EN_COURS', { numero: 3, titre: 'Hal', artistes: [''] }), evenement('manche-reprise'));
+	await terminerMicrotaches();
+	assert.deepEqual(b.appels.map(a => a.args[2]), [{ numero: 4, titre: 'Halo', artistes: [''] }]);
+	b.module.demonter();
+});
+
+test('Manette : un featuring donne un champ par artiste à trouver, envoyés ensemble dans le brouillon', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	b.module.afficher(vueManette('PROPOSITION', { lecture: lectureEnPause(5000), main: mainDe('lea', 'Léa'), aLaMain: true,
+		champsArtiste: 2 }), evenement('buzz-recu'));
+	await terminerMicrotaches();
+	const [titre, premier, second] = b.principale.querySelectorAll('input');
+	assert.deepEqual(b.principale.querySelectorAll('label').map(label => label.textContent),
+		['Titre', 'Artiste 1', 'Artiste 2']);
+	titre.value = 'get lucky';
+	premier.value = 'daft punk';
+	second.value = 'pharrell';
+	second.dispatchEvent({ type: 'input' });
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.deepEqual(b.appels[0].args[2], { numero: 1, titre: 'get lucky', artistes: ['daft punk', 'pharrell'] });
+
+	// Un rechargement retrouve chaque champ Artiste à sa place.
+	const recharge = bancManette();
+	recharge.connecter('synchronisee');
+	recharge.module.afficher(vueManette('PROPOSITION', { lecture: lectureEnPause(5000), main: mainDe('lea', 'Léa'),
+		aLaMain: true, champsArtiste: 2, monBrouillon: { numero: 1, titre: 'get lucky', artistes: ['daft punk', 'pharrell'] } }),
+	capture);
+	assert.deepEqual(recharge.principale.querySelectorAll('input').map(entree => entree.value),
+		['get lucky', 'daft punk', 'pharrell']);
+	b.module.demonter();
+	recharge.module.demonter();
+});
+
+test('Manette : un arbitrage qui retire un champ Artiste garde celui qu’on tape, avec sa valeur et le focus', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = champsArtiste => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste });
+	b.module.afficher(proposition(2), capture);
+	const [, premier, second] = b.principale.querySelectorAll('input');
+	premier.value = '';
+	second.value = 'pharrell';
+	second.focus();
+
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+
+	const [, reste] = b.principale.querySelectorAll('input');
+	assert.equal(b.principale.querySelectorAll('input').length, 2, 'Le titre et un seul champ Artiste.');
+	assert.equal(reste, second, 'Le champ tapé n’est ni recréé ni remplacé.');
+	assert.equal(reste.value, 'pharrell');
+	assert.equal(b.document.activeElement, second);
+	assert.deepEqual(b.principale.querySelectorAll('label').map(label => label.textContent), ['Titre', 'Artiste']);
+	b.module.demonter();
+});
+
+test('Manette : un champ Artiste rempli passe avant le champ vide qui a le focus, qui rend le focus en partant', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = (champsArtiste, champsDemandes) => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste, ...(champsDemandes ? { champsDemandes } : {}) });
+	b.module.afficher(proposition(2), capture);
+	const [titre, premier, second] = b.principale.querySelectorAll('input');
+	premier.value = 'daft punk';
+	second.focus();
+
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+
+	assert.deepEqual(b.principale.querySelectorAll('input'), [titre, premier], 'La saisie d’Artiste 1 reste.');
+	assert.equal(premier.value, 'daft punk');
+	assert.equal(b.document.activeElement, premier, 'Le focus ne retombe pas sur la page.');
+
+	// Plus aucun artiste demandé : le focus passe au titre.
+	b.module.afficher(proposition(0, ['TITRE']), evenement('verdict-renverse'));
+	assert.deepEqual(b.principale.querySelectorAll('input'), [titre]);
+	assert.equal(b.document.activeElement, titre);
+	b.module.demonter();
+});
+
+test('Manette : après une confirmation inconnue, le même envoiId repart avec le même contenu', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = champsArtiste => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste });
+	b.module.afficher(proposition(2), capture);
+	const [titre, premier, second] = b.principale.querySelectorAll('input');
+	titre.value = 'get lucky';
+	premier.value = 'daft punk';
+	second.value = 'pharrell';
+	b.principale.querySelector('form').dispatchEvent({ type: 'submit' });
+	const envoye = b.appels.at(-1).args[2];
+	b.appels.at(-1).reject(new TypeError('réseau'));
+	await terminerMicrotaches();
+
+	// Un arbitrage retire un champ pendant le doute : le nouvel essai ne change pas le contenu envoyé.
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+	b.principale.querySelector('form').dispatchEvent({ type: 'submit' });
+	assert.deepEqual(b.appels.at(-1).args[2], envoye);
+	assert.deepEqual(envoye.artistes, ['daft punk', 'pharrell']);
+	b.module.demonter();
+});
+
+test('Écran : le nombre d’artistes restants suit le premier artiste trouvé', () => {
+	const b = bancEcran();
+	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0),
+		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Daft Punk', joueurId: 'lea', pseudo: 'Léa', points: 20 }],
+		artistesRestants: 1 }), evenement('proposition-jugee'));
+	assert.equal(texte(b.laterale.querySelector('.blindtest__parties')),
+		'Artiste trouvé : Daft Punk (Léa) · 1 encore à trouver');
 	b.module.demonter();
 });

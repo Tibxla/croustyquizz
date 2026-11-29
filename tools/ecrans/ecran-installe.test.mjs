@@ -22,6 +22,19 @@ test('réutilise le même accès pour chaque Soirée puis revient en attente', a
 	assert.equal(signaux.length, 5);
 });
 
+test('l’adresse fixe d’un Écran à installer indique de passer par la Console', async () => {
+	const scene = { hidden: true }, accueil = { hidden: true }, message = { hidden: true };
+	const elements = { '[data-scene-soiree]': scene, '[data-salle-accueil]': accueil, '[data-salle-message]': message };
+	const navigateur = new EventTarget();
+	Object.assign(navigateur, { location: { hash: '' }, localStorage: { getItem: () => null } });
+	await installation.monterEcranInstalle({
+		defaultView: navigateur, querySelector: selecteur => elements[selecteur] ?? null,
+	}, () => assert.fail('Aucune Soirée ne peut être montée.'));
+	assert.equal(scene.hidden, true);
+	assert.equal(accueil.hidden, false);
+	assert.deepEqual(message, { hidden: false, textContent: 'Installe cet Écran depuis la Console d’animation.' });
+});
+
 test('une coupure laisse la vue en place et un refus efface l’accès', async () => {
 	const reponses = [{ statut: 0 }, { statut: 401 }, { statut: 0 }];
 	let revocations = 0, coupures = 0;

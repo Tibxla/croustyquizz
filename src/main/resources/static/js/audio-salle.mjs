@@ -8,12 +8,14 @@ import { creerLecteurLocal } from './modes/karaoke/lecteur-local.mjs';
 
 // `dossier` garde les fichiers du Lieu (null sans dossier). `fichiers` est ce que lisent les modules : null tant que la
 // fenêtre n'est pas prête, [] quand le son est autorisé avec les seules Chansons de la Bibliothèque de base.
-export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliotheque: catalogue = CATALOGUE_VIDE }) {
+export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurId, bibliotheque: catalogue = CATALOGUE_VIDE }) {
 	const abonnes = new Set();
 	const morceauxIllisibles = new Set();
 	let fichiers = null, dossier = null, bibliotheque = [], chansonsLibres = false, morceauxDisponibles = null, morceauEnCours = null;
 	let morceauxDuLieu = false, creditDeManche = null;
 	let sonDebloque = false, suspendu = false, detruit = false, musiqueAutorisee = false, attenteAutorisee = false;
+	let selectionLocale = null;
+	let mesures = Promise.resolve(null);
 	const etat = () => ({ fichiers, dossier, bibliotheque: bibliotheque.length > 0 || chansonsLibres, sonDebloque,
 		morceauxDisponibles, morceauxDuLieu, morceauEnCours, creditDeManche });
 	function lireCatalogue(nouveau) {
@@ -69,6 +71,18 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliot
 		lecteurId,
 		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }),
 		etat,
+		selection: () => selectionLocale,
+		// Une mesure à la fois : un nouveau chargement libérerait le précédent sans durée.
+		mesurerDuree(fichier) {
+			const mesure = mesures.then(async () => {
+				if (detruit || !mesureur) return null;
+				try { return (await mesureur.charger(fichier)).dureeMs ?? null; }
+				catch { return null; }
+				finally { mesureur.detruire(); }
+			});
+			mesures = mesure;
+			return mesure;
+		},
 		surChangement(rappel) { abonnes.add(rappel); return () => abonnes.delete(rappel); },
 		publierDisponibilite: (...args) => coordination?.publierDisponibilite(...args),
 		attendreDisparitionLecteur: (...args) => coordination?.attendreDisparitionLecteur?.(...args) ?? Promise.resolve(false),
@@ -83,6 +97,7 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliot
 			actualiserCandidature();
 		},
 		choisirDossier(selection) {
+			selectionLocale = selection;
 			morceauxIllisibles.clear();
 			dossier = fichiers = selection.filter(estFichierAudio);
 			actualiserMorceaux();
@@ -126,6 +141,7 @@ export function creerAudioSalle({ lecteur, sonde, coordonner, lecteurId, bibliot
 			detruit = true;
 			musique.detruire();
 			lecteur.detruire();
+			mesureur?.detruire();
 			abonnes.clear();
 			return coordination?.detruire();
 		},
@@ -163,6 +179,8 @@ export function monterAudioSalle(document, soireeId, {
 	const audio = creerAudioSalle({ lecteurId, lecteur: creerLecteurLocal(ressources),
 		// Un élément séparé lit seulement les métadonnées pendant l’appel. Seul l’élément audio joue.
 		sonde: creerLecteurLocal({ ...ressources, type: 'video' }),
+		// Le catalogue du Freestyle mesure ses fichiers sur un élément à part, sans gêner la préparation d’un Passage.
+		mesureur: creerLecteurLocal({ ...ressources, type: 'video' }),
 		coordonner: soireeId ? pourSoiree(soireeId) : undefined });
 	const credit = document.querySelector('[data-credit-salle]');
 	let dossierInaccessible = false, incidentManche = null, instrumentalesDeclarees = null, declarationEnEchec = false;

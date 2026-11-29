@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -38,7 +39,9 @@ public record MorceauEnCours(int numero, UUID etapeId, PhaseBlindTest phase, URI
 		bloques = List.copyOf(bloques);
 		ontPropose = List.copyOf(ontPropose);
 		partiesTrouvees = List.copyOf(partiesTrouvees);
-		propositions = propositions == null ? List.of() : List.copyOf(propositions);
+		List<PartieTrouvee> trouvees = partiesTrouvees;
+		propositions = propositions == null ? List.of()
+				: propositions.stream().map(proposition -> proposition.avecArtisteRetrouve(trouvees)).toList();
 	}
 
 	static MorceauEnCours enPreparation(int numero, UUID etapeId) {
@@ -46,11 +49,42 @@ public record MorceauEnCours(int numero, UUID etapeId, PhaseBlindTest phase, URI
 				List.of(), List.of(), List.of(), null, List.of(), null);
 	}
 
-	/** Parties que le prochain Joueur doit encore trouver. */
-	public Set<PartieDuMorceau> partiesDemandees() {
+	/** Parties que le prochain Joueur doit encore trouver : le titre, et l'artiste tant qu'un artiste reste. */
+	public Set<PartieDuMorceau> partiesDemandees(List<String> artistes) {
 		Set<PartieDuMorceau> demandees = EnumSet.allOf(PartieDuMorceau.class);
-		partiesTrouvees.forEach(trouvee -> demandees.remove(trouvee.partie()));
+		if (partiesTrouvees.stream().anyMatch(trouvee -> trouvee.partie() == PartieDuMorceau.TITRE)) {
+			demandees.remove(PartieDuMorceau.TITRE);
+		}
+		if (artistesRestants(artistes).isEmpty()) {
+			demandees.remove(PartieDuMorceau.ARTISTE);
+		}
 		return demandees;
+	}
+
+	/**
+	 * Artistes du Morceau que personne n'a encore trouvés, dans l'ordre du Morceau (#327). Aucun ne reste quand les
+	 * points d'artiste sont tous attribués : les parts ne les atteignent qu'avec tous les artistes, et une partie
+	 * Artiste trouvée avant #327 les avait déjà tous donnés, invité d'un duo compris. Un Morceau ne dépasse donc jamais
+	 * 100 points.
+	 */
+	public List<String> artistesRestants(List<String> artistes) {
+		Set<String> trouves = new HashSet<>();
+		int points = 0;
+		for (PartieTrouvee trouvee : partiesTrouvees) {
+			if (trouvee.partie() == PartieDuMorceau.ARTISTE) {
+				trouves.add(trouvee.valeur());
+				points += trouvee.points();
+			}
+		}
+		if (points >= PartieDuMorceau.ARTISTE.points()) {
+			return List.of();
+		}
+		return artistes.stream().filter(artiste -> !trouves.contains(artiste)).toList();
+	}
+
+	/** Un artiste au moins a été trouvé : le nombre d'artistes restants peut alors s'annoncer (ADR 0009, point 10). */
+	public boolean unArtisteTrouve() {
+		return partiesTrouvees.stream().anyMatch(trouvee -> trouvee.partie() == PartieDuMorceau.ARTISTE);
 	}
 
 	Optional<PropositionJugee> proposition(UUID propositionId) {
@@ -94,25 +128,18 @@ public record MorceauEnCours(int numero, UUID etapeId, PhaseBlindTest phase, URI
 	 * Verdict renversé par l'Animateur : la Proposition, la partie trouvée ou retirée et le blocage du Joueur suivent
 	 * le nouveau verdict. L'appelant décide ensuite de la Révélation.
 	 */
-	MorceauEnCours arbitre(PropositionJugee modifiee, PartieTrouvee trouvee, PartieDuMorceau partie) {
+	MorceauEnCours arbitre(PropositionJugee modifiee, List<PartieTrouvee> trouvees, ArbitrageMorceau annonce) {
 		List<PropositionJugee> toutes = propositions.stream()
 				.map(proposition -> proposition.propositionId().equals(modifiee.propositionId()) ? modifiee
 						: proposition)
 				.toList();
-		List<PartieTrouvee> trouvees = new ArrayList<>(partiesTrouvees);
-		trouvees.removeIf(existante -> existante.partie() == partie);
-		if (trouvee != null) {
-			trouvees.add(trouvee);
-		}
 		List<UUID> nouveauxBloques = new ArrayList<>(bloques);
 		nouveauxBloques.remove(modifiee.joueurId());
 		if (modifiee.aUnChampFaux()) {
 			nouveauxBloques.add(modifiee.joueurId());
 		}
-		VerdictChamp verdict = modifiee.champ(partie).verdict();
 		return new MorceauEnCours(numero, etapeId, phase, lienExtrait, lecture, main, buzzAcceptes, nouveauxBloques,
-				ontPropose, trouvees, attente, toutes,
-				new ArbitrageMorceau(partie, modifiee.joueurId(), modifiee.pseudo(), verdict));
+				ontPropose, trouvees, attente, toutes, annonce);
 	}
 
 	MorceauEnCours repris(LectureExtrait reprise) {

@@ -9,6 +9,7 @@ import java.lang.reflect.Type;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -92,8 +93,15 @@ public final class ClientDeSoiree implements AutoCloseable {
 
 	/** Soirée SOLO en pilotage manuel, ouverte, avec un accès d'Écran de salle. */
 	public SoireeOuverte ouvrirSoiree() throws Exception {
-		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, SOIREES, null,
-				Map.of("titre", "Soirée du vendredi", "format", "SOLO", "pilotage", "MANUEL"), null), 201);
+		return ouvrirSoiree(null);
+	}
+
+	public SoireeOuverte ouvrirSoiree(String salleId) throws Exception {
+		var description = new HashMap<>(Map.of("titre", "Soirée du vendredi", "format", "SOLO", "pilotage", "MANUEL"));
+		if (salleId != null) {
+			description.put("salleId", salleId);
+		}
+		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, SOIREES, null, description, null), 201);
 		UUID id = UUID.fromString(creation.path("id").asString());
 		String animateur = null; // La Console utilise la session du propriétaire.
 		String route = SOIREES + "/" + id;

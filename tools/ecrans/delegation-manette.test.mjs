@@ -8,7 +8,7 @@ import { commandesFile, decrirePouvoirs, monterDelegation }
 function banc() {
 	const document = creerDocument();
 	const refuge = document.createElement('h1');
-	const zone = document.createElement('section');
+	const zone = document.createElement('details');
 	document.body.append(refuge, zone);
 	const envois = [];
 	const images = [];
@@ -115,6 +115,7 @@ test('Délégation : Passer cite l’étape du courant, la musique et les photos
 	assert.deepEqual(envois[0].args.slice(0, 3), ['POST', '/api/soirees/s/manches/m/commandes', { action: 'PASSER_ETAPE', etapeId: 'e' }]);
 	zone.querySelector('[data-cible="musique"]').click();
 	assert.deepEqual(envois[1].args.slice(0, 3), ['PUT', '/api/soirees/s/musique-attente', { etat: 'COUPEE' }]);
+	assert.equal(envois[1].args[3].recu, 'Musique coupée.');
 	assert.equal(images[0].route, '/api/soirees/s/photos/p1');
 	const accepter = zone.querySelector('[data-cible="accepter:p1"]');
 	assert.equal(accepter.getAttribute('aria-disabled'), 'true', 'pas de jugement avant de voir la photo');
@@ -124,6 +125,9 @@ test('Délégation : Passer cite l’étape du courant, la musique et les photos
 	assert.equal(accepter.getAttribute('aria-disabled'), 'false');
 	accepter.click();
 	assert.deepEqual(envois[2].args.slice(0, 3), ['POST', '/api/soirees/s/photos/p1/moderation', { acceptee: true }]);
+	module.afficher(vue({ pouvoirs: ['MUSIQUE_ATTENTE'], musiqueAttente: { etat: 'JOUE', morceauxDisponibles: false } }));
+	assert.equal(zone.querySelector('[data-cible="musique"]').disabled, true);
+	assert.match(zone.textContent, /Aucun morceau de Musique d’attente disponible/);
 });
 
 test('Délégation : au retrait, la section disparaît et le focus va au refuge', () => {
@@ -149,7 +153,7 @@ test('Délégation : un pouvoir retiré rend le focus au titre de la section', (
 		musiqueAttente: { etat: 'COUPEE', morceauxDisponibles: true } }));
 	zone.querySelector('[data-cible="appel:a"]').focus();
 	module.afficher(vue({ pouvoirs: ['MUSIQUE_ATTENTE'], musiqueAttente: { etat: 'COUPEE', morceauxDisponibles: true } }));
-	assert.equal(document.activeElement, zone.querySelector('h2'));
+	assert.equal(document.activeElement, zone.querySelector('summary'));
 	assert.match(zone.textContent, /Relancer la musique/);
 });
 
