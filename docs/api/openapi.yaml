@@ -2620,24 +2620,22 @@ paths:
   /api/soirees/{soireeId}/equipes:
     post:
       operationId: creerEquipe
-      summary: Créer une Équipe
+      summary: Créer une Équipe et la rejoindre
       description: >
-        En Format Équipe (ADR 0015), le Joueur du jeton crée une Équipe et en devient membre ; l’Animateur, avec sa
-        session, la crée sans membre, dès la préparation. Avec le réglage creationEquipes ANIMATEUR, un Joueur ne crée
-        une Équipe que s’il est délégué EQUIPES (403 ACCES_REFUSE sinon). Le nom suit les règles
+        En Format Équipe (ADR 0015), le Joueur du jeton crée une Équipe et en devient membre. Avec le réglage
+        creationEquipes ANIMATEUR, un Joueur ne crée pas d’Équipe, même délégué EQUIPES (403 ACCES_REFUSE) : les
+        Équipes se préparent par creerEquipePreparee. Le nom suit les règles
         du pseudo : nettoyé, de 1 à 30 caractères (422 DONNEES_INVALIDES), sans mot injurieux (422 NOM_REFUSE), unique
         dans la Soirée sans tenir compte des accents, de la casse ni des espaces (409 NOM_DEJA_PRIS). Recréer le nom
         de l’Équipe dont le Joueur est déjà membre rend cette Équipe avec 200, sans publication : un envoi répété
         n’échoue pas. Une Soirée compte au plus 30 Équipes (409 LIMITE_ATTEINTE). La création publie joueurs-modifies
         à la salle, à la Console et aux Manettes. Avant le lancement, l’Équipe que le Joueur quitte disparaît si
         plus aucun Joueur présent n’en est membre.
-        Elle exige une Soirée en Format Équipe, OUVERTE ou EN_COURS pour un Joueur, et aussi en PREPARATION pour
-        l’Animateur ; une Soirée en Format Solo ou terminée, ou un Joueur dont l’Équipe est figée parce que la Soirée
-        est lancée, donnent 409 ETAT_INCOMPATIBLE.
+        Elle exige une Soirée OUVERTE ou EN_COURS en Format Équipe ; une Soirée en Format Solo, ou un Joueur dont
+        l’Équipe est figée parce que la Soirée est lancée, donnent 409 ETAT_INCOMPATIBLE.
       tags:
       - Soirée
       security:
-      - sessionAnimateur: []
       - jetonJoueur: []
       parameters:
       - name: soireeId
@@ -2646,14 +2644,6 @@ paths:
         schema:
           type: string
           format: uuid
-      - name: X-CSRF-TOKEN
-        in: header
-        required: false
-        description: Jeton de la session Animateur. Absent avec un jeton de Joueur, délégué ou non, qui n’a pas de
-          session ; les jetons de démonstration en dev et recette en sont dispensés.
-        schema:
-          type: string
-          minLength: 16
       requestBody:
         required: true
         content:
@@ -2751,6 +2741,78 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/equipes/preparees:
+    post:
+      operationId: creerEquipePreparee
+      summary: Préparer une Équipe, sans membre
+      description: >
+        Avec le réglage creationEquipes ANIMATEUR (ADR 0015), l’Animateur, ou un Joueur délégué EQUIPES à sa place,
+        crée une Équipe sans en devenir membre ; les Joueurs la rejoignent ensuite. Avec le réglage JOUEURS, la
+        création revient aux Joueurs (409 ETAT_INCOMPATIBLE). Un autre Joueur reçoit 403 ACCES_REFUSE. L’Animateur
+        prépare dès la PREPARATION, le délégué dans une Soirée OUVERTE ou EN_COURS ; une Soirée terminée ou en Format
+        Solo donne 409 ETAT_INCOMPATIBLE. Le nom suit les règles de creerEquipe, et une Soirée compte au plus
+        30 Équipes (409 LIMITE_ATTEINTE). Une Équipe préparée ne disparaît pas quand ses membres la quittent, même si
+        le réglage change ensuite. Dédupliqué par Idempotency-Key : le même envoi rend le reçu initial, même après un
+        renommage ; la même clé avec un autre nom donne 409 ENVOI_REUTILISE. La création publie joueurs-modifies à la
+        salle, à la Console et aux Manettes.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué, qui n’a pas de session ; les
+          jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationEquipe
+      responses:
+        '201':
+          description: Équipe préparée, sans membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/equipes/{equipeId}:
     put:
       operationId: renommerEquipe
@@ -2824,7 +2886,8 @@ paths:
       summary: Supprimer une Équipe
       description: >
         L’Animateur, ou un Joueur délégué EQUIPES, supprime une Équipe, quel que soit le réglage de création, jusqu’à
-        la fin de la Soirée. Ses membres deviennent « sans Équipe » et en choisissent une de nouveau, même la Soirée
+        la fin de la Soirée. Le délégué ne supprime pas sa propre Équipe (403 ACCES_REFUSE) : il s’en libérerait,
+        figée ou non, et dissoudrait celle de ses coéquipiers ; l’Animateur en décide. Ses membres deviennent « sans Équipe » et en choisissent une de nouveau, même la Soirée
         lancée. Une fois la Soirée lancée, supprimer une Équipe qui a des Points donne 409 ETAT_INCOMPATIBLE, pour que
         le Classement ne change pas. Une Équipe déjà supprimée, inconnue ou d’une autre Soirée donne
         404 RESSOURCE_INTROUVABLE. La suppression publie joueurs-modifies à la salle, à la Console et aux Manettes.

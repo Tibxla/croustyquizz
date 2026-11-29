@@ -365,8 +365,9 @@ $defs:
     - JOUEURS
     - ANIMATEUR
     description: 'Qui crée les Équipes en Format Équipe (ADR 0015). JOUEURS : chaque Joueur crée une Équipe ou en
-      rejoint une. ANIMATEUR : l’Animateur, ou un Joueur délégué EQUIPES, crée les Équipes, que les Joueurs rejoignent.
-      Dans les deux cas, l’Animateur renomme et supprime les Équipes.'
+      rejoint une (creerEquipe). ANIMATEUR : l’Animateur, ou un Joueur délégué EQUIPES, prépare les Équipes sans en
+      être membre (creerEquipePreparee), et les Joueurs les rejoignent. Dans les deux cas, l’Animateur renomme et
+      supprime les Équipes.'
   ReglageCreationEquipes:
     type: object
     additionalProperties: false

@@ -84,10 +84,11 @@ http:
     X-CSRF-TOKEN: csrf_session_equipes_fictif_343
   requete: { creationEquipes: ANIMATEUR }
   statut: 204
-- nom: L’Animateur crée « Les Gourmands », sans membre
-  operationId: creerEquipe
+- nom: L’Animateur prépare « Les Gourmands », sans membre
+  operationId: creerEquipePreparee
   acteur: animateur:34200000-0000-4000-8000-000000000006
   parametres:
+    Idempotency-Key: 34200000-0000-4000-8000-000000000201
     X-CSRF-TOKEN: csrf_session_equipes_fictif_343
   requete:
     nom: Les Gourmands
@@ -107,7 +108,7 @@ http:
     title: Accès refusé
     status: 403
     code: ACCES_REFUSE
-    detail: L’Animateur crée les Équipes de cette Soirée ; rejoins-en une.
+    detail: L’Animateur prépare les Équipes de cette Soirée ; rejoins-en une.
     instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes
 - nom: L’Animateur renomme « Les Gourmands »
   operationId: renommerEquipe
