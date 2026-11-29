@@ -1285,6 +1285,73 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/soirees/{soireeId}/suivi-ecrans:
+    get:
+      operationId: listerEcransParCleDeSoiree
+      summary: Consulter le son des Écrans ouverts par une clé de Soirée
+      description: Réservé à la session d’un Animateur du Lieu. Liste les accès encore valides, sans exposer leurs clés.
+      tags: [Soirée]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: État des Écrans ouverts par un lien de cette Soirée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/EcransParCleDeSoiree
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+    put:
+      operationId: signalerLecteurParCleDeSoiree
+      summary: Signaler l’état du lecteur ouvert par une clé de Soirée
+      description: La clé valide doit appartenir à la Soirée de la route. Chaque signal remplace le précédent pour cette clé.
+      tags: [Soirée]
+      security:
+      - cleEcran: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/EtatLecteurDeSalle
+      responses:
+        '204':
+          description: Signal enregistré.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
   /api/soirees/{soireeId}/qrcode:
     get:
       operationId: consulterQrCodeSoiree

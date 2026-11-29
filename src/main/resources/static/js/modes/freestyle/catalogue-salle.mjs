@@ -2,45 +2,40 @@ import { creerUuid } from '../../uuid.mjs';
 import { lireInstrumentales } from './instrumentales.mjs';
 
 /** Choisir un dossier déclare ses fiches et fait de cette fenêtre le lecteur désigné du Freestyle (ADR 0010). */
-export function monterCatalogueInstrumentales(audio, contexte, statut, redeclarer) {
+export function monterCatalogueInstrumentales(audio, contexte) {
 	const abonnes = new Set();
 	const route = `/api/soirees/${encodeURIComponent(contexte.soireeId)}/freestyle/instrumentales`;
-	let selection, catalogue, synchronisee, annulation, generation = 0, envoi, confirmation;
-
-	function rendre() {
-		// Un refus 4xx est définitif : seul un nouveau choix de dossier renvoie une déclaration.
-		redeclarer.hidden = !envoi?.reessayable || envoi.cle === confirmation;
-		redeclarer.disabled = !synchronisee || Boolean(annulation);
-	}
+	let selection, catalogue, synchronisee, annulation, generation = 0, envoi;
 
 	async function declarer() {
-		if (!synchronisee || annulation || !envoi || envoi.cle === confirmation) return;
+		if (!synchronisee || annulation || !envoi) return;
 		const courant = envoi;
-		courant.tente = true;
-		courant.reessayable = false;
 		const controle = annulation = new AbortController();
-		statut.textContent = 'Déclaration des Instrumentales…';
-		rendre();
 		try {
-			const { statut: code, corps } = await contexte.envoyer('PUT', route,
-				{ lecteurId: audio.lecteurId, instrumentales: courant.fiches },
-				{ entetes: { 'Idempotency-Key': courant.cle }, signal: controle.signal, annoncer: false });
-			if (controle.signal.aborted) return;
-			if (code === 200) {
-				confirmation = courant.cle;
-				const n = courant.fiches.length;
-				statut.textContent = n ? `${n} Instrumentale${n > 1 ? 's déclarées' : ' déclarée'}.` : 'Aucune Instrumentale déclarée.';
-			} else {
-				courant.reessayable = code >= 500;
-				statut.textContent = corps?.detail ?? 'La déclaration des Instrumentales a échoué.';
-			}
-		} catch {
-			if (!controle.signal.aborted) {
-				courant.reessayable = true;
-				statut.textContent = 'Confirmation de la déclaration indisponible.';
+			while (synchronisee && !controle.signal.aborted) {
+				courant.tentatives++;
+				let statut;
+				try {
+					({ statut } = await contexte.envoyer('PUT', route,
+						{ lecteurId: audio.lecteurId, instrumentales: courant.fiches },
+						{ entetes: { 'Idempotency-Key': courant.cle }, signal: controle.signal, annoncer: false }));
+				} catch {
+					// Une confirmation inconnue se retente avec le même contenu et la même clé.
+				}
+				if (controle.signal.aborted) return;
+				if (statut === 200) {
+					envoi = undefined;
+					audio.signalerInstrumentales(courant.fiches.length);
+					return;
+				}
+				if (statut < 500 || courant.tentatives === 3) {
+					envoi = undefined;
+					audio.signalerInstrumentales(null, true);
+					return;
+				}
 			}
 		} finally {
-			if (!controle.signal.aborted) { annulation = undefined; rendre(); }
+			if (annulation === controle) annulation = undefined;
 		}
 	}
 
@@ -50,37 +45,26 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 		selection = nouvelle;
 		const lecture = ++generation;
 		annulation?.abort();
-		annulation = envoi = undefined;
-		rendre();
+		annulation = envoi = catalogue = undefined;
+		audio.signalerInstrumentales(null);
 		if (!selection) return;
-		statut.textContent = 'Lecture des fiches d’Instrumentales…';
 		try {
 			const fiches = await lireInstrumentales(selection, { mesurer: audio.mesurerDuree });
 			if (lecture !== generation) return;
 			catalogue = new Map(fiches.map(({ fiche, fichier }) => [fiche.instrumentaleId, fichier]));
-			envoi = { cle: creerUuid(), fiches: fiches.map(({ fiche }) => fiche) };
+			envoi = { cle: creerUuid(), fiches: fiches.map(({ fiche }) => fiche), tentatives: 0 };
 			for (const rappel of abonnes) rappel();
-			if (synchronisee) void declarer();
-			else {
-				statut.textContent = 'Déclaration en attente de synchronisation.';
-				rendre();
-			}
+			void declarer();
 		} catch {
-			if (lecture === generation) statut.textContent = 'Impossible de lire instrumentales.json. Vérifie le fichier puis choisis à nouveau le dossier.';
+			if (lecture === generation) audio.signalerInstrumentales(null, true);
 		}
-	}
-
-	function reessayer() {
-		if (envoi?.reessayable) void declarer();
 	}
 
 	const quitterAudio = audio.surChangement(detecter);
 	const quitterConnexion = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
-		rendre();
-		if (synchronisee && envoi && !envoi.tente) void declarer();
+		void declarer();
 	});
-	redeclarer.addEventListener('click', reessayer);
 	void detecter();
 	return {
 		fichier: id => catalogue?.get(id),
@@ -90,7 +74,7 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 			annulation?.abort();
 			quitterAudio();
 			quitterConnexion();
-			redeclarer.removeEventListener('click', reessayer);
+			audio.signalerInstrumentales(null);
 			abonnes.clear();
 		},
 	};

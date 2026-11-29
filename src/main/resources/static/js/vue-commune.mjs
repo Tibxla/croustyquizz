@@ -79,6 +79,7 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 	const joueur = vue.joueurs.find(j => j.id === vue.joueurId);
 	const terminee = vue.soiree.etat === 'TERMINEE';
 	const palmares = decrirePalmares(vue);
+	const titreJoueurs = `Joueurs (${vue.joueurs.length})`;
 	return {
 		titre: vue.soiree.titre,
 		resume: !animateur ? '' : [etats[vue.soiree.etat] ?? vue.soiree.etat, vue.soiree.format === 'EQUIPE' ? 'Équipe' : 'Solo',
@@ -87,7 +88,7 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 			vue.mancheActive ? `${modes[vue.modeEnCours] ?? vue.modeEnCours} · Manche ${vue.mancheActive.ordre + 1} · ${etats[vue.mancheActive.etat] ?? vue.mancheActive.etat}` : 'En attente de la prochaine Manche',
 		attente: !terminee && vue.modeEnCours === null && palmares === null && !vue.transitionManche
 			? 'La prochaine Manche s’affichera ici.' : '',
-		titreJoueurs: `Joueurs (${vue.joueurs.length}) · ${vue.joueurs.filter(j => j.connecte).length} en ligne`,
+		titreJoueurs: animateur ? `${titreJoueurs} · ${vue.joueurs.filter(j => j.connecte).length} en ligne` : titreJoueurs,
 		joueurs: vue.joueurs.map(j => animateur ? `${j.pseudo} · ${j.connecte ? 'connecté' : 'déconnecté'}` : j.pseudo),
 		classement: vue.classement.map(decrireLigne),
 		palmares,

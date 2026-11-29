@@ -7,7 +7,7 @@ import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces
 import { afficherClassementDeSalle, decrireBarre, decrireConnexion, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
 import { monterMenu } from './menu.mjs';
 import { creerAnnonceBuzz, creerArrivees, estAccueil, placesArrivees } from './salle-accueil.mjs';
-import { monterEcranInstalle } from './ecran-installe.mjs';
+import { creerAnnonceDeReconnexion, monterEcranInstalle, monterEcranParCle } from './ecran-installe.mjs';
 import { monterEcransDesSalles } from './ecrans-des-salles.mjs';
 import { monterAudioSalle } from './audio-salle.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
@@ -39,6 +39,7 @@ function afficherEtatConnexion(etat) {
 	etatConnexion.className = coupure ? 'coupure' : `connexion connexion--${etat}`;
 }
 function afficherErreur(message) {
+	if (!zoneErreur) return;
 	zoneErreur.hidden = false;
 	zoneErreur.textContent = message;
 }
@@ -83,7 +84,7 @@ function afficherCommun(vue, origine) {
 	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('titre-pied', vue.soiree.titre);
-	texte('nombre-joueurs', ecran === 'manette' ? `Joueurs (${vue.joueurs.length})` : description.titreJoueurs);
+	texte('nombre-joueurs', description.titreJoueurs);
 	if (element('barre-mode')) {
 		// La barre de la Console dit d'un coup d'œil l'étape, le code d'accès et le nombre de Joueurs (#282).
 		const barre = decrireBarre(vue);
@@ -95,7 +96,7 @@ function afficherCommun(vue, origine) {
 	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
 	texte('nombre-delegations', `Délégations (${description.delegations.length})`);
 	texte('attente', classementVisible ? '' : description.attente);
-	zoneErreur.hidden = true;
+	if (zoneErreur) zoneErreur.hidden = true;
 }
 
 function activerDeconnexion(envoyer, arreter) {
@@ -171,7 +172,7 @@ async function monterSoiree({ soireeId, installation }) {
 			{ retourFocus: element('menu-bouton') });
 		const liste = element('ecrans-des-salles');
 		liste.hidden = false;
-		ecransDesSalles = monterEcransDesSalles(document, { liste, salleCourante: soiree.corps?.salle?.id });
+		ecransDesSalles = monterEcransDesSalles(document, { liste, salleCourante: soiree.corps?.salle?.id, soireeId });
 		activerDeconnexion(transport.envoyer, () => arreterTout?.());
 		arreterMaintien = maintenirSession();
 	}
@@ -220,16 +221,15 @@ async function monterSoiree({ soireeId, installation }) {
 		annonceBuzz.afficher(vue, origine);
 	}
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
-	const zoneAudio = element('audio-salle');
-	const audioSalle = installation?.audio ?? (zoneAudio
-		? monterAudioSalle(zoneAudio, acces.soireeId, { titrePodium: document.getElementById('titre-classement') }) : null);
-	let sonLibreServiceDemande = false;
+	const audioSalle = installation?.audio ?? (ecran === 'ecran' ? monterAudioSalle(document, acces.soireeId) : null);
+	const salleParCle = audioSalle && !installation ? monterEcranParCle(document, { audio: audioSalle, soireeId, jeton }) : null;
+	const annoncerReconnexion = audioSalle ? creerAnnonceDeReconnexion(etatConnexion) : null;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
 		resynchroniser: () => suivi?.resynchroniser(),
 		maintenantServeur: () => suivi?.maintenantServeur() ?? Date.now(),
 		surEnvoi(etat, detail) {
-			if (installation) return;
+			if (audioSalle) return;
 			const envoi = element('envoi');
 			// Envoi annulé : plus rien n'est en cours, le bandeau disparaît.
 			if (etat === null) { envoi.hidden = true; envoi.className = 'envoi'; envoi.textContent = ''; return; }
@@ -238,10 +238,9 @@ async function monterSoiree({ soireeId, installation }) {
 			envoi.textContent = detail;
 		},
 	});
-	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte,
-		element('etat-instrumentales'), element('redeclarer-instrumentales')) : null;
+	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte) : null;
 	if (audioSalle) Object.assign(contexte, {
-		audioSalle, catalogueInstrumentales, ecranInstalle: Boolean(installation),
+		audioSalle, catalogueInstrumentales,
 		signalerSonDeManche: audioSalle.signalerSonDeManche,
 		crediterSonDeManche: audioSalle.crediterSonDeManche,
 	});
@@ -254,7 +253,7 @@ async function monterSoiree({ soireeId, installation }) {
 	const gestionnaire = creerGestionnaireDeMode({ ecran, zones, contexte,
 		...(factice ? { charger: () => import(`./modes/factice/${ecran}.mjs`) } : {}),
 		surErreur: () => {
-			if (!installation) afficherErreur('Le module de ce Mode de jeu est indisponible. Réessaie la synchronisation.');
+			if (!audioSalle) afficherErreur('Le module de ce Mode de jeu est indisponible. Réessaie la synchronisation.');
 		},
 	});
 	const zonePhotos = element('photos');
@@ -298,8 +297,8 @@ async function monterSoiree({ soireeId, installation }) {
 		surVue(vue, origine) {
 			afficherCommun(vue, origine);
 			transition?.afficher(vue);
-			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			installation?.surVue();
+			salleParCle?.surVue(vue.soiree.etat);
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
 			photos?.afficher(vue);
@@ -310,13 +309,6 @@ async function monterSoiree({ soireeId, installation }) {
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
-			if (zoneAudio && !installation) {
-				zoneAudio.hidden = vue.soiree.pilotage === 'LIBRE_SERVICE';
-				if (zoneAudio.hidden && !sonLibreServiceDemande) {
-					sonLibreServiceDemande = true;
-					void audioSalle.activerSon();
-				}
-			}
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -326,8 +318,9 @@ async function monterSoiree({ soireeId, installation }) {
 		surEtat(etat) {
 			if (etat === 'coupure' && consoleConnectee) void consulterSession();
 			changerEtat(etat);
-			if (installation) {
-				etatConnexion.hidden = etat !== 'coupure';
+			if (annoncerReconnexion) {
+				if (!connexionRefusee) annoncerReconnexion(etat);
+				return;
 			}
 			if (etat === 'coupure' && connexionRefusee) return;
 			connexionRefusee = false;
@@ -335,8 +328,13 @@ async function monterSoiree({ soireeId, installation }) {
 		},
 		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
 		surRefus(motif) {
-			if (installation) { installation.surRefus(); return; }
 			connexionRefusee = true;
+			if (annoncerReconnexion) {
+				annoncerReconnexion('synchronisee');
+				installation?.surRefus();
+				salleParCle?.surRefus();
+				return;
+			}
 			afficherEtatConnexion('refusee');
 			afficherErreur(motif);
 		},
@@ -348,6 +346,7 @@ async function monterSoiree({ soireeId, installation }) {
 		arrete = true;
 		arreterMaintien?.();
 		ecransDesSalles?.demonter();
+		salleParCle?.arreter();
 		talon?.demonter(); annonceBuzz?.demonter();
 		suivrePlaceArrivees?.disconnect();
 		suivrePhoto?.disconnect();
@@ -361,6 +360,7 @@ async function monterSoiree({ soireeId, installation }) {
 		libreService?.demonter();
 		annonce?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
+		annoncerReconnexion?.('synchronisee');
 		catalogueInstrumentales?.demonter();
 		if (installation) {
 			audioSalle.reglerMusiqueDAttente(false);
@@ -369,7 +369,6 @@ async function monterSoiree({ soireeId, installation }) {
 		}
 	};
 	if (installation) {
-		etatConnexion.hidden = true;
 		if (installation.signal.aborted) arreterTout();
 		return arreterTout;
 	}
@@ -390,6 +389,12 @@ const demarrage = ecran === 'ecran' && soireeId === null
 	? monterEcranInstalle(document, monterSoiree)
 	: monterSoiree({ soireeId });
 demarrage.catch(erreur => {
+	if (ecran === 'ecran') {
+		element('salle-accueil').hidden = false;
+		element('salle-message').hidden = false;
+		texte('salle-message', 'La Soirée est indisponible.');
+		return;
+	}
 	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });

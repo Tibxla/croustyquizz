@@ -1,8 +1,8 @@
 import { appeler, appelerAvecCsrf } from './api.js';
 import { ouvrirDialogue } from './dialogue.mjs';
+import { routeSuiviParCle } from './ecran-installe.mjs';
 
 const SALLES = '/api/salles';
-const FONCTIONNEMENT = 'Relance l’Écran avec le raccourci d’installation pour autoriser le son.';
 
 export function lienAppairage(origine, cle) {
 	return new URL('/ecran.html#appairage=' + encodeURIComponent(cle), origine).href;
@@ -10,12 +10,36 @@ export function lienAppairage(origine, cle) {
 
 export function etatDeLEcran({ installe, connecte, lecteur }) {
 	return [
-		installe ? 'Écran installé' : 'Écran non installé',
+		installe === undefined ? null : installe ? 'Écran installé' : 'Écran non installé',
 		connecte ? 'Connecté' : 'Non connecté',
 		lecteur && (lecteur.sonAutorise ? 'Son autorisé' : 'Son bloqué'),
 		lecteur && (lecteur.sourceMusique === 'DOSSIER_DU_LIEU' ? 'Dossier du Lieu' : 'Bibliothèque de base'),
+		lecteur?.instrumentalesDeclarees === 1 ? '1 Instrumentale déclarée' :
+			lecteur?.instrumentalesDeclarees === 0 ? 'Aucune Instrumentale déclarée. Vérifie le dossier du Lieu.' :
+			lecteur?.instrumentalesDeclarees > 1 ? `${lecteur.instrumentalesDeclarees} Instrumentales déclarées` : null,
 		installe && !lecteur && 'Son et musique en attente du premier signal',
 	].filter(Boolean).join(' · ');
+}
+
+const conseilsParIncident = {
+	AUTRE_LECTEUR_CHANSON: 'Un autre Écran de salle lit les Chansons. Vérifie le son sur l’Écran désigné.',
+	RELAIS_CHANSON_EN_ECHEC: 'Le relais de lecture a échoué. Relance l’Écran qui doit lire les Chansons.',
+	CHANSON_ILLISIBLE: 'Lecture de la Chanson impossible. Vérifie son fichier ou passe au Passage suivant.',
+	EXTRAIT_ILLISIBLE: 'Lecture de l’extrait impossible. Passe au Morceau suivant.',
+	AUTRE_LECTEUR_INSTRUMENTALE: 'Un autre Écran de salle joue l’Instrumentale. Vérifie le son sur l’Écran désigné.',
+	DECLARATION_INSTRUMENTALES_EN_ECHEC: 'La déclaration des Instrumentales a échoué. Vérifie le dossier du Lieu et relance l’Écran.',
+	INSTRUMENTALE_ILLISIBLE: 'Lecture de l’Instrumentale impossible. Vérifie son fichier ou passe au Passage suivant.',
+};
+
+export function conseilsLecteur(lecteur, installe) {
+	if (!lecteur) return [];
+	const relancer = installe ? 'le raccourci d’installation' : 'le lien de préparation dans Chrome';
+	return [
+		!lecteur.sonAutorise && `Son bloqué. Relance l’Écran avec ${relancer} pour autoriser le son.`,
+		lecteur.etatDossier === 'ATTENTE_ILLISIBLE' && 'Aucun morceau lisible dans Attente. Vérifie les fichiers dans le dossier du Lieu.',
+		lecteur.etatDossier === 'INACCESSIBLE' && 'Le dossier du Lieu est inaccessible. Sélectionne-le à nouveau lors de la mise en route.',
+		conseilsParIncident[lecteur.incidentManche],
+	].filter(Boolean);
 }
 
 function bouton(document, texte) {
@@ -108,7 +132,7 @@ function creerDialogue(document, actualiser) {
 	};
 }
 
-export function monterEcransDesSalles(document, { liste, salleCourante } = {}) {
+export function monterEcransDesSalles(document, { liste, salleCourante, soireeId } = {}) {
 	const lignes = new Map();
 	const navigateur = document.defaultView;
 	const fin = new AbortController();
@@ -118,13 +142,27 @@ export function monterEcransDesSalles(document, { liste, salleCourante } = {}) {
 		ouvrir(...argumentsDialogue);
 	}
 	const statut = liste?.querySelector('[data-etats-ecrans-statut]');
+	const zoneParCle = liste?.querySelector('[data-ecrans-par-cle]');
+
+	function actualiserConseils(aide, etat, installe) {
+		const conseils = etat?.connecte ? conseilsLecteur(etat.lecteur, installe) :
+			etat && (etat.installe || !installe) ? ['Vérifie le réseau de l’Écran et relance-le au besoin.'] : [];
+		const empreinte = JSON.stringify(conseils);
+		if (aide.getAttribute('data-conseils') === empreinte) return;
+		aide.setAttribute('data-conseils', empreinte);
+		aide.hidden = conseils.length === 0;
+		aide.replaceChildren(...conseils.map(conseil => {
+			const ligne = document.createElement('li');
+			ligne.textContent = conseil;
+			return ligne;
+		}));
+	}
 
 	function ajouterLigne(salle, zone) {
 		const statut = document.createElement('p');
 		statut.className = 'etat-ecran__statut';
-		const aide = document.createElement('p');
+		const aide = document.createElement('ul');
 		aide.className = 'etat-ecran__aide';
-		aide.textContent = FONCTIONNEMENT;
 		aide.hidden = true;
 		const installer = bouton(document, 'Installer l’Écran de cette Salle');
 		installer.addEventListener('click', () => ouvrirPour(salle, installer, false));
@@ -142,10 +180,31 @@ export function monterEcransDesSalles(document, { liste, salleCourante } = {}) {
 			const texte = etat ? etatDeLEcran(etat) : 'État de l’Écran indisponible';
 			if (statut.textContent !== texte) statut.textContent = texte;
 			revoquer.hidden = !etat?.installe;
-			aide.hidden = etat?.lecteur?.sonAutorise !== false;
+			actualiserConseils(aide, etat, true);
 		};
 		lignes.set(salle.id, { zone, actualiserLigne });
 		actualiserLigne();
+	}
+
+	function rendreParCle(ecrans) {
+		const empreinte = JSON.stringify(ecrans);
+		if (zoneParCle.dataset.etats === empreinte) return;
+		zoneParCle.dataset.etats = empreinte;
+		zoneParCle.hidden = ecrans.length === 0;
+		zoneParCle.querySelector('ul').replaceChildren(...ecrans.map((etat, index) => {
+			const ligne = document.createElement('li');
+			ligne.className = 'etat-ecran';
+			const nom = document.createElement('strong');
+			nom.textContent = `Écran ${index + 1}`;
+			const statut = document.createElement('p');
+			statut.className = 'etat-ecran__statut';
+			statut.textContent = etatDeLEcran(etat);
+			const aide = document.createElement('ul');
+			aide.className = 'etat-ecran__aide';
+			actualiserConseils(aide, etat, false);
+			ligne.append(nom, statut, aide);
+			return ligne;
+		}));
 	}
 
 	function rendreListe() {
@@ -172,9 +231,13 @@ export function monterEcransDesSalles(document, { liste, salleCourante } = {}) {
 		if (fin.signal.aborted || enCours) return;
 		enCours = true;
 		const signal = AbortSignal.any([fin.signal, AbortSignal.timeout(10000)]);
-		const resultat = await appeler('GET', SALLES + '/ecrans', { signal });
+		const [resultat, parCle] = await Promise.all([
+			appeler('GET', SALLES + '/ecrans', { signal }),
+			zoneParCle && soireeId ? appeler('GET', routeSuiviParCle(soireeId), { signal }) : null,
+		]);
 		enCours = false;
 		if (fin.signal.aborted) return;
+		if (parCle?.ok && Array.isArray(parCle.corps?.ecrans)) rendreParCle(parCle.corps.ecrans);
 		if (resultat.ok && Array.isArray(resultat.corps?.ecrans)) {
 			etats = new Map(resultat.corps.ecrans.map(etat => [etat.salle.id, etat]));
 			if (statut) statut.hidden = true;

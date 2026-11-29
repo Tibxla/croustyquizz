@@ -48,7 +48,7 @@ function bancManette(document = creerDocument()) {
 }
 
 function bancEcran(document = creerDocument(), { sonActive = true } = {}) {
-	const journal = [], signaux = [], abonnes = new Set();
+	const journal = [], signaux = [], incidents = [], abonnes = new Set();
 	let position = 0, refus = null;
 	const audio = {
 		termine: () => false,
@@ -63,11 +63,13 @@ function bancEcran(document = creerDocument(), { sonActive = true } = {}) {
 		Object.assign(contexte, {
 			maintenantServeur: () => T0 + 3000,
 			signalerSonDeManche: async actif => { signaux.push(actif); return actif; },
-			audioSalle: { etat: () => etatSon, surChangement: rappel => { abonnes.add(rappel); return () => abonnes.delete(rappel); } },
+			audioSalle: { etat: () => etatSon, surChangement: rappel => { abonnes.add(rappel); return () => abonnes.delete(rappel); },
+				signalerBlocage() { etatSon.sonDebloque = false; for (const rappel of abonnes) rappel(etatSon); },
+				signalerIncidentManche: incident => incidents.push(incident) },
 		});
 		return creerEcranBlindTest(zones, contexte, { audio, verrous: undefined, intervalle: h.intervalle });
 	}, 'ECRAN', document);
-	return { ...banc, ...h, journal, signaux, abonnes, etatSon, echouer: nom => { refus = nom; } };
+	return { ...banc, ...h, journal, signaux, abonnes, etatSon, incidents, echouer: nom => { refus = nom; } };
 }
 
 test('les trois écrans partagent un lien CSS du mode et libèrent zones, abonnements et minuteries', async () => {
@@ -449,57 +451,28 @@ test('Console : « Terminer la Manche » demande confirmation', () => {
 	b.module.demonter();
 });
 
-test('Écran : sans son activé, la salle dit pourquoi l’extrait est muet', async () => {
-	const b = bancEcran(undefined, { sonActive: false });
-	b.module.afficher(vueSalle('PREPARATION'), capture);
-	const message = b.principale.querySelector('.blindtest__son');
-	assert.equal(message.hidden, true, 'Rien à dire tant qu’aucun extrait ne joue.');
-	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0) }), evenement('morceau-ouvert'));
-	assert.equal(message.hidden, false);
-	assert.match(message.textContent, /Activer le son/);
-	assert.equal(bouton(message, 'Lancer l’extrait').hidden, true, 'Le geste attendu est celui de la coquille.');
-	b.etatSon.sonDebloque = true;
-	for (const rappel of b.abonnes) rappel(b.etatSon);
-	await terminerMicrotaches();
-	assert.equal(message.hidden, true);
-	b.module.demonter();
-});
-
-test('Écran : un son bloqué par le navigateur propose « Lancer l’extrait », qui rejoue pendant le geste', async () => {
+test('Écran : un son bloqué remonte à la Console sans interrompre la scène', async () => {
 	const b = bancEcran();
 	b.echouer('NotAllowedError');
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0) }), capture);
 	await terminerMicrotaches();
-	const son = b.principale.querySelector('.blindtest__son');
-	assert.equal(son.hidden, false);
-	assert.match(son.textContent, /Le navigateur bloque le son de l’extrait/);
-	assert.doesNotMatch(son.textContent, /Activer le son/, 'Le bouton de la coquille est caché : la salle n’y renvoie pas.');
-	const lancer = bouton(son, 'Lancer l’extrait');
-	assert.equal(lancer.hidden, false);
-
-	b.echouer(null);
-	lancer.focus();
-	const lectures = b.journal.filter(ligne => ligne === 'lire').length;
-	lancer.click();
-	assert.equal(b.journal.filter(ligne => ligne === 'lire').length, lectures + 1, 'play() part pendant le clic.');
-	await terminerMicrotaches();
-	assert.equal(son.hidden, true);
-	assert.equal(b.document.activeElement, b.principale.querySelector('.blindtest__phase'), 'Le focus ne tombe pas sur la page.');
+	assert.equal(b.etatSon.sonDebloque, false);
+	assert.doesNotMatch(texte(b.principale), /activer le son|son bloqué|son coupé/i);
+	assert.equal(bouton(b.principale, 'Lancer l’extrait'), undefined);
 	b.module.demonter();
 });
 
-test('Écran : un extrait illisible le dit sans demander de geste, jusqu’au Morceau suivant', async () => {
+test('Écran : un extrait illisible est signalé à la Console jusqu’au Morceau suivant', async () => {
 	const b = bancEcran();
 	b.echouer('NotSupportedError');
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0) }), capture);
 	await terminerMicrotaches();
-	const son = b.principale.querySelector('.blindtest__son');
-	assert.match(son.textContent, /L’extrait ne peut pas être lu/);
-	assert.equal(bouton(son, 'Lancer l’extrait').hidden, true);
+	assert.equal(b.incidents.at(-1), 'EXTRAIT_ILLISIBLE');
+	assert.doesNotMatch(texte(b.principale), /illisible|extrait ne peut pas être lu/i);
 
 	b.echouer(null);
 	b.module.afficher(vueSalle('EXTRAIT', { etapeId: 'e2', numero: 3, lecture: lectureEnCours(0) }), evenement('morceau-ouvert'));
-	assert.equal(son.hidden, true, 'Le Morceau suivant repart sans incident.');
+	assert.equal(b.incidents.at(-1), null);
 	b.module.demonter();
 });
 

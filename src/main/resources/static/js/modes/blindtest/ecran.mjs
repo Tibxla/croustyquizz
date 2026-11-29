@@ -1,6 +1,6 @@
 import { creerSocle, ecrire, rendreParties, textePhase } from './commun.mjs';
 import { creerAudioExtrait, creerLecteurExtrait } from './lecteur-extrait.mjs';
-import { extraitJouable, extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs, texteArbitrage, texteNumero }
+import { extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs, texteArbitrage, texteNumero }
 	from './logique.mjs';
 
 /** Événements qui animent leur élément ; une capture restaure le même état sans rien rejouer. */
@@ -23,8 +23,6 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	const { e } = socle;
 	const numero = e('p', 'blindtest__numero chiffres');
 	const phase = e('h2', 'blindtest__phase');
-	// Reçoit le focus quand « Lancer l'extrait » disparaît sous lui.
-	phase.setAttribute('tabindex', '-1');
 	const main = e('p', 'blindtest__main');
 	const temps = e('p', 'blindtest__temps chiffres');
 	const revelation = e('figure', 'blindtest__revelation');
@@ -40,50 +38,26 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	const arbitrage = e('p', 'blindtest__arbitrage');
 	arbitrage.setAttribute('role', 'status');
 	arbitrage.hidden = true;
-	// Pourquoi l'extrait est muet. « Lancer l'extrait » rejoue pendant le geste, quand le navigateur bloque le son.
-	const son = e('div', 'blindtest__son');
-	const sonTexte = e('p', 'coupure');
-	const lancer = e('button', 'bouton bouton--action', 'Lancer l’extrait');
-	lancer.type = 'button';
-	son.append(sonTexte, lancer);
-	son.hidden = true;
-	socle.principale.append(numero, phase, annonce, arbitrage, main, temps, revelation, son);
+	socle.principale.append(numero, phase, annonce, arbitrage, main, temps, revelation);
 
 	const titreParties = e('h2', '', 'Trouvé');
 	const parties = e('ul', 'blindtest__parties');
 	(socle.laterale ?? socle.principale).append(titreParties, parties);
 
 	const audioSalle = contexte.audioSalle;
-	/** null, ou ce qui empêche l'extrait de jouer : 'bloque' (le navigateur attend un geste) ou 'illisible'. */
-	let bloc, libreService, detruit = false, incident = null, etapeIncident, etapeSautee;
-	const signaler = valeur => () => {
-		incident = valeur;
-		etapeIncident = bloc?.etapeId;
-		if (contexte.ecranInstalle && valeur === 'bloque') audioSalle?.signalerBlocage();
-		rendreSon();
-	};
+	let bloc, detruit = false, etapeSautee, sonActif = audioSalle?.etat().sonDebloque ?? true;
+	const signaler = incident => audioSalle?.signalerIncidentManche?.(incident);
 	const lecteur = creerLecteurExtrait({ audio, verrous,
 		signalerSonDeManche: actif => contexte.signalerSonDeManche(actif),
-		sonActive: () => audioSalle?.etat().sonDebloque ?? true,
+		sonActive: () => sonActif,
 		maintenantServeur: () => contexte.maintenantServeur(),
-		surBlocage: signaler('bloque'), surIllisible: signaler('illisible'), surLecture: signaler(null) });
-	const retirerAudio = audioSalle?.surChangement(() => { incident = null; rendreSon(); void lecteur.relancer(); });
-	socle.ecouter(lancer, 'click', () => { void lecteur.lancerParGeste(); });
-
-	function rendreSon() {
-		if (!bloc || detruit || contexte.ecranInstalle) return;
-		if (etapeIncident !== bloc.etapeId) incident = null;
-		const inactif = audioSalle ? !audioSalle.etat().sonDebloque : false;
-		const texte = !extraitJouable(bloc) ? ''
-			: inactif ? (libreService ? 'Le son est coupé.' : 'Son coupé : clique sur « Activer le son » pour entendre l’extrait.')
-				: incident === 'bloque' ? 'Le navigateur bloque le son de l’extrait.'
-					: incident === 'illisible' ? 'L’extrait ne peut pas être lu.' : '';
-		ecrire(sonTexte, texte);
-		const avaitFocus = socle.document.activeElement === lancer;
-		lancer.hidden = libreService || !texte || inactif || incident !== 'bloque';
-		son.hidden = !texte;
-		if (avaitFocus && lancer.hidden) phase.focus();
-	}
+		surBlocage: () => audioSalle?.signalerBlocage(), surIllisible: () => signaler('EXTRAIT_ILLISIBLE'),
+		surLecture: () => signaler(null) });
+	const retirerAudio = audioSalle?.surChangement(({ sonDebloque }) => {
+		if (sonActif === sonDebloque) return;
+		sonActif = sonDebloque;
+		void lecteur.relancer();
+	});
 
 	function rafraichirTemps() {
 		if (!bloc) return;
@@ -126,7 +100,6 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 			pochette.setAttribute('alt', `Pochette de ${bloc.revelation.titre}`);
 		}
 		animer(revelation, 'revelation', origine);
-		rendreSon();
 		const decompte = bloc.etat === 'EN_COURS' && (bloc.phase === 'PROPOSITION'
 			|| (bloc.phase === 'EXTRAIT' && bloc.lecture?.etat === 'EN_LECTURE'));
 		socle.animer(decompte, rafraichirTemps);
@@ -135,8 +108,8 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	return {
 		afficher(vue, origine) {
 			if (detruit) return;
+			if (bloc?.etapeId !== vue.blindtest.etapeId) signaler(null);
 			bloc = vue.blindtest;
-			libreService = vue.soiree?.pilotage === 'LIBRE_SERVICE';
 			rendre(origine);
 			void lecteur.suivre(bloc);
 		},
@@ -145,6 +118,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 			detruit = true;
 			lecteur.detruire();
 			retirerAudio?.();
+			signaler(null);
 			socle.detruire();
 		},
 	};

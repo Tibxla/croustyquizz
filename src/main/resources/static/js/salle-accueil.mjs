@@ -1,4 +1,4 @@
-// Écran de salle hors Passage (#281) : l'accueil des arrivées, l'annonce du Buzz et l'état du son.
+// Écran de salle hors Manche (#281) : l'accueil des arrivées et l'annonce du Buzz.
 // Aucune règle de jeu : tout vient de la vue synchronisée ; seul un événement anime.
 import { decrireClassementDeSalle, decrirePalmaresDeSalle } from './vue-commune.mjs';
 
@@ -10,10 +10,6 @@ export function estAccueil(vue, { photo = false } = {}) {
 }
 
 /**
- * Les arrivées, dans l'ordre : les derniers arrivés restent visibles, les autres se résument (« et 36 autres »).
- * Un Joueur déjà affiché n'est pas recréé ; une arrivée reçue par événement s'anime, une capture restaure sans animer.
- */
-/**
  * Combien d'arrivées montrer pour que la liste ne tienne que des rangées complètes dans sa hauteur.
  * Quand tout ne tient pas, une place va au résumé « et N autres ».
  */
@@ -23,6 +19,7 @@ export function placesArrivees({ hauteurListe, hauteurRangee, ecart, colonnes, t
 	return total <= places ? total : Math.max(0, places - 1);
 }
 
+/** Les derniers arrivés restent visibles. Seule une arrivée reçue par événement s’anime. */
 export function creerArrivees(liste, { maximum: maximumParDefaut = 24 } = {}) {
 	const document = liste.ownerDocument;
 	const lignes = new Map();
@@ -77,12 +74,4 @@ export function creerAnnonceBuzz(element, { programmer = (f, ms) => setTimeout(f
 		},
 		demonter() { if (minuteur !== undefined) annuler(minuteur); },
 	};
-}
-
-const morceaux = n => `${n} morceau${n > 1 ? 'x' : ''}`;
-
-/** Le panneau d'installation tant que le son n'est pas activé, puis une simple pastille dans le pied (#281, I8). */
-export function decrireSon({ fichiers, sonDebloque }) {
-	if (!sonDebloque) return { etat: 'installation', pastille: 'Son coupé' };
-	return { etat: 'pret', pastille: fichiers?.length ? `Son activé · ${morceaux(fichiers.length)}` : 'Son activé' };
 }

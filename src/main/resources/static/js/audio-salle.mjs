@@ -5,10 +5,9 @@ import { CATALOGUE_VIDE, chargerBibliotheque, fusionnerMorceauxDAttente, morceau
 import { creerUuid } from './uuid.mjs';
 import { estFichierAudio } from './modes/karaoke/fichiers.mjs';
 import { creerLecteurLocal } from './modes/karaoke/lecteur-local.mjs';
-import { decrireSon } from './salle-accueil.mjs';
 
 // `dossier` garde les fichiers du Lieu (null sans dossier). `fichiers` est ce que lisent les modules : null tant que la
-// fenêtre n'est pas prête, [] quand « Activer le son » la rend prête avec les seules Chansons de la Bibliothèque de base.
+// fenêtre n'est pas prête, [] quand le son est autorisé avec les seules Chansons de la Bibliothèque de base.
 export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurId, bibliotheque: catalogue = CATALOGUE_VIDE }) {
 	const abonnes = new Set();
 	const morceauxIllisibles = new Set();
@@ -166,11 +165,10 @@ function coordonnerDans(navigateur, id, soireeId, surAttente) {
 		ouverteA: navigateur.performance.timeOrigin, id, soireeId, surAttente, memoireLecteur });
 }
 
-export function monterAudioSalle(zone, soireeId, {
-	titrePodium, ecranInstalle = false,
-	bibliotheque = chargerBibliotheque(navigateurDe(zone).fetch?.bind(navigateurDe(zone))),
+export function monterAudioSalle(document, soireeId, {
+	bibliotheque = chargerBibliotheque(document.defaultView.fetch?.bind(document.defaultView)),
 } = {}) {
-	const document = zone.ownerDocument, navigateur = document.defaultView;
+	const navigateur = document.defaultView;
 	// Un morceau de la Bibliothèque de base se lit par son URL ; seul un fichier du Lieu passe par une URL blob.
 	const ressources = {
 		document, creerUrl: fichier => fichier.url ?? navigateur.URL.createObjectURL(fichier),
@@ -184,49 +182,9 @@ export function monterAudioSalle(zone, soireeId, {
 		// Le catalogue du Freestyle mesure ses fichiers sur un élément à part, sans gêner la préparation d’un Passage.
 		mesureur: creerLecteurLocal({ ...ressources, type: 'video' }),
 		coordonner: soireeId ? pourSoiree(soireeId) : undefined });
-	const choisir = zone.querySelector('[data-choisir-dossier]');
-	const choix = zone.querySelector('input');
-	const activer = zone.querySelector('[data-activer-son]');
-	const aide = zone.querySelector('[data-aide-son]');
-	const pastille = zone.querySelector('[data-son-etat]');
-	const credit = zone.querySelector('[data-credit-salle]') ?? document.querySelector('[data-credit-salle]');
-	let reprendreSon;
-	let soireeTerminee = false;
-	choisir.addEventListener('click', () => { void audio.activerSon(); choix.click(); });
-	activer.addEventListener('click', async () => {
-		const reprendre = reprendreSon;
-		await audio.activerSon();
-		if (audio.etat().sonDebloque && reprendre === reprendreSon) reprendre?.();
-	});
-	choix.addEventListener('change', () => {
-		audio.choisirDossier(Array.from(choix.files));
-		choix.value = '';
-	});
-	function afficherCommandes({ sonDebloque, morceauxDuLieu }) {
-		const focus = document.activeElement;
-		activer.hidden = sonDebloque && !reprendreSon;
-		// La Bibliothèque de base laisse le choix d'ajouter un dossier du Lieu.
-		choisir.hidden = soireeTerminee || (sonDebloque && morceauxDuLieu);
-		if ((focus === activer && activer.hidden) || (focus === choisir && choisir.hidden)) {
-			const destination = soireeTerminee ? titrePodium : choisir.hidden ? pastille : choisir;
-			destination?.focus();
-		}
-	}
-	function afficher(etat) {
-		const { dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche } = etat;
-		const son = decrireSon(etat);
-		const attenteAbsente = dossier !== null && !morceauxDuLieu;
-		zone.dataset.etat = son.etat;
-		zone.dataset.attenteDossier = attenteAbsente ? 'absente' : 'disponible';
-		afficherCommandes(etat);
-		if (pastille.textContent !== son.pastille) pastille.textContent = son.pastille;
-		const nombre = dossier?.length;
-		const lieu = nombre === undefined ? '' : `${nombre} fichier${nombre > 1 ? 's' : ''} audio`;
-		let texteAide = libre ? (lieu ? `${lieu} en plus de la Bibliothèque de base` : 'Bibliothèque de base') : sonDebloque ? '' : lieu;
-		if (attenteAbsente) {
-			texteAide = libre ? 'Aucun morceau lisible dans Attente du dossier · Bibliothèque de base' : 'Aucun morceau lisible dans Attente';
-		}
-		if (aide.textContent !== texteAide) aide.textContent = texteAide;
+	const credit = document.querySelector('[data-credit-salle]');
+	let dossierInaccessible = false, incidentManche = null, instrumentalesDeclarees = null, declarationEnEchec = false;
+	function afficher({ morceauEnCours, creditDeManche }) {
 		if (credit) {
 			const affiche = creditDeManche ?? (morceauEnCours?.credit ? { nature: 'Musique', ...morceauEnCours.credit } : null);
 			const parties = affiche ? partiesDuCredit(affiche) : [];
@@ -244,7 +202,6 @@ export function monterAudioSalle(zone, soireeId, {
 	audio.surChangement(afficher);
 	afficher(audio.etat());
 	void Promise.resolve(bibliotheque).then(catalogue => audio.recevoirBibliotheque(catalogue));
-	zone.hidden = ecranInstalle;
 	return {
 		...audio,
 		suivreSoiree(id) {
@@ -252,15 +209,21 @@ export function monterAudioSalle(zone, soireeId, {
 			soireeId = id;
 			audio.changerCoordination(id ? pourSoiree(id) : undefined);
 		},
-		proposerActivationSon(rappel) {
-			reprendreSon = rappel;
-			afficherCommandes(audio.etat());
+		etatLecteur() {
+			const { sonDebloque, dossier, morceauxDuLieu } = audio.etat();
+			return {
+				sonAutorise: sonDebloque,
+				sourceMusique: dossier === null ? 'BIBLIOTHEQUE_DE_BASE' : 'DOSSIER_DU_LIEU',
+				etatDossier: dossierInaccessible ? 'INACCESSIBLE' : dossier !== null && !morceauxDuLieu ? 'ATTENTE_ILLISIBLE' : null,
+				incidentManche: declarationEnEchec ? 'DECLARATION_INSTRUMENTALES_EN_ECHEC' : incidentManche,
+				instrumentalesDeclarees,
+			};
 		},
-		masquerChoix(masquer) {
-			soireeTerminee = masquer;
-			afficherCommandes(audio.etat());
+		dossierInaccessible() { dossierInaccessible = true; },
+		signalerIncidentManche(incident) { incidentManche = incident; },
+		signalerInstrumentales(nombre, echec = false) {
+			instrumentalesDeclarees = nombre;
+			declarationEnEchec = echec;
 		},
 	};
 }
-
-function navigateurDe(zone) { return zone.ownerDocument.defaultView; }

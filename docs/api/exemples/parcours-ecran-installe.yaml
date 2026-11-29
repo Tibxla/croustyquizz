@@ -1,6 +1,7 @@
 description: Un Écran est installé, attend la prochaine Soirée de sa Salle puis est révoqué.
 parametresCommuns:
   salleId: &salleId 31400000-0000-4000-8000-000000000001
+  soireeId: &soireeId 31400000-0000-4000-8000-000000000002
   X-CSRF-TOKEN: exemple-csrf-fictif
 http:
 - nom: Générer le lien d’appairage
@@ -33,6 +34,22 @@ http:
       installe: true
       connecte: true
       lecteur: *lecteur
+- nom: Signaler le son d’un Écran ouvert par une clé de Soirée
+  operationId: signalerLecteurParCleDeSoiree
+  requete: &lecteurParCle
+    sonAutorise: false
+    sourceMusique: DOSSIER_DU_LIEU
+    etatDossier: ATTENTE_ILLISIBLE
+    incidentManche: AUTRE_LECTEUR_INSTRUMENTALE
+    instrumentalesDeclarees: 3
+  statut: 204
+- nom: Consulter les Écrans ouverts par une clé de Soirée
+  operationId: listerEcransParCleDeSoiree
+  statut: 200
+  reponse:
+    ecrans:
+    - connecte: true
+      lecteur: *lecteurParCle
 - nom: Révoquer l’Écran
   operationId: revoquerEcranDeSalle
   statut: 204
@@ -52,7 +69,7 @@ evenements:
   canal: salle
   message: &actualisation
     type: musique-attente-modifiee
-    soireeId: &soireeId 31400000-0000-4000-8000-000000000002
+    soireeId: *soireeId
     revision: 2
     emisLe: 2026-11-28T19:10:01Z
     donnees:
