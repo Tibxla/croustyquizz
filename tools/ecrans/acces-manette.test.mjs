@@ -353,5 +353,18 @@ test('au démarrage, un jeton exclu donne l’écran d’Exclusion ; un ancien a
 	const ancienStockage = ancienOnglet();
 	assert.deepEqual(await reprendreAcces(creerAccesManette(stockageFactice()), { consulter: exclu, ancienStockage }),
 		{ resultat: 'aucune' });
-	assert.equal(ancienStockage.valeurs.get('croustyquizz.jeton'), undefined);
+	assert.equal(ancienStockage.valeurs.get('croustyquizz.jeton'), jeton, 'le jeton exclu reste dans l’onglet');
+});
+
+test('le jeton exclu d’un ancien onglet part en Bearer à l’arrivée : le serveur refuse le retour sous un autre pseudo', async () => {
+	const recus = [];
+	const rejoindre = async (jetonGarde) => { recus.push(jetonGarde); return { ok: false, code: 'JOUEUR_EXCLU' }; };
+	const ancienStockage = ancienOnglet();
+
+	const issue = await arriver(creerAccesManette(stockageFactice()), { codeAcces: 'K7PQ2M', consulter: exclu, rejoindre,
+		ancienStockage });
+
+	assert.deepEqual(recus, [jeton]);
+	assert.equal(issue.arrivee.code, 'JOUEUR_EXCLU');
+	assert.equal(ancienStockage.valeurs.get('croustyquizz.jeton'), jeton);
 });

@@ -178,7 +178,7 @@
 			bouton.disabled = true;
 			// Un code tapé à la main reprend le Joueur déjà gardé pour ce code au lieu d'en créer un second.
 			const issue = await arriver(accesManette, {
-				codeAcces: code, consulter,
+				codeAcces: code, consulter, ancienStockage: memoireOnglet(),
 				// Le jeton gardé pour ce code part en Bearer : le serveur refuse le retour d'un Joueur exclu (#11).
 				rejoindre: (jetonGarde) => appeler('POST', '/api/soirees/rejoindre',
 					{ corps: { codeAcces: code, pseudo: champPseudo.value }, ...(jetonGarde ? { secret: jetonGarde } : {}) }),

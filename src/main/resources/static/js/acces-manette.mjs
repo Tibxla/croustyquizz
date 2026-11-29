@@ -176,16 +176,27 @@ export function estExclu(statut, corps) {
  * code rescanné, même après les 12 heures de la reprise sans code. rejoindre() n'est appelé (POST) que sans accès
  * valable ; une coupure ne l'appelle pas non plus, car le jeton gardé vaut peut-être encore. Un Joueur exclu de la
  * Soirée de ce code n'arrive pas (#11). rejoindre(jetonGarde) reçoit le jeton qui était gardé pour ce code, ou null :
- * la Manette l'envoie en Bearer, pour que le serveur refuse lui aussi le retour d'un Joueur exclu.
+ * la Manette l'envoie en Bearer, pour que le serveur refuse lui aussi le retour d'un Joueur exclu. À défaut, c'est
+ * le jeton de l'ancien stockage de l'onglet, qui ne dit pas son code : le serveur ignore un jeton d'une autre Soirée.
  * Rend { resultat: 'reprise', soireeId }, { resultat: 'exclu', soireeId }, { resultat: 'coupure' } ou
  * { resultat: 'arrivee', arrivee }.
  */
-export async function arriver(accesManette, { codeAcces, consulter, rejoindre }) {
-	// Lu avant la reprise, qui oublie un jeton refusé : un jeton inconnu du serveur y est simplement ignoré.
-	const jetonGarde = accesManette.parCode(codeAcces)[0]?.jeton ?? null;
-	const reprise = await reprendreAcces(accesManette, { codeAcces, consulter });
+export async function arriver(accesManette, { codeAcces, consulter, rejoindre, ancienStockage }) {
+	// Lus avant la reprise, qui oublie un jeton refusé : un jeton inconnu du serveur y est simplement ignoré.
+	const jetonGarde = accesManette.parCode(codeAcces)[0]?.jeton ?? jetonDeLOnglet(ancienStockage);
+	const reprise = await reprendreAcces(accesManette, { codeAcces, consulter, ancienStockage });
 	if (reprise.resultat !== 'aucune') return reprise;
 	return { resultat: 'arrivee', arrivee: await rejoindre(jetonGarde) };
+}
+
+// Jeton opaque de l'ancien stockage de l'onglet, ou null ; une identité de démonstration n'en est pas un.
+function jetonDeLOnglet(ancienStockage) {
+	try {
+		const jeton = ancienStockage?.getItem(ANCIEN_JETON) ?? null;
+		return opaque.test(jeton ?? '') ? jeton : null;
+	} catch {
+		return null;
+	}
 }
 
 // Un 200 sans vue lisible vient d'un relais (page HTML d'un proxy, portail captif), pas du serveur : il ne dit
@@ -212,7 +223,10 @@ async function reprendreAncienAcces(accesManette, ancienStockage, consulter) {
 		effacer();
 		return { soireeId, codeAcces };
 	}
-	if (statut === 200 || statut === 401 || statut === 404 || estExclu(statut, corps)) {
+	// Jeton d'un Joueur exclu (#11) : sans l'UUID du Joueur ni le code, il ne se range pas dans le nouveau stockage.
+	// Il reste donc dans l'onglet, d'où arriver() l'envoie en Bearer pour que le serveur refuse le retour.
+	if (estExclu(statut, corps)) return null;
+	if (statut === 200 || statut === 401 || statut === 404) {
 		effacer();
 		return null;
 	}
