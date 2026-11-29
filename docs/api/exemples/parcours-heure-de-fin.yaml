@@ -10,6 +10,7 @@ http:
     titre: Le créneau des Balcons
     format: SOLO
     pilotage: LIBRE_SERVICE
+    salleId: 31600000-0000-4000-8000-000000000005
     heureFin: '2026-11-28T22:00:00+01:00'
   statut: 201
   reponse:
@@ -20,6 +21,9 @@ http:
     etat: PREPARATION
     codeAcces: null
     heureFin: '2026-11-28T21:00:00Z'
+    salle:
+      id: 31600000-0000-4000-8000-000000000005
+      nom: Box des Balcons
 - nom: Repousser l’Heure de fin de quinze minutes
   operationId: modifierHeureDeFin
   acteur: animateur

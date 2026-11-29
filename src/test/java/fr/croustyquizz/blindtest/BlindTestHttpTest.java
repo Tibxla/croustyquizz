@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.apache.tomcat.websocket.WsWebSocketContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,6 +98,7 @@ class BlindTestHttpTest {
 		volatile boolean enPanne;
 		volatile CountDownLatch retenue;
 		final Set<Long> sansExtrait = ConcurrentHashMap.newKeySet();
+		volatile List<String> invites = List.of();
 		final AtomicInteger liensDemandes = new AtomicInteger();
 		final AtomicInteger liensRendus = new AtomicInteger();
 		/** Nombre de prochaines demandes de lien qui échouent hors du contrat du catalogue. */
@@ -107,7 +109,17 @@ class BlindTestHttpTest {
 			return List.of(HALO, GET_LUCKY);
 		}
 		@Override public List<Morceau> morceauxDuGenre(long genreId) { return morceauxDePlaylist(genreId); }
-		@Override public Optional<URI> lienExtrait(long idDeezer) {
+		@Override public List<Morceau> rechercher(String recherche, int limite) {
+			if (enPanne) { throw new SourceMusicaleIndisponible("Deezer ne répond pas."); }
+			return Stream.of(HALO, GET_LUCKY).filter(morceau -> !sansExtrait.contains(morceau.idDeezer()))
+					.filter(morceau -> morceau.artiste().equalsIgnoreCase(recherche)).limit(limite).toList();
+		}
+		@Override public Optional<Morceau> morceau(long idDeezer) {
+			if (enPanne) { throw new SourceMusicaleIndisponible("Deezer ne répond pas."); }
+			return Stream.of(HALO, GET_LUCKY).filter(morceau -> morceau.idDeezer() == idDeezer)
+					.filter(morceau -> !sansExtrait.contains(idDeezer)).findFirst();
+		}
+		@Override public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 			liensDemandes.incrementAndGet();
 			if (pannesImprevues.getAndUpdate(reste -> Math.max(0, reste - 1)) > 0) {
 				throw new IllegalStateException("Panne imprévue du catalogue de test.");
@@ -120,8 +132,11 @@ class BlindTestHttpTest {
 			} finally {
 				liensRendus.incrementAndGet();
 			}
+			// Artistes invités lus comme chez Deezer à la préparation du Morceau (#326), aucun par défaut.
+			List<String> artistes = invites;
 			return sansExtrait.contains(idDeezer) ? Optional.empty()
-					: Optional.of(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac=" + Long.toHexString(idDeezer * 31)));
+					: Optional.of(new ExtraitDeMorceau(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac="
+							+ Long.toHexString(idDeezer * 31)), artistes));
 		}
 	}
 
@@ -135,6 +150,7 @@ class BlindTestHttpTest {
 		catalogue.enPanne = false;
 		catalogue.retenue = null;
 		catalogue.sansExtrait.clear();
+		catalogue.invites = List.of();
 		catalogue.pannesImprevues.set(0);
 	}
 
@@ -186,39 +202,46 @@ class BlindTestHttpTest {
 		// Brouillon : sa Manette le retrouve après un rechargement ; un rejeu plus ancien est ignoré.
 		String proposition = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape1;
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, proposition + "/brouillon", lea.jeton(),
-				Map.of("numero", 2, "titre", "", "artiste", premier.artiste().toLowerCase()), null), 204);
+				Map.of("numero", 2, "titre", "", "artistes", List.of(premier.artiste().toLowerCase())), null), 204);
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, proposition + "/brouillon", lea.jeton(),
-				Map.of("numero", 1, "titre", "", "artiste", "rien"), null), 204);
+				Map.of("numero", 1, "titre", "", "artistes", List.of("rien")), null), 204);
 		JsonNode manetteLea = capture(soiree, "manette", lea.jeton()).path("vue").path("blindtest");
 		assertThat(manetteLea.path("aLaMain").asBoolean()).isTrue();
 		assertThat(manetteLea.path("monBrouillon").path("numero").asInt()).isEqualTo(2);
-		assertThat(manetteLea.path("monBrouillon").path("artiste").asString()).isEqualTo(premier.artiste().toLowerCase());
+		assertThat(manetteLea.path("monBrouillon").path("artistes").get(0).asString()).isEqualTo(premier.artiste().toLowerCase());
 
-		// Léa trouve l'artiste mais laisse le titre vide : 30 points, et elle est bloquée.
+		// Léa trouve l'artiste mais laisse le titre vide : 40 points, et elle est bloquée.
 		UUID envoiLea = UUID.randomUUID();
 		JsonNode accuse = verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
-				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200);
+				Map.of("envoiId", envoiLea, "titre", "", "artistes", List.of(premier.artiste())), null), 200);
 		assertThat(accuse.path("titre").asString()).isEqualTo("FAUX");
 		assertThat(accuse.path("artiste").asString()).isEqualTo("JUSTE");
-		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(30);
+		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(40);
 		assertThat(verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
-				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200)).isEqualTo(accuse);
+				Map.of("envoiId", envoiLea, "titre", "", "artistes", List.of(premier.artiste())), null), 200)).isEqualTo(accuse);
 		verifierRefus("envoyerBuzz", buzzer(soiree, lea, mancheId, etape1, UUID.randomUUID()), 409, "BUZZ_NON_AUTORISE");
 
 		// Sam reprend la main ; son brouillon est jugé à l'échéance et termine le Morceau.
 		JsonNode buzzSam = verifier("envoyerBuzz", buzzer(soiree, sam, mancheId, etape1, UUID.randomUUID()), 200);
 		assertThat(buzzSam.path("rang").asInt()).isEqualTo(2);
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, proposition + "/brouillon", sam.jeton(),
-				Map.of("numero", 1, "titre", premier.titre().toUpperCase(), "artiste", ""), null), 204);
+				Map.of("numero", 1, "titre", premier.titre().toUpperCase(), "artistes", List.of("")), null), 204);
+		// L'artiste est trouvé : le formulaire de Sam n'a pas de champ Artiste, et la capture reste conforme au contrat.
+		JsonNode manetteSam = capture(soiree, "manette", sam.jeton()).path("vue").path("blindtest");
+		assertThat(manetteSam.path("champsArtiste").asInt()).isZero();
+		assertThat(manetteSam.path("monBrouillon").path("artistes").valueStream().map(JsonNode::asString)).containsExactly("");
 		horloge.avancer(Duration.ofSeconds(20));
 		verifierRefus("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", sam.jeton(),
-				Map.of("envoiId", UUID.randomUUID(), "titre", premier.titre(), "artiste", ""), null), 409, "HORS_DELAI");
+				Map.of("envoiId", UUID.randomUUID(), "titre", premier.titre(), "artistes", List.of("")), null), 409, "HORS_DELAI");
 		JsonNode console = capture(soiree, "console", soiree.animateur()).path("vue");
 		assertThat(console.path("blindtest").path("phase").asString()).isEqualTo("REVELATION");
 		assertThat(console.path("blindtest").path("joueursBloques").get(0).asString()).isEqualTo(lea.id().toString());
 		assertThat(console.path("blindtest").path("partiesTrouvees")).hasSize(2);
-		assertThat(points(console, "Sam")).isEqualTo(70);
-		assertThat(points(console, "Léa")).isEqualTo(30);
+		// La Révélation nomme tous les artistes lus à la préparation (#326), l'artiste principal en premier.
+		assertThat(console.path("blindtest").path("revelation").path("artistes").valueStream().map(JsonNode::asString))
+				.containsExactly(premier.artiste());
+		assertThat(points(console, "Sam")).isEqualTo(60);
+		assertThat(points(console, "Léa")).isEqualTo(40);
 
 		// Morceau 2 : PASSER_ETAPE pendant la Révélation ; un Buzz parti pendant le Morceau 1 est périmé.
 		verifier("piloterManche", piloter(soiree, mancheId, "PASSER_ETAPE", etape1), 200);
@@ -260,9 +283,9 @@ class BlindTestHttpTest {
 		// Comme le Buzz : un Morceau qui n'est plus affiché passe avant l'état de la Manche (contrat, ordre des refus).
 		String proposition = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape;
 		verifierRefus("deposerBrouillonProposition", envoyer(HttpMethod.PUT, proposition + "/brouillon", lea.jeton(),
-				Map.of("numero", 1, "titre", "Halo", "artiste", ""), null), 409, "COMMANDE_PERIMEE");
+				Map.of("numero", 1, "titre", "Halo", "artistes", List.of("")), null), 409, "COMMANDE_PERIMEE");
 		verifierRefus("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
-				Map.of("envoiId", UUID.randomUUID(), "titre", "Halo", "artiste", ""), null), 409, "COMMANDE_PERIMEE");
+				Map.of("envoiId", UUID.randomUUID(), "titre", "Halo", "artistes", List.of("")), null), 409, "COMMANDE_PERIMEE");
 		verifierRefus("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 409, "COMMANDE_PERIMEE");
 		// L'Animateur, lui, pilote une Manche terminée : l'état reste le motif du refus.
 		verifierRefus("piloterManche", piloter(soiree, mancheId, "PASSER_ETAPE", etape), 409, "ETAT_INCOMPATIBLE");
@@ -282,6 +305,153 @@ class BlindTestHttpTest {
 		assertThat(capture(soiree, "console", soiree.animateur()).path("vue").path("programme")).isEmpty();
 	}
 
+	// --- Sélection composée (ADR 0009, point 1, #295) ---
+
+	@Test
+	void lAnimateurComposeSaSelectionQuiSeJoueDansSonOrdreSansJamaisAtteindreLaSalle() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL");
+		rejoindre(soiree, "Léa");
+		JsonNode ajoutee = verifier("ajouterManche", envoyer(HttpMethod.POST, soiree.route() + "/manches",
+				soiree.animateur(), Map.of("mode", "BLIND_TEST", "reglages", Map.of("source", Map.of("type", "SELECTION"))),
+				null), 201);
+		assertThat(ajoutee.path("reglages").path("nombreMorceaux").asInt(-1)).isZero();
+		String route = soiree.route() + "/manches/" + ajoutee.path("id").asString();
+
+		// Une Sélection vide ne se lance pas.
+		verifierRefus("piloterSoiree", envoyer(HttpMethod.POST, soiree.route() + "/commandes", soiree.animateur(),
+				Map.of("action", "LANCER"), UUID.randomUUID()), 409, "PROGRAMME_INCOMPLET");
+
+		UUID rechercheId = UUID.randomUUID();
+		JsonNode resultats = verifier("rechercherMorceaux", envoyer(HttpMethod.GET, route + "/catalogue?recherche=Daft Punk"
+				+ "&rechercheId=" + rechercheId, soiree.animateur(), null, null), 200);
+		assertThat(resultats.path("rechercheId").asString()).isEqualTo(rechercheId.toString());
+		assertThat(resultats.path("morceaux").findValuesAsString("titre")).containsExactly("Get Lucky");
+
+		JsonNode composee = verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection",
+				soiree.animateur(), Map.of("version", 0, "idsDeezer", List.of(GET_LUCKY.idDeezer(), HALO.idDeezer())),
+				null), 200);
+		assertThat(composee.path("version").asInt()).isEqualTo(1);
+		assertThat(composee.path("morceaux").findValuesAsString("titre")).containsExactly("Get Lucky", "Halo");
+		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
+				null, null), 200)).isEqualTo(composee);
+
+		// Un second onglet parti de la version 0 n'écrase pas la Sélection ; le même envoi rejoué ne republie rien.
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of(HALO.idDeezer())), null), 409, "COMMANDE_PERIMEE");
+		long revision = capture(soiree, "console", soiree.animateur()).path("revision").asLong();
+		assertThat(verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of(GET_LUCKY.idDeezer(), HALO.idDeezer())), null), 200))
+				.isEqualTo(composee);
+		assertThat(capture(soiree, "console", soiree.animateur()).path("revision").asLong()).isEqualTo(revision);
+		JsonNode programme = capture(soiree, "console", soiree.animateur()).path("vue").path("programme");
+		assertThat(programme.get(0).path("reglages").path("nombreMorceaux").asInt()).isEqualTo(2);
+		assertThat(capture(soiree, "salle", soiree.cleEcran()).toString()).doesNotContain("Get Lucky", "Halo");
+
+		lancer(soiree);
+		attendrePhase(soiree, "EXTRAIT", 1);
+		assertThat(morceauRevele(soiree)).isEqualTo(GET_LUCKY);
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer())), null), 409, "ETAT_INCOMPATIBLE");
+		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
+				null, null), 200)).isEqualTo(composee);
+	}
+
+	@Test
+	void uneSelectionACorrigerEstRefuseeSansRienChanger() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL");
+		Joueur lea = rejoindre(soiree, "Léa");
+		String route = soiree.route() + "/manches/" + verifier("ajouterManche", envoyer(HttpMethod.POST,
+				soiree.route() + "/manches", soiree.animateur(), Map.of("mode", "BLIND_TEST", "reglages",
+						Map.of("source", Map.of("type", "SELECTION"))), null), 201).path("id").asString();
+		verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of(HALO.idDeezer())), null), 200);
+
+		JsonNode inconnu = verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection",
+				soiree.animateur(), Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer(), 42L)), null), 422);
+		assertThat(inconnu.path("code").asString()).isEqualTo("SELECTION_INVALIDE");
+		assertThat(inconnu.path("detail").asString()).contains("42");
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer(), HALO.idDeezer())), null), 400, "REQUETE_INVALIDE");
+		// Un nombre décimal ou une chaîne n'est pas converti en identifiant ni en version.
+		for (Map<String, Object> horsSchema : List.<Map<String, Object>>of(
+				Map.of("version", 1, "idsDeezer", List.of(GET_LUCKY.idDeezer() + 0.8)),
+				Map.of("version", 1, "idsDeezer", List.of(String.valueOf(GET_LUCKY.idDeezer()))),
+				Map.of("version", "1", "idsDeezer", List.of(GET_LUCKY.idDeezer())),
+				Map.of("idsDeezer", List.of(GET_LUCKY.idDeezer())))) {
+			verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+					horsSchema, null), 400, "REQUETE_INVALIDE");
+		}
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", lea.jeton(),
+				Map.of("version", 1, "idsDeezer", List.of()), null), 403, "ACCES_REFUSE");
+		verifierRefus("rechercherMorceaux", envoyer(HttpMethod.GET, route + "/catalogue?recherche=?!&rechercheId="
+				+ UUID.randomUUID(), soiree.animateur(), null, null), 400, "REQUETE_INVALIDE");
+		catalogue.enPanne = true;
+		verifierRefus("rechercherMorceaux", envoyer(HttpMethod.GET, route + "/catalogue?recherche=halo&rechercheId="
+				+ UUID.randomUUID(), soiree.animateur(), null, null), 503, "SOURCE_MUSICALE_INDISPONIBLE");
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 1, "idsDeezer", List.of(GET_LUCKY.idDeezer())), null), 503, "SOURCE_MUSICALE_INDISPONIBLE");
+
+		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
+				null, null), 200).path("morceaux").findValuesAsString("titre")).containsExactly("Halo");
+
+		// Une Manche tirée d'une playlist n'a pas de Sélection à composer.
+		catalogue.enPanne = false;
+		String tiree = soiree.route() + "/manches/" + ajouterBlindTest(soiree);
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, tiree + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of()), null), 409, "ETAT_INCOMPATIBLE");
+		verifierRefus("consulterSelection", envoyer(HttpMethod.GET, tiree + "/selection", soiree.animateur(),
+				null, null), 409, "ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void uneSelectionComposeeNAccepteAucunNombreDeMorceauxALAjout() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL");
+
+		verifierRefus("ajouterManche", envoyer(HttpMethod.POST, soiree.route() + "/manches", soiree.animateur(),
+				Map.of("mode", "BLIND_TEST", "reglages", Map.of("source", Map.of("type", "SELECTION"),
+						"nombreMorceaux", 3)), null), 400, "REQUETE_INVALIDE");
+	}
+
+	// --- Plusieurs artistes (ADR 0009, points 6 à 10, #326 et #327) ---
+
+	@Test
+	void chaqueArtisteDUnFeaturingSeTrouveDansSonPropreChamp() throws Exception {
+		catalogue.invites = List.of("Pharrell Williams");
+		Soiree soiree = ouvrirSoiree("MANUEL");
+		Joueur lea = rejoindre(soiree, "Léa");
+		Joueur sam = rejoindre(soiree, "Sam");
+		String mancheId = ajouterBlindTest(soiree);
+		lancer(soiree);
+		String etape = attendrePhase(soiree, "EXTRAIT", 1).path("etapeId").asString();
+		Morceau morceau = morceauRevele(soiree);
+		assertThat(bloc(soiree).path("artistesRestants").isNull()).isTrue();
+
+		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
+		JsonNode manetteLea = capture(soiree, "manette", lea.jeton()).path("vue").path("blindtest");
+		assertThat(manetteLea.path("champsArtiste").asInt()).isEqualTo(2);
+		assertThat(capture(soiree, "manette", sam.jeton()).path("vue").path("blindtest").path("champsArtiste").isNull())
+				.isTrue();
+		String route = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape;
+		JsonNode accuse = verifier("validerProposition", envoyer(HttpMethod.POST, route + "/proposition", lea.jeton(),
+				Map.of("envoiId", UUID.randomUUID(), "titre", "", "artistes", List.of("pharrell williams", "")), null), 200);
+
+		assertThat(accuse.path("artiste").asString()).isEqualTo("JUSTE");
+		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(20);
+		JsonNode salle = bloc(soiree);
+		assertThat(salle.path("artistesRestants").asInt()).isEqualTo(1);
+		assertThat(salle.path("partiesTrouvees").get(0).path("valeur").asString()).isEqualTo("Pharrell Williams");
+
+		// L'Animateur accorde l'artiste principal à Léa, qui l'avait mal orthographié : ses points montent à 40.
+		JsonNode proposition = capture(soiree, "console", soiree.animateur()).path("vue").path("blindtest")
+				.path("propositions").get(0);
+		verifier("arbitrerProposition", envoyer(HttpMethod.POST, route + "/arbitrage", soiree.animateur(),
+				Map.of("propositionId", proposition.path("propositionId").asString(), "partie", "ARTISTE",
+						"artiste", morceau.artiste(), "verdict", "JUSTE"), UUID.randomUUID()), 200);
+		JsonNode console = capture(soiree, "console", soiree.animateur()).path("vue");
+		assertThat(points(console, "Léa")).isEqualTo(40);
+		assertThat(console.path("blindtest").path("artistesRestants").asInt()).isZero();
+	}
+
 	// --- Arbitrage (ADR 0009, point 15) ---
 
 	@Test
@@ -295,18 +465,18 @@ class BlindTestHttpTest {
 		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
 		String route = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape;
 		verifier("validerProposition", envoyer(HttpMethod.POST, route + "/proposition", lea.jeton(),
-				Map.of("envoiId", UUID.randomUUID(), "titre", morceau.titre(), "artiste", "Arbitrage soufflé"), null), 200);
+				Map.of("envoiId", UUID.randomUUID(), "titre", morceau.titre(), "artistes", List.of("Arbitrage soufflé")), null), 200);
 
 		// La Console reçoit la saisie pour arbitrer ; la salle et la Manette jamais.
 		JsonNode proposition = capture(soiree, "console", soiree.animateur()).path("vue").path("blindtest")
 				.path("propositions").get(0);
-		assertThat(proposition.path("artiste").path("saisie").asString()).isEqualTo("Arbitrage soufflé");
-		assertThat(proposition.path("artiste").path("verdict").asString()).isEqualTo("FAUX");
+		assertThat(proposition.path("artistes").path("saisies").get(0).asString()).isEqualTo("Arbitrage soufflé");
+		assertThat(proposition.path("artistes").path("verdict").asString()).isEqualTo("FAUX");
 		assertThat(capture(soiree, "salle", soiree.cleEcran()).toString()).doesNotContain("Arbitrage soufflé");
 		assertThat(capture(soiree, "manette", lea.jeton()).toString()).doesNotContain("Arbitrage soufflé");
 
 		Map<String, Object> corps = Map.of("propositionId", proposition.path("propositionId").asString(),
-				"partie", "ARTISTE", "verdict", "JUSTE");
+				"partie", "ARTISTE", "artiste", morceau.artiste(), "verdict", "JUSTE");
 		verifierRefus("arbitrerProposition", envoyer(HttpMethod.POST, route + "/arbitrage", lea.jeton(), corps,
 				UUID.randomUUID()), 403, "ACCES_REFUSE");
 		UUID cle = UUID.randomUUID();
@@ -447,6 +617,27 @@ class BlindTestHttpTest {
 	}
 
 	@Test
+	void pendantLaPauseLaSaisieDuJoueurQuiALaMainEstFigee() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL");
+		Joueur lea = rejoindre(soiree, "Léa");
+		String mancheId = ajouterBlindTest(soiree);
+		lancer(soiree);
+		String etape = attendrePhase(soiree, "EXTRAIT", 1).path("etapeId").asString();
+		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
+		String brouillon = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape + "/brouillon";
+		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
+				Map.of("numero", 1, "titre", "avant", "artistes", List.of("")), null), 204);
+
+		verifier("piloterManche", piloter(soiree, mancheId, "METTRE_EN_PAUSE", etape), 200);
+		verifierRefus("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
+				Map.of("numero", 2, "titre", "pendant", "artistes", List.of("")), null), 409, "ETAT_INCOMPATIBLE");
+
+		// Le brouillon retenu avant la pause reste celui qui sera jugé.
+		assertThat(capture(soiree, "manette", lea.jeton()).path("vue").path("blindtest").path("monBrouillon")
+				.path("titre").asString()).isEqualTo("avant");
+	}
+
+	@Test
 	void uneCommandePendantLAttenteDUnEssaiNeDevancePasLHorloge() throws Exception {
 		Soiree soiree = ouvrirSoiree("MANUEL");
 		rejoindre(soiree, "Léa");
@@ -500,7 +691,7 @@ class BlindTestHttpTest {
 		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, soiree.route() + "/manches/" + mancheId
 				+ "/morceaux/" + etape + "/brouillon", lea.jeton(),
-				Map.of("numero", 1, "titre", premier.titre(), "artiste", premier.artiste()), null), 204);
+				Map.of("numero", 1, "titre", premier.titre(), "artistes", List.of(premier.artiste())), null), 204);
 		horloge.avancer(Duration.ofSeconds(5));
 		UUID manche = UUID.fromString(mancheId);
 		var avant = (InstantaneBlindTest) service.instantane(soiree.id(), manche);

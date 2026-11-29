@@ -30,9 +30,9 @@ export function destinationDeSoiree({ id, etat }) {
 // Le serveur garde le code après la fin, mais il ne sert à rejoindre qu'une Soirée ouverte ou en cours.
 const ETATS_JOIGNABLES = new Set(['OUVERTE', 'EN_COURS']);
 
-function decrire({ etat, format, pilotage, codeAcces }) {
+function decrire({ etat, format, pilotage, codeAcces, salle }) {
 	const code = codeAcces && ETATS_JOIGNABLES.has(etat) ? [`Code ${codeAcces}`] : [];
-	return [ETATS[etat], FORMATS[format], PILOTAGES[pilotage], ...code].join(' · ');
+	return [ETATS[etat], salle?.nom, FORMATS[format], PILOTAGES[pilotage], ...code].filter(Boolean).join(' · ');
 }
 
 function ligne(document, soiree) {

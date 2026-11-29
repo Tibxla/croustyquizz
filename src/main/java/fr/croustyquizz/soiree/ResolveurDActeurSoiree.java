@@ -2,6 +2,7 @@ package fr.croustyquizz.soiree;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,23 +39,37 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 	private static final String PREFIXE = "Bearer ";
 	private static final String AUTHENTIFICATION_REQUISE = "AUTHENTIFICATION_REQUISE";
 
+	private static final String SOIREES = "/api/soirees/{soireeId}";
+	private static final String POST_PASSAGE = "POST " + SOIREES + "/manches/{mancheId}/passages/{passageId}";
+	private static final Set<String> ROUTES_ECRAN = Set.of(
+			"GET " + SOIREES + "/etat/salle", "GET " + SOIREES + "/qrcode", "GET " + SOIREES + "/photos/{photoId}",
+			"PUT " + SOIREES + "/musique-attente/disponibilite", "PUT " + SOIREES + "/manches/{mancheId}/lecteur",
+			"PUT " + SOIREES + "/freestyle/instrumentales",
+			POST_PASSAGE + "/lecture", POST_PASSAGE + "/fin-lecture",
+			POST_PASSAGE + "/erreur-lecture", POST_PASSAGE + "/calage/position");
+
 	private final ServiceDesAcces acces;
+	private final ServiceEcransDeSalle ecrans;
 	private final DepotDeSoirees soirees;
 	private final DepotDeJoueurs joueurs;
 	private final ResolveurDActeurDuProfil profil;
 
 	ResolveurDActeurSoiree(ServiceDesAcces acces, DepotDeSoirees soirees, DepotDeJoueurs joueurs,
-			ResolveurDActeurDuProfil profil) {
+			ResolveurDActeurDuProfil profil, ServiceEcransDeSalle ecrans) {
 		this.acces = acces;
 		this.soirees = soirees;
 		this.joueurs = joueurs;
 		this.profil = profil;
+		this.ecrans = ecrans;
 	}
 
 	@Override
 	public Acteur resoudre(HttpServletRequest requete) {
 		if (ResolveurAnimateurConnecte.porteUnBearer(requete)) {
 			String secret = extraireSecret(requete.getHeader(HttpHeaders.AUTHORIZATION));
+			if (estJetonEcranDeSalle(secret)) {
+				return resoudreEcranInstalle(requete, secret);
+			}
 			return reconnaitre(secret).orElseGet(() -> {
 				UUID soireeId = soireeDeLaRoute(requete);
 				verifierExclusionDuPilotage(requete, secret, soireeId);
@@ -86,6 +101,34 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 		});
 	}
 
+	private Acteur resoudreEcranInstalle(HttpServletRequest requete, String secret) {
+		UUID soireeId = soireeDeLaRoute(requete);
+		if (soireeId == null) {
+			throw soireeIntrouvable().exception();
+		}
+		Acteur acteur = ecrans.acteur(secret, soireeId);
+		String route = requete.getMethod() + " " + requete.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+		if (!ROUTES_ECRAN.contains(route)) {
+			throw new Refuse(403, "ACCES_REFUSE", "Cet accès ne permet pas cette opération.").exception();
+		}
+		return acteur;
+	}
+
+	@Override
+	public Optional<Acteur> resoudreEcranDeSalle(SimpMessageHeaderAccessor connexion) {
+		String secret = extraireSecret(connexion.getFirstNativeHeader(HttpHeaders.AUTHORIZATION));
+		return estJetonEcranDeSalle(secret) ? Optional.of(ecrans.acteur(secret, null)) : Optional.empty();
+	}
+
+	@Override
+	public boolean peutEncoreSuivre(Acteur ecran) {
+		return ecrans.peutEncoreSuivre(ecran);
+	}
+
+	private static boolean estJetonEcranDeSalle(String secret) {
+		return secret != null && secret.startsWith(ServiceEcransDeSalle.PREFIXE_JETON);
+	}
+
 	@Override
 	public Acteur resoudre(AnimateurConnecte animateur, UUID soireeId) {
 		if (!soirees.existsByIdAndLieuId(soireeId, animateur.lieuId())) {
@@ -94,7 +137,7 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 		return new Acteur(Acteur.Type.ANIMATEUR, animateur.animateurId(), soireeId);
 	}
 
-	private static String extraireSecret(String autorisation) {
+	static String extraireSecret(String autorisation) {
 		return autorisation != null && autorisation.regionMatches(true, 0, PREFIXE, 0, PREFIXE.length())
 				? autorisation.substring(PREFIXE.length()) : null;
 	}

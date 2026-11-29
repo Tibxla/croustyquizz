@@ -59,6 +59,7 @@ class ProgrammeSoireeControleur {
 			case "QUIZ" -> ModeDeJeu.QUIZ;
 			case "KARAOKE" -> ModeDeJeu.KARAOKE;
 			case "BLIND_TEST" -> ModeDeJeu.BLIND_TEST;
+			case "FREESTYLE" -> ModeDeJeu.FREESTYLE;
 			default -> throw reglagesInvalides();
 		};
 		if (parDefaut && mode == ModeDeJeu.QUIZ) {
@@ -100,9 +101,16 @@ class ProgrammeSoireeControleur {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.ordonner(soireeId, List.copyOf(ordre)));
 	}
 
-	/** ReglagesBlindTest : une source Deezer et de 1 à 50 Morceaux, rien d'autre (la sélection n'y figure jamais). */
+	/**
+	 * ReglagesBlindTest : une source Deezer et de 1 à 50 Morceaux, rien d'autre (la sélection n'y figure jamais) ; ou
+	 * une Sélection composée, sans nombre, que le serveur déduit de la Sélection (#295).
+	 */
 	private static boolean reglagesBlindTestValides(JsonNode reglages) {
 		JsonNode source = reglages.path("source");
+		if (reglages.size() == 1 && source.isObject() && source.size() == 1
+				&& "SELECTION".equals(source.path("type").asString(""))) {
+			return true;
+		}
 		JsonNode idDeezer = source.path("idDeezer");
 		return reglages.size() == 2 && entierPositif(reglages.path("nombreMorceaux"), NOMBRE_MAX_MORCEAUX)
 				&& source.isObject() && source.size() == 2

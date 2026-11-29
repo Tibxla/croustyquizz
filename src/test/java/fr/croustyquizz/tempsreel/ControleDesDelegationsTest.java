@@ -23,6 +23,8 @@ import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.Pouvoir;
 import fr.croustyquizz.passage.ParticipantsDePassage;
+import fr.croustyquizz.soiree.ServiceSoiree;
+import fr.croustyquizz.soiree.Soiree;
 
 /** Délégations gardées en mémoire pour les vues (#67) : une lecture par Soirée, oubliée à chaque changement. */
 class ControleDesDelegationsTest {
@@ -34,17 +36,26 @@ class ControleDesDelegationsTest {
 	private final ControleDesDelegations controle = new ControleDesDelegations(depot, soirees, verrous);
 
 	@Test
-	void lesVuesLisentLesDelegationsUneFoisJusquAuProchainOubli() {
+	void uneSoireeSansDelegationNestPasGardeeEnMemoire() {
 		when(depot.deLaSoiree(SOIREE)).thenReturn(Map.of());
+
 		assertThat(controle.deLaSoiree(SOIREE)).isEmpty();
 		assertThat(controle.deLaSoiree(SOIREE)).isEmpty();
-		assertThat(controle.enregistres(SOIREE, ALIZE)).isEmpty();
+
+		verify(depot, times(2)).deLaSoiree(SOIREE);
+	}
+
+	@Test
+	void lesVuesLisentLesDelegationsUneFoisJusquAuProchainOubli() {
+		var initiales = Map.<UUID, Set<Pouvoir>>of(ALIZE, Set.of(Pouvoir.FILE_ATTENTE));
+		when(depot.deLaSoiree(SOIREE)).thenReturn(initiales);
+		assertThat(controle.deLaSoiree(SOIREE)).isEqualTo(initiales);
+		assertThat(controle.deLaSoiree(SOIREE)).isEqualTo(initiales);
 		verify(depot, times(1)).deLaSoiree(SOIREE);
 
 		when(depot.deLaSoiree(SOIREE)).thenReturn(Map.of(ALIZE, EnumSet.of(Pouvoir.PHOTOS)));
 		controle.oublier(SOIREE);
-		assertThat(controle.enregistres(SOIREE, ALIZE)).containsExactly(Pouvoir.PHOTOS);
-		assertThat(controle.deLaSoiree(SOIREE)).containsOnlyKeys(ALIZE);
+		assertThat(controle.deLaSoiree(SOIREE)).containsOnlyKeys(ALIZE).containsEntry(ALIZE, Set.of(Pouvoir.PHOTOS));
 		verify(depot, times(2)).deLaSoiree(SOIREE);
 	}
 
@@ -63,7 +74,10 @@ class ControleDesDelegationsTest {
 	void uneAttributionAnnuleeNeLaissePasSaLectureEnMemoire() {
 		var participants = mock(ParticipantsDePassage.class);
 		var publication = mock(PublicationDeVues.class);
-		when(soirees.estEnregistree(SOIREE)).thenReturn(true);
+		var soireesEnregistrees = mock(ServiceSoiree.class);
+		var soiree = mock(Soiree.class);
+		when(soireesEnregistrees.consulter(SOIREE)).thenReturn(soiree);
+		when(soiree.accepteLesArrivees()).thenReturn(true);
 		when(participants.pseudos(SOIREE)).thenReturn(Map.of(ALIZE, "Alizé"));
 		when(depot.pouvoirs(SOIREE, ALIZE)).thenReturn(EnumSet.noneOf(Pouvoir.class));
 		// La publication lit la ligne écrite dans la transaction, puis échoue : la transaction est annulée.
@@ -72,7 +86,7 @@ class ControleDesDelegationsTest {
 			assertThat(controle.deLaSoiree(SOIREE)).containsOnlyKeys(ALIZE);
 			throw new IllegalStateException("diffusion impossible");
 		}).when(publication).publier(any(), any(Set.class), anyString());
-		var service = new ServiceDesDelegations(depot, controle, soirees, participants, publication, verrous,
+		var service = new ServiceDesDelegations(depot, controle, soireesEnregistrees, participants, publication, verrous,
 				mock(Horloge.class), mock(PlatformTransactionManager.class));
 
 		var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), SOIREE);

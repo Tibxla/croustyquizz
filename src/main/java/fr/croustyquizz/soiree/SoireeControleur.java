@@ -56,26 +56,27 @@ class SoireeControleur {
 	/** Le Lieu vient de la session : une Soirée d'un autre Lieu ou sans Lieu n'y figure jamais. */
 	@GetMapping("/api/soirees")
 	ResponseEntity<ListeSoirees> lister(AnimateurConnecte animateur) {
-		return ok(new ListeSoirees(service.duLieu(animateur.lieuId()).stream().map(ProjectionSoiree::de).toList()));
+		return ok(new ListeSoirees(service.duLieu(animateur.lieuId()).stream().map(DescriptionSoiree::de).toList()));
 	}
 
 	@PostMapping("/api/soirees")
-	ResponseEntity<ProjectionSoiree> creer(AnimateurConnecte animateur, @RequestBody DemandeDeCreation demande) {
+	ResponseEntity<DescriptionSoiree> creer(AnimateurConnecte animateur, @RequestBody DemandeDeCreation demande) {
 		// Un champ requis absent viole le schéma (400) ; un titre vide après nettoyage est refusé par la Soirée (422).
 		if (demande.titre() == null || demande.format() == null || demande.pilotage() == null) {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Le titre, le Format et le Pilotage sont obligatoires.").exception();
 		}
 		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
-		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(), heureFin);
+		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
+				demande.salleId(), heureFin);
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
-				.body(ProjectionSoiree.de(soiree));
+				.body(DescriptionSoiree.de(soiree));
 	}
 
 	@GetMapping("/api/soirees/{soireeId}")
-	ResponseEntity<ProjectionSoiree> consulter(@PathVariable UUID soireeId, Acteur acteur) {
+	ResponseEntity<DescriptionSoiree> consulter(@PathVariable UUID soireeId, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-		return ok(ProjectionSoiree.de(service.consulter(soireeId)));
+		return ok(DescriptionSoiree.de(service.consulter(soireeId)));
 	}
 
 	@PutMapping("/api/soirees/{soireeId}/heure-fin")
@@ -87,9 +88,9 @@ class SoireeControleur {
 	}
 
 	@PostMapping("/api/soirees/{soireeId}/ouverture")
-	ResponseEntity<ProjectionSoiree> ouvrir(@PathVariable UUID soireeId, Acteur acteur) {
+	ResponseEntity<DescriptionSoiree> ouvrir(@PathVariable UUID soireeId, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-		return ok(ProjectionSoiree.de(service.ouvrir(soireeId)));
+		return ok(DescriptionSoiree.de(service.ouvrir(soireeId)));
 	}
 
 	@PostMapping("/api/soirees/rejoindre")
@@ -151,11 +152,11 @@ class SoireeControleur {
 	}
 
 	/** Réponse de listerSoirees ({@code ListeSoirees} dans schemas.yaml). */
-	record ListeSoirees(List<ProjectionSoiree> soirees) {
+	record ListeSoirees(List<DescriptionSoiree> soirees) {
 	}
 
 	/** Corps de creerSoiree ({@code CreationSoiree} dans schemas.yaml). */
-	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, JsonNode heureFin) {
+	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin) {
 	}
 
 	record ModificationHeureDeFin(@NotNull JsonNode heureFin) {

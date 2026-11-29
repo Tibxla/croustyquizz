@@ -58,11 +58,17 @@ class HeureDeFinHttpTest {
 	}
 
 	@Test
-	void creeEtRelitUneSoireeAvecUneHeureDeFin() throws Exception {
+	void creeEtRelitUneSoireeAvecUneSalleChoisieEtUneHeureDeFin() throws Exception {
 		Instant heureFin = horloge.maintenant().plusSeconds(3600);
-		var creation = creer(heureFin, 201);
+		var salle = envoyer("declarerSalle", HttpMethod.POST, "/api/salles", animateur.entetes(), Map.of("nom", "Box des Balcons"), 201);
+		var creation = envoyer("creerSoiree", HttpMethod.POST, SOIREES, animateur.entetes(),
+				Map.of("titre", "Soirée en box", "format", "SOLO", "pilotage", "LIBRE_SERVICE",
+						"salleId", salle.path("id").asString(), "heureFin", heureFin.toString()), 201);
+		assertThat(creation.path("salle")).isEqualTo(salle);
 		assertThat(creation.path("heureFin").asString()).isEqualTo(heureFin.toString());
-		assertThat(consulter(chemin(creation)).path("heureFin")).isEqualTo(creation.path("heureFin"));
+		var lecture = consulter(chemin(creation));
+		assertThat(lecture.path("salle")).isEqualTo(salle);
+		assertThat(lecture.path("heureFin")).isEqualTo(creation.path("heureFin"));
 	}
 
 	@Test

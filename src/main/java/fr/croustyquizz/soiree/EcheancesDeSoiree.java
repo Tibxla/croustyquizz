@@ -53,11 +53,11 @@ class EcheancesDeSoiree {
 		transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
 
-	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, Instant heureFin) {
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin) {
 		if (heureFin == null) {
-			return service.creer(titre, format, pilotage, lieuId);
+			return service.creer(titre, format, pilotage, lieuId, salleId);
 		}
-		Soiree soiree = service.creer(titre, format, pilotage, lieuId, heureFin, socle.horloge().maintenant());
+		Soiree soiree = service.creer(titre, format, pilotage, lieuId, salleId, heureFin, socle.horloge().maintenant());
 		recharger(soiree.getId());
 		return soiree;
 	}

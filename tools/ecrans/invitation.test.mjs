@@ -58,7 +58,9 @@ test('la Console crée puis copie un lien qui porte la clé dans son fragment', 
 		return route === '/api/csrf' ? json({ token: 'csrf-fictif' }) : json({ cle: CLE }, 201);
 	});
 	const liensCopies = [];
-	monterInvitationConsole(bouton, dialogue, 'https://croustyquizz.test', { writeText: texte => liensCopies.push(texte) });
+	monterInvitationConsole(bouton, dialogue, {
+		origine: 'https://croustyquizz.test', pressePapiers: { writeText: texte => liensCopies.push(texte) },
+	});
 	bouton.click();
 	assert.equal(dialogue.open, true);
 	formulaire.dispatchEvent({ type: 'submit' });
@@ -92,7 +94,9 @@ test('la Console explique le plafond des invitations en cours du Lieu', async t 
 	ajouter(dialogue, 'button', { 'data-fermer-invitation': '' });
 	t.mock.method(globalThis, 'fetch', async route => route === '/api/csrf'
 		? json({ token: 'csrf-fictif' }) : json({ code: 'LIMITE_ATTEINTE', detail: 'Plafond.' }, 409));
-	monterInvitationConsole(bouton, dialogue, 'https://croustyquizz.test', { writeText() {} });
+	monterInvitationConsole(bouton, dialogue, {
+		origine: 'https://croustyquizz.test', pressePapiers: { writeText() {} },
+	});
 	bouton.click();
 	formulaire.dispatchEvent({ type: 'submit' });
 	await setImmediate();
