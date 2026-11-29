@@ -77,6 +77,71 @@ http:
     code: EQUIPE_REQUISE
     detail: Choisis une Équipe pour jouer.
     instance: /api/soirees/34200000-0000-4000-8000-000000000001/buzz
+- nom: "L’Animateur reprend la création des Équipes : les Joueurs ne font plus que rejoindre"
+  operationId: reglerCreationEquipes
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete: { creationEquipes: ANIMATEUR }
+  statut: 204
+- nom: L’Animateur crée « Les Gourmands », sans membre
+  operationId: creerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete:
+    nom: Les Gourmands
+  statut: 201
+  reponse:
+    id: &idGourmands 34200000-0000-4000-8000-000000000012
+    nom: Les Gourmands
+- nom: "Réglage ANIMATEUR : Nina, sans Délégation EQUIPES, ne crée pas d’Équipe"
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000005
+  parametres: {}
+  requete:
+    nom: Les Fougueux
+  statut: 403
+  reponse:
+    type: about:blank
+    title: Accès refusé
+    status: 403
+    code: ACCES_REFUSE
+    detail: L’Animateur crée les Équipes de cette Soirée ; rejoins-en une.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes
+- nom: L’Animateur renomme « Les Gourmands »
+  operationId: renommerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: *idGourmands
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete:
+    nom: Les Gourmets
+  statut: 200
+  reponse:
+    id: *idGourmands
+    nom: Les Gourmets
+- nom: L’Animateur supprime « Les Gourmets » ; ses membres sont sans Équipe
+  operationId: supprimerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: *idGourmands
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  statut: 204
+- nom: "Soirée lancée : une Équipe qui a des Points ne se supprime pas"
+  operationId: supprimerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: 34200000-0000-4000-8000-000000000010
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Cette Équipe a des Points ; elle reste jusqu’à la fin de la Soirée.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes/34200000-0000-4000-8000-000000000010
 evenements: []
 cases:
 - nom: Un nom d’Équipe vide est refusé par le contrat

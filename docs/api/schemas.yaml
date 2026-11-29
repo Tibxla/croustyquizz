@@ -352,10 +352,29 @@ $defs:
           format: uuid
         - type: 'null'
         description: Salle du Lieu. Si le champ est absent ou null, le serveur choisit la Salle par défaut.
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+        description: En Format Équipe, qui crée les Équipes (ADR 0015) ; JOUEURS par défaut. Ignoré en Format Solo.
     required:
     - titre
     - format
     - pilotage
+  CreationEquipes:
+    type: string
+    enum:
+    - JOUEURS
+    - ANIMATEUR
+    description: 'Qui crée les Équipes en Format Équipe (ADR 0015). JOUEURS : chaque Joueur crée une Équipe ou en
+      rejoint une. ANIMATEUR : l’Animateur, ou un Joueur délégué EQUIPES, crée les Équipes, que les Joueurs rejoignent.
+      Dans les deux cas, l’Animateur renomme et supprime les Équipes.'
+  ReglageCreationEquipes:
+    type: object
+    additionalProperties: false
+    properties:
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+    required:
+    - creationEquipes
   ModificationSoiree:
     type: object
     additionalProperties: false
@@ -411,6 +430,9 @@ $defs:
         description: Heure de fin programmée, absente si aucune n’a été fixée.
         type: string
         format: date-time
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+        description: En Format Équipe seulement, qui crée les Équipes ; absent en Format Solo.
     required:
     - id
     - titre
@@ -5968,20 +5990,21 @@ $defs:
 
   Pouvoir:
     type: string
-    enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]
+    enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS, EQUIPES]
     description: 'Pouvoir délégable, liste fermée (#67). FILE_ATTENTE : placer un Passage, définir la priorité,
       appeler le Passage en tête et passer le courant (PASSER_ETAPE) d’une Manche de Karaoké. MUSIQUE_ATTENTE :
-      couper ou relancer la Musique d’attente. PHOTOS : accepter ou refuser les photos en attente. Jamais
+      couper ou relancer la Musique d’attente. PHOTOS : accepter ou refuser les photos en attente. EQUIPES : créer,
+      renommer et supprimer les Équipes en Format Équipe, à la place de l’Animateur (ADR 0015). Jamais
       l’Exclusion, l’Avertissement, la fin d’une Manche, le pilotage de la Soirée, le programme, les réglages des
       photos ni l’invitation d’Animateurs.'
   PouvoirsDelegues:
     type: array
     minItems: 1
-    maxItems: 3
+    maxItems: 4
     uniqueItems: true
     items:
       $ref: '#/$defs/Pouvoir'
-    description: Ensemble de pouvoirs, dans l’ordre FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS côté serveur.
+    description: Ensemble de pouvoirs, dans l’ordre FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS, EQUIPES côté serveur.
   AttributionDelegation:
     type: object
     additionalProperties: false
