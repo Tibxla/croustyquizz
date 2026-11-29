@@ -426,6 +426,8 @@ http:
         revelation: &a9
           titre: Halo
           artiste: Beyoncé
+          artistes:
+          - Beyoncé
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
         reponse: *a9
         joueursBloques:
@@ -1127,6 +1129,9 @@ evenements:
         revelation: 
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1181,6 +1186,9 @@ evenements:
         revelation:
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1261,6 +1269,8 @@ cases:
     revelation:
       titre: Halo
       artiste: Beyoncé
+      artistes:
+      - Beyoncé
       pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
   valide: false
@@ -1628,3 +1638,17 @@ cases:
     chemin:
     - arbitrage
     valeur: null
+- nom: La Révélation nomme tous les artistes, l’artiste principal en premier
+  schema: RevelationMorceau
+  valeur:
+    titre: Get Lucky
+    artiste: Daft Punk
+    artistes: []
+    pochette: null
+  valide: false
+  correction:
+    chemin:
+    - artistes
+    valeur:
+    - Daft Punk
+    - Pharrell Williams

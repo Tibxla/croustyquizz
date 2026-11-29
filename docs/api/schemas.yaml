@@ -2033,6 +2033,17 @@ $defs:
       artiste:
         type: string
         minLength: 1
+        description: Artiste principal, toujours le premier d’artistes.
+      artistes:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        description: Tous les artistes du Morceau (rôles Main et Featured de Deezer), l’artiste principal en premier
+          (ADR 0009, point 6, n° 326). Lus à la préparation du Morceau ; avant, ou pour un Morceau préparé avant n° 326,
+          l’artiste principal seul.
+        items:
+          type: string
+          minLength: 1
       pochette:
         oneOf:
         - type: string
@@ -2041,6 +2052,7 @@ $defs:
     required:
     - titre
     - artiste
+    - artistes
     - pochette
   BlindTestCommun:
     type: object

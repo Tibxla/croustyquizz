@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aligner, creerEnvoiBrouillon, extraitJouable, extraitRestantMs, formaterSecondes, positionCibleMs,
-	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge }
+	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge, nommerArtistes }
 	from '../../src/main/resources/static/js/modes/blindtest/logique.mjs';
 import { creerLecteurExtrait, VERROU_EXTRAIT } from '../../src/main/resources/static/js/modes/blindtest/lecteur-extrait.mjs';
 import { terminerMicrotaches } from './karaoke-dom-factice.mjs';
@@ -356,4 +356,11 @@ test('arbitrage : annonce de la salle, verdict personnel et gestes proposés à 
 		'Artiste : « Beyonse », juste (arbitré)');
 	assert.equal(texteChampJuge('TITRE', { saisie: '', verdict: 'FAUX', arbitre: false }), 'Titre : vide, faux');
 	assert.equal(texteChampJuge('TITRE', { saisie: 'halo', verdict: 'NON_DEMANDE', arbitre: false }), 'Titre : déjà trouvé');
+});
+
+test('nomme tous les artistes, l’artiste principal en premier, ou le seul artiste d’une vue ancienne', () => {
+	assert.equal(nommerArtistes({ artiste: 'Daft Punk', artistes: ['Daft Punk', 'Pharrell Williams'] }),
+		'Daft Punk, Pharrell Williams');
+	assert.equal(nommerArtistes({ artiste: 'Beyoncé' }), 'Beyoncé');
+	assert.equal(nommerArtistes(null), '');
 });
