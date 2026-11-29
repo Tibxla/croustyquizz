@@ -247,13 +247,17 @@ test('Console : la fiche définit un favori et suit la Vue synchronisée', async
 const autre = { ...chanson, chansonId: 'd', titre: 'Autre titre' };
 const ordreResultats = zone => zone.querySelectorAll('[data-chanson-id]').map(e => e.getAttribute('data-chanson-id'));
 
-async function ouvrirFicheConsole(b, chansons, { chansonsFavorites = [], ordrePertinence, cible = chansons.at(-1) } = {}) {
-	b.module.afficher(vue({ chansonsFavorites }), capture);
-	b.connecter('synchronisee');
+function lancerRechercheConsole(b) {
 	const recherche = b.laterale.querySelector('form');
 	recherche.querySelector('input').value = 'Titre';
 	recherche.dispatchEvent({ type: 'submit' });
-	b.appels.at(-1).resolve({ statut: 200, corps: { recherche: 'Titre', chansons, ordrePertinence } });
+	return b.appels.at(-1);
+}
+
+async function ouvrirFicheConsole(b, chansons, { chansonsFavorites = [], ordrePertinence, cible = chansons.at(-1) } = {}) {
+	b.module.afficher(vue({ chansonsFavorites }), capture);
+	b.connecter('synchronisee');
+	lancerRechercheConsole(b).resolve({ statut: 200, corps: { recherche: 'Titre', chansons, ordrePertinence } });
 	await terminerMicrotaches();
 	const declencheur = bouton(b.laterale, cible.titre);
 	declencheur.focus();
@@ -263,10 +267,27 @@ async function ouvrirFicheConsole(b, chansons, { chansonsFavorites = [], ordrePe
 	return { declencheur, dialogue: b.principale.querySelector('dialog') };
 }
 
-test('Console : une recherche respecte les favoris du serveur dès la réponse', async t => {
+test('Console : la recherche suit les favoris reçus par STOMP avant la réponse HTTP', async t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
 	t.after(() => b.module.demonter());
-	await ouvrirFicheConsole(b, [autre, chanson], { ordrePertinence: ['c', 'd'] });
+	b.module.afficher(vue({ chansonsFavorites: [] }), capture);
+	b.connecter('synchronisee');
+	const recherche = lancerRechercheConsole(b);
+	b.module.afficher(vue({ chansonsFavorites: ['d'] }), { source: 'evenement', type: 'favoris-chansons-modifies' });
+	recherche.resolve({ statut: 200, corps: { recherche: 'Titre', chansons: [chanson, autre], ordrePertinence: ['c', 'd'] } });
+	await terminerMicrotaches();
+	assert.deepEqual(ordreResultats(b.laterale), ['d', 'c']);
+});
+
+test('Console : la recherche suit les favoris reçus par STOMP après la réponse HTTP', async t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	b.module.afficher(vue({ chansonsFavorites: [] }), capture);
+	b.connecter('synchronisee');
+	lancerRechercheConsole(b).resolve({ statut: 200, corps: { recherche: 'Titre', chansons: [autre, chanson], ordrePertinence: ['c', 'd'] } });
+	await terminerMicrotaches();
+	assert.deepEqual(ordreResultats(b.laterale), ['c', 'd']);
+	b.module.afficher(vue({ chansonsFavorites: ['d'] }), { source: 'evenement', type: 'favoris-chansons-modifies' });
 	assert.deepEqual(ordreResultats(b.laterale), ['d', 'c']);
 });
 
