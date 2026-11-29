@@ -2,8 +2,8 @@
 // Un secret (jeton de Joueur, clé d'Écran) part dans Authorization, jamais dans l'URL.
 import { creerUuid } from './uuid.mjs';
 
-export async function appeler(methode, route, { corps, secret, entetes = {} } = {}) {
-	const options = { method: methode, headers: { Accept: 'application/json', ...entetes } };
+export async function appeler(methode, route, { corps, secret, entetes = {}, signal } = {}) {
+	const options = { method: methode, signal, headers: { Accept: 'application/json', ...entetes } };
 	if (secret) options.headers.Authorization = `Bearer ${secret}`;
 	if (corps !== undefined) {
 		options.headers['Content-Type'] = 'application/json';

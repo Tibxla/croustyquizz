@@ -31,6 +31,7 @@ import fr.croustyquizz.tempsreel.VerrousSoiree;
 
 /** Clés d'Écran de salle et reconnaissance des secrets, sur un vrai PostgreSQL. */
 @DataJpaTest
+@MockitoBean(types = ServiceEcransDeSalle.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({ TestcontainersConfiguration.class, ServiceSoiree.class, ServiceSalles.class, ServiceDesAcces.class,

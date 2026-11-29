@@ -702,3 +702,30 @@ a {
 .identite form { display: grid; gap: var(--espace-5); }
 .identite__option { display: flex; align-items: center; gap: var(--espace-3); min-height: 44px; }
 .identite__option input { width: 24px; height: 24px; accent-color: var(--citron); }
+
+.etats-ecrans {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.65rem;
+}
+.etat-ecran {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.salles__ligne .etat-ecran { grid-column: 1 / -1; }
+.etats-ecrans .etat-ecran {
+  padding: 0.75rem;
+  border: 1px solid var(--fond-4);
+  border-radius: var(--rayon);
+}
+.etat-ecran :is(p, .salles__actions) { margin: 0; }
+.etat-ecran__statut, .etat-ecran__aide { font-size: 0.875rem; }
+.etat-ecran .salles__actions, .dialogue .salles__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

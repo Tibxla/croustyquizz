@@ -1,0 +1,107 @@
+description: Un Écran est installé, attend la prochaine Soirée de sa Salle puis est révoqué.
+parametresCommuns:
+  salleId: &salleId 31400000-0000-4000-8000-000000000001
+  X-CSRF-TOKEN: exemple-csrf-fictif
+http:
+- nom: Générer le lien d’appairage
+  operationId: creerAppairageEcranDeSalle
+  statut: 200
+  reponse:
+    cle: &cle cleFictive000000000000000000000000000000000
+    expireLe: 2026-11-28T19:15:00Z
+- nom: Installer l’Écran dans sa Salle
+  operationId: appairerEcranDeSalle
+  requete: { cle: *cle }
+  statut: 200
+  reponse: { jeton: ecran-salle.jetonFictif00000000000000000000000000000000 }
+- nom: Retrouver une Salle sans Soirée
+  operationId: suivreSalleInstallee
+  requete: &lecteur { sonAutorise: true, sourceMusique: BIBLIOTHEQUE_DE_BASE }
+  statut: 200
+  reponse: { nomLieu: Le Piano, soireeId: null }
+- nom: Retrouver la Soirée ouverte après l’installation
+  operationId: suivreSalleInstallee
+  requete: *lecteur
+  statut: 200
+  reponse: { nomLieu: Le Piano, soireeId: 31400000-0000-4000-8000-000000000002 }
+- nom: Lire l’état de l’Écran depuis la Console
+  operationId: listerEcransDesSalles
+  statut: 200
+  reponse:
+    ecrans:
+    - salle: &salle { id: *salleId, nom: Salle commune }
+      installe: true
+      connecte: true
+      lecteur: *lecteur
+- nom: Révoquer l’Écran
+  operationId: revoquerEcranDeSalle
+  statut: 204
+- nom: Refuser le jeton révoqué
+  operationId: suivreSalleInstallee
+  requete: *lecteur
+  statut: 401
+  reponse:
+    type: about:blank
+    title: Authentification requise
+    status: 401
+    detail: L’accès de cet Écran est invalide. Installe-le depuis la Console.
+    code: AUTHENTIFICATION_REQUISE
+    instance: /api/ecrans-de-salle/suivi
+evenements:
+- nom: Recevoir le signal du lecteur sur le canal de la Soirée de la Salle
+  canal: salle
+  message: &actualisation
+    type: musique-attente-modifiee
+    soireeId: &soireeId 31400000-0000-4000-8000-000000000002
+    revision: 2
+    emisLe: 2026-11-28T19:10:01Z
+    donnees:
+      soiree: &soiree
+        id: *soireeId
+        titre: Soirée du Piano
+        format: SOLO
+        pilotage: MANUEL
+        etat: OUVERTE
+        codeAcces: D3M8AB
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: true }
+      mancheActive: null
+      modeEnCours: null
+      joueurs: []
+      classement: []
+      dernierBuzz: null
+resynchronisation:
+  destination: /topic/soirees/31400000-0000-4000-8000-000000000002/salle
+  routeEtat: /api/soirees/31400000-0000-4000-8000-000000000002/etat/salle
+  typeEvenementFinal: musique-attente-modifiee
+  etat:
+    abonnementId: 31400000-0000-4000-8000-000000000003
+    revision: 1
+    heureServeur: 2026-11-28T19:10:00Z
+    vue:
+      soiree: *soiree
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: null
+      modeEnCours: null
+      joueurs: []
+      classement: []
+      dernierBuzz: null
+  tampon: [*actualisation]
+  revisionFinale: 2
+  vueFinale:
+    soiree: *soiree
+    musiqueAttente: { etat: JOUE, morceauxDisponibles: true }
+    mancheActive: null
+    modeEnCours: null
+    joueurs: []
+    classement: []
+    dernierBuzz: null
+cases:
+- nom: Refuser un jeton dans la projection d’un Écran
+  schema: EtatEcranDeSalle
+  valide: false
+  valeur:
+    salle: *salle
+    installe: true
+    connecte: true
+    lecteur: *lecteur
+    jeton: ecran-salle.jetonFictif00000000000000000000000000000000

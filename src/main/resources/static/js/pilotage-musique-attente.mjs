@@ -89,7 +89,7 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 		}
 	}
 
-	const retirerDossier = audio.surChangement(({ fichiers, morceauxDisponibles }) => {
+	function retenirDossier({ fichiers, morceauxDisponibles }) {
 		// Le même dossier peut perdre ses morceaux quand la Musique d'attente les écarte comme illisibles. Sans dossier,
 		// la Bibliothèque de base suffit à signaler des morceaux ; sans l'un ni l'autre, la fenêtre ne signale rien (ADR 0011).
 		if (morceauxDisponibles == null || (fichiers === dernierDossier && morceauxDisponibles === dernierSignal)) return;
@@ -99,7 +99,9 @@ export function monterMusiqueDAttenteSalle(audio, contexte) {
 		absenceEnAttente = morceauxDisponibles ? undefined : new AbortController();
 		aSignaler = morceauxDisponibles;
 		void signaler();
-	});
+	}
+	const retirerDossier = audio.surChangement(retenirDossier);
+	retenirDossier(audio.etat?.() ?? { fichiers: null });
 	const seDesabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
 		if (!synchronisee) affichage = undefined;

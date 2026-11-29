@@ -76,6 +76,7 @@ const interditsParVue = {
     'InvitationEnAttente', 'PropositionJugee'],
 };
 const secretsCommuns = ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
+  'AppairageEcranDeSalle', 'AccesEcranDeSalle',
   'InscriptionAnimateur', 'MorceauDuCatalogue', 'ResultatsCatalogueMusical', 'SelectionComposee', 'SelectionDemandee',
   'ContactDuLieu', 'ListeContacts', 'RecuInscriptionContact', 'InscriptionContact', 'DesinscriptionContact',
   'ExportContactsCsv'];
@@ -149,12 +150,20 @@ assert.deepEqual([chansonIdChemin.minLength, chansonIdChemin.maxLength],
 assert.equal(chansonIdCorps.maxLength, 128, 'chansonId : 128 caractères au plus');
 assert.equal(ouvert.components.securitySchemes.jetonJoueur.scheme, 'bearer');
 assert.equal(ouvert.components.securitySchemes.cleEcran.scheme, 'bearer');
+assert.equal(ouvert.components.securitySchemes.jetonEcranDeSalle.scheme, 'bearer');
+assert.deepEqual([...operations.values()]
+  .filter(operation => operation.security.some(accès => 'jetonEcranDeSalle' in accès))
+  .map(operation => operation.operationId).sort(), [
+  'consulterPhoto', 'consulterQrCodeSoiree', 'declarerInstrumentales', 'declarerLectureChanson', 'designerLecteurChanson',
+  'releverPositionLecture', 'retrouverEtatSalle', 'signalerDisponibiliteMusiqueDAttente',
+  'signalerErreurLectureChanson', 'signalerFinLectureChanson', 'suivreSalleInstallee',
+].sort());
 assert.ok(Object.values(asynchrone.operations).every((operation) => operation.action === 'send'),
   'Le serveur ne reçoit aucune commande métier par STOMP.');
 
 const nomsParcours = ['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke',
   'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'freestyle', 'freestyle-a-plusieurs', 'delegation',
-  'invitations-karaoke', 'enregistrement-karaoke', 'campagnes-sms', 'contacts'];
+  'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms', 'contacts'];
 const parcours = await Promise.all(nomsParcours.map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));
