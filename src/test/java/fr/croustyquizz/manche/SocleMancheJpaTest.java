@@ -17,9 +17,9 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.RestClient;
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.SessionAnimateurHttp;
@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** PostgreSQL réel : Flyway, mapping JSON, reçu durable et restauration de la pause. Nécessite Docker. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "croustyquizz.quiz.actif=false")
 @ActiveProfiles("recette")
 @Import({TestcontainersConfiguration.class, SocleMancheJpaTest.Configuration.class})
 class SocleMancheJpaTest {

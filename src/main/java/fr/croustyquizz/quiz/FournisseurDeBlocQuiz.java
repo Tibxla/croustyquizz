@@ -6,6 +6,8 @@ import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.ServiceDeManche;
 import fr.croustyquizz.tempsreel.FournisseurDeBloc;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -51,15 +53,23 @@ public final class FournisseurDeBlocQuiz implements FournisseurDeBloc {
 		}
 
 		var questionPub = instantane.question();
+		List<Map<String, Object>> propositionsList = new ArrayList<>();
+		for (int i = 0; i < questionPub.propositions().size(); i++) {
+			PropositionPublique p = questionPub.propositions().get(i);
+			propositionsList.add(Map.of(
+					"id", p.id(),
+					"texte", p.texte(),
+					"position", i
+			));
+		}
+
 		var questionMap = Map.of(
 				"etapeId", questionPub.etapeId(),
 				"questionId", questionPub.questionId(),
 				"numero", questionPub.numero(),
 				"total", questionPub.total(),
 				"enonce", questionPub.enonce(),
-				"propositions", questionPub.propositions().stream()
-						.map(p -> Map.of("id", p.id(), "texte", p.texte()))
-						.toList()
+				"propositions", propositionsList
 		);
 
 		if (instantane.phase() == PhaseQuiz.QUESTION_OUVERTE) {

@@ -11,22 +11,19 @@ import java.util.UUID;
 
 public class ServiceQuiz extends ServiceDeManche<ReglagesQuiz, EtatQuizPersiste> {
 
-	private final SocleDeManche socle;
-
 	public ServiceQuiz(
 			FabriqueDeDeroulement<ReglagesQuiz, EtatQuizPersiste> fabrique,
 			PersistanceDuMode<EtatQuizPersiste> persistance,
 			SocleDeManche socle
 	) {
 		super(fabrique, persistance, socle);
-		this.socle = socle;
 	}
 
 	public ResultatDeCommande repondre(UUID mancheId, EnvoiDeCommande envoi, UUID etapeId, UUID propositionId) {
-		return executer(mancheId, envoi, () -> PreparationDeCommande.prete(deroulement -> {
+		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> {
 			EnvoyerReponse action = new EnvoyerReponse(
 					envoi.acteur(),
-					socle.horloge().maintenant(),
+					recueLe,
 					envoi.envoiId(),
 					etapeId,
 					propositionId
