@@ -88,6 +88,19 @@ test('Console : le Joueur exclu disparaît et le focus passe au suivant, puis au
 	b.module.demonter();
 });
 
+test('Console : un Joueur qui se connecte ou se déconnecte ne fait pas perdre le focus d’un bouton Exclure', () => {
+	const b = banc();
+	b.changerEtat('synchronisee');
+	b.afficher([LEA, TOM]);
+	const [, exclureTom] = b.boutons();
+	exclureTom.focus();
+
+	b.afficher([{ ...LEA, connecte: false }, TOM]);
+
+	assert.equal(b.document.activeElement, exclureTom);
+	b.module.demonter();
+});
+
 test('Console : pas d’Exclusion hors Soirée ouverte ou en cours, ni sans vue synchronisée', () => {
 	const b = banc();
 	b.afficher([LEA]);

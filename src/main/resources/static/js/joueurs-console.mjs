@@ -54,6 +54,8 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 		for (const id of avant) if (!presents.has(id)) lignes.delete(id);
 		const affichees = vue.joueurs.map(ligneDe);
 		liste.replaceChildren(...(affichees.length ? affichees.map(ligne => ligne.li) : [vide]));
+		// replaceChildren détache puis rattache les lignes gardées : leur bouton retrouve le focus qu'il avait.
+		if (rangDuFocus >= 0 && focus.isConnected && document.activeElement !== focus) focus.focus();
 		// Le Joueur qui avait le focus vient d'être exclu : le focus passe au suivant, sinon au titre de la liste.
 		if (rangDuFocus >= 0 && !focus.isConnected) {
 			const suivante = affichees[Math.min(rangDuFocus, affichees.length - 1)];
