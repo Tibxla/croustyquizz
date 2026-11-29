@@ -105,8 +105,10 @@ channels:
       autorisation-enregistrement-modifiee actualise le réglage de Soirée, sans les accords individuels.
       suggestions-chansons-modifiees après une demande distincte ou un retrait ; la vue indique le
       titre, l’artiste et le nombre de Joueurs, sans leur identité. favoris-chansons-modifies après
-      ajout ou retrait effectif ; la vue porte les identifiants des Chansons favorites de la Soirée.
-      Ces deux causes sont réservées à la Console.
+      ajout ou retrait effectif ; la vue porte les identifiants des Chansons favorites du Lieu
+      (de la Soirée si elle est sans Lieu). L’événement cible la Console de la Soirée où le geste
+      a eu lieu et celles des autres Soirées en cours du même Lieu avec une Manche de Karaoké
+      active. Les suggestions ciblent la seule Console de leur Soirée.
       Pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle ; bloc blindtest (BlocBlindTestConsole : réponse attendue et Joueurs bloqués), sans lien d’extrait.
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
