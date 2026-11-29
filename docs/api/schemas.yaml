@@ -1620,6 +1620,8 @@ $defs:
       classement:
         type: array
         description: Classement général complet par rang croissant. En Solo, le concurrentId du Joueur est son joueurId.
+          En Format Équipe (#344, ADR 0015), les lignes sont celles des Équipes, concurrentId leur identifiant et
+          nom leur nom ; les Points d’un Joueur vont à son Équipe, qui les garde s’il est exclu.
         items:
           $ref: '#/$defs/LigneClassement'
       transitionManche:
