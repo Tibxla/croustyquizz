@@ -110,7 +110,7 @@ class EquipesHttpTest {
 	}
 
 	@Test
-	void horsFormatEquipeOuPourUnNomInvalideLaCreationEstRefusee() throws Exception {
+	void horsFormatEquipeLaCreationEstRefuseeEtLaVueNaPasDEquipes() throws Exception {
 		JsonNode solo = soireeOuverte("SOLO");
 		String id = solo.path("id").asString();
 		String lea = rejoindre(solo, "Léa");
@@ -118,7 +118,11 @@ class EquipesHttpTest {
 				409, "ETAT_INCOMPATIBLE");
 		assertThat(console(id).has("equipes")).isFalse();
 		assertThat(console(id).path("joueurs").get(0).has("equipeId")).isFalse();
+	}
 
+	@Test
+	void unNomVideOuUneEquipeInconnueSontRefuses() throws Exception {
+		// Une Salle n'accueille qu'une Soirée ouverte à la fois : un test, une Soirée.
 		JsonNode equipe = soireeOuverte("EQUIPE");
 		String autre = equipe.path("id").asString();
 		String tom = rejoindre(equipe, "Tom");
