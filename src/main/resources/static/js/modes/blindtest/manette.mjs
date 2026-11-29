@@ -81,19 +81,31 @@ export function monter(zones, contexte, dependances = {}) {
 			? champsArtistes.map(({ entree }) => entree.value) : [''],
 	});
 
-	/** Autant de champs Artiste que le formulaire en demande ; les valeurs déjà tapées restent à leur place. */
+	/**
+	 * Autant de champs Artiste que le formulaire en demande. Quand un arbitrage en retire, le champ qui a le focus
+	 * reste, puis les champs remplis, dans leur ordre : une saisie n'est perdue que si le formulaire en a moins que de
+	 * champs remplis. Les champs gardés ne sont jamais recréés ni déplacés, pour garder leur valeur et le focus.
+	 */
 	function ajusterArtistes(nombre) {
 		const libelles = libellesArtistes(nombre);
 		if (libelles.length === champsArtistes.length
 			&& libelles.every((libelle, i) => champsArtistes[i].label.textContent === libelle)) return;
-		const valeurs = champsArtistes.map(({ entree }) => entree.value);
-		champsArtistes = libelles.map((libelle, i) => {
-			const nouveau = champ(libelle, `blindtest-artiste-${i + 1}`);
-			nouveau.entree.value = valeurs[i] ?? '';
+		const actif = socle.document.activeElement;
+		const priorite = ({ entree }) => (entree === actif ? 0 : entree.value.trim() ? 1 : 2);
+		const gardes = new Set([...champsArtistes].sort((a, b) => priorite(a) - priorite(b)).slice(0, nombre));
+		for (const retire of champsArtistes.filter(existant => !gardes.has(existant))) retire.conteneur.remove();
+		champsArtistes = champsArtistes.filter(existant => gardes.has(existant));
+		while (champsArtistes.length < libelles.length) {
+			const nouveau = champ('', '');
 			socle.ecouter(nouveau.entree, 'input', surSaisie);
-			return nouveau;
+			zoneArtistes.append(nouveau.conteneur);
+			champsArtistes.push(nouveau);
+		}
+		champsArtistes.forEach(({ label, entree }, i) => {
+			ecrire(label, libelles[i]);
+			entree.id = `blindtest-artiste-${i + 1}`;
+			label.setAttribute('for', entree.id);
 		});
-		zoneArtistes.replaceChildren(...champsArtistes.map(({ conteneur }) => conteneur));
 	}
 	// Même règle que la coquille : un 503, ou un 5xx sans code du contrat, peut suivre une commande appliquée.
 	const inconnu = (code, corps) => code === 503 || (code >= 500 && !corps?.code);
@@ -179,13 +191,16 @@ export function monter(zones, contexte, dependances = {}) {
 		evenement.preventDefault();
 		if (valider.disabled || !main) return;
 		const courante = main, depuis = instant();
-		validation = { envoiId: validation?.envoiId ?? creerId(), enVol: true };
+		// Après une confirmation inconnue, le même envoiId repart avec exactement le même corps : un arbitrage qui a
+		// changé le nombre de champs entre-temps ne doit pas en faire un autre contenu (409 ENVOI_REUTILISE).
+		const envoiId = validation?.envoiId ?? creerId();
+		validation = { envoiId, corps: validation?.corps ?? { envoiId, ...saisie() }, enVol: true };
 		const tentative = validation;
 		ecrire(statut, 'Envoi en cours…');
 		rendre();
 		try {
 			const { statut: code, corps } = await contexte.envoyer('POST', `${courante.url}/proposition`,
-				{ envoiId: tentative.envoiId, ...saisie() }, { signal: courante.requetes.signal, annoncer: false });
+				tentative.corps, { signal: courante.requetes.signal, annoncer: false });
 			if (validation !== tentative) return;
 			if (code >= 200 && code < 300) {
 				// Jugée : la saisie s'arrête là, la vue publiée apportera le verdict.

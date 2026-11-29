@@ -742,6 +742,51 @@ test('Manette : un featuring donne un champ par artiste à trouver, envoyés ens
 	recharge.module.demonter();
 });
 
+test('Manette : un arbitrage qui retire un champ Artiste garde celui qu’on tape, avec sa valeur et le focus', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = champsArtiste => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste });
+	b.module.afficher(proposition(2), capture);
+	const [, premier, second] = b.principale.querySelectorAll('input');
+	premier.value = '';
+	second.value = 'pharrell';
+	second.focus();
+
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+
+	const [, reste] = b.principale.querySelectorAll('input');
+	assert.equal(b.principale.querySelectorAll('input').length, 2, 'Le titre et un seul champ Artiste.');
+	assert.equal(reste, second, 'Le champ tapé n’est ni recréé ni remplacé.');
+	assert.equal(reste.value, 'pharrell');
+	assert.equal(b.document.activeElement, second);
+	assert.deepEqual(b.principale.querySelectorAll('label').map(label => label.textContent), ['Titre', 'Artiste']);
+	b.module.demonter();
+});
+
+test('Manette : après une confirmation inconnue, le même envoiId repart avec le même contenu', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = champsArtiste => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste });
+	b.module.afficher(proposition(2), capture);
+	const [titre, premier, second] = b.principale.querySelectorAll('input');
+	titre.value = 'get lucky';
+	premier.value = 'daft punk';
+	second.value = 'pharrell';
+	b.principale.querySelector('form').dispatchEvent({ type: 'submit' });
+	const envoye = b.appels.at(-1).args[2];
+	b.appels.at(-1).reject(new TypeError('réseau'));
+	await terminerMicrotaches();
+
+	// Un arbitrage retire un champ pendant le doute : le nouvel essai ne change pas le contenu envoyé.
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+	b.principale.querySelector('form').dispatchEvent({ type: 'submit' });
+	assert.deepEqual(b.appels.at(-1).args[2], envoye);
+	assert.deepEqual(envoye.artistes, ['daft punk', 'pharrell']);
+	b.module.demonter();
+});
+
 test('Écran : le nombre d’artistes restants suit le premier artiste trouvé', () => {
 	const b = bancEcran();
 	b.module.afficher(vueSalle('EXTRAIT', { lecture: lectureEnCours(0),
