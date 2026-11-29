@@ -60,6 +60,19 @@ test('annonce un Lieu sans Soirée', () => {
 	assert.match(zone.textContent, /Aucune Soirée pour ce Lieu/);
 });
 
+test('indique la Salle de chaque Soirée sans interpréter son nom', () => {
+	const document = creerDocument();
+	const zone = document.createElement('div');
+	afficherSoireesDuLieu(zone, [
+		{ ...soiree('a', 'PREPARATION'), salle: { id: 'a', nom: '<img src=x> Salle commune' } },
+		{ ...soiree('b', 'PREPARATION'), salle: { id: 'b', nom: 'Box du fond' } },
+	]);
+	const details = zone.querySelectorAll('small').map(detail => detail.textContent);
+	assert.match(details[0], /<img src=x> Salle commune/);
+	assert.match(details[1], /Box du fond/);
+	assert.equal(zone.querySelectorAll('img').length, 0);
+});
+
 test('le code d’accès n’apparaît que pour une Soirée qu’on peut encore rejoindre', () => {
 	const document = creerDocument();
 	const zone = document.createElement('div');

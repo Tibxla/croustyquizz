@@ -54,7 +54,7 @@ croustyquizz:
     buzz:
       rafale: 10
       intervalle: 200ms
-    # Par jeton et par route (brouillon, Proposition, Vote, Réponse) ; le brouillon part au plus toutes les 500 ms.
+    # Par jeton et par action (brouillon, Proposition, Vote, Réponse) ; le brouillon part au plus toutes les 500 ms.
     reponses:
       rafale: 20
       intervalle: 100ms

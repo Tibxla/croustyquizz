@@ -182,7 +182,7 @@ reçu ni mutation métier. La Manette affiche le message sans réessayer automat
 | Route | Clé | Rafale | Puis | Pourquoi |
 |---|---|---|---|---|
 | Buzz | jeton du Joueur | 10 | 1 toutes les 200 ms | La Manette attend la réponse avant un nouveau Buzz ; un doigt ne tient pas 5 Buzz par seconde. |
-| Brouillon, Proposition, Vote, Réponse du Quiz | jeton, par route | 20 | 1 toutes les 100 ms | Le brouillon du Blind test part au plus toutes les 500 ms pendant la saisie. |
+| Brouillon, Proposition, Vote, Réponse du Quiz | jeton, avec un seau par action | 20 | 1 toutes les 100 ms | La note et la désignation partagent le seau du Vote. Le brouillon du Blind test part au plus toutes les 500 ms pendant la saisie. |
 | Arrivée par code, codes inconnus | adresse IP | 20 | 1 toutes les 3 s | Seuls les `404 CODE_ACCES_INVALIDE` comptent, une fois la réponse connue : au-delà, le `404` devient `429`. Le bon code n'est jamais refusé par ce seau. |
 | Arrivée par code, toutes | adresse IP | 120 | 1 toutes les 3 s | Deux salles de 60 Joueurs derrière le même Wi-Fi arrivent d'un coup ; les retardataires passent ensuite à 20 par minute, et un script qui crée des Joueurs en boucle est freiné. C'est aussi ce seuil qui borne un script qui cherche un code : à 20 essais par minute parmi 32⁶ codes (10⁹), une adresse mettrait en moyenne une dizaine d'années à tomber sur l'une de dix Soirées ouvertes. |
 | Accès de l'Écran de salle | adresse IP | 10 | 1 toutes les 6 s | L'Animateur ouvre un ou deux Écrans par Soirée. |

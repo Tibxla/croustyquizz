@@ -92,7 +92,8 @@ nav.compte__navigation {
   width: min(100% - 2 * var(--espace-4), 48rem);
 }
 
-.soirees__entete {
+.soirees__entete,
+.salles__entete {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -116,14 +117,16 @@ nav.compte__navigation {
   gap: var(--espace-3);
 }
 
-.soirees__liste {
+.soirees__liste,
+.salles__liste {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.soirees__ligne {
+.soirees__ligne,
+.salles__ligne {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -133,17 +136,22 @@ nav.compte__navigation {
   border-top: 1px solid var(--fond-3);
 }
 
-.soirees__ligne div {
+.soirees__ligne div,
+.salles__ligne > div:first-child {
   display: grid;
   gap: var(--espace-1);
   min-width: 0;
 }
 
-.soirees__ligne strong {
+.soirees__ligne strong,
+.soirees__ligne small,
+.salles__ligne strong,
+.dialogue #retrait-consigne {
   overflow-wrap: anywhere;
 }
 
 .soirees__ligne small,
+.salles__ligne small,
 .soirees__vide {
   color: var(--texte-2);
 }
@@ -151,6 +159,24 @@ nav.compte__navigation {
 .soirees__entete .bouton,
 .soirees__ligne .bouton {
   flex: none;
+}
+
+.salles__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+}
+.salles__formulaire {
+  padding-block: var(--espace-4);
+  border-top: 1px solid var(--fond-3);
+}
+.bouton--retrait {
+  border-color: var(--refus);
+  color: var(--refus);
+}
+.bouton--retrait:hover {
+  background: var(--refus-fond);
+  color: var(--refus);
 }
 
 /* ---------- Menu du compte : un bouton qui déplie un panneau, posé sur la page sans ombre. ---------- */
@@ -349,6 +375,7 @@ body:has(> .accueil) {
   align-items: center;
   gap: var(--espace-2) var(--espace-3);
   color: var(--texte-2);
+  overflow-wrap: anywhere;
 }
 .etiquette {
   padding: var(--espace-1) var(--espace-2);
@@ -409,6 +436,8 @@ body:has(> .accueil) {
   min-width: 0;
 }
 .choix__nom {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 700;
   line-height: 22px;
 }
@@ -458,6 +487,10 @@ body:has(> .accueil) {
   flex: none;
 }
 @media (max-width: 40rem) {
+  .salles__ligne {
+    flex-direction: column;
+    align-items: flex-start;
+  }
   .etape > .bouton {
     width: 100%;
   }

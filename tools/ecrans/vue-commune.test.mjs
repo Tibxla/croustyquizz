@@ -188,9 +188,9 @@ test('le Palmarès affiche le rang éventuel, le numéro, les Interprètes et le
 			nombreVotes: 0, moyenneDixiemes: null },
 	] };
 	assert.deepEqual(decrireVue(vue).palmares, [
-		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', moyenne: '4,3', votes: '7 votes',
+		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', nombreInterpretes: 2, moyenne: '4,3', votes: '7 votes',
 			texte: '1. n° 12 · Les quais · Alizé et Basile · 4,3 sur 5 (7 votes)' },
-		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', moyenne: null, votes: 'Aucun vote',
+		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', nombreInterpretes: 1, moyenne: null, votes: 'Aucun vote',
 			texte: 'n° 9 · Le phare · Joueur parti · Aucun vote' },
 	]);
 });
@@ -211,7 +211,7 @@ test('le Palmarès énumère trois Interprètes ou plus à la française', () =>
 	assert.equal(ligne.texte, '1. n° 4 · Le trio · Alizé, Basile et Chloé · 5,0 sur 5 (2 votes)');
 });
 
-test('le Palmarès du Karaoké prend la place du Classement de salle et du texte d’attente', () => {
+test('le Palmarès du Karaoké ou du Freestyle prend la place du Classement de salle et du texte d’attente', () => {
 	const classement = [{ rang: 1, nom: 'Lou', points: 10 }];
 	const vue = { soiree: { etat: 'EN_COURS' }, modeEnCours: null, mancheActive: null, joueurs: [], classement };
 	assert.equal(decrireVue(vue).attente, 'La prochaine Manche s’affichera ici.');
@@ -220,6 +220,8 @@ test('le Palmarès du Karaoké prend la place du Classement de salle et du texte
 	assert.equal(decrireClassementDeSalle({ ...vue, palmaresKaraoke: null }).titre, 'Classement général · Top 10');
 	assert.deepEqual(decrirePalmaresDeSalle({ ...vue, palmaresKaraoke: [] }), []);
 	assert.equal(decrirePalmaresDeSalle({ ...vue, palmaresKaraoke: null }), null);
+	assert.equal(decrireVue({ ...vue, palmaresFreestyle: [] }).attente, '');
+	assert.equal(decrireClassementDeSalle({ ...vue, palmaresFreestyle: [] }), null);
 });
 
 test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, et la Console garde le Palmarès', () => {
@@ -235,6 +237,25 @@ test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, 
 	assert.equal(decrirePalmaresDeSalle(avecPalmares), null);
 	assert.deepEqual(decrireVue(avecPalmares).palmares.map(ligne => ligne.texte),
 		['1. n° 2 · Les quais · Lou · 5,0 sur 5 (1 vote)']);
+});
+
+test('en fin de Soirée, le Podium final passe aussi avant le Palmarès du Freestyle sur la salle (#224)', () => {
+	const classement = [{ rang: 1, nom: 'Lou', points: 10 }];
+	const palmaresFreestyle = [{ passageId: 'p1', numero: 3, rang: 1, instrumentale: { titre: 'Boom bap' },
+		interprete: { pseudo: 'Lou' }, nombreVotes: 2, moyenneDixiemes: 45 }];
+	const terminee = { soiree: { etat: 'TERMINEE' }, modeEnCours: null, mancheActive: null, joueurs: [], classement,
+		palmaresFreestyle };
+	assert.deepEqual(decrireClassementDeSalle(terminee),
+		{ titre: 'Podium final', podium: true, marches: [{ rang: 1, concurrents: classement }] });
+	assert.equal(decrirePalmaresDeSalle(terminee), null);
+	assert.deepEqual(decrireVue(terminee).palmares.map(ligne => ligne.texte),
+		['1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)']);
+	const enCours = { ...terminee, soiree: { etat: 'EN_COURS' } };
+	assert.equal(decrireClassementDeSalle(enCours), null);
+	assert.deepEqual(decrirePalmaresDeSalle(enCours), [
+		{ numero: 3, rang: 1, titre: 'Boom bap', interpretes: 'Lou', nombreInterpretes: 1, moyenne: '4,5', votes: '2 votes',
+			texte: '1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)' },
+	]);
 });
 
 test('la transition annonce le Mode suivant ou la fin de la Soirée, arrondie à la seconde supérieure', () => {
@@ -271,6 +292,8 @@ test('pendant la transition, la salle montre le Palmarès, sinon trois lignes du
 		lignes: ['1. Joueur 1 · 9 points', '2. Joueur 2 · 8 points', '3. Joueur 3 · 7 points'] });
 	assert.equal(decrireClassementDeSalle({ ...vue, classement: [] }), null);
 	assert.equal(decrireClassementDeSalle({ ...vue, palmaresKaraoke: [] }), null);
+	assert.equal(decrireClassementDeSalle({ ...vue, palmaresFreestyle: [] }), null);
+	assert.deepEqual(decrirePalmaresDeSalle({ ...vue, palmaresFreestyle: [] }), []);
 	assert.equal(decrireVue(vue).attente, '');
 	assert.equal(decrireClassementDeSalle({ ...vue, transitionManche: null }).titre, 'Classement général · Top 10');
 });

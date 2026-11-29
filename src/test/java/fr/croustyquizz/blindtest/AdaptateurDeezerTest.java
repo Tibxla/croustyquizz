@@ -151,9 +151,9 @@ class AdaptateurDeezerTest {
 		servir("track/3135556", "track-3135556.json");
 		AdaptateurDeezer deezer = adaptateur();
 
-		Optional<URI> premier = deezer.lienExtrait(3135556);
+		Optional<URI> premier = deezer.extrait(3135556).map(ExtraitDeMorceau::lien);
 		servir("track/3135556", lu("track-3135556.json").replace("hmac=99", "hmac=100"));
-		Optional<URI> second = deezer.lienExtrait(3135556);
+		Optional<URI> second = deezer.extrait(3135556).map(ExtraitDeMorceau::lien);
 
 		assertThat(premier).contains(URI.create(
 				"https://cdnt-preview.dzcdn.net/api/1/1/a/b/c/0/abc.mp3?hdnea=exp=1764101999~acl=*~hmac=99"));
@@ -162,19 +162,81 @@ class AdaptateurDeezerTest {
 	}
 
 	@Test
+	void lExtraitNommeLArtistePrincipalPuisLesArtistesInvitesSansDoublonNiAutreRole() {
+		servir("track/67238735", "track-get-lucky.json");
+
+		assertThat(adaptateur().extrait(67238735)).hasValueSatisfying(extrait -> {
+			assertThat(extrait.lien().toString()).endsWith("hmac=77");
+			assertThat(extrait.artistes()).containsExactly("Daft Punk", "Pharrell Williams", "Nile Rodgers");
+		});
+	}
+
+	@Test
+	void sansContributeursLExtraitNeNommeQueLArtistePrincipal() {
+		servir("track/3135556", "track-3135556.json");
+
+		assertThat(adaptateur().extrait(3135556)).hasValueSatisfying(
+				extrait -> assertThat(extrait.artistes()).containsExactly("Beyoncé"));
+	}
+
+	@Test
 	void unMorceauSansExtraitOuIllisibleNAPasDeLien() {
 		servir("track/916424", "track-sans-extrait.json");
 		servir("track/3135556", lu("track-3135556.json").replace("\"readable\":true", "\"readable\":false"));
 
-		assertThat(adaptateur().lienExtrait(916424)).isEmpty();
-		assertThat(adaptateur().lienExtrait(3135556)).isEmpty();
+		assertThat(adaptateur().extrait(916424)).isEmpty();
+		assertThat(adaptateur().extrait(3135556)).isEmpty();
 	}
 
 	@Test
 	void refuseUnDetailDontLIdentiteNeCorrespondPas() {
 		servir("track/42", "track-3135556.json");
 
-		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().lienExtrait(42));
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().extrait(42));
+	}
+
+	// --- Sélection composée (#295) ---
+
+	@Test
+	void chercheDesMorceauxJouablesEnEncodantLaRecherche() {
+		servir("search/track?q=daft+punk+%26+co&limit=25", "recherche-daft-punk.json");
+
+		assertThat(adaptateur().rechercher("daft punk & co", 20)).containsExactly(
+				new Morceau(3135553, "One More Time", "Daft Punk",
+						URI.create("https://e-cdns-images.dzcdn.net/images/cover/5a/250x250-000000-80-0-0.jpg")),
+				new Morceau(67238735, "Get Lucky", "Daft Punk", null));
+	}
+
+	@Test
+	void borneLeNombreDeResultatsDeRecherche() {
+		servir("search/track?q=daft&limit=25", "recherche-daft-punk.json");
+
+		assertThat(adaptateur().rechercher("daft", 1)).extracting(Morceau::idDeezer).containsExactly(3135553L);
+	}
+
+	@Test
+	void consulteUnMorceauQuiAUnExtrait() {
+		servir("track/3135556", "track-3135556.json");
+
+		assertThat(adaptateur().morceau(3135556)).contains(new Morceau(3135556, "Halo", "Beyoncé", POCHETTE_HALO));
+	}
+
+	@Test
+	void unMorceauInconnuOuSansExtraitNEstPasConsultable() {
+		servir("track/42", "erreur-aucune-donnee.json");
+		servir("track/916424", "track-sans-extrait.json");
+
+		assertThat(adaptateur().morceau(42)).isEmpty();
+		assertThat(adaptateur().morceau(916424)).isEmpty();
+	}
+
+	@Test
+	void uneRechercheOuUneConsultationEnPanneEstUnePanne() {
+		servir("search/track?q=halo&limit=25", "erreur-quota.json");
+		servir("track/42", "track-3135556.json");
+
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().rechercher("halo", 20));
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().morceau(42));
 	}
 
 	// --- Source que Deezer ne connaît pas : à corriger, pas à réessayer ---
@@ -199,7 +261,7 @@ class AdaptateurDeezerTest {
 	void unMorceauQueDeezerNeConnaitPlusNAPasDeLien() {
 		servir("track/42", "erreur-aucune-donnee.json");
 
-		assertThat(adaptateur().lienExtrait(42)).isEmpty();
+		assertThat(adaptateur().extrait(42)).isEmpty();
 	}
 
 	// --- Pannes : toujours l'exception dédiée ---
@@ -212,7 +274,7 @@ class AdaptateurDeezerTest {
 		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().morceauxDuGenre(132))
 				.withMessageContaining("4");
 		assertThatExceptionOfType(SourceMusicaleIndisponible.class)
-				.isThrownBy(() -> adaptateur().lienExtrait(3135556));
+				.isThrownBy(() -> adaptateur().extrait(3135556));
 	}
 
 	@ParameterizedTest
@@ -221,7 +283,7 @@ class AdaptateurDeezerTest {
 		reponses.put("/prefixe/track/3135556", new Reponse(statut, lu("track-3135556.json").getBytes(StandardCharsets.UTF_8)));
 
 		assertThatExceptionOfType(SourceMusicaleIndisponible.class)
-				.isThrownBy(() -> adaptateur().lienExtrait(3135556)).withMessageContaining(String.valueOf(statut));
+				.isThrownBy(() -> adaptateur().extrait(3135556)).withMessageContaining(String.valueOf(statut));
 		assertThat(demandes).hasSize(1);
 	}
 
@@ -245,7 +307,7 @@ class AdaptateurDeezerTest {
 		servir("track/3135556", "track-3135556.json");
 
 		assertThatExceptionOfType(SourceMusicaleIndisponible.class)
-				.isThrownBy(() -> adaptateur(2000, 64).lienExtrait(3135556))
+				.isThrownBy(() -> adaptateur(2000, 64).extrait(3135556))
 				.withMessageContaining("taille maximale");
 	}
 
@@ -253,7 +315,7 @@ class AdaptateurDeezerTest {
 	void unDeezerInjoignableEstUnePanne() {
 		serveur.stop(0);
 
-		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().lienExtrait(3135556))
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().extrait(3135556))
 				.withRootCauseInstanceOf(IOException.class);
 	}
 
@@ -276,7 +338,7 @@ class AdaptateurDeezerTest {
 			// Les 3 s sont l'exigence du test, pas un plafond d'attente : elles restent fixes, sous la retenue du serveur.
 			assertTimeoutPreemptively(Duration.ofSeconds(3), () ->
 					assertThatExceptionOfType(SourceMusicaleIndisponible.class)
-							.isThrownBy(() -> adaptateur(250, 2_097_152).lienExtrait(3135556))
+							.isThrownBy(() -> adaptateur(250, 2_097_152).extrait(3135556))
 							.withMessageContaining("délai"));
 		} finally {
 			liberer.countDown();
@@ -290,7 +352,7 @@ class AdaptateurDeezerTest {
 		base = URI.create(base.toString().replace("/prefixe/", "/prefixe"));
 		servir("track/3135556", "track-3135556.json");
 
-		assertThat(adaptateur().lienExtrait(3135556)).isPresent();
+		assertThat(adaptateur().extrait(3135556)).isPresent();
 		assertThat(demandes).containsExactly("/prefixe/track/3135556");
 	}
 

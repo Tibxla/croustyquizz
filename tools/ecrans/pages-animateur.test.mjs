@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { decrirePreparation } from '../../src/main/resources/static/js/preparation-soiree.mjs';
+import { afficherChoixDesSalles, decrirePreparation } from '../../src/main/resources/static/js/preparation-soiree.mjs';
 import { monterMenuCompte } from '../../src/main/resources/static/js/menu-compte.mjs';
 import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 
@@ -109,6 +109,29 @@ test('le pilotage automatique se résume en toutes lettres', () => {
 		'Équipe · Pilotage automatique');
 });
 
+test('la préparation d’une Soirée enregistrée indique sa Salle', () => {
+	const vue = decrirePreparation({ ...soiree('PREPARATION'), salle: { id: 'b', nom: 'Box du fond' } });
+	assert.equal(vue.resume, 'Box du fond · Solo · Pilotage manuel');
+});
+
+test('les cartes Salle sont masquées avec une seule Salle et présélectionnent la première avec plusieurs Salles', () => {
+	const document = creerDocument();
+	const groupe = document.createElement('fieldset');
+	groupe.append(document.createElement('legend'));
+	const commune = { id: 'a', nom: 'Salle commune' };
+	const box = { id: 'b', nom: 'Box du fond' };
+	afficherChoixDesSalles(groupe, [commune]);
+	assert.equal(groupe.hidden, true);
+	assert.equal(groupe.querySelectorAll('input').length, 0);
+	afficherChoixDesSalles(groupe, [commune, box]);
+	assert.equal(groupe.hidden, false);
+	const choix = groupe.querySelectorAll('.choix');
+	assert.deepEqual(choix.map(carte => carte.textContent), ['Salle commune', 'Box du fond']);
+	const radios = choix.map(carte => carte.querySelector('input'));
+	assert.deepEqual(radios.map(radio => [radio.name, radio.value, radio.checked]),
+		[['salleId', 'a', true], ['salleId', 'b', false]]);
+});
+
 function banc(options = {}) {
 	const document = creerDocument();
 	const conteneur = document.createElement('div');
@@ -135,13 +158,13 @@ test('le menu du compte se nomme d’après l’Animateur et reste fermé au dé
 	assert.equal(panneau.hidden, true);
 });
 
-test('le menu du compte mène aux Soirées du Lieu, à la préparation, aux Campagnes SMS et à la déconnexion', () => {
+test('le menu du compte mène aux Soirées du Lieu, à la préparation, aux Salles, aux Campagnes SMS et à la déconnexion', () => {
 	const { panneau } = banc();
 	const liens = panneau.querySelectorAll('a');
 	assert.deepEqual(liens.map(a => [a.getAttribute('href'), a.textContent]),
 		[
 			['/soirees.html', 'Soirées du Lieu'], ['/preparer-soiree.html', 'Préparer une Soirée'],
-			['/campagnes-sms.html', 'Campagnes SMS'],
+			['/salles.html', 'Salles du Lieu'], ['/campagnes-sms.html', 'Campagnes SMS'],
 		]);
 	assert.equal(liens[0].getAttribute('aria-current'), 'page');
 	assert.equal(liens[1].getAttribute('aria-current'), null);

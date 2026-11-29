@@ -12,7 +12,6 @@ import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.ServiceDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.passage.ParticipantsDePassage;
-import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -70,9 +69,19 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	// --- Ajout de la Manche ---
 
-	/** Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. */
+	/**
+	 * Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. Une
+	 * Sélection composée (#295) part vide, sans appeler le catalogue : l'Animateur la compose ensuite.
+	 */
 	@Override
 	public AjoutDeManche preparerAjout(UUID soireeId, Object reglages) {
+		String source = socle.json().valueToTree(reglages).path("source").path("type").asString("");
+		if (SourceDeMorceaux.Type.SELECTION.name().equals(source)) {
+			// Sans étape, la Manche ne passe pas par les réglages communs : le lancement la refuse tant qu'elle est vide.
+			ManchePersistante composee = new ManchePersistante(UUID.randomUUID(), soireeId, mode(),
+					socle.json().writeValueAsString(ReglagesBlindTest.composee(0)), socle.horloge().maintenant());
+			return new AjoutDeManche(composee, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), List.of()));
+		}
 		ReglagesBlindTest valeurs = resoudreReglages(reglages);
 		List<Morceau> selection;
 		try {
@@ -85,6 +94,15 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 		}
 		ManchePersistante manche = preparer(soireeId, reglages);
 		return new AjoutDeManche(manche, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), selection));
+	}
+
+	/** Une Sélection composée vide ne se joue pas : le lancement de la Soirée la refuse (#295). */
+	@Override
+	public Optional<String> incompletude(ManchePersistante manche) {
+		ReglagesBlindTest reglages = socle.json().readValue(manche.getReglages(), ReglagesBlindTest.class);
+		return reglages.nombreMorceaux() == 0
+				? Optional.of("Compose la Sélection de chaque Manche de Blind test avant de lancer la Soirée.")
+				: Optional.empty();
 	}
 
 	// --- Préparation de chaque Morceau ---
@@ -141,7 +159,7 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	private void preparerMorceau(UUID soireeId, UUID mancheId, UUID etapeId, long idDeezer) {
 		try {
 			boolean sauter = echecs.getOrDefault(etapeId, 0) >= ECHECS_AVANT_SAUT;
-			Optional<URI> lien = sauter ? Optional.empty() : lienExtrait(idDeezer);
+			Optional<ExtraitDeMorceau> lien = sauter ? Optional.empty() : extrait(idDeezer);
 			appliquer(soireeId, mancheId, deroulement -> lien
 					.map(extrait -> ((DeroulementBlindTest) deroulement).ouvrirMorceau(etapeId, extrait))
 					.orElseGet(() -> ((DeroulementBlindTest) deroulement).sauterMorceau(etapeId)));
@@ -167,9 +185,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	}
 
 	/** Hors du verrou. Un Deezer en panne équivaut à un Morceau sans extrait : il sera sauté (ADR 0009, point 14). */
-	private Optional<URI> lienExtrait(long idDeezer) {
+	private Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 		try {
-			return catalogue.lienExtrait(idDeezer);
+			return catalogue.extrait(idDeezer);
 		} catch (SourceMusicaleIndisponible erreur) {
 			JOURNAL.warn("Lien d'extrait indisponible pour le Morceau Deezer {}", idDeezer, erreur);
 			return Optional.empty();

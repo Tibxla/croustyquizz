@@ -128,7 +128,10 @@ http:
         votes: []
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -453,6 +456,8 @@ evenements:
         nombreAutresPassages: 0
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -489,6 +494,8 @@ evenements:
         nombreAutresPassages: 0
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -590,7 +597,10 @@ evenements:
         votes: *voteOuvert
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: true
         peutAppeler: false
@@ -645,6 +655,8 @@ evenements:
         nombreAutresPassages: 0
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -694,6 +706,8 @@ evenements:
         nombreAutresPassages: 0
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
