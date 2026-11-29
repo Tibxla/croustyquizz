@@ -4146,7 +4146,8 @@ paths:
       summary: Placer un Passage dans son Tour
       description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
         commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
-        délégué est Interprète du Passage à placer. avant:null place en fin du Tour. Garde du compteur de la cible et
+        délégué est Interprète du Passage à placer ou si le placement fait passer la cible derrière un Passage
+        dont le délégué est Interprète alors qu’elle était devant. avant:null place en fin du Tour. Garde du compteur de la cible et
         de l’ancre ; ancre sortie du Tour depuis l’affichage : COMMANDE_PERIMEE. Geste déjà satisfait
         accepté sans incrément ni événement, seulement si la cible attend encore. Reçu et rejeu :
         README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P,
@@ -4234,7 +4235,9 @@ paths:
       summary: Définir la priorité unique de la File d’attente
       description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
         commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
-        délégué est Interprète du Passage ciblé. true remplace l’unique priorité, placée juste après le courant ;
+        délégué est Interprète du Passage ciblé ou si le retrait ou le remplacement de la priorité fait passer
+        un Passage d’un autre Joueur derrière un Passage dont le délégué est Interprète alors qu’il était devant.
+        true remplace l’unique priorité, placée juste après le courant ;
         false retire celle de la cible, sinon reste sans effet. L’ordre normal est conservé sous la
         priorité et rétabli au retrait ou au remplacement. Seuls les Passages affectés incrémentent leur
         compteur. Geste déjà satisfait accepté sans incrément ni événement, seulement pour une cible

@@ -120,20 +120,26 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
                 recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification())))));
     }
     public ResultatDeCommande deplacerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.PlacementPassage corps) {
+        var cible = new CiblePassage(passageId, corps.numeroModification());
+        var avant = corps.avant() == null ? null : corps.avant().cible();
         return piloterFile(mancheId, envoi, () -> {
             verifierConflitInterprete(mancheId, passageId, envoi.acteur());
-            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                    d.commander(new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                            new CiblePassage(passageId, corps.numeroModification()),
-                            corps.tour(), corps.avant() == null ? null : corps.avant().cible()))));
+            return executer(mancheId, envoi, () -> {
+                verifierOrdreDelegue(mancheId, envoi.acteur(), file -> file.deplacer(cible, corps.tour(), avant));
+                return PreparationDeCommande.prete((d, recueLe) -> d.commander(
+                        new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(), cible, corps.tour(), avant)));
+            });
         });
     }
     public ResultatDeCommande definirPrioritePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.PrioritePassage corps) {
         var cible = corps.passage().cible();
         return piloterFile(mancheId, envoi, () -> {
             verifierConflitInterprete(mancheId, cible.passageId(), envoi.acteur());
-            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                    d.commander(new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), cible, corps.prioritaire()))));
+            return executer(mancheId, envoi, () -> {
+                verifierOrdreDelegue(mancheId, envoi.acteur(), file -> file.definirPriorite(cible, corps.prioritaire()));
+                return PreparationDeCommande.prete((d, recueLe) -> d.commander(
+                        new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), cible, corps.prioritaire())));
+            });
         });
     }
     public ResultatDeCommande reglerLimitePassages(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.LimitePassages corps) {
@@ -174,9 +180,35 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
     private void verifierConflitInterprete(UUID mancheId, UUID passageId, Acteur acteur) {
         if (acteur.type() == Acteur.Type.JOUEUR && lecture(acteur.soireeId(),
                 () -> passages.estInterprete(mancheId, passageId, acteur.identifiant()))) {
-            throw new Refuse(403, "ACCES_REFUSE",
-                    "Tu ne peux pas placer ni modifier la priorité d’un Passage dont tu es Interprète.").exception();
+            throw conflitInterprete();
         }
+    }
+
+    /** Sous le verrou de {@code piloterFile}, après le rejeu éventuel d’un reçu. */
+    private void verifierOrdreDelegue(UUID mancheId, Acteur acteur, Function<FileAttente, ResultatFile> commande) {
+        if (acteur.type() != Acteur.Type.JOUEUR) { return; }
+        var etat = lecture(acteur.soireeId(), () -> passages.charger(mancheId));
+        if (etat == null) { return; }
+        var file = FileAttente.depuis(etat);
+        var ordreAvant = file.ordreEffectif();
+        if (!(commande.apply(file) instanceof ResultatFile.Modifiee)) { return; }
+
+        // Parmi les Passages qui précédaient le délégué, le plus reculé suffit à détecter un dépassement.
+        var positions = file.positions();
+        long dernierePositionAutrui = 0;
+        for (Passage passage : ordreAvant) {
+            long position = positions.get(passage.id());
+            if (passage.interpretes().contains(acteur.identifiant())) {
+                if (position < dernierePositionAutrui) { throw conflitInterprete(); }
+            } else {
+                dernierePositionAutrui = Math.max(dernierePositionAutrui, position);
+            }
+        }
+    }
+
+    private static RuntimeException conflitInterprete() {
+        return new Refuse(403, "ACCES_REFUSE", "Tu ne peux pas placer un Passage ni changer sa priorité si tu en es "
+                + "Interprète ou si ce changement fait passer un de tes Passages devant celui d’un autre Joueur.").exception();
     }
 
     protected ResultatDeCommande commander(UUID mancheId, EnvoiDeCommande envoi, Acteur.Type role,

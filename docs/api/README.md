@@ -816,6 +816,9 @@ suivante. Un pouvoir absent donne `403 ACCES_REFUSE`, avec un `detail` affichabl
 clé réussira si le pouvoir est rendu. Pour `piloterManche`, ce contrôle précède la recherche de la Manche.
 Le Joueur délégué reçoit aussi `403 ACCES_REFUSE` sans reçu s’il tente d’accepter ou de refuser une photo
 qu’il a envoyée, ou de placer un Passage dont il est Interprète ou d’en modifier la priorité.
+Ce même refus s’applique si un placement, un retrait ou un remplacement de priorité fait passer un
+Passage d’un autre Joueur derrière un Passage dont le délégué est Interprète, alors qu’il était devant
+dans l’ordre effectif de la File d’attente.
 
 Pour un Joueur qui exerce sa Délégation, le retrait d’un Passage, la limite de la File d’attente, le calage,
 la reprise en paroles seules, la pause, la reprise et la commande `TERMINER` d’une Manche, le pilotage de la Soirée,

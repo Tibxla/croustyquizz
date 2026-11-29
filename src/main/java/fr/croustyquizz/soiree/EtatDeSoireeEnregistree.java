@@ -33,6 +33,13 @@ class EtatDeSoireeEnregistree implements EtatDeSoiree {
 
 	@Override
 	@Transactional(readOnly = true)
+	public boolean accepteLesDelegations(UUID soireeId) {
+		return soirees.findById(soireeId).map(Soiree::getEtat)
+				.filter(etat -> etat == EtatSoiree.OUVERTE || etat == EtatSoiree.EN_COURS).isPresent();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public boolean existe(UUID soireeId) {
 		if (soirees.existsById(soireeId)) {
 			return true;
