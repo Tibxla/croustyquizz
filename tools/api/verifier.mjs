@@ -164,7 +164,7 @@ assert.ok(Object.values(asynchrone.operations).every((operation) => operation.ac
 const nomsParcours = ['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke',
   'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'freestyle', 'freestyle-a-plusieurs', 'delegation',
   'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms', 'contacts', 'heure-de-fin',
-  'exclusion'];
+  'exclusion', 'equipes'];
 const parcours = await Promise.all(nomsParcours.map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));

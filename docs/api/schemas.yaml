@@ -473,10 +473,58 @@ $defs:
           connexion STOMP de la Manette, jusqu’à son retour sur une connexion encore ouverte. Chaque changement
           est diffusé à la salle et à la Console. La Manette le lit dans sa prochaine vue publiée pour une autre cause.
           Le suivi cesse à la fin de la Soirée (README, « Vues par blocs »).
+      equipeId:
+        oneOf:
+        - type: string
+          format: uuid
+        - type: 'null'
+        description: Équipe du Joueur, en Format Équipe seulement (ADR 0015) ; null tant qu’il n’en a pas choisi.
+          Absent en Format Solo.
     required:
     - id
     - pseudo
     - connecte
+  Equipe:
+    type: object
+    additionalProperties: false
+    description: Équipe d’une Soirée en Format Équipe (ADR 0015). Ses membres sont les Joueurs dont l’equipeId la
+      désigne.
+    properties:
+      id:
+        type: string
+        format: uuid
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 30
+    required:
+    - id
+    - nom
+  Equipes:
+    type: array
+    description: Équipes de la Soirée, de la plus ancienne à la plus récente, en Format Équipe seulement ; absent en
+      Format Solo. Une Équipe sans membre y reste.
+    items:
+      $ref: '#/$defs/Equipe'
+  CreationEquipe:
+    type: object
+    additionalProperties: false
+    properties:
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 30
+    required:
+    - nom
+  ChoixEquipe:
+    type: object
+    additionalProperties: false
+    properties:
+      equipeId:
+        type: string
+        format: uuid
+    required:
+    - equipeId
   AccesJoueur:
     type: object
     additionalProperties: false
@@ -1374,6 +1422,8 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
         items:
@@ -1448,6 +1498,8 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
         items:
@@ -1539,6 +1591,8 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       classement:
         type: array
         description: Classement général complet par rang croissant. En Solo, le concurrentId du Joueur est son joueurId.
@@ -1913,6 +1967,9 @@ $defs:
         - PSEUDO_REFUSE
         - PSEUDO_DEJA_PRIS
         - JOUEUR_EXCLU
+        - NOM_REFUSE
+        - NOM_DEJA_PRIS
+        - EQUIPE_REQUISE
         - ETAT_INCOMPATIBLE
         - ETAPE_INACTIVE
         - COMMANDE_PERIMEE
