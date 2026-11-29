@@ -186,13 +186,13 @@ class BlindTestHttpTest {
 		assertThat(manetteLea.path("monBrouillon").path("numero").asInt()).isEqualTo(2);
 		assertThat(manetteLea.path("monBrouillon").path("artiste").asString()).isEqualTo(premier.artiste().toLowerCase());
 
-		// Léa trouve l'artiste mais laisse le titre vide : 30 points, et elle est bloquée.
+		// Léa trouve l'artiste mais laisse le titre vide : 40 points, et elle est bloquée.
 		UUID envoiLea = UUID.randomUUID();
 		JsonNode accuse = verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
 				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200);
 		assertThat(accuse.path("titre").asString()).isEqualTo("FAUX");
 		assertThat(accuse.path("artiste").asString()).isEqualTo("JUSTE");
-		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(30);
+		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(40);
 		assertThat(verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
 				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200)).isEqualTo(accuse);
 		verifierRefus("envoyerBuzz", buzzer(soiree, lea, mancheId, etape1, UUID.randomUUID()), 409, "BUZZ_NON_AUTORISE");
@@ -209,8 +209,8 @@ class BlindTestHttpTest {
 		assertThat(console.path("blindtest").path("phase").asString()).isEqualTo("REVELATION");
 		assertThat(console.path("blindtest").path("joueursBloques").get(0).asString()).isEqualTo(lea.id().toString());
 		assertThat(console.path("blindtest").path("partiesTrouvees")).hasSize(2);
-		assertThat(points(console, "Sam")).isEqualTo(70);
-		assertThat(points(console, "Léa")).isEqualTo(30);
+		assertThat(points(console, "Sam")).isEqualTo(60);
+		assertThat(points(console, "Léa")).isEqualTo(40);
 
 		// Morceau 2 : PASSER_ETAPE pendant la Révélation ; un Buzz parti pendant le Morceau 1 est périmé.
 		verifier("piloterManche", piloter(soiree, mancheId, "PASSER_ETAPE", etape1), 200);

@@ -1746,8 +1746,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - envoiId
@@ -1903,8 +1903,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - propositionId
@@ -2002,8 +2002,8 @@ $defs:
       points:
         type: integer
         enum:
-        - 30
-        - 70
+        - 40
+        - 60
     required:
     - partie
     - valeur
@@ -2018,11 +2018,11 @@ $defs:
       then:
         properties:
           points:
-            const: 70
+            const: 60
       else:
         properties:
           points:
-            const: 30
+            const: 40
   RevelationMorceau:
     type: object
     additionalProperties: false
