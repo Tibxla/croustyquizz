@@ -1092,11 +1092,16 @@ paths:
         joués dans cet ordre. Le serveur redemande au catalogue, hors du verrou de la Soirée, chaque Morceau qui
         n’est pas déjà dans la Sélection, au lieu de croire la Console. Il tient reglages.nombreMorceaux égal à
         la taille de la Sélection et publie programme-modifie sur la Console ; une Sélection vide bloque le
-        lancement (409 PROGRAMME_INCOMPLET). Le même envoi répété rend le même résultat, sans Idempotency-Key.
-        Refus, Sélection inchangée : 400 REQUETE_INVALIDE (hors schéma, identifiant répété), 401, 403, 404, 409
-        ETAT_INCOMPATIBLE (autre mode, autre source, Soirée lancée), 422 SELECTION_INVALIDE (Morceau inconnu ou
-        sans extrait, ou deux Morceaux que la correction ne distingue pas, avec un detail qui les nomme), 503
-        SOURCE_MUSICALE_INDISPONIBLE.'
+        lancement (409 PROGRAMME_INCOMPLET). La demande porte la version relue par la Console : sous le verrou,
+        une liste identique à la Sélection courante rend 200 sans écriture ni publication, avec la même version,
+        quelle que soit la version demandée, si bien que le même envoi répété rend le même résultat, sans
+        Idempotency-Key ; sinon une version qui n’est plus la courante reçoit 409 COMMANDE_PERIMEE, si bien que deux
+        onglets ou un envoi rejoué en retard n’écrasent jamais un changement plus récent ; sinon la Sélection est
+        remplacée et sa version augmente de 1. Les identifiants sont des entiers JSON : un nombre décimal ou une
+        chaîne reçoit 400. Refus, Sélection inchangée : 400 REQUETE_INVALIDE (hors schéma, identifiant répété),
+        401, 403, 404, 409 ETAT_INCOMPATIBLE (autre mode, autre source, Soirée lancée), 409 COMMANDE_PERIMEE
+        (version dépassée), 422 SELECTION_INVALIDE (Morceau inconnu ou sans extrait, ou deux Morceaux que la
+        correction ne distingue pas, avec un detail qui les nomme), 503 SOURCE_MUSICALE_INDISPONIBLE.'
       tags:
       - Blind test
       security:
@@ -1158,7 +1163,8 @@ paths:
       operationId: consulterSelection
       summary: Relire la Sélection d’une Manche de Blind test
       description: Vue privée réservée à un Animateur du Lieu, pour une Manche de Blind test de source SELECTION,
-        à tout moment. Aucune de ces structures n’est diffusée à la salle ni aux Joueurs. Refus 400, 401, 403, 404,
+        à tout moment, avec sa version, que composerSelection attend en retour. Aucune de ces structures n’est
+        diffusée à la salle ni aux Joueurs. Refus 400, 401, 403, 404,
         409 ETAT_INCOMPATIBLE (autre mode, autre source).
       tags:
       - Blind test

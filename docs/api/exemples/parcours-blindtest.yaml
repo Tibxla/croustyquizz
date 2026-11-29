@@ -130,11 +130,13 @@ http:
   parametres:
     mancheId: 17400000-0000-4000-8000-000000000003
   requete:
+    version: 0
     idsDeezer:
     - 3135553
     - 67238735
   statut: 200
   reponse: &selectioncomposee
+    version: 1
     morceaux:
     - *onemoretime
     - *getlucky
@@ -144,6 +146,7 @@ http:
   parametres:
     mancheId: 17400000-0000-4000-8000-000000000003
   requete:
+    version: 1
     idsDeezer:
     - 3135553
     - 67238735
@@ -163,10 +166,41 @@ http:
     mancheId: 17400000-0000-4000-8000-000000000003
   statut: 200
   reponse: *selectioncomposee
+- nom: "Un second onglet parti de la version 0 : la Sélection reste celle du premier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 66609426
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: COMMANDE_PERIMEE
+    detail: La Sélection a changé depuis ta dernière lecture. Relis-la avant de la modifier.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: "Le même envoi rejoué rend la Sélection courante, sans la republier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: *selectioncomposee
 - nom: "Une Manche tirée d’une playlist n’a pas de Sélection à composer"
   operationId: composerSelection
   acteur: animateur:17400000-0000-4000-8000-000000000006
   requete:
+    version: 0
     idsDeezer:
     - 3135553
   statut: 409
@@ -1776,9 +1810,48 @@ cases:
       type: SELECTION
     nombreMorceaux: 0
   valide: true
+- nom: Les réglages publiés disent toujours le nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+  valide: false
+- nom: À l’ajout, une Sélection composée ne fixe pas son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 3
+  valide: false
+- nom: À l’ajout, une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+  valide: false
+- nom: Un identifiant Deezer est un entier, jamais un nombre décimal
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135556.8
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135556
+- nom: La Sélection demandée porte la version relue
+  schema: SelectionDemandee
+  valeur:
+    idsDeezer:
+    - 3135553
+  valide: false
 - nom: La Sélection demandée ne répète aucun Morceau
   schema: SelectionDemandee
   valeur:
+    version: 1
     idsDeezer:
     - 3135553
     - 3135553
