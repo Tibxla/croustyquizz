@@ -127,7 +127,7 @@ class ServicePhotos {
 		UUID soireeId = moderateur.soireeId();
 		return executer(moderateur, cle, new Moderation(photoId, acceptee), file -> {
 			boolean sceneLibre = acceptee && !mancheActive(soireeId);
-			var photo = file.moderer(photoId, acceptee);
+			var photo = file.moderer(moderateur, photoId, acceptee);
 			if (!acceptee) {
 				photos.liberer(photo.taille());
 			}

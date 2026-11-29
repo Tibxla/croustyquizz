@@ -81,6 +81,11 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
                     envoi.acteur(), recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification()), corps.accepte()))));
         });
     }
+    public ResultatDeCommande definirAccordEnregistrement(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsPassage.AccordEnregistrement corps) {
+        return introuvable();
+    }
+
     public ResultatDeCommande voterPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.VotePassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
         return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
@@ -100,15 +105,21 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
                 recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification())))));
     }
     public ResultatDeCommande deplacerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.PlacementPassage corps) {
-        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                d.commander(new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                        new CiblePassage(passageId, corps.numeroModification()),
-                        corps.tour(), corps.avant() == null ? null : corps.avant().cible())))));
+        return piloterFile(mancheId, envoi, () -> {
+            verifierConflitInterprete(mancheId, passageId, envoi.acteur());
+            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                    d.commander(new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
+                            new CiblePassage(passageId, corps.numeroModification()),
+                            corps.tour(), corps.avant() == null ? null : corps.avant().cible()))));
+        });
     }
     public ResultatDeCommande definirPrioritePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.PrioritePassage corps) {
-        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                d.commander(new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), corps.passage().cible(),
-                        corps.prioritaire())))));
+        var cible = corps.passage().cible();
+        return piloterFile(mancheId, envoi, () -> {
+            verifierConflitInterprete(mancheId, cible.passageId(), envoi.acteur());
+            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                    d.commander(new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), cible, corps.prioritaire()))));
+        });
     }
     public ResultatDeCommande reglerLimitePassages(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.LimitePassages corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
@@ -142,6 +153,14 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
         if (file != null && file.passages().stream().anyMatch(p -> p.id().equals(passageId)
                 && !p.interpretes().contains(acteur.identifiant()))) {
             throw introuvable().exception();
+        }
+    }
+
+    private void verifierConflitInterprete(UUID mancheId, UUID passageId, Acteur acteur) {
+        if (acteur.type() == Acteur.Type.JOUEUR && lecture(acteur.soireeId(),
+                () -> passages.estInterprete(mancheId, passageId, acteur.identifiant()))) {
+            throw new Refuse(403, "ACCES_REFUSE",
+                    "Tu ne peux pas placer ni modifier la priorité d’un Passage dont tu es Interprète.").exception();
         }
     }
 

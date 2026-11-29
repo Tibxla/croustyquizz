@@ -273,7 +273,9 @@ class FreestyleTempsReelTest {
             assertThat(appeler(GET, racine + "/etat/manette", noe.jeton(), null, "retrouverEtatManette", 200)
                     .at("/vue/freestyle/votes/0/monChoix").asString()).isEqualTo(zoe.id().toString());
             horloge.avancer(Duration.ofSeconds(30));
-            var voix = evenement(messages, "vote-clos").at("/donnees/freestyle/votes/0/voix");
+            var voteClos = evenement(messages, "vote-clos").at("/donnees/freestyle/votes/0");
+            assertThat(voteClos.path("moyenneDixiemes").isNull()).isTrue();
+            var voix = voteClos.path("voix");
             assertThat(voix.findValuesAsString("pseudo")).containsExactly("Inès", "Maël", "Zoé");
             assertThat(voix.at("/2/nombreVoix").asInt()).isEqualTo(1);
 

@@ -92,6 +92,9 @@ http:
           dureeVoteMs: 30000
           dureeAffichageMoyenneMs: 10000
         votes: []
+        suggestions: []
+        chansonsFavorites: []
+        invitationsEnAttente: []
         passagesEnAttente: &fileInitiale
         - &passageBasile
           passageId: &passageA 67000000-0000-4000-8000-000000000041
@@ -139,7 +142,6 @@ http:
             calculeeLe: 2026-11-25T21:00:00.000Z
             etat: ESTIMEE
             dureeMs: 235000
-        invitationsEnAttente: []
         peutGererFile: true
         peutReglerLimite: true
         peutRechercher: true

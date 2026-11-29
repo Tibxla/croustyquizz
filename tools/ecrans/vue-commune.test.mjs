@@ -180,9 +180,9 @@ test('le Palmarès affiche le rang éventuel, le numéro, les Interprètes et le
 			nombreVotes: 0, moyenneDixiemes: null },
 	] };
 	assert.deepEqual(decrireVue(vue).palmares, [
-		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', moyenne: '4,3', votes: '7 votes',
+		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', nombreInterpretes: 2, moyenne: '4,3', votes: '7 votes',
 			texte: '1. n° 12 · Les quais · Alizé et Basile · 4,3 sur 5 (7 votes)' },
-		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', moyenne: null, votes: 'Aucun vote',
+		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', nombreInterpretes: 1, moyenne: null, votes: 'Aucun vote',
 			texte: 'n° 9 · Le phare · Joueur parti · Aucun vote' },
 	]);
 });
@@ -244,7 +244,10 @@ test('en fin de Soirée, le Podium final passe aussi avant le Palmarès du Frees
 		['1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)']);
 	const enCours = { ...terminee, soiree: { etat: 'EN_COURS' } };
 	assert.equal(decrireClassementDeSalle(enCours), null);
-	assert.deepEqual(decrirePalmaresDeSalle(enCours).map(ligne => ligne.texte), ['1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)']);
+	assert.deepEqual(decrirePalmaresDeSalle(enCours), [
+		{ numero: 3, rang: 1, titre: 'Boom bap', interpretes: 'Lou', nombreInterpretes: 1, moyenne: '4,5', votes: '2 votes',
+			texte: '1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)' },
+	]);
 });
 
 test('la transition annonce le Mode suivant ou la fin de la Soirée, arrondie à la seconde supérieure', () => {

@@ -3,7 +3,7 @@ import { peutReessayer } from '../karaoke/envois.mjs';
 import { formaterTempsRestant } from '../karaoke/presentation.mjs';
 import { delaiAppelRestant } from '../karaoke/paroles.mjs';
 
-export function installerScene(ui, invitation) {
+export function installerScene(ui, invitation, placerCommandes) {
 	const { e, bouton, contexte } = ui;
 	const titreScene = e('h2', '', 'En scène'); titreScene.tabIndex = -1;
 	const scene = e('div', 'karaoke__scene-manette'); scene.hidden = true;
@@ -70,6 +70,7 @@ export function installerScene(ui, invitation) {
 				scene.append(titreScene, ticketCourant);
 			}
 		}
+		if (personnel) placerCommandes?.(p, ticketCourant.querySelector('.mon-ticket__bas'));
 		dernierCourant = p?.passageId;
 		if (origine?.source === 'capture') ticketCourant?.classList.remove('mon-ticket--detachement');
 		const envoi = envoiPresence();
@@ -90,6 +91,6 @@ export function installerScene(ui, invitation) {
 	function envoiPresence() {
 		return ui.dernierEnvoi(e => e.commande.type === 'CONFIRMER_PRESENCE' && e.commande.passageId === ui.bloc.courant?.passageId);
 	}
-	return { rendre, decompter, actualiserPilotage(pilotage) { automatique = pilotage === 'AUTOMATIQUE'; },
+	return { element: scene, titre: titreScene, rendre, decompter, actualiserPilotage(pilotage) { automatique = pilotage === 'AUTOMATIQUE'; },
 		reinitialiser() { dernierCourant = undefined; descriptionTicket = undefined; } };
 }

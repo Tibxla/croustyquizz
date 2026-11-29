@@ -20,10 +20,11 @@ export const formaterMoyenne = moyenneDixiemes => formaterNote(formaterValeurMoy
 export const formaterNombreVotes = nombre => nombre === 0 ? 'Aucun vote' : `${nombre} vote${nombre > 1 ? 's' : ''}`;
 
 const listeInterpretes = new Intl.ListFormat('fr', { type: 'conjunction' });
-// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé ») ; à employer partout où ils sont listés (#237).
-export const enumererInterpretes = interpretes => listeInterpretes.format(interpretes.map(interprete => interprete.pseudo));
-
-export const partiesDesInterpretes = interpretes => listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+export const decomposerEnumerationInterpretes = interpretes =>
+	listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé »).
+export const enumererInterpretes = interpretes =>
+	decomposerEnumerationInterpretes(interpretes).map(({ value }) => value).join('');
 
 const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
 
@@ -40,11 +41,12 @@ function decrireLignePalmares(ligne) {
 	const { numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes } = ligne;
 	const titre = (chanson ?? instrumentale).titre;
 	const position = rang === null ? `n° ${numero}` : `${rang}. n° ${numero}`;
-	const pseudos = enumererInterpretes(interpretes ?? [interprete]);
+	const participants = interpretes ?? [interprete];
+	const pseudos = enumererInterpretes(participants);
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
-	return { numero, rang, titre, interpretes: pseudos, moyenne, votes,
+	return { numero, rang, titre, interpretes: pseudos, nombreInterpretes: participants.length, moyenne, votes,
 		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 

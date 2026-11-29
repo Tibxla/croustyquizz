@@ -1,7 +1,7 @@
 import { creerInterface, creerTicket, texteEnvoi } from '../karaoke/commun.mjs';
 import { appelerSuivant, piloter, prochainPassage } from '../passage/pilotage.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
 import { pseudos, texteAnnonce, texteCouplet, texteOrdre } from './couplets.mjs';
+import { installerVotesPublics } from './votes-publics.mjs';
 
 export function monter(zones, contexte) {
 	const ui = creerInterface(zones, contexte, { mode: 'freestyle', annoncerConnexion: false });
@@ -34,6 +34,7 @@ export function monter(zones, contexte) {
 	const votes = e('ul', 'karaoke__liste-votes');
 	const zoneVotes = e('section', 'karaoke__votes');
 	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur);
 	const invitations = e('ul', 'karaoke__etat-invitations');
 	invitations.setAttribute('aria-label', 'Invitations en attente');
 	ui.principale.append(titre, identite, instructions, couplets, commandes, statut, message, reessayer,
@@ -94,11 +95,9 @@ export function monter(zones, contexte) {
 		invitations.replaceChildren(...(bloc.invitationsEnAttente ?? []).map(i => e('li', '',
 			`${i.invite.pseudo} n’a pas encore répondu${numeros.has(i.passageId) ? ` (Passage ${numeros.get(i.passageId)})` : ''}`)));
 		invitations.hidden = !invitations.childElementCount;
-		votes.replaceChildren(...bloc.votes.map(vote => e('li', '',
-			`${pseudos(vote.interpretes)} · ${formaterNombreVotes(vote.nombreVotes)} · ${vote.etat === 'CLOS' ? 'Vote clos' : 'Vote ouvert'}`
-			+ (vote.voix ? ` · ${vote.voix.map(v => `${v.interprete.pseudo} ${v.nombreVoix}`).join(', ')}` : ''))));
-		zoneVotes.hidden = bloc.votes.length === 0;
+		votePublic.afficher();
 	};
+	ui.surDestruction = votePublic.demonter;
 	return {
 		afficher(vue, origine) {
 			automatique = vue.soiree?.pilotage === 'AUTOMATIQUE';

@@ -131,6 +131,29 @@
 .karaoke__invites legend { padding: 0; font-weight: 700; }
 .karaoke__invite { display: flex; gap: var(--espace-2); align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .karaoke__invite input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--citron); }
+/* « Tes Enregistrements » : présentés par le Karaoké pendant sa Manche, par la coquille sinon (#208).
+   Les règles vivent ici, car karaoke.css quitte la page avec le module. */
+.manette__enregistrements { display: contents; }
+.enregistrements,
+.enregistrements__liste {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+.enregistrements__fichier {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.enregistrements__fichier a.bouton {
+  color: var(--texte);
+  text-decoration: none;
+  white-space: normal;
+}
+.enregistrements audio {
+  max-width: 100%;
+}
 
 /* Ta Délégation (#67) : les pouvoirs confiés par l'Animateur, au-dessus de la vue de jeu.
    Un panneau comme ceux de la Console, en boutons ordinaires : le citron reste à l'action du jeu. */
