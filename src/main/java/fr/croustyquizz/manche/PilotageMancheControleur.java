@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
+import fr.croustyquizz.tempsreel.GesteLibreService;
 
 /** Adapte piloterManche au service du mode ; identité et accusé restent ceux du serveur. */
 @RestController
@@ -28,6 +29,7 @@ public class PilotageMancheControleur {
 		this.pouvoirs = pouvoirs.getIfAvailable(() -> PouvoirsDelegues.ANIMATEUR_SEUL);
 	}
 	@PostMapping("/api/soirees/{soireeId}/manches/{mancheId}/commandes")
+	@GesteLibreService
 	public ResponseEntity<?> piloter(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
 			@RequestHeader("Idempotency-Key") UUID envoiId, @Valid @RequestBody InterventionDeManche intervention, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, acteur.type() == Acteur.Type.JOUEUR ? null : Acteur.Type.ANIMATEUR);

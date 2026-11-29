@@ -97,6 +97,7 @@ public final class AssembleurDeVues implements CaptureVueRepli {
 		} else if (vue.get("libreService") instanceof Map<?, ?> libreService) {
 			Map<String, Object> pilotage = new LinkedHashMap<>();
 			pilotage.put("prochaineMancheId", libreService.get("prochaineMancheId"));
+			pilotage.put("peutAjouterManche", libreService.get("peutAjouterManche"));
 			pilotage.put("musiqueAttente", musique.etat());
 			vue.put("libreService", pilotage);
 		}

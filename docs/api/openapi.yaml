@@ -1416,6 +1416,10 @@ paths:
       summary: Ajouter une Manche de Quiz, de Blind test, de Karaoké ou de Freestyle
       description: 'PREPARATION ou OUVERTE, ou EN_COURS en Libre-service, sinon 409 ETAT_INCOMPATIBLE.
         En Libre-service, un Joueur présent indique seulement le Mode de jeu (KARAOKE ou BLIND_TEST) et fournit Idempotency-Key.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        La Soirée garde au plus deux Manches en attente ajoutées par des Joueurs, tous Joueurs confondus.
+        À la limite, un nouvel ajout par un Joueur donne 409 LIMITE_ATTEINTE sans modifier le programme.
+        La limite est vérifiée avant la préparation externe puis sous le verrou à l’enregistrement.
         L’Animateur peut aussi demander les réglages par défaut. Le serveur ajoute la Manche en fin de programme
         et publie programme-modifie sur la Console et, en Libre-service, sur les Manettes. KARAOKE résout la limite initiale
         configurée si elle est absente. BLIND_TEST tire les Morceaux dans la playlist ou le genre Deezer, hors
@@ -1493,10 +1497,12 @@ paths:
   /api/soirees/{soireeId}/manches/{mancheId}:
     delete:
       operationId: retirerManche
-      summary: Retirer une Manche avant lancement
-      description: PREPARATION ou OUVERTE uniquement, sinon 409 ETAT_INCOMPATIBLE. Une Manche absente ou étrangère
-        à la Soirée donne 404 RESSOURCE_INTROUVABLE. Le serveur réindexe les positions et publie programme-modifie
-        sur la Console.
+      summary: Retirer une Manche en attente depuis la Console
+      description: L’Animateur peut retirer une Manche en PREPARATION ou OUVERTE avant tout démarrage de Manche.
+        En Libre-service et EN_COURS, il peut retirer une Manche en attente ajoutée par un Joueur.
+        Dans les autres cas, 409 ETAT_INCOMPATIBLE. Une cible absente ou étrangère à la Soirée donne
+        404 RESSOURCE_INTROUVABLE quand le retrait est ouvert. Le serveur réindexe les positions et publie
+        programme-modifie sur la Console et, en Libre-service, sur les Manettes.
       tags:
       - Soirée
       security:
@@ -2043,8 +2049,9 @@ paths:
       summary: Lancer, enchaîner ou terminer la Soirée
       description: 'En Libre-service, un Joueur présent peut lancer la Soirée et la Manche suivante en nommant
         la première Manche en attente (mancheId). Une cible changée donne 409 COMMANDE_PERIMEE. Un Joueur
-        reçoit 403 ACCES_REFUSE pour TERMINER ou hors Libre-service. En Libre-service, la Soirée se clôt par la commande
-        TERMINER de l’Animateur ou à son Heure de fin. LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
+        reçoit 403 ACCES_REFUSE pour TERMINER, hors Libre-service ou s’il est exclu de cette Soirée.
+        En Libre-service, la Soirée se clôt par la commande TERMINER de l’Animateur ou à son Heure de fin.
+        LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
         de Questions prêtes prévu, et les Manches de Blind test de source SELECTION dont la Sélection est vide ;
         les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
@@ -2124,7 +2131,8 @@ paths:
       summary: Intervenir sur la Manche active
       description: 'Uniquement la Manche active en Soirée EN_COURS. L’Animateur du Lieu peut intervenir.
         En Libre-service, un Joueur présent peut mettre en pause, reprendre, terminer la Manche ou passer le Passage actif
-        du Karaoké ou du Freestyle. Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
+        du Karaoké ou du Freestyle. Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
         donnent 409 COMMANDE_PERIMEE en Libre-service. Hors Libre-service, un Joueur délégué avec le pouvoir FILE_ATTENTE
         peut uniquement passer le Passage actif du Karaoké. Les commandes hors de ces droits donnent 403 ACCES_REFUSE, sans reçu.
         Hors Libre-service, le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
@@ -2720,6 +2728,7 @@ paths:
         Animateur de la Soirée, Joueur présent en Libre-service ou Joueur délégué avec le pouvoir MUSIQUE_ATTENTE.
         L’autorisation est vérifiée sous le verrou de la Soirée. Les autres acteurs reçoivent 403 ACCES_REFUSE.
         En Libre-service, le Joueur indique etatAttendu et fournit Idempotency-Key. Un état changé donne 409 COMMANDE_PERIMEE.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
         Le choix est conservé après redémarrage, même hors Manche. Un changement publie musique-attente-modifiee sur la Console,
         l’Écran de salle et, en Libre-service, les Manettes, jusqu’à l’expiration du délai de conservation des vues
         (24 h par défaut après la fin de la Soirée). Les Manettes déléguées reçoivent aussi l’événement jusqu’au retrait

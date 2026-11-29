@@ -71,11 +71,13 @@ export function monterPilotageLibreService(panneau, contexte) {
 	const resume = panneau.querySelector('summary');
 	const choixMode = panneau.querySelector('select');
 	const ajouter = panneau.querySelector('[data-libre-action="AJOUTER"]');
+	const limite = panneau.querySelector('[data-libre-limite]');
 	const musique = panneau.querySelector('[data-libre-action="MUSIQUE"]');
 	const dialogue = panneau.querySelector('dialog');
 	const confirmer = dialogue.querySelector('[data-libre-confirmer]');
 	const titreDialogue = dialogue.querySelector('h2');
 	let commandes, confirmation, reessai, mancheId;
+	let limiteAtteinte = false;
 	let synchronisee = false, enCours = false;
 	const options = { signal: fin.signal };
 	const signature = commande => JSON.stringify(commande);
@@ -86,9 +88,12 @@ export function monterPilotageLibreService(panneau, contexte) {
 		const indisponible = !synchronisee || enCours;
 		for (const bouton of boutons) {
 			bouton.hidden = !commandes?.[bouton.dataset.libreAction];
-			bouton.disabled = indisponible || bouton.hidden;
+			bouton.disabled = indisponible || bouton.hidden || (bouton === ajouter && limiteAtteinte);
 		}
-		choixMode.disabled = indisponible;
+		choixMode.disabled = indisponible || limiteAtteinte;
+		limite.hidden = !limiteAtteinte;
+		const texteLimite = limiteAtteinte ? 'Deux Manches ajoutées par les Joueurs sont déjà en attente.' : '';
+		if (limite.textContent !== texteLimite) limite.textContent = texteLimite;
 		ajouter.classList.toggle('bouton--action', Boolean(commandes && !commandes.LANCER && !commandes.MANCHE_SUIVANTE && !commandes.TERMINER));
 		if (commandes) musique.textContent = commandes.MUSIQUE.corps.etat === 'COUPEE' ? 'Couper la musique' : 'Relancer la musique';
 		if (dialogue.open && (indisponible || signature(commandes?.[confirmation.action]) !== confirmation.cible)) {
@@ -148,6 +153,7 @@ export function monterPilotageLibreService(panneau, contexte) {
 	return {
 		afficher(vue) {
 			commandes = commandesLibreService(vue, racine);
+			limiteAtteinte = Boolean(commandes) && !vue.libreService.peutAjouterManche;
 			const mancheAffichee = vue.mancheActive?.id;
 			if (commandes && mancheId !== mancheAffichee) panneau.open = !mancheAffichee;
 			mancheId = mancheAffichee;

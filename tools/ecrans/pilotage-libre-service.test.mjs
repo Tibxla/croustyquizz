@@ -1,10 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commandesLibreService, texteAnnonce } from '../../src/main/resources/static/js/pilotage-libre-service.mjs';
+import { commandesLibreService, monterPilotageLibreService, texteAnnonce } from '../../src/main/resources/static/js/pilotage-libre-service.mjs';
+import { creerDocument } from './karaoke-dom-factice.mjs';
 
 const racine = '/api/soirees/box';
 const premiere = { soiree: { pilotage: 'LIBRE_SERVICE', etat: 'OUVERTE' },
-	libreService: { prochaineMancheId: 'premiere', musiqueAttente: 'JOUE' } };
+	libreService: { prochaineMancheId: 'premiere', musiqueAttente: 'JOUE', peutAjouterManche: true } };
+
+test('La Manette explique la limite et réactive l’ajout dès qu’une place se libère', () => {
+	const document = creerDocument();
+	const panneau = document.createElement('details');
+	const dialogue = document.createElement('dialog');
+	const select = document.createElement('select');
+	const limite = document.createElement('p');
+	limite.setAttribute('data-libre-limite', '');
+	for (const action of ['AJOUTER', 'MUSIQUE']) {
+		const bouton = document.createElement('button');
+		bouton.dataset = { libreAction: action };
+		bouton.setAttribute('data-libre-action', action);
+		panneau.append(bouton);
+	}
+	const confirmer = document.createElement('button');
+	confirmer.setAttribute('data-libre-confirmer', '');
+	dialogue.append(document.createElement('h2'), confirmer);
+	panneau.append(select, limite, dialogue);
+	const ajouter = panneau.querySelector('[data-libre-action="AJOUTER"]');
+	const pilotage = monterPilotageLibreService(panneau, {
+		soireeId: 'box', surEtatConnexion(rappel) { rappel('synchronisee'); return () => {}; },
+	});
+
+	pilotage.afficher({ ...premiere, libreService: { ...premiere.libreService, peutAjouterManche: false } });
+	assert.equal(ajouter.hidden, false);
+	assert.equal(ajouter.disabled, true);
+	assert.equal(select.disabled, true);
+	assert.equal(limite.hidden, false);
+	assert.match(limite.textContent, /Deux Manches .* déjà en attente/);
+
+	pilotage.afficher(premiere);
+	assert.equal(ajouter.disabled, false);
+	assert.equal(select.disabled, false);
+	assert.equal(limite.hidden, true);
+	assert.equal(limite.textContent, '');
+	pilotage.demonter();
+});
 
 test('Seul le Libre-service montre les commandes et il cible la prochaine Manche affichée', () => {
 	assert.equal(commandesLibreService({ ...premiere, soiree: { pilotage: 'MANUEL' } }, racine), null);

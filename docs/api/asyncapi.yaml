@@ -81,6 +81,7 @@ channels:
     description: "Animateur du Lieu uniquement. Messages serveur → écran exclusivement ; aucun SEND
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
       joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
+      En Libre-service, les vues de Console pendant la Soirée donnent les Manches de Joueurs encore retirables.
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
       ou un Joueur en Libre-service ou délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
       par l’Écran de salle, y compris hors Manche. Karaoké :
@@ -140,8 +141,9 @@ channels:
     address: /topic/joueurs/{joueurId}
     description: "Joueur correspondant au jeton uniquement ; connaître un UUID ne donne aucun droit.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier. Une révision est
-      propre à cette destination et à cette Soirée. En Libre-service, programme-modifie et musique-attente-modifiee
-      actualisent la prochaine Manche et l’état de la Musique d’attente.
+      propre à cette destination et à cette Soirée. En Libre-service, les vues actualisent la prochaine Manche,
+      la possibilité d’en ajouter une et l’état de la Musique d’attente après un changement de programme, un
+      démarrage de Manche ou un changement de Musique d’attente.
       joueurs-modifies à l’arrivée d’un Joueur.
       La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
       une capture rend la dernière vue publiée. Karaoké : file-attente-modifiee après

@@ -2,6 +2,7 @@ package fr.croustyquizz.soiree;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.net.URI;
@@ -17,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,18 +28,25 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
 
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
+import fr.croustyquizz.blindtest.CatalogueMusical;
+import fr.croustyquizz.blindtest.Morceau;
 import fr.croustyquizz.karaoke.Chanson;
 import fr.croustyquizz.karaoke.ContenuKaraoke;
 import fr.croustyquizz.karaoke.EtatParoles;
 import fr.croustyquizz.karaoke.IdentifiantsChanson;
 import fr.croustyquizz.karaoke.LigneParoles;
 import fr.croustyquizz.karaoke.SourceDeParoles;
+import fr.croustyquizz.manche.Acteur;
+import fr.croustyquizz.manche.EnvoiDeCommande;
+import fr.croustyquizz.manche.ModeDeJeu;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.tempsreel.RegistreAbonnements;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -48,7 +57,10 @@ class LibreServiceHttpTest {
 	@LocalServerPort private int port;
 	@Autowired private JsonMapper json;
 	@Autowired private RegistreAbonnements abonnements;
+	@Autowired private JdbcTemplate jdbc;
+	@Autowired private ServiceProgramme programme;
 	@MockitoBean private SourceDeParoles paroles;
+	@MockitoBean private CatalogueMusical catalogue;
 	private SessionAnimateurHttp animateur;
 	private RestClient client;
 
@@ -73,8 +85,8 @@ class LibreServiceHttpTest {
 		var tom = rejoindre(chemin, "Tom");
 		String premiere = ajouter(chemin, lea);
 		String suivante = ajouter(chemin, tom);
-		String derniere = ajouter(chemin, tom);
 		piloter(chemin, lea, "LANCER", premiere, 200);
+		String derniere = ajouter(chemin, tom);
 		intervenir(chemin, premiere, lea, Map.of("action", "TERMINER"), 200);
 		var entreManches = manette(chemin, lea);
 		assertThat(entreManches.path("transitionManche").isNull()).isTrue();
@@ -98,6 +110,108 @@ class LibreServiceHttpTest {
 		var vue = manette(chemin, lea);
 		assertThat(vue.at("/mancheActive/id").asString()).isEqualTo(suivante);
 		assertThat(vue.at("/libreService/prochaineMancheId").asString()).isEqualTo(derniere);
+	}
+
+	@Test
+	void limiteLesAjoutsDesJoueursEtLibereUnePlaceAuDemarrageOuAuRetrait() throws Exception {
+		String chemin = preparer("LIBRE_SERVICE");
+		var lea = rejoindre(chemin, "Léa");
+		var tom = rejoindre(chemin, "Tom");
+		String mancheAnimateur = ajouter(chemin, animateur.entetes());
+		String premiere = ajouter(chemin, lea);
+		String aRetirer = ajouter(chemin, tom);
+		var ajout = Map.of("mode", "BLIND_TEST");
+		var cleRefusee = avecCle(lea);
+		var refus = envoyer("ajouterManche", HttpMethod.POST, chemin + "/manches", cleRefusee, ajout, 409);
+		assertThat(refus.path("code").asString()).isEqualTo("LIMITE_ATTEINTE");
+		verifyNoInteractions(catalogue);
+		assertThat(console(chemin).path("programme").size()).isEqualTo(3);
+		assertThat(manette(chemin, lea).at("/libreService/peutAjouterManche").asBoolean(true)).isFalse();
+		String autreMancheAnimateur = ajouter(chemin, animateur.entetes());
+
+		piloter(chemin, lea, "LANCER", mancheAnimateur, 200);
+		assertThat(console(chemin).path("manchesRetirables").valueStream().map(JsonNode::asString))
+				.containsExactly(premiere, aRetirer);
+		var entetes = animateur.entetes();
+		assertThat(envoyer("retirerManche", HttpMethod.DELETE, chemin + "/manches/" + autreMancheAnimateur, entetes, null, 409)
+				.path("code").asString()).isEqualTo("ETAT_INCOMPATIBLE");
+		envoyer("retirerManche", HttpMethod.DELETE, chemin + "/manches/" + aRetirer, entetes, null, 204);
+		assertThat(console(chemin).at("/programme/2/id").asString()).isEqualTo(autreMancheAnimateur);
+		assertThat(console(chemin).at("/programme/2/ordre").asInt()).isEqualTo(2);
+		assertThat(manette(chemin, tom).at("/libreService/peutAjouterManche").asBoolean()).isTrue();
+		assertThat(envoyer("ajouterManche", HttpMethod.POST, chemin + "/manches", cleRefusee, ajout, 409)).isEqualTo(refus);
+		ajouter(chemin, lea);
+
+		intervenir(chemin, mancheAnimateur, lea, Map.of("action", "TERMINER"), 200);
+		piloter(chemin, lea, "MANCHE_SUIVANTE", premiere, 200);
+		assertThat(manette(chemin, tom).at("/libreService/peutAjouterManche").asBoolean()).isTrue();
+		assertThat(envoyer("retirerManche", HttpMethod.DELETE, chemin + "/manches/" + premiere, entetes, null, 409)
+				.path("code").asString()).isEqualTo("ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void verifieEncoreLaLimiteSiUnePlaceEstPrisePendantLaPreparation() throws Exception {
+		String chemin = preparer("LIBRE_SERVICE");
+		var lea = rejoindre(chemin, "Léa");
+		var tom = inscrire(chemin, "Tom");
+		ajouter(chemin, lea);
+		var preparation = new CountDownLatch(1);
+		var reprise = new CountDownLatch(1);
+		when(catalogue.morceauxDuGenre(132)).thenAnswer(appel -> {
+			preparation.countDown();
+			assertThat(reprise.await(5, TimeUnit.SECONDS)).isTrue();
+			return IntStream.rangeClosed(1, 10).mapToObj(id -> new Morceau(id, "Titre " + id, "Artiste", null)).toList();
+		});
+		var acteur = new Acteur(Acteur.Type.JOUEUR, UUID.fromString(tom.at("/joueur/id").asString()),
+				UUID.fromString(tom.path("soireeId").asString()));
+		var envoi = new EnvoiDeCommande(acteur, chemin + "/manches", UUID.randomUUID(), Map.of("mode", "BLIND_TEST"));
+		try (var executeur = Executors.newVirtualThreadPerTaskExecutor()) {
+			var retarde = executeur.submit(() -> programme.ajouter(acteur, ModeDeJeu.BLIND_TEST, null, envoi));
+			try {
+				assertThat(preparation.await(5, TimeUnit.SECONDS)).isTrue();
+				ajouter(chemin, lea);
+			} finally {
+				reprise.countDown();
+			}
+			var resultat = retarde.get(5, TimeUnit.SECONDS);
+			assertThat(resultat).isInstanceOfSatisfying(Refuse.class,
+					refus -> assertThat(refus.code()).isEqualTo("LIMITE_ATTEINTE"));
+		}
+		assertThat(console(chemin).path("programme").valueStream().map(manche -> manche.path("mode").asString()))
+				.containsExactly("KARAOKE", "KARAOKE");
+	}
+
+	@Test
+	void refuseChaqueGesteDeLibreServiceAuJoueurExclu() throws Exception {
+		String chemin = preparer("LIBRE_SERVICE");
+		var present = rejoindre(chemin, "Léa");
+		var exclu = rejoindre(chemin, "Tom");
+		var ajout = Map.of("mode", "KARAOKE");
+		var avecCle = avecCle(exclu);
+		String manche = envoyer("ajouterManche", HttpMethod.POST, chemin + "/manches", avecCle, ajout, 201)
+				.path("id").asString();
+		String suivante = ajouter(chemin, present);
+		// La commande d’Exclusion n’est pas encore exposée en HTTP.
+		UUID soireeId = UUID.fromString(chemin.substring(chemin.lastIndexOf('/') + 1));
+		assertThat(jdbc.update("update joueur set exclu = true where soiree_id = ? and pseudo = ?", soireeId, "Tom"))
+				.isEqualTo(1);
+		assertThat(piloter(chemin, exclu, "LANCER", manche, 403).path("code").asString()).isEqualTo("ACCES_REFUSE");
+		for (var entetes : List.of(avecCle, avecCle(exclu))) {
+			assertThat(envoyer("ajouterManche", HttpMethod.POST, chemin + "/manches", entetes, ajout, 403)
+					.path("code").asString()).isEqualTo("ACCES_REFUSE");
+		}
+		piloter(chemin, present, "LANCER", manche, 200);
+		for (String action : List.of("METTRE_EN_PAUSE", "REPRENDRE", "PASSER_ETAPE", "TERMINER")) {
+			var corps = Map.of("action", action, "etapeId", UUID.randomUUID());
+			assertThat(intervenir(chemin, manche, exclu, corps, 403).path("code").asString()).isEqualTo("ACCES_REFUSE");
+		}
+		for (var reglage : List.of(Map.of("etat", "COUPEE", "etatAttendu", "JOUE"),
+				Map.of("etat", "JOUE", "etatAttendu", "COUPEE"))) {
+			assertThat(envoyer("reglerMusiqueDAttente", HttpMethod.PUT, chemin + "/musique-attente", avecCle(exclu), reglage, 403)
+					.path("code").asString()).isEqualTo("ACCES_REFUSE");
+		}
+		intervenir(chemin, manche, present, Map.of("action", "TERMINER"), 200);
+		assertThat(piloter(chemin, exclu, "MANCHE_SUIVANTE", suivante, 403).path("code").asString()).isEqualTo("ACCES_REFUSE");
 	}
 
 	@Test
@@ -194,12 +308,16 @@ class LibreServiceHttpTest {
 	}
 
 	private HttpHeaders rejoindre(String chemin, String pseudo) throws Exception {
-		var soiree = envoyer("consulterSoiree", HttpMethod.GET, chemin, animateur.entetes(), null, 200);
-		var joueur = envoyer("rejoindreSoiree", HttpMethod.POST, "/api/soirees/rejoindre", new HttpHeaders(),
-				Map.of("codeAcces", soiree.path("codeAcces").asString(), "pseudo", pseudo), 201);
+		var joueur = inscrire(chemin, pseudo);
 		var entetes = new HttpHeaders();
 		entetes.setBearerAuth(joueur.path("jetonReconnexion").asString());
 		return entetes;
+	}
+
+	private JsonNode inscrire(String chemin, String pseudo) throws Exception {
+		var soiree = envoyer("consulterSoiree", HttpMethod.GET, chemin, animateur.entetes(), null, 200);
+		return envoyer("rejoindreSoiree", HttpMethod.POST, "/api/soirees/rejoindre", new HttpHeaders(),
+				Map.of("codeAcces", soiree.path("codeAcces").asString(), "pseudo", pseudo), 201);
 	}
 
 	private String ajouter(String chemin, HttpHeaders joueur) throws Exception {
@@ -218,6 +336,10 @@ class LibreServiceHttpTest {
 
 	private JsonNode manette(String chemin, HttpHeaders joueur) throws Exception {
 		return envoyer("retrouverEtatManette", HttpMethod.GET, chemin + "/etat/manette", joueur, null, 200).path("vue");
+	}
+
+	private JsonNode console(String chemin) throws Exception {
+		return envoyer("retrouverEtatConsole", HttpMethod.GET, chemin + "/etat/console", animateur.entetes(), null, 200).path("vue");
 	}
 
 	private static HttpHeaders avecCle(HttpHeaders acteur) {
@@ -293,7 +415,7 @@ class LibreServiceHttpTest {
 		} else {
 			assertThat(reponse.getStatusCode().value()).as(operation).isEqualTo(statut);
 		}
-		return json.readTree(reponse.getBody());
+		return reponse.getBody() == null ? json.nullNode() : json.readTree(reponse.getBody());
 	}
 
 	private static String route(String soireeId) {

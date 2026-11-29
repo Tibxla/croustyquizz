@@ -9,12 +9,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
 
 import fr.croustyquizz.animateur.AnimateurConnecte;
 import fr.croustyquizz.animateur.ResolveurAnimateurConnecte;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.tempsreel.GesteLibreService;
 import fr.croustyquizz.tempsreel.ResolveurDActeur;
 import fr.croustyquizz.tempsreel.ResolveurDActeurDuProfil;
 
@@ -68,8 +70,11 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 			if (estJetonEcranDeSalle(secret)) {
 				return resoudreEcranInstalle(requete, secret);
 			}
-			return reconnaitre(secret)
-					.orElseGet(() -> limiter(profil.resoudre(requete), soireeDeLaRoute(requete)));
+			return reconnaitre(secret).orElseGet(() -> {
+				UUID soireeId = soireeDeLaRoute(requete);
+				verifierExclusionDuPilotage(requete, secret, soireeId);
+				return limiter(profil.resoudre(requete), soireeId);
+			});
 		}
 		var animateur = ResolveurAnimateurConnecte.resoudre(requete);
 		UUID soireeId = soireeDeLaRoute(requete);
@@ -139,6 +144,18 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 
 	private Optional<Acteur> reconnaitre(String secret) {
 		return secret == null ? Optional.empty() : acces.reconnaitre(secret);
+	}
+
+	private void verifierExclusionDuPilotage(HttpServletRequest requete, String secret, UUID soireeId) {
+		if (!(requete.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE) instanceof HandlerMethod methode)
+				|| !methode.hasMethodAnnotation(GesteLibreService.class) || !Secrets.aLaForme(secret)) {
+			return;
+		}
+		if (joueurs.findByEmpreinteJeton(Secrets.empreinte(secret))
+				.filter(joueur -> joueur.isExclu() && joueur.getSoireeId().equals(soireeId)).isPresent()
+				&& soirees.findById(soireeId).filter(soiree -> soiree.getPilotage() == Pilotage.LIBRE_SERVICE).isPresent()) {
+			throw new Refuse(403, "ACCES_REFUSE", "Tu ne fais plus partie de cette Soirée.").exception();
+		}
 	}
 
 	private static UUID soireeDeLaRoute(HttpServletRequest requete) {

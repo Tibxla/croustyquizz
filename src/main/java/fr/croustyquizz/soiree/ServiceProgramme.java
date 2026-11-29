@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -57,7 +58,8 @@ class ServiceProgramme {
 
 	ResultatDeCommande ajouter(Acteur acteur, ModeDeJeu mode, JsonNode reglages, EnvoiDeCommande envoi) {
 		UUID soireeId = acteur.soireeId();
-		// Écarte le rejeu et les états incompatibles avant la préparation externe.
+		boolean ajoutDeJoueur = acteur.type() == Acteur.Type.JOUEUR;
+		// Écarte le rejeu, les états incompatibles et la limite avant la préparation externe.
 		ResultatDeCommande precedent = socle.verrous().executer(soireeId, () -> verifierAvantAjout(acteur, envoi));
 		if (precedent != null) {
 			return precedent;
@@ -71,9 +73,12 @@ class ServiceProgramme {
 			}
 			Soiree soiree = soirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
 			try {
-				verifierAjoutPossible(soiree);
+				verifierAjoutPossible(soiree, ajoutDeJoueur);
 			} catch (RefusDeCommande refus) {
 				return conserver(envoi, refus.refus());
+			}
+			if (ajoutDeJoueur) {
+				ajout.manche().marquerAjouteeParUnJoueur();
 			}
 			ajout.enregistrer(socle.depot());
 			var resultat = new Accepte(ProjectionManche.de(ajout.manche(), socle.json()), destinations(soiree),
@@ -91,7 +96,7 @@ class ServiceProgramme {
 		}
 		try {
 			lecture.executeWithoutResult(statut -> verifierAjoutPossible(soirees.findById(acteur.soireeId())
-					.orElseThrow(() -> new SoireeIntrouvable(acteur.soireeId()))));
+					.orElseThrow(() -> new SoireeIntrouvable(acteur.soireeId())), acteur.type() == Acteur.Type.JOUEUR));
 			return null;
 		} catch (RefusDeCommande refus) {
 			return transaction.execute(statut -> conserver(envoi, refus.refus()));
@@ -115,11 +120,19 @@ class ServiceProgramme {
 		};
 	}
 
-	private void verifierAjoutPossible(Soiree soiree) {
-		if (soiree.getPilotage() == Pilotage.LIBRE_SERVICE && soiree.getEtat() == EtatSoiree.EN_COURS) {
+	private void verifierAjoutPossible(Soiree soiree, boolean ajoutDeJoueur) {
+		boolean libreServiceEnCours = ProgrammeLibreService.estEnCours(soiree);
+		if (libreServiceEnCours && !ajoutDeJoueur) {
 			return;
 		}
-		verifierModifiable(soiree, socle.depot().deLaSoiree(soiree.getId()));
+		var programme = socle.depot().deLaSoiree(soiree.getId());
+		if (!libreServiceEnCours) {
+			verifierModifiable(soiree, programme);
+		}
+		if (ajoutDeJoueur && !ProgrammeLibreService.peutAjouterManche(programme)) {
+			throw new Refuse(409, "LIMITE_ATTEINTE",
+					"Deux Manches ajoutées par les Joueurs sont déjà en attente.").exception();
+		}
 	}
 
 	private ResultatDeCommande retrouver(EnvoiDeCommande envoi) {
@@ -139,18 +152,26 @@ class ServiceProgramme {
 	}
 
 	void retirer(UUID soireeId, UUID mancheId) {
-		socle.verrous().executer(soireeId, () -> modifier(soireeId, programme -> {
+		socle.verrous().executer(soireeId, () -> modifier(soireeId, (soiree, programme) -> {
+			boolean libreServiceEnCours = ProgrammeLibreService.estEnCours(soiree);
+			if (!libreServiceEnCours) {
+				verifierModifiable(soiree, programme);
+			}
 			ManchePersistante cible = programme.stream().filter(manche -> manche.getMancheId().equals(mancheId))
 					.findFirst().orElseThrow(() -> new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche introuvable.").exception());
+			if (libreServiceEnCours && !ProgrammeLibreService.estAjoutDeJoueurEnAttente(cible)) {
+				throw new Refuse(409, "ETAT_INCOMPATIBLE",
+						"Pendant la Soirée, seules les Manches en attente ajoutées par les Joueurs peuvent être retirées.").exception();
+			}
 			socle.depot().retirer(cible);
 			reindexer(programme.stream().filter(manche -> !manche.getMancheId().equals(mancheId)).toList());
-			return null;
 		}));
 	}
 
 	VueSynchronisee ordonner(UUID soireeId, List<UUID> mancheIds) {
 		return socle.verrous().executer(soireeId, () -> {
-			modifier(soireeId, programme -> {
+			modifier(soireeId, (soiree, programme) -> {
+				verifierModifiable(soiree, programme);
 				Map<UUID, ManchePersistante> manches = programme.stream()
 						.collect(Collectors.toMap(ManchePersistante::getMancheId, Function.identity()));
 				if (mancheIds.size() != manches.size() || !manches.keySet().equals(Set.copyOf(mancheIds))) {
@@ -158,7 +179,6 @@ class ServiceProgramme {
 							"L’ordre doit contenir une seule fois chaque Manche de la Soirée.").exception();
 				}
 				reindexer(mancheIds.stream().map(manches::get).toList());
-				return null;
 			});
 			// Le commit a publié la nouvelle révision. Le verrou garde la capture à cette révision.
 			return vues.capturerConsole(soireeId, null);
@@ -166,14 +186,13 @@ class ServiceProgramme {
 	}
 
 	/** À appeler sous le verrou de la Soirée. */
-	private <T> T modifier(UUID soireeId, Function<List<ManchePersistante>, T> mutation) {
+	private Void modifier(UUID soireeId, BiConsumer<Soiree, List<ManchePersistante>> mutation) {
 		return transaction.execute(statut -> {
 			Soiree soiree = soirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
 			var programme = socle.depot().deLaSoiree(soireeId);
-			verifierModifiable(soiree, programme);
-			T resultat = mutation.apply(programme);
+			mutation.accept(soiree, programme);
 			socle.vues().publier(soireeId, new Accepte(null, destinations(soiree), "programme-modifie"));
-			return resultat;
+			return null;
 		});
 	}
 
