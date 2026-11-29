@@ -84,7 +84,9 @@ class ContactsHttpTest {
 		assertThat(fiche.path("consentiLe").asString()).isEqualTo(debut.toString());
 
 		horloge.avancer(Duration.ofSeconds(1));
-		var autreJoueur = rejoindre(lieu, "Morgan");
+		String salleId = lire(appeler(HttpMethod.POST, "/api/salles", "declarerSalle", lieu.entetes(),
+				Map.of("nom", "Box 1"), 201)).path("id").asString();
+		var autreJoueur = rejoindre(lieu, "Morgan", salleId);
 		var demande = demande(autreJoueur, "0033 (6) 39-98-00-32");
 		demande.put("prenom", "Morgan");
 		demande.put("nom", "Autre");
@@ -213,8 +215,15 @@ class ContactsHttpTest {
 	}
 
 	private Joueur rejoindre(SessionAnimateurHttp lieu, String pseudo) throws Exception {
-		var creation = lire(appeler(HttpMethod.POST, "/api/soirees", "creerSoiree", lieu.entetes(),
-				Map.of("titre", "Le Quiz fictif", "format", "SOLO", "pilotage", "MANUEL"), 201));
+		return rejoindre(lieu, pseudo, null);
+	}
+
+	private Joueur rejoindre(SessionAnimateurHttp lieu, String pseudo, String salleId) throws Exception {
+		var description = new HashMap<>(Map.of("titre", "Le Quiz fictif", "format", "SOLO", "pilotage", "MANUEL"));
+		if (salleId != null) {
+			description.put("salleId", salleId);
+		}
+		var creation = lire(appeler(HttpMethod.POST, "/api/soirees", "creerSoiree", lieu.entetes(), description, 201));
 		String soiree = "/api/soirees/" + creation.path("id").asString();
 		var entetes = lieu.entetes();
 		entetes.set("Idempotency-Key", UUID.randomUUID().toString());

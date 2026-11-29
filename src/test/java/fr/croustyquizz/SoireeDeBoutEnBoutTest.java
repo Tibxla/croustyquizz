@@ -87,7 +87,8 @@ class SoireeDeBoutEnBoutTest {
 	@Timeout(30)
 	void unAnimateurConnecteOuvreSaSoireeEtLaSalleSuitLeJoueurDeSonArriveeASonRetour() throws Exception {
 		animateur = SessionAnimateurHttp.ouvrir(port, json);
-		Soiree soiree = creerEtOuvrir("Soirée du vendredi");
+		Acces session = Acces.console(animateur);
+		Soiree soiree = creerEtOuvrir(Map.of("titre", "Soirée du vendredi", "format", "SOLO", "pilotage", "MANUEL"));
 		Ecoute console = ecouter(Acces.console(animateur), "/topic/soirees/" + soiree.id() + "/console",
 				soiree.route() + "/etat/console", "retrouverEtatConsole");
 		Ecoute salle = ecouter(Acces.bearer(soiree.cleEcran()), "/topic/soirees/" + soiree.id() + "/salle",
@@ -112,7 +113,10 @@ class SoireeDeBoutEnBoutTest {
 			assertThat(ecran.suivant("buzz-recu").path("donnees").path("dernierBuzz")).isEqualTo(recu);
 		}
 
-		Soiree autre = creerEtOuvrir("Soirée du samedi");
+		JsonNode autreSalle = verifier("declarerSalle",
+				envoyer(HttpMethod.POST, "/api/salles", session, Map.of("nom", "Salle voisine"), null), 201);
+		Soiree autre = creerEtOuvrir(Map.of("titre", "Soirée du samedi", "format", "SOLO", "pilotage", "MANUEL",
+				"salleId", autreSalle.path("id").asString()));
 		JsonNode refus = verifier("envoyerBuzz", buzzer(autre, lea), 404);
 		assertThat(refus.path("code").asString()).isEqualTo("RESSOURCE_INTROUVABLE");
 
@@ -187,9 +191,12 @@ class SoireeDeBoutEnBoutTest {
 	}
 
 	private Soiree creerEtOuvrir(String titre) throws Exception {
+		return creerEtOuvrir(Map.of("titre", titre, "format", "SOLO", "pilotage", "MANUEL"));
+	}
+
+	private Soiree creerEtOuvrir(Map<String, String> description) throws Exception {
 		Acces session = Acces.console(animateur);
-		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, SOIREES, session,
-				Map.of("titre", titre, "format", "SOLO", "pilotage", "MANUEL"), null), 201);
+		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, SOIREES, session, description, null), 201);
 		String route = SOIREES + "/" + creation.path("id").asString();
 		JsonNode ouverte = verifier("ouvrirSoiree", envoyer(HttpMethod.POST, route + "/ouverture", session, null,
 				UUID.randomUUID()), 200);

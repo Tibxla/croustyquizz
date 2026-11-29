@@ -428,6 +428,8 @@ class DelegationTempsReelTest {
 	}
 
 	@Test void leRefusDePrioriteLaisseLeMinuteurDAppelEnPlace() throws Exception {
+		lancerKaraoke();
+		terminerSoiree();
 		ouvrirUneSoireeAvecDeuxJoueurs("AUTOMATIQUE");
 		String manche = lancerKaraoke();
 		inscrire(manche, basile, IdentifiantsChanson.encoder(1));
@@ -550,8 +552,7 @@ class DelegationTempsReelTest {
 
 		lancerKaraoke();
 		assertThat(controle.deLaSoiree(UUID.fromString(soiree))).containsOnlyKeys(id(alize), id(basile));
-		verifier("piloterSoiree", 200, envoyer(HttpMethod.POST, racine() + "/commandes", null,
-				Map.of("action", "TERMINER"), UUID.randomUUID()));
+		terminerSoiree();
 		await().atMost(Duration.ofSeconds(3)).until(() -> jdbc.queryForObject(
 				"select count(*) from tempsreel_delegation where soiree_id = ?::uuid", Integer.class, soiree) == 0);
 		assertThat(controle.deLaSoiree(UUID.fromString(soiree))).isEmpty();
@@ -571,6 +572,11 @@ class DelegationTempsReelTest {
 		verifier("piloterSoiree", 200, envoyer(HttpMethod.POST, racine() + "/commandes", null,
 				Map.of("action", "LANCER"), UUID.randomUUID()));
 		return creation.path("id").asString();
+	}
+
+	private void terminerSoiree() throws Exception {
+		verifier("piloterSoiree", 200, envoyer(HttpMethod.POST, racine() + "/commandes", null,
+				Map.of("action", "TERMINER"), UUID.randomUUID()));
 	}
 
 	String inscrire(String manche, JsonNode joueur, String chansonId) throws Exception {

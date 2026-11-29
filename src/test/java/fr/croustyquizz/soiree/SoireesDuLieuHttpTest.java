@@ -51,16 +51,16 @@ class SoireesDuLieuHttpTest {
 
 	@Test
 	void leLieuANeVoitQueSesSoireesAvecLeurEtatDeLaPlusRecenteALaPlusAncienne() throws Exception {
+		String autreSalle = declarerSalle(lieuA);
 		String terminee = creer(lieuA, "Quiz de la rentrée", "2026-09-03T20:00:00Z");
 		String enCours = creer(lieuA, "Karaoké du vendredi", "2026-11-20T20:00:00Z");
-		String ouverte = creer(lieuA, "Blind test du jeudi", "2026-11-24T20:00:00Z");
+		String ouverte = creer(lieuA, "Blind test du jeudi", "2026-11-24T20:00:00Z", autreSalle);
 		String preparee = creer(lieuA, "Quiz de Noël", "2026-11-25T09:00:00Z");
-		for (String id : new String[] {terminee, enCours, ouverte}) {
-			var ouverture = envoyer(HttpMethod.POST, SOIREES + "/" + id + "/ouverture", lieuA.entetes());
-			ContratApi.verifier(CONTRAT, "ouvrirSoiree", ouverture);
-		}
+		ouvrir(terminee);
 		jdbc.update("update soiree set etat = 'TERMINEE' where id = ?::uuid", terminee);
+		ouvrir(enCours);
 		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", enCours);
+		ouvrir(ouverte);
 		String soireeDeB = creer(lieuB, "Quiz du Lieu B", "2026-11-25T10:00:00Z");
 		String sansLieu = creer(lieuA, "Ancienne Soirée sans Lieu", "2026-11-25T11:00:00Z");
 		jdbc.update("update soiree set lieu_id = null, salle_id = null where id = ?::uuid", sansLieu);
@@ -106,14 +106,35 @@ class SoireesDuLieuHttpTest {
 	}
 
 	private String creer(SessionAnimateurHttp session, String titre, String creeeLe) throws Exception {
-		var creation = RestClient.create("http://localhost:" + port).post().uri(SOIREES)
-				.headers(entetes -> entetes.addAll(session.entetes())).contentType(MediaType.APPLICATION_JSON)
-				.body(Map.of("titre", titre, "format", "SOLO", "pilotage", "MANUEL")).retrieve().toEntity(String.class);
-		ContratApi.verifier(CONTRAT, "creerSoiree", creation);
-		String id = json.readTree(creation.getBody()).path("id").asString();
+		return creer(session, titre, creeeLe, null);
+	}
+
+	private String creer(SessionAnimateurHttp session, String titre, String creeeLe, String salleId) throws Exception {
+		var corps = salleId == null ? Map.of("titre", titre, "format", "SOLO", "pilotage", "MANUEL")
+				: Map.of("titre", titre, "format", "SOLO", "pilotage", "MANUEL", "salleId", salleId);
+		String id = creerRessource(session, SOIREES, "creerSoiree", corps);
 		// L'ordre de création est fixé ici, pour ne pas dépendre de l'horloge du serveur.
 		jdbc.update("update soiree set creee_le = ? where id = ?::uuid", Timestamp.from(Instant.parse(creeeLe)), id);
 		return id;
+	}
+
+	private String declarerSalle(SessionAnimateurHttp session) throws Exception {
+		return creerRessource(session, "/api/salles", "declarerSalle", Map.of("nom", "Salle voisine"));
+	}
+
+	private String creerRessource(SessionAnimateurHttp session, String route, String operation, Map<String, String> corps)
+			throws Exception {
+		var creation = RestClient.create("http://localhost:" + port).post().uri(route)
+				.headers(entetes -> entetes.addAll(session.entetes())).contentType(MediaType.APPLICATION_JSON)
+				.body(corps).retrieve().toEntity(String.class);
+		ContratApi.verifier(CONTRAT, operation, creation);
+		return json.readTree(creation.getBody()).path("id").asString();
+	}
+
+	private void ouvrir(String id) throws Exception {
+		var ouverture = envoyer(HttpMethod.POST, SOIREES + "/" + id + "/ouverture", lieuA.entetes());
+		ContratApi.verifier(CONTRAT, "ouvrirSoiree", ouverture);
+		assertThat(ouverture.getStatusCode().value()).isEqualTo(200);
 	}
 
 	private void verifierRefus(ResponseEntity<String> reponse) throws Exception {

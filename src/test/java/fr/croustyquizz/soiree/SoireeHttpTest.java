@@ -345,12 +345,29 @@ class SoireeHttpTest {
 	}
 
 	private JsonNode soireeOuverte() throws Exception {
-		var creation = envoyer(HttpMethod.POST, "/api/soirees",
-				Map.of("titre", "Quiz du jeudi", "format", "SOLO", "pilotage", "MANUEL"));
+		return ouvrirSoiree(Map.of("titre", "Quiz du jeudi", "format", "SOLO", "pilotage", "MANUEL"));
+	}
+
+	private JsonNode soireeOuverteDansUneAutreSalle() throws Exception {
+		return ouvrirSoiree(Map.of("titre", "Quiz du jeudi", "format", "SOLO", "pilotage", "MANUEL",
+				"salleId", declarerSalle()));
+	}
+
+	private String declarerSalle() throws Exception {
+		var declaration = envoyer(HttpMethod.POST, "/api/salles", Map.of("nom", "Salle voisine"), animateur.entetes());
+		ContratApi.verifier(CONTRAT, "declarerSalle", declaration);
+		assertThat(declaration.getStatusCode().value()).isEqualTo(201);
+		return json.readTree(declaration.getBody()).path("id").asString();
+	}
+
+	private JsonNode ouvrirSoiree(Map<String, String> description) throws Exception {
+		var creation = envoyer(HttpMethod.POST, "/api/soirees", description);
 		ContratApi.verifier(CONTRAT, "creerSoiree", creation);
+		assertThat(creation.getStatusCode().value()).isEqualTo(201);
 		String id = json.readTree(creation.getBody()).path("id").asString();
 		var ouverture = envoyer(HttpMethod.POST, "/api/soirees/" + id + "/ouverture", null);
 		ContratApi.verifier(CONTRAT, "ouvrirSoiree", ouverture);
+		assertThat(ouverture.getStatusCode().value()).isEqualTo(200);
 		return json.readTree(ouverture.getBody());
 	}
 
@@ -393,7 +410,7 @@ class SoireeHttpTest {
 		assertThat(json.readTree(manette.getBody()).at("/vue/joueurId").asString())
 				.isEqualTo(lea.at("/joueur/id").asString());
 
-		String autre = soireeOuverte().path("id").asString();
+		String autre = soireeOuverteDansUneAutreSalle().path("id").asString();
 		var horsPortee = envoyer(HttpMethod.GET, "/api/soirees/" + autre + "/etat/salle", null, cle);
 		ContratApi.verifier(CONTRAT, "retrouverEtatSalle", horsPortee);
 		assertThat(horsPortee.getStatusCode().value()).isEqualTo(404);
@@ -448,7 +465,7 @@ class SoireeHttpTest {
 		String route = "/api/soirees/" + id + "/qrcode";
 
 		verifierRefus("consulterQrCodeSoiree", envoyer(HttpMethod.GET, route, null), 401, "AUTHENTIFICATION_REQUISE");
-		String cleDUneAutre = cleEcran(soireeOuverte().path("id").asString());
+		String cleDUneAutre = cleEcran(soireeOuverteDansUneAutreSalle().path("id").asString());
 		verifierRefus("consulterQrCodeSoiree", envoyer(HttpMethod.GET, route, null, cleDUneAutre), 404,
 				"RESSOURCE_INTROUVABLE");
 		verifierRefus("consulterQrCodeSoiree", envoyer(HttpMethod.GET, "/api/soirees/" + UUID.randomUUID() + "/qrcode",
@@ -587,7 +604,8 @@ class SoireeHttpTest {
 	void sansCodeLibreApresTousLesEssaisLOuvertureRepond503EtLaSoireeResteEnPreparation() throws Exception {
 		String pris = soireeOuverte().path("codeAcces").asString();
 		String id = json.readTree(envoyer(HttpMethod.POST, "/api/soirees",
-				Map.of("titre", "Quiz", "format", "SOLO", "pilotage", "MANUEL")).getBody()).path("id").asString();
+				Map.of("titre", "Quiz", "format", "SOLO", "pilotage", "MANUEL", "salleId", declarerSalle()))
+				.getBody()).path("id").asString();
 		doReturn(pris).when(tirage).tirer();
 
 		verifierRefus("ouvrirSoiree", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/ouverture", null), 503,

@@ -174,8 +174,9 @@ L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Sall
 1. Inscris un Lieu et ouvre « Préparer une Soirée ». Le choix de la Salle est masqué tant que « Salle commune » est la seule Salle.
 2. Depuis le menu du compte, ouvre « Salles du Lieu » (`/salles.html`). Vérifie que « Salle commune » est indiquée comme Salle par défaut. Déclare « Box 1 » et « Box 2 », puis renomme « Box 2 » en « Box du fond ».
 3. Prépare une Soirée dans chacune des deux nouvelles Salles. Les cartes reprennent les noms enregistrés. Le résumé de chaque Soirée et la liste « Soirées du Lieu » indiquent la Salle choisie. Recharge la liste pour le vérifier.
-4. Ouvre une Soirée aux Joueurs. Dans « Salles du Lieu », tente de retirer sa Salle. Le dialogue indique qu’elle est occupée et la liste la conserve. Retire ensuite une Salle disponible et vérifie qu’elle disparaît des choix. Les Soirées déjà rattachées gardent leur Salle dans la liste. Retirer la dernière Salle active est refusé.
-5. En 390 × 844, 1024 × 768 et 1440 × 900, vérifie le menu, la liste des Salles, les cartes et la liste des Soirées. Au clavier, le dialogue de retrait donne d’abord le focus à « Annuler » et Échap rend le focus au bouton qui l’a ouvert.
+4. Ouvre une Soirée aux Joueurs, puis tente d’en ouvrir une deuxième dans la même Salle. La préparation explique que la Salle est occupée et propose de préparer une Soirée ailleurs. Une Soirée dans une autre Salle peut s’ouvrir.
+5. Dans « Salles du Lieu », tente de retirer une Salle avec une Soirée ouverte, puis une Salle avec une Soirée en préparation. Le dialogue explique le refus et indique le nombre de Soirées en préparation, le cas échéant. Retire ensuite une Salle disponible et vérifie qu’elle disparaît des choix. Les Soirées terminées gardent leur Salle dans la liste. Retirer la dernière Salle active est refusé.
+6. En 390 × 844, 1024 × 768 et 1440 × 900, vérifie le menu, la liste des Salles, les cartes et la liste des Soirées. Au clavier, le dialogue de retrait donne d’abord le focus à « Annuler » et Échap rend le focus au bouton qui l’a ouvert.
 
 ## Recette du déroulement manuel d’une Soirée (#12)
 

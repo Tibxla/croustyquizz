@@ -77,7 +77,9 @@ Les opérations sans Soirée, comme la création, reçoivent l’identité de se
 
 À la création d’une Soirée, `salleId` choisit une Salle active du Lieu. En son absence ou s’il vaut `null`, le serveur utilise la Salle par défaut. Les descriptions HTTP des Soirées, y compris dans la liste du Lieu, contiennent `salle: { id, nom }`. La migration rattache les Soirées existantes de chaque Lieu à sa Salle par défaut. Pour les anciennes Soirées sans Lieu, `salle` vaut `null`.
 
-Le retrait est refusé si une Soirée y est ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). Les Soirées déjà rattachées à une Salle retirée conservent son nom dans leur description. L’ouverture d’une Soirée encore en préparation dans une Salle retirée donne `409 SALLE_RETIREE`.
+Le retrait est refusé si une Soirée y est en préparation, ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). S’il y a des Soirées en préparation dans la Salle, le `detail` du refus indique leur nombre. Les Soirées terminées conservent le nom de leur Salle après son retrait.
+
+Une seule Soirée par Salle peut être ouverte ou en cours. Une nouvelle ouverture dans une Salle occupée donne `409 SALLE_OCCUPEE` et laisse la Soirée en préparation. Une Soirée en préparation dont la Salle a été retirée avant l’ajout de la règle de retrait donne toujours `409 SALLE_RETIREE` à l’ouverture.
 
 ### Écran installé dans une Salle (#314)
 

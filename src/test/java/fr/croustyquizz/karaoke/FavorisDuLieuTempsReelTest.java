@@ -33,7 +33,9 @@ class FavorisDuLieuTempsReelTest {
     @Test void lesFavorisSuiventLeLieuDansLesRecherchesEtLesCaptures() throws Exception {
         try (var lieu = new ClientDeSoiree(port, json); var autreLieu = new ClientDeSoiree(port, json)) {
             var premiere = lieu.ouvrirSoiree();
-            var suivante = lieu.ouvrirSoiree();
+            String salleId = lieu.verifier("declarerSalle", lieu.envoyer(HttpMethod.POST, "/api/salles",
+                    null, Map.of("nom", "Box 1"), null), 201).path("id").asString();
+            var suivante = lieu.ouvrirSoiree(salleId);
             var ailleurs = autreLieu.ouvrirSoiree();
             String joueurSuivant = lieu.rejoindre(suivante, "Léa").jeton();
             String joueurAilleurs = autreLieu.rejoindre(ailleurs, "Nora").jeton();

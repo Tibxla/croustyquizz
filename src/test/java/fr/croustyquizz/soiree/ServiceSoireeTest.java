@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.croustyquizz.TestcontainersConfiguration;
+import fr.croustyquizz.manche.RefusDeCommande;
 import fr.croustyquizz.tempsreel.PublicationDeVues;
 import fr.croustyquizz.tempsreel.VerrousSoiree;
 
@@ -127,6 +128,9 @@ class ServiceSoireeTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	@Autowired
+	private ServiceSalles salles;
+
 	@AfterEach
 	void effacerLaBase() {
 		tirage.oublier();
@@ -172,6 +176,53 @@ class ServiceSoireeTest {
 		assertThat(code).matches("[A-HJ-NP-Z2-9]{6}");
 		assertThat(service.ouvrir(soiree).getCodeAcces()).isEqualTo(code);
 		assertThat(tirage.tirages()).isOne();
+	}
+
+	@Test
+	void deuxOuverturesSimultaneesDansLaMemeSalleNeTirentQuUnCode() throws Exception {
+		UUID lieu = creerLieuAvecSalle();
+		UUID premiere = service.creer("Quiz", Format.SOLO, Pilotage.MANUEL, lieu).getId();
+		UUID seconde = service.creer("Karaoké", Format.SOLO, Pilotage.MANUEL, lieu).getId();
+		var depart = new CyclicBarrier(2);
+
+		try (ExecutorService animateurs = Executors.newFixedThreadPool(2)) {
+			Future<String> ouverturePremiere = animateurs.submit(() -> ouvrirAuDepart(premiere, depart));
+			Future<String> ouvertureSeconde = animateurs.submit(() -> ouvrirAuDepart(seconde, depart));
+
+			assertThat(List.of(ouverturePremiere.get(30, TimeUnit.SECONDS),
+					ouvertureSeconde.get(30, TimeUnit.SECONDS)))
+					.containsExactlyInAnyOrder("OUVERTE", "SALLE_OCCUPEE");
+		}
+		assertThat(service.duLieu(lieu)).extracting(Soiree::getEtat)
+				.containsExactlyInAnyOrder(EtatSoiree.OUVERTE, EtatSoiree.PREPARATION);
+		assertThat(tirage.tirages()).isOne();
+	}
+
+	@Test
+	void uneSoireeEnPreparationSuffitAEmpecherLeRetraitDeSaSalle() {
+		UUID lieu = creerLieuAvecSalle();
+		UUID salle = salles.duLieu(lieu).getFirst().getId();
+		salles.declarer(lieu, "Box 1");
+		service.creer("Quiz", Format.SOLO, Pilotage.MANUEL, lieu, salle);
+
+		assertThatThrownBy(() -> salles.retirer(lieu, salle))
+				.isInstanceOfSatisfying(RefusDeCommande.class, erreur -> {
+					assertThat(erreur.refus().code()).isEqualTo("SALLE_OCCUPEE");
+					assertThat(erreur.refus().detail()).isEqualTo("Une Soirée est en préparation dans cette Salle.");
+				});
+		assertThat(salles.duLieu(lieu)).extracting(Salle::getId).contains(salle);
+	}
+
+	@Test
+	void uneSoireeEnPreparationDansUneSalleDejaRetireeNePeutToujoursPasOuvrir() {
+		UUID lieu = creerLieuAvecSalle();
+		Soiree preparation = service.creer("Quiz", Format.SOLO, Pilotage.MANUEL, lieu);
+		// Reconstitue une Salle retirée avant l'ajout du contrôle sur les Soirées en préparation.
+		jdbc.update("update salle set retiree = true where id = ?", preparation.getSalle().getId());
+
+		assertThatThrownBy(() -> service.ouvrir(preparation.getId()))
+				.isInstanceOfSatisfying(RefusDeCommande.class,
+						erreur -> assertThat(erreur.refus().code()).isEqualTo("SALLE_RETIREE"));
 	}
 
 	@Test
@@ -338,6 +389,22 @@ class ServiceSoireeTest {
 		service.rejoindre(soiree.getCodeAcces(), "Tom");
 
 		assertThat(service.joueurs(soiree.getId())).extracting(Joueur::getPseudo).containsExactly("Léa", "Tom");
+	}
+
+	private UUID creerLieuAvecSalle() {
+		UUID lieu = UUID.randomUUID();
+		jdbc.update("insert into lieu (id, nom, ville) values (?, ?, ?)", lieu, "Le Studio", "Nanterre");
+		salles.initialiser(lieu);
+		return lieu;
+	}
+
+	private String ouvrirAuDepart(UUID soiree, CyclicBarrier depart) throws Exception {
+		depart.await(10, TimeUnit.SECONDS);
+		try {
+			return service.ouvrir(soiree).getEtat().name();
+		} catch (RefusDeCommande erreur) {
+			return erreur.refus().code();
+		}
 	}
 
 	private UUID soireeCreee() {

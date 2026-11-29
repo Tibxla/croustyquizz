@@ -12,6 +12,8 @@ import jakarta.persistence.Id;
 public class Salle {
 
 	static final String NOM_PAR_DEFAUT = "Salle commune";
+	static final Refuse REFUS_SOIREE_ACTIVE =
+			new Refuse(409, "SALLE_OCCUPEE", "Cette Salle a une Soirée ouverte ou en cours.");
 	private static final int LONGUEUR_MAX_NOM = 120;
 
 	@Id
@@ -50,9 +52,14 @@ public class Salle {
 		return nomNettoye;
 	}
 
-	void retirer(boolean occupee, boolean derniere) {
+	void retirer(boolean occupee, long enPreparation, boolean derniere) {
+		if (enPreparation > 0) {
+			String detail = enPreparation == 1 ? "Une Soirée est en préparation dans cette Salle."
+					: enPreparation + " Soirées sont en préparation dans cette Salle.";
+			throw new Refuse(409, "SALLE_OCCUPEE", detail).exception();
+		}
 		if (occupee) {
-			throw new Refuse(409, "SALLE_OCCUPEE", "Cette Salle a une Soirée ouverte ou en cours.").exception();
+			throw REFUS_SOIREE_ACTIVE.exception();
 		}
 		if (derniere) {
 			throw new Refuse(409, "DERNIERE_SALLE", "Le Lieu doit garder au moins une Salle.").exception();

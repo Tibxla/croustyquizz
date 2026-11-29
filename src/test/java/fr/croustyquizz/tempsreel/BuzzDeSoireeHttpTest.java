@@ -103,7 +103,10 @@ class BuzzDeSoireeHttpTest {
 	void seulsLesJoueursDeLaSoireePeuventBuzzer() throws Exception {
 		SoireeOuverte soiree = ouvrirSoiree();
 		JoueurArrive lea = rejoindre(soiree, "Léa");
-		JoueurArrive sam = rejoindre(ouvrirSoiree(), "Sam");
+		JoueurArrive sam;
+		try (var autreLieu = new ClientDeSoiree(port, json)) {
+			sam = autreLieu.rejoindre(autreLieu.ouvrirSoiree(), "Sam");
+		}
 		var demande = Map.of("envoiId", UUID.randomUUID());
 
 		verifierRefus(buzzer(soiree, sam.jeton(), demande, null), 404, "RESSOURCE_INTROUVABLE");

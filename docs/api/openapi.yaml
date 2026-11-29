@@ -960,8 +960,9 @@ paths:
       operationId: retirerSalle
       summary: Retirer une Salle
       description: Une Salle inconnue, retirée ou appartenant à un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
-        Une Soirée ouverte ou en cours sur cette Salle donne 409 SALLE_OCCUPEE. Retirer la dernière Salle donne
-        409 DERNIERE_SALLE. Les Soirées déjà rattachées à la Salle retirée gardent leur Salle dans leur description.
+        Une Soirée en préparation, ouverte ou en cours dans cette Salle donne 409 SALLE_OCCUPEE. Si des Soirées sont
+        en préparation dans la Salle, le champ detail indique leur nombre. Retirer la dernière Salle donne
+        409 DERNIERE_SALLE. Les Soirées terminées gardent leur Salle dans leur description après son retrait.
       tags:
       - Soirée
       security:
@@ -1912,8 +1913,9 @@ paths:
         accessibles (OUVERTE et EN_COURS). Le serveur publie soiree-ouverte sur la Console et sur la salle lors de la transition, pour qu’un Écran ouvert pendant la préparation affiche le code et le QR code.
         Le programme peut être complété pendant l’accueil. La clé d’envoi garantit
         qu’une répétition ne régénère pas le code ; rouvrir une Soirée déjà OUVERTE la rend aussi inchangée. Soirée
-        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Si sa Salle a été retirée, l’ouverture donne
-        409 SALLE_RETIREE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
+        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Si une autre Soirée est ouverte ou en cours dans la même
+        Salle, l’ouverture donne 409 SALLE_OCCUPEE et la Soirée reste en PREPARATION. Si sa Salle a été retirée,
+        l’ouverture donne 409 SALLE_RETIREE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
         la Soirée reste en PREPARATION et l’Animateur peut réessayer.
       tags:
       - Soirée
