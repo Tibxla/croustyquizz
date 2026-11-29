@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -40,6 +41,31 @@ class EquipesControleur {
 		service.choisir(acteur, soireeId, choix.equipeId());
 		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
 	}
+
+	@PutMapping("/api/soirees/{soireeId}/equipes/{equipeId}")
+	ResponseEntity<ProjectionEquipe> renommer(@PathVariable UUID soireeId, @PathVariable UUID equipeId,
+			@RequestBody CreationEquipe renommage, Acteur acteur) {
+		Equipe equipe = service.renommer(acteur, soireeId, equipeId, renommage.nom());
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ProjectionEquipe.de(equipe));
+	}
+
+	@DeleteMapping("/api/soirees/{soireeId}/equipes/{equipeId}")
+	ResponseEntity<Void> supprimer(@PathVariable UUID soireeId, @PathVariable UUID equipeId, Acteur acteur) {
+		service.supprimer(acteur, soireeId, equipeId);
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
+	@PutMapping("/api/soirees/{soireeId}/creation-equipes")
+	ResponseEntity<Void> reglerCreation(@PathVariable UUID soireeId, @RequestBody ReglageCreation reglage,
+			Acteur acteur) {
+		if (reglage.creationEquipes() == null) {
+			throw new Refuse(400, "REQUETE_INVALIDE", "Choisis qui crée les Équipes.").exception();
+		}
+		service.reglerCreation(acteur, soireeId, reglage.creationEquipes());
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+
+	record ReglageCreation(CreationEquipes creationEquipes) { }
 
 	record CreationEquipe(String nom) { }
 

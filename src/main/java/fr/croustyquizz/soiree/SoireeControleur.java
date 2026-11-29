@@ -47,8 +47,11 @@ class SoireeControleur {
 	private final ServiceSoiree service;
 	private final ServiceDesAcces acces;
 	private final EcheancesDeSoiree echeances;
+	private final ServiceDesEquipes equipes;
 
-	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces, EcheancesDeSoiree echeances) {
+	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces, EcheancesDeSoiree echeances,
+			ServiceDesEquipes equipes) {
+		this.equipes = equipes;
 		this.service = service;
 		this.acces = acces;
 		this.echeances = echeances;
@@ -69,6 +72,11 @@ class SoireeControleur {
 		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
 		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
 				demande.salleId(), heureFin);
+		// En Format Équipe, l'Animateur peut se réserver la création des Équipes dès la création (#343).
+		if (demande.creationEquipes() == CreationEquipes.ANIMATEUR && demande.format() == Format.EQUIPE) {
+			equipes.reglerALaCreation(soiree.getId(), CreationEquipes.ANIMATEUR);
+			soiree = service.consulter(soiree.getId());
+		}
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
 				.body(DescriptionSoiree.de(soiree));
@@ -160,7 +168,8 @@ class SoireeControleur {
 	}
 
 	/** Corps de creerSoiree ({@code CreationSoiree} dans schemas.yaml). */
-	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin) {
+	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin,
+			CreationEquipes creationEquipes) {
 	}
 
 	record ModificationHeureDeFin(@NotNull JsonNode heureFin) {

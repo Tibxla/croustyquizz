@@ -63,6 +63,10 @@ public class Soiree {
 
 	private Instant heureFin;
 
+	/** Qui crée les Équipes en Format Équipe (#343) ; les Joueurs par défaut. */
+	@Enumerated(EnumType.STRING)
+	private CreationEquipes creationEquipes = CreationEquipes.JOUEURS;
+
 	@Embedded
 	private Buzz dernierBuzz;
 
@@ -226,6 +230,23 @@ public class Soiree {
 
 	public Instant getTermineeLe() {
 		return termineeLe;
+	}
+
+	public CreationEquipes getCreationEquipes() {
+		return creationEquipes;
+	}
+
+	/**
+	 * Change qui crée les Équipes ; les Équipes existantes restent.
+	 *
+	 * @return {@code true} si le réglage change
+	 */
+	boolean reglerCreationEquipes(CreationEquipes reglage) {
+		if (creationEquipes == reglage) {
+			return false;
+		}
+		creationEquipes = Objects.requireNonNull(reglage, "reglage");
+		return true;
 	}
 
 	Instant getHeureFin() {

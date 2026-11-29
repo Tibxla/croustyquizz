@@ -55,4 +55,20 @@ public class Equipe {
 		return nomNormalise;
 	}
 
+	/**
+	 * Renomme l'Équipe (#343) ; le nom suit les règles du pseudo.
+	 *
+	 * @return {@code true} si le nom change
+	 * @throws PseudoInvalide si le nom est vide ou dépasse 30 caractères
+	 */
+	boolean renommer(String nouveau) {
+		String nettoye = Joueur.nettoyerPseudo(nouveau);
+		if (nettoye.equals(nom)) {
+			return false;
+		}
+		nom = nettoye;
+		nomNormalise = Joueur.cleDePseudo(nettoye);
+		return true;
+	}
+
 }

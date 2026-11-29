@@ -73,6 +73,16 @@ class JoueurTest {
 	}
 
 	@Test
+	void renommerUneEquipeChangeSaCleEtNeChangeRienAvecLeMemeNom() {
+		Equipe equipe = new Equipe(SOIREE, "Les Gourmands", ARRIVEE);
+		assertThat(equipe.renommer(" Les Gourmands ")).as("même nom une fois nettoyé").isFalse();
+		assertThat(equipe.renommer("Les Gourmêts")).isTrue();
+		assertThat(equipe.getNom()).isEqualTo("Les Gourmêts");
+		assertThat(equipe.getNomNormalise()).isEqualTo("les gourmets");
+		assertThatThrownBy(() -> equipe.renommer("  ")).isInstanceOf(PseudoInvalide.class);
+	}
+
+	@Test
 	void unPseudoFaitDEspacesInsecablesEstVide() {
 		assertThatThrownBy(() -> new Joueur(SOIREE, "   ", jeton, ARRIVEE)).isInstanceOf(PseudoInvalide.class);
 		assertThat(new Joueur(SOIREE, " Léa ", jeton, ARRIVEE).getPseudo()).isEqualTo("Léa");

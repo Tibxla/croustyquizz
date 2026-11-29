@@ -38,7 +38,7 @@ class DepotDeDelegations {
 	Map<UUID, Set<Pouvoir>> deLaSoiree(UUID soireeId) {
 		Map<UUID, Set<Pouvoir>> delegations = new LinkedHashMap<>();
 		jdbc.sql("""
-				select joueur_id, file_attente, musique_attente, photos from tempsreel_delegation
+				select joueur_id, file_attente, musique_attente, photos, equipes from tempsreel_delegation
 				where soiree_id = :soiree order by modifiee_le, joueur_id
 				""").param(SOIREE, soireeId)
 				.query(ligne -> { delegations.put(ligne.getObject("joueur_id", UUID.class), lire(ligne)); });
@@ -47,15 +47,17 @@ class DepotDeDelegations {
 
 	void enregistrer(UUID soireeId, UUID joueurId, Set<Pouvoir> pouvoirs, Instant maintenant) {
 		jdbc.sql("""
-				insert into tempsreel_delegation (joueur_id, soiree_id, file_attente, musique_attente, photos, modifiee_le)
-				    values (:joueur, :soiree, :file, :musique, :photos, :maintenant)
+				insert into tempsreel_delegation (joueur_id, soiree_id, file_attente, musique_attente, photos, equipes,
+				        modifiee_le)
+				    values (:joueur, :soiree, :file, :musique, :photos, :equipes, :maintenant)
 				on conflict (joueur_id) do update
 				    set file_attente = excluded.file_attente, musique_attente = excluded.musique_attente,
-				        photos = excluded.photos, modifiee_le = excluded.modifiee_le
+				        photos = excluded.photos, equipes = excluded.equipes, modifiee_le = excluded.modifiee_le
 				""").param("joueur", joueurId).param(SOIREE, soireeId)
 				.param("file", pouvoirs.contains(Pouvoir.FILE_ATTENTE))
 				.param("musique", pouvoirs.contains(Pouvoir.MUSIQUE_ATTENTE))
 				.param("photos", pouvoirs.contains(Pouvoir.PHOTOS))
+				.param("equipes", pouvoirs.contains(Pouvoir.EQUIPES))
 				.param("maintenant", Timestamp.from(maintenant)).update();
 	}
 
@@ -73,6 +75,7 @@ class DepotDeDelegations {
 		if (ligne.getBoolean("file_attente")) { pouvoirs.add(Pouvoir.FILE_ATTENTE); }
 		if (ligne.getBoolean("musique_attente")) { pouvoirs.add(Pouvoir.MUSIQUE_ATTENTE); }
 		if (ligne.getBoolean("photos")) { pouvoirs.add(Pouvoir.PHOTOS); }
+		if (ligne.getBoolean("equipes")) { pouvoirs.add(Pouvoir.EQUIPES); }
 		return pouvoirs;
 	}
 }
