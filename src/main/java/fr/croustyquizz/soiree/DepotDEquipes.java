@@ -14,4 +14,7 @@ interface DepotDEquipes extends JpaRepository<Equipe, UUID> {
 	/** Équipe de la Soirée qui porte déjà ce nom, à la clé près. */
 	Optional<Equipe> findBySoireeIdAndNomNormalise(UUID soireeId, String nomNormalise);
 
+	/** Nombre d'Équipes de la Soirée, pour le plafond de création. */
+	long countBySoireeId(UUID soireeId);
+
 }

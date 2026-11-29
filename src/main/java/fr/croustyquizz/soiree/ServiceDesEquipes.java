@@ -30,6 +30,8 @@ public class ServiceDesEquipes {
 
 	/** Index qui garantit qu'un nom ne désigne qu'une Équipe dans une Soirée. */
 	static final String INDEX_NOM = "equipe_nom_par_soiree";
+	/** Plafond d'Équipes par Soirée : un Joueur ne peut pas en créer sans fin, chacune republiant la liste. */
+	static final int EQUIPES_MAX = 30;
 	private static final Accepte JOUEURS_MODIFIES = new Accepte(null,
 			Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES), "joueurs-modifies");
 
@@ -74,6 +76,10 @@ public class ServiceDesEquipes {
 				throw nomDejaPris().exception();
 			}
 			verifierChangementPermis(soireeId, joueur);
+			if (equipes.countBySoireeId(soireeId) >= EQUIPES_MAX) {
+				throw new Refuse(409, "LIMITE_ATTEINTE", "La Soirée compte déjà " + EQUIPES_MAX
+						+ " Équipes : rejoins-en une.").exception();
+			}
 			if (!filtre.estAcceptable(nouvelle.getNom())) {
 				throw new Refuse(422, "NOM_REFUSE", "Ce nom d’Équipe n’est pas accepté. Choisis-en un autre.").exception();
 			}
@@ -130,9 +136,18 @@ public class ServiceDesEquipes {
 		}
 	}
 
+	/**
+	 * Le Joueur rejoint l'Équipe. Avant le lancement, l'Équipe qu'il quitte disparaît si plus aucun Joueur présent
+	 * n'en est membre : des Équipes vides ne s'accumulent pas.
+	 */
 	private void changer(UUID soireeId, Joueur joueur, UUID equipeId) {
+		UUID quittee = joueur.getEquipeId();
 		if (joueur.rejoindre(equipeId)) {
 			joueurs.saveAndFlush(joueur);
+			if (quittee != null && !joueurs.existsByEquipeIdAndExcluFalse(quittee)) {
+				equipes.deleteById(quittee);
+				equipes.flush();
+			}
 			vues.publier(soireeId, JOUEURS_MODIFIES);
 		}
 	}

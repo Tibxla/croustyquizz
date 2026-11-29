@@ -503,7 +503,8 @@ $defs:
   Equipes:
     type: array
     description: Équipes de la Soirée, de la plus ancienne à la plus récente, en Format Équipe seulement ; absent en
-      Format Solo. Une Équipe sans membre y reste.
+      Format Solo. Avant le lancement, une Équipe que son dernier membre quitte disparaît.
+    maxItems: 30
     items:
       $ref: '#/$defs/Equipe'
   CreationEquipe:

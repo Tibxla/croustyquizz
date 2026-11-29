@@ -2626,7 +2626,9 @@ paths:
         du pseudo : nettoyé, de 1 à 30 caractères (422 DONNEES_INVALIDES), sans mot injurieux (422 NOM_REFUSE), unique
         dans la Soirée sans tenir compte des accents, de la casse ni des espaces (409 NOM_DEJA_PRIS). Recréer le nom
         de l’Équipe dont le Joueur est déjà membre rend cette Équipe avec 200, sans publication : un envoi répété
-        n’échoue pas. La création publie joueurs-modifies à la salle, à la Console et aux Manettes.
+        n’échoue pas. Une Soirée compte au plus 30 Équipes (409 LIMITE_ATTEINTE). La création publie joueurs-modifies
+        à la salle, à la Console et aux Manettes. Avant le lancement, l’Équipe que le Joueur quitte disparaît si
+        plus aucun Joueur présent n’en est membre.
         Elle exige une Soirée OUVERTE ou EN_COURS en Format Équipe ; une Soirée en Format Solo, ou un Joueur dont
         l’Équipe est figée parce que la Soirée est lancée, donnent 409 ETAT_INCOMPATIBLE.
       tags:
@@ -2690,7 +2692,8 @@ paths:
       description: >
         En Format Équipe (ADR 0015), le Joueur du jeton rejoint l’Équipe désignée, et quitte la précédente s’il en
         avait une. Réglé par valeur : rejoindre son Équipe actuelle réussit avec 204, sans publication. Un changement
-        publie joueurs-modifies à la salle, à la Console et aux Manettes. Le Joueur change librement d’Équipe tant
+        publie joueurs-modifies à la salle, à la Console et aux Manettes ; l’Équipe quittée disparaît si plus aucun
+        Joueur présent n’en est membre. Le Joueur change librement d’Équipe tant
         que la Soirée est OUVERTE ; une fois la Soirée EN_COURS, un Joueur sans Équipe en choisit une, puis son choix
         est figé. Une Soirée en Format Solo, terminée, ou un Joueur dont l’Équipe est figée donnent
         409 ETAT_INCOMPATIBLE ; une Équipe inconnue ou d’une autre Soirée, 404 RESSOURCE_INTROUVABLE.
