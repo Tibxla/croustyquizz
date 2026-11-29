@@ -8,6 +8,7 @@ test('la connexion revient à la page protégée demandée', () => {
 	assert.equal(retourApresConnexion(adresseConnexion(destination).split('?')[1]), destination);
 	assert.equal(retourApresConnexion('?retour=%2Fpreparer-soiree.html'), '/preparer-soiree.html');
 	assert.equal(retourApresConnexion('?retour=%2Fsoirees.html'), '/soirees.html');
+	assert.equal(retourApresConnexion('?retour=%2Fsalles.html'), '/salles.html');
 });
 
 test('sans retour, la connexion ouvre les Soirées du Lieu', () => {

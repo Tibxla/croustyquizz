@@ -5,10 +5,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -24,17 +26,26 @@ public class DiffuseurStomp implements DiffuseurTempsReel {
 	private final CaptureVueRepli repli;
 	private final CaptureVuePrototype prototype;
 	private final Duration delaiEviction;
+	private final Optional<ControleDesDelegations> delegations;
 	private final Map<UUID, VuesDeSoiree> vues = new ConcurrentHashMap<>();
 
 	public DiffuseurStomp(SimpMessagingTemplate messagerie, Clock horloge, VerrousSoiree verrous,
+			CaptureVueRepli repli, CaptureVuePrototype prototype, Duration delaiEviction) {
+		this(messagerie, horloge, verrous, repli, prototype, delaiEviction, Optional.empty());
+	}
+
+	@Autowired
+	DiffuseurStomp(SimpMessagingTemplate messagerie, Clock horloge, VerrousSoiree verrous,
 			CaptureVueRepli repli, CaptureVuePrototype prototype,
-			@Value("${croustyquizz.tempsreel.delai-eviction-vues}") Duration delaiEviction) {
+			@Value("${croustyquizz.tempsreel.delai-eviction-vues}") Duration delaiEviction,
+			Optional<ControleDesDelegations> delegations) {
 		this.messagerie = messagerie;
 		this.horloge = horloge;
 		this.verrous = verrous;
 		this.repli = repli;
 		this.prototype = prototype;
 		this.delaiEviction = delaiEviction;
+		this.delegations = delegations;
 	}
 
 	@Override
@@ -58,7 +69,7 @@ public class DiffuseurStomp implements DiffuseurTempsReel {
 			Instant echeance = evenement instanceof VueComposee vue && vue.soireeTermineeLe() != null
 					? vue.soireeTermineeLe().plus(delaiEviction) : null;
 			if (echeanceAtteinte(echeance, maintenant)) {
-				vues.remove(soireeId);
+				evincer(soireeId);
 				return null;
 			}
 			var soiree = vues.computeIfAbsent(soireeId, id -> new VuesDeSoiree());
@@ -92,7 +103,16 @@ public class DiffuseurStomp implements DiffuseurTempsReel {
 	}
 
 	private boolean evincerSiEchue(UUID soireeId, VuesDeSoiree soiree, Instant maintenant) {
-		return soiree != null && echeanceAtteinte(soiree.echeance, maintenant) && vues.remove(soireeId, soiree);
+		if (soiree == null || !echeanceAtteinte(soiree.echeance, maintenant)) {
+			return false;
+		}
+		evincer(soireeId);
+		return true;
+	}
+
+	private void evincer(UUID soireeId) {
+		vues.remove(soireeId);
+		delegations.ifPresent(controle -> controle.oublier(soireeId));
 	}
 
 	private VuesDeSoiree vuesConservees(UUID soireeId) {

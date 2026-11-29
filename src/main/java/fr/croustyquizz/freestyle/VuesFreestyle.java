@@ -4,6 +4,7 @@ import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.passage.*;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -16,8 +17,13 @@ import java.util.UUID;
 public final class VuesFreestyle {
     private VuesFreestyle() { }
 
+    /** Fiches déclarées pour la Soirée et fenêtre d’Écran de salle désignée pour les jouer. */
+    public record Catalogue(List<Instrumentale> disponibles, UUID lecteurDesigneId) {
+        public Catalogue { disponibles = List.copyOf(disponibles); }
+    }
+
     public static Optional<Map<String, Object>> projeter(InstantaneFreestyle instantane, Destination destination,
-            Map<UUID, String> pseudos, List<Instrumentale> disponibles, Instant maintenant) {
+            Map<UUID, String> pseudos, Catalogue catalogue, Instant maintenant, Duration dureeAffichageMoyenne) {
         EtatManche etatManche = instantane.etatManche();
         if (etatManche == EtatManche.PRETE || etatManche == EtatManche.TERMINEE) { return Optional.empty(); }
         if (destination.type() == Destination.Type.TOUTES_LES_MANETTES) {
@@ -29,7 +35,54 @@ public final class VuesFreestyle {
         }
 
         var projection = new Projection(instantane, pseudos, maintenant);
-        return Optional.of(projection.bloc(destination, disponibles));
+        return Optional.of(projection.bloc(destination, catalogue, dureeAffichageMoyenne));
+    }
+
+    static LignePalmares lignePalmares(RangPassage ligne, Map<UUID, EtatFreestyle.Contenu> contenus, Map<UUID, String> pseudos) {
+        var resultat = ligne.resultat();
+        return new LignePalmares(resultat.passageId(), resultat.numero(), ligne.rang(),
+                contenus.get(resultat.passageId()).instrumentale(), interprete(resultat.interpretes().getFirst(), pseudos),
+                resultat.nombreVotes(), resultat.moyenneDixiemes());
+    }
+
+    static Interprete interprete(UUID joueur, Map<UUID, String> pseudos) {
+        return new Interprete(joueur, pseudos.getOrDefault(joueur, ParticipantsDePassage.JOUEUR_PARTI));
+    }
+
+    private static List<Interprete> interpretes(List<UUID> joueurs, Map<UUID, String> pseudos) {
+        return joueurs.stream().map(joueur -> interprete(joueur, pseudos)).toList();
+    }
+
+    record Interprete(UUID joueurId, String pseudo) { }
+
+    record LignePalmares(UUID passageId, long numero, Long rang, Instrumentale instrumentale,
+            Interprete interprete, long nombreVotes, Integer moyenneDixiemes) { }
+
+    /** Invitation en suspens, vue par la seule Manette de l’invité, avec la cible à renvoyer (#74). */
+    record InvitationRecue(CiblePassage passage, long numero, Instrumentale instrumentale, Interprete inscrivant,
+            List<Interprete> interpretes) { }
+
+    record InvitationEmise(UUID passageId, long numero, Interprete invite, InvitationPassage.Etat etat) { }
+
+    record InvitationEnAttente(UUID passageId, Interprete invite) { }
+
+    record Couplet(int numero, Interprete interprete, int premiereMesure, int derniereMesure) { }
+
+    record Couplets(int mesuresParCouplet, int nombreCouplets, List<Interprete> ordre, Couplet courant, Couplet suivant,
+            boolean suivantAnnonce) { }
+
+    record VoixInterprete(Interprete interprete, long nombreVoix) { }
+
+    static Couplets couplets(CoupletsDuPassage etat, Map<UUID, String> pseudos) {
+        int suivant = etat.courant() + 1;
+        return new Couplets(etat.mesuresParCouplet(), etat.nombreCouplets(), interpretes(etat.ordre(), pseudos),
+                couplet(etat, etat.courant(), pseudos), suivant > etat.nombreCouplets() ? null : couplet(etat, suivant, pseudos),
+                etat.suivantAnnonce());
+    }
+
+    private static Couplet couplet(CoupletsDuPassage etat, int numero, Map<UUID, String> pseudos) {
+        int premiere = etat.premiereMesure(numero);
+        return new Couplet(numero, interprete(etat.interpreteDu(numero), pseudos), premiere, premiere + etat.mesuresParCouplet() - 1);
     }
 
     private static final class Projection {
@@ -49,7 +102,8 @@ public final class VuesFreestyle {
             this.cycle = CycleDePassage.projeter(instantane.etat().file(), instantane.etat().cycle(), enPause, maintenant);
         }
 
-        private Map<String, Object> bloc(Destination destination, List<Instrumentale> disponibles) {
+        private Map<String, Object> bloc(Destination destination, Catalogue catalogue, Duration dureeAffichageMoyenne) {
+            var disponibles = catalogue.disponibles();
             var etat = instantane.etat().file();
             var difficulte = instantane.reglages().difficulte();
             var ordre = file.ordreEffectif();
@@ -69,12 +123,20 @@ public final class VuesFreestyle {
             bloc.put("passagePrioritaireId", etat.passagePrioritaireId());
             bloc.put("votes", VoteDuPublic.visibles(instantane.etat().voteDuPublic(), file).stream()
                     .map(vote -> vote(vote, destination.joueurId())).toList());
+            if (destination.joueurId() == null) {
+                bloc.put("configurationInterface", Map.of("dureeAffichageMoyenneMs", dureeAffichageMoyenne.toMillis()));
+            }
             if (pourConsole) {
-                bloc.put("instrumentales", List.copyOf(disponibles));
+                bloc.put("instrumentales", disponibles);
+                bloc.put("peutGererFile", true);
                 bloc.put("peutAppeler", !enPause && !instantane.enchaineLesEtapes() && !cycle.actif() && !ordre.isEmpty());
                 bloc.put("peutPasser", cycle.actif());
+                bloc.put("invitationsEnAttente", invitations().stream().filter(InvitationPassage::enSuspens)
+                        .map(i -> new InvitationEnAttente(i.passageId(), interprete(i.inviteId(), pseudos))).toList());
             } else if (destination.type() == Destination.Type.JOUEUR) {
                 completerManette(bloc, destination.joueurId(), disponibles, ordre, positions);
+            } else {
+                bloc.put("lecteurDesigneId", catalogue.lecteurDesigneId());
             }
             return Collections.unmodifiableMap(bloc);
         }
@@ -85,10 +147,32 @@ public final class VuesFreestyle {
             var personnels = ordre.stream().filter(passage -> passage.interpretes().contains(joueur)).toList();
             bloc.put("instrumentales", selection);
             bloc.put("mesPassagesEnAttente", personnels.stream().map(p -> enAttente(p, positions)).toList());
+            // Un invité devenu inscripteur après un départ ne voit pas sa propre Invitation.
+            bloc.put("invitationsEmises", invitations().stream().filter(i -> file.trouver(i.passageId()).inscripteurId().equals(joueur)
+                    && !i.inviteId().equals(joueur))
+                    .map(i -> new InvitationEmise(i.passageId(), file.trouver(i.passageId()).numero(),
+                            interprete(i.inviteId(), pseudos), i.etat()))
+                    .toList());
+            bloc.put("invitationsRecues", invitations().stream().filter(i -> i.enSuspens() && i.inviteId().equals(joueur)).map(i -> {
+                Passage p = file.trouver(i.passageId());
+                return new InvitationRecue(new CiblePassage(p.id(), p.numeroModification()), p.numero(),
+                        instantane.etat().contenus().get(p.id()).instrumentale(), interprete(p.inscripteurId(), pseudos),
+                        interpretes(p.interpretes(), pseudos));
+            }).toList());
             bloc.put("peutInscrire", selection.stream()
                     .anyMatch(fiche -> file.verifierInscription(joueur, fiche.instrumentaleId().toString()).isEmpty()));
             bloc.put("peutConfirmerPresence", !enPause && cycle.actif() && cycle.courant().etat() == EtatPassage.APPELE
                     && cycle.courant().interpretes().contains(joueur));
+            var couplets = cycle.courant() == null ? null : instantane.etat().contenus().get(cycle.courant().id()).couplets();
+            bloc.put("monCoupletAnnonce", couplets != null && couplets.suivantAnnonce()
+                    && couplets.interpreteDu(couplets.courant() + 1).equals(joueur));
+        }
+
+        /** Invitations des Passages en attente dont l’invité est présent, dans l’ordre de la File puis d’émission. */
+        private List<InvitationPassage> invitations() {
+            var invitations = instantane.etat().file().invitations();
+            return file.ordreEffectif().stream().flatMap(p -> invitations.stream()
+                    .filter(i -> i.passageId().equals(p.id()) && pseudos.containsKey(i.inviteId()))).toList();
         }
 
         private GrilleDeRimes grille(boolean pourConsole) {
@@ -106,6 +190,8 @@ public final class VuesFreestyle {
             donnees.put("finPrevueLe", cycle.finPrevueLe());
             donnees.put("positionChronologiqueMs", cycle.positionChronologiqueMs());
             donnees.put("calculeLe", cycle.calculeLe());
+            var couplets = instantane.etat().contenus().get(passage.id()).couplets();
+            donnees.put("couplets", couplets == null ? null : couplets(couplets, pseudos));
             return Collections.unmodifiableMap(donnees);
         }
 
@@ -123,13 +209,19 @@ public final class VuesFreestyle {
             donnees.put("delaiRestantMs", projection.delaiRestantMs());
             donnees.put("calculeLe", projection.calculeLe());
             donnees.put("clotureLe", projection.clotureLe());
+            boolean designation = passage.interpretes().size() > 1;
+            donnees.put("scrutin", designation ? "MEILLEUR_INTERPRETE" : "NOTE");
             if (joueur == null) {
                 donnees.put("nombreVotes", projection.nombreVotes());
+                donnees.put("voix", !designation || projection.ouvert() ? null : VoteDuPublic.voix(vote, passage).stream()
+                        .map(voix -> new VoixInterprete(interprete(voix.interpreteId(), pseudos), voix.nombre())).toList());
+                donnees.put("moyenneDixiemes", designation ? null : projection.moyenneDixiemes());
+                donnees.put("suivantDemarre", projection.suivantDemarre());
             } else {
-                Integer maNote = vote.votes().stream().filter(recu -> joueur.equals(recu.joueurId()))
-                        .map(VoteRecu::note).findFirst().orElse(null);
-                donnees.put("maNote", maNote);
-                donnees.put("peutVoter", !enPause && projection.ouvert() && maNote == null && !passage.interpretes().contains(joueur));
+                var recu = vote.votes().stream().filter(avis -> joueur.equals(avis.joueurId())).findFirst();
+                donnees.put("maNote", recu.map(VoteRecu::note).orElse(null));
+                donnees.put("monChoix", recu.map(VoteRecu::interpreteDesigneId).orElse(null));
+                donnees.put("peutVoter", !enPause && projection.ouvert() && recu.isEmpty() && !passage.interpretes().contains(joueur));
             }
             return Collections.unmodifiableMap(donnees);
         }
@@ -140,9 +232,7 @@ public final class VuesFreestyle {
             donnees.put("numeroModification", passage.numeroModification());
             donnees.put("numero", passage.numero());
             donnees.put("instrumentale", instantane.etat().contenus().get(passage.id()).instrumentale());
-            UUID interprete = passage.interpretes().getFirst();
-            donnees.put("interprete", Map.of("joueurId", interprete,
-                    "pseudo", pseudos.getOrDefault(interprete, ParticipantsDePassage.JOUEUR_PARTI)));
+            donnees.put("interpretes", interpretes(passage.interpretes(), pseudos));
             return donnees;
         }
     }

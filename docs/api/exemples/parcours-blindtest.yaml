@@ -80,6 +80,137 @@ http:
     code: SOURCE_MUSICALE_INVALIDE
     detail: "Cette playlist n’a que 3 Morceaux jouables pour 10 demandés : demandes-en moins ou choisis une autre source."
     instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches
+- nom: "Préparer une Manche de Blind test sur une Sélection composée : ajoutée vide, sans appeler Deezer"
+  operationId: ajouterManche
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    mode: BLIND_TEST
+    reglages:
+      source:
+        type: SELECTION
+  statut: 201
+  reponse:
+    id: 17400000-0000-4000-8000-000000000003
+    ordre: 1
+    mode: BLIND_TEST
+    etat: EN_ATTENTE
+    reglages:
+      source:
+        type: SELECTION
+      nombreMorceaux: 0
+- nom: Chercher « daft punk » dans le catalogue, sans les Morceaux qui n’ont pas d’extrait
+  operationId: rechercherMorceaux
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+    recherche: daft punk
+    rechercheId: 17400000-0000-4000-8000-000000000030
+  statut: 200
+  reponse:
+    rechercheId: 17400000-0000-4000-8000-000000000030
+    morceaux:
+    - &getlucky
+      idDeezer: 67238735
+      titre: Get Lucky (feat. Pharrell Williams)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky.jpg
+    - &getluckyradio
+      idDeezer: 66609426
+      titre: Get Lucky (Radio Edit)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky-radio.jpg
+    - &onemoretime
+      idDeezer: 3135553
+      titre: One More Time
+      artiste: Daft Punk
+      pochette: null
+- nom: Composer la Sélection dans l’ordre choisi ; le serveur tient nombreMorceaux à jour
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: &selectioncomposee
+    version: 1
+    morceaux:
+    - *onemoretime
+    - *getlucky
+- nom: "Deux versions que la correction ne distingue pas : la Sélection reste inchangée"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 67238735
+    - 66609426
+  statut: 422
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 422
+    code: SELECTION_INVALIDE
+    detail: "« Get Lucky (Radio Edit) » de Daft Punk se confond avec « Get Lucky (feat. Pharrell Williams) » : garde l’un des deux."
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: Relire la Sélection après un rechargement de la Console
+  operationId: consulterSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Un second onglet parti de la version 0 : la Sélection reste celle du premier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 66609426
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: COMMANDE_PERIMEE
+    detail: La Sélection a changé depuis ta dernière lecture. Relis-la avant de la modifier.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: "Le même envoi rejoué rend la Sélection courante, sans la republier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Une Manche tirée d’une playlist n’a pas de Sélection à composer"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Seule une Manche de Blind test sur une Sélection composée se compose Morceau par Morceau.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/selection
 - nom: L’Écran de salle reçoit le lien d’extrait, sans titre ni identifiant Deezer
   operationId: retrouverEtatSalle
   acteur: ecran
@@ -141,6 +272,7 @@ http:
           depuisLe: 2026-11-25T20:10:00.000Z
         main: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -180,7 +312,8 @@ http:
   requete:
     numero: 1
     titre: ""
-    artiste: beyon
+    artistes:
+    - beyon
   statut: 204
 - nom: Léa complète l’artiste ; sa Manette seule reçoit la vue
   operationId: deposerBrouillonProposition
@@ -188,7 +321,8 @@ http:
   requete:
     numero: 2
     titre: ""
-    artiste: beyonce
+    artistes:
+    - beyonce
   statut: 204
 - nom: "Le premier brouillon, rejoué en retard, est ignoré : il n’écrase pas le second"
   operationId: deposerBrouillonProposition
@@ -196,7 +330,8 @@ http:
   requete:
     numero: 1
     titre: ""
-    artiste: beyon
+    artistes:
+    - beyon
   statut: 204
 - nom: Léa recharge sa Manette pendant la saisie et retrouve son dernier brouillon
   operationId: retrouverEtatManette
@@ -237,6 +372,7 @@ http:
           echeanceLe: 2026-11-25T20:10:24.200Z
           tempsRestantMs: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         peutBuzzer: false
@@ -245,10 +381,12 @@ http:
         champsDemandes:
         - TITRE
         - ARTISTE
+        champsArtiste: 1
         monBrouillon:
           numero: 2
           titre: ""
-          artiste: beyonce
+          artistes:
+          - beyonce
       karaoke: null
 - nom: Léa valide l’artiste et laisse le titre vide
   operationId: validerProposition
@@ -256,7 +394,8 @@ http:
   requete:
     envoiId: 17400000-0000-4000-8000-000000000041
     titre: ""
-    artiste: beyonce
+    artistes:
+    - beyonce
   statut: 200
   reponse: &a2
     envoiId: 17400000-0000-4000-8000-000000000041
@@ -264,14 +403,15 @@ http:
     recueLe: 2026-11-25T20:10:09.000Z
     titre: FAUX
     artiste: JUSTE
-    pointsGagnes: 30
+    pointsGagnes: 40
 - nom: Répéter le même envoi rend l’accusé initial
   operationId: validerProposition
   acteur: lea
   requete:
     envoiId: 17400000-0000-4000-8000-000000000041
     titre: ""
-    artiste: beyonce
+    artistes:
+    - beyonce
   statut: 200
   reponse: *a2
 - nom: Léa, bloquée sur ce Morceau, voit l’artiste trouvé et le titre encore demandé
@@ -294,7 +434,7 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 1
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
         - concurrentId: 17400000-0000-4000-8000-000000000004
@@ -326,7 +466,8 @@ http:
             valeur: Beyoncé
             joueurId: 17400000-0000-4000-8000-000000000003
             pseudo: Léa
-            points: 30
+            points: 40
+        artistesRestants: 0
         arbitrage: null
         revelation: null
         peutBuzzer: false
@@ -334,6 +475,7 @@ http:
         aLaMain: false
         champsDemandes:
         - TITRE
+        champsArtiste: null
         monBrouillon: null
       karaoke: null
 - nom: Sam buzze quand le Buzz se rouvre
@@ -356,7 +498,8 @@ http:
   requete:
     numero: 1
     titre: halo
-    artiste: ""
+    artistes:
+    - ""
   statut: 204
 - nom: "Valider après l’échéance : le brouillon a déjà été jugé"
   operationId: validerProposition
@@ -364,7 +507,8 @@ http:
   requete:
     envoiId: 17400000-0000-4000-8000-000000000042
     titre: halo
-    artiste: ""
+    artistes:
+    - ""
   statut: 409
   reponse:
     type: about:blank
@@ -394,13 +538,13 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 70
+          points: 60
           bonnesReponses: 1
           tempsCumuleMs: 10200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a7
@@ -421,11 +565,14 @@ http:
             valeur: Halo
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
+        artistesRestants: 0
         arbitrage: null
         revelation: &a9
           titre: Halo
           artiste: Beyoncé
+          artistes:
+          - Beyoncé
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
         reponse: *a9
         joueursBloques:
@@ -435,14 +582,14 @@ http:
           joueurId: 17400000-0000-4000-8000-000000000003
           pseudo: Léa
           titre: { saisie: "", verdict: FAUX, arbitre: false }
-          artiste: { saisie: beyonce, verdict: JUSTE, arbitre: false }
-          points: 30
+          artistes: { saisies: [beyonce], verdict: JUSTE, trouves: [{ artiste: Beyoncé, points: 40, arbitre: false }] }
+          points: 40
         - propositionId: 17400000-0000-4000-8000-000000000082
           joueurId: 17400000-0000-4000-8000-000000000004
           pseudo: Sam
           titre: { saisie: halo, verdict: JUSTE, arbitre: false }
-          artiste: { saisie: "", verdict: NON_DEMANDE, arbitre: false }
-          points: 70
+          artistes: { saisies: [], verdict: NON_DEMANDE, trouves: [] }
+          points: 60
       karaoke: null
 - nom: "PASSER_ETAPE sans etapeId est refusé : il ne révélerait pas forcément le Morceau voulu"
   operationId: piloterManche
@@ -527,7 +674,7 @@ http:
     envoiId: 17400000-0000-4000-8000-000000000053
     recueLe: 2026-11-25T20:11:02.000Z
     soireeId: 17400000-0000-4000-8000-000000000001
-- nom: Pendant la pause, Sam garde la main et dépose encore son brouillon
+- nom: "Pendant la pause, Sam garde la main mais sa saisie est figée : son brouillon est refusé"
   operationId: deposerBrouillonProposition
   acteur: sam
   parametres:
@@ -535,8 +682,17 @@ http:
   requete:
     numero: 1
     titre: get lucky
-    artiste: daft punk
-  statut: 204
+    artistes:
+    - daft punk
+    - pharrell
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: La Manche est en pause.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/morceaux/17400000-0000-4000-8000-000000000012/brouillon
 - nom: Pendant la pause, valider sa Proposition est refusé
   operationId: validerProposition
   acteur: sam
@@ -545,7 +701,9 @@ http:
   requete:
     envoiId: 17400000-0000-4000-8000-000000000043
     titre: get lucky
-    artiste: daft punk
+    artistes:
+    - daft punk
+    - pharrell
   statut: 409
   reponse:
     type: about:blank
@@ -591,7 +749,9 @@ http:
   requete:
     envoiId: 17400000-0000-4000-8000-000000000044
     titre: get lucky
-    artiste: daft punk
+    artistes:
+    - daft punk
+    - pharrell
   statut: 200
   reponse:
     envoiId: 17400000-0000-4000-8000-000000000044
@@ -609,6 +769,7 @@ http:
   requete:
     propositionId: 17400000-0000-4000-8000-000000000083
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
   statut: 200
   reponse: &a30
@@ -617,6 +778,7 @@ http:
     recueLe: 2026-11-25T20:11:40.000Z
     propositionId: 17400000-0000-4000-8000-000000000083
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
     modifie: true
 - nom: "Répéter le même arbitrage rend le reçu initial"
@@ -628,6 +790,7 @@ http:
   requete:
     propositionId: 17400000-0000-4000-8000-000000000083
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
   statut: 200
   reponse: *a30
@@ -640,6 +803,7 @@ http:
   requete:
     propositionId: 17400000-0000-4000-8000-000000000083
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
   statut: 200
   reponse:
@@ -648,6 +812,7 @@ http:
     recueLe: 2026-11-25T20:11:42.000Z
     propositionId: 17400000-0000-4000-8000-000000000083
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
     modifie: false
 - nom: "Arbitrer le Morceau 1 pendant le Morceau 2 est refusé : il n’est plus affiché"
@@ -658,6 +823,7 @@ http:
   requete:
     propositionId: 17400000-0000-4000-8000-000000000081
     partie: ARTISTE
+    artiste: Daft Punk
     verdict: FAUX
   statut: 409
   reponse:
@@ -740,6 +906,7 @@ evenements:
           echeanceLe: 2026-11-25T20:10:24.200Z
           tempsRestantMs: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -778,6 +945,7 @@ evenements:
         lecture: *a13
         main: null
         partiesTrouvees: *a14
+        artistesRestants: 0
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -824,6 +992,7 @@ evenements:
           tempsRestantMs: null
         partiesTrouvees: &a18
           - *a8
+        artistesRestants: 0
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -857,6 +1026,7 @@ evenements:
         lecture: *a16
         main: *a17
         partiesTrouvees: *a18
+        artistesRestants: 0
         arbitrage: null
         revelation: null
         peutBuzzer: false
@@ -864,6 +1034,7 @@ evenements:
         aLaMain: true
         champsDemandes:
         - TITRE
+        champsArtiste: 0
         monBrouillon: null
       karaoke: null
 - nom: Brouillon de Sam jugé à l’échéance, Morceau révélé — salle
@@ -892,6 +1063,7 @@ evenements:
         lecture: null
         main: null
         partiesTrouvees: *a20
+        artistesRestants: 0
         arbitrage: null
         revelation: *a9
         lienExtrait: null
@@ -922,6 +1094,7 @@ evenements:
         lecture: null
         main: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: null
@@ -955,6 +1128,7 @@ evenements:
           depuisLe: 2026-11-25T20:10:51.000Z
         main: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/7f31c09a52.mp3?hdnea=exp=1764101760~acl=*~hmac=9b17e0
@@ -992,6 +1166,7 @@ evenements:
           echeanceLe: 2026-11-25T20:11:17.000Z
           tempsRestantMs: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/7f31c09a52.mp3?hdnea=exp=1764101760~acl=*~hmac=9b17e0
@@ -1034,6 +1209,7 @@ evenements:
           echeanceLe: null
           tempsRestantMs: 15000
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/7f31c09a52.mp3?hdnea=exp=1764101760~acl=*~hmac=9b17e0
@@ -1071,6 +1247,7 @@ evenements:
           echeanceLe: 2026-11-25T20:11:45.000Z
           tempsRestantMs: null
         partiesTrouvees: []
+        artistesRestants: null
         arbitrage: null
         revelation: null
         lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/7f31c09a52.mp3?hdnea=exp=1764101760~acl=*~hmac=9b17e0
@@ -1093,13 +1270,13 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 170
+          points: 160
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1117,16 +1294,25 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
           - partie: ARTISTE
             valeur: Daft Punk
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 30
+            points: 20
+          - partie: ARTISTE
+            valeur: Pharrell Williams
+            joueurId: 17400000-0000-4000-8000-000000000004
+            pseudo: Sam
+            points: 20
+        artistesRestants: 0
         arbitrage: null
         revelation: 
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1154,7 +1340,7 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1172,15 +1358,25 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
+          - partie: ARTISTE
+            valeur: Pharrell Williams
+            joueurId: 17400000-0000-4000-8000-000000000004
+            pseudo: Sam
+            points: 20
+        artistesRestants: 1
         arbitrage:
           partie: ARTISTE
+          artiste: Daft Punk
           joueurId: 17400000-0000-4000-8000-000000000004
           pseudo: Sam
           verdict: FAUX
         revelation:
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1226,7 +1422,8 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
+    artistesRestants: 0
     arbitrage: null
     revelation: *a9
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1251,16 +1448,19 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
+    artistesRestants: 0
     arbitrage: null
     revelation:
       titre: Halo
       artiste: Beyoncé
+      artistes:
+      - Beyoncé
       pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
   valide: false
@@ -1283,6 +1483,7 @@ cases:
       depuisLe: 2026-11-25T20:10:00.000Z
     main: null
     partiesTrouvees: []
+    artistesRestants: null
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1325,7 +1526,8 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
+    artistesRestants: 0
     arbitrage: null
     revelation: null
     peutBuzzer: false
@@ -1333,6 +1535,7 @@ cases:
     aLaMain: true
     champsDemandes:
     - TITRE
+    champsArtiste: 0
     monBrouillon: null
   valide: false
   correction:
@@ -1358,7 +1561,8 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
+    artistesRestants: 0
     arbitrage: null
     revelation: null
     peutBuzzer: true
@@ -1366,25 +1570,26 @@ cases:
     aLaMain: false
     champsDemandes:
     - TITRE
+    champsArtiste: null
     monBrouillon: null
   valide: false
   correction:
     chemin:
     - peutBuzzer
     valeur: false
-- nom: L’artiste rapporte 30 points, pas 70
+- nom: L’artiste rapporte 40 points, pas 60
   schema: PartieTrouvee
   valeur:
     partie: ARTISTE
     valeur: Beyoncé
     joueurId: 17400000-0000-4000-8000-000000000003
     pseudo: Léa
-    points: 70
+    points: 60
   valide: false
   correction:
     chemin:
     - points
-    valeur: 30
+    valeur: 40
 - nom: Une pause de la Manche gèle l’échéance de saisie
   schema: MainBlindTest
   valeur:
@@ -1414,7 +1619,7 @@ cases:
     envoiId: 17400000-0000-4000-8000-000000000036
     mancheId: 17400000-0000-4000-8000-000000000002
   valide: false
-- nom: Un accusé de Proposition ne porte que les barèmes possibles
+- nom: Un accusé de Proposition ne dépasse jamais 100 points
   schema: AccuseProposition
   valeur:
     envoiId: 17400000-0000-4000-8000-000000000041
@@ -1422,12 +1627,12 @@ cases:
     recueLe: 2026-11-25T20:10:09.000Z
     titre: FAUX
     artiste: JUSTE
-    pointsGagnes: 50
+    pointsGagnes: 101
   valide: false
   correction:
     chemin:
     - pointsGagnes
-    valeur: 30
+    valeur: 40
 - nom: Un Morceau sans extrait est annoncé à la salle
   schema: EvenementSalle
   valeur:
@@ -1453,7 +1658,8 @@ cases:
       valeur: Get Lucky
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
+    artistesRestants: null
     arbitrage: null
     revelation: null
     lienExtrait: null
@@ -1462,7 +1668,7 @@ cases:
     chemin:
     - partiesTrouvees
     valeur: []
-- nom: Avant la Révélation, la salle montre au plus une partie trouvée
+- nom: Avant la Révélation, le titre et tous les artistes ne sont jamais tous trouvés
   schema: BlocBlindTestSalle
   valeur:
     mancheId: 17400000-0000-4000-8000-000000000002
@@ -1481,12 +1687,13 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
+    artistesRestants: 0
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1506,6 +1713,7 @@ cases:
       depuisLe: 2026-11-25T20:10:00.000Z
     main: null
     partiesTrouvees: []
+    artistesRestants: null
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1532,6 +1740,7 @@ cases:
       lecture: null
       main: null
       partiesTrouvees: []
+      artistesRestants: null
       arbitrage: null
       revelation: null
       lienExtrait: null
@@ -1560,6 +1769,7 @@ cases:
       echeanceLe: 2026-11-25T20:11:17.000Z
       tempsRestantMs: null
     partiesTrouvees: []
+    artistesRestants: null
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/7f31c09a52.mp3?hdnea=exp=1764101760~acl=*~hmac=9b17e0
@@ -1568,7 +1778,9 @@ cases:
   schema: BrouillonProposition
   valeur:
     titre: get lucky
-    artiste: daft punk
+    artistes:
+    - daft punk
+    - pharrell
   valide: false
 - nom: La salle ne reçoit jamais le texte des Propositions de titre
   schema: BlocBlindTestSalle
@@ -1585,6 +1797,7 @@ cases:
       depuisLe: 2026-11-25T20:10:09.000Z
     main: null
     partiesTrouvees: []
+    artistesRestants: null
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1593,7 +1806,7 @@ cases:
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
       titre: { saisie: "", verdict: FAUX, arbitre: false }
-      artiste: { saisie: beyonce, verdict: FAUX, arbitre: false }
+      artistes: { saisies: [beyonce], verdict: FAUX, trouves: [] }
       points: 0
   valide: false
 - nom: Un champ non demandé ne peut pas avoir été arbitré
@@ -1616,8 +1829,10 @@ cases:
     lecture: null
     main: null
     partiesTrouvees: []
+    artistesRestants: null
     arbitrage:
       partie: ARTISTE
+      artiste: Daft Punk
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
       verdict: FAUX
@@ -1628,3 +1843,167 @@ cases:
     chemin:
     - arbitrage
     valeur: null
+- nom: La Révélation nomme tous les artistes, l’artiste principal en premier
+  schema: RevelationMorceau
+  valeur:
+    titre: Get Lucky
+    artiste: Daft Punk
+    artistes: []
+    pochette: null
+  valide: false
+  correction:
+    chemin:
+    - artistes
+    valeur:
+    - Daft Punk
+    - Pharrell Williams
+- nom: Une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+  correction:
+    chemin:
+    - nombreMorceaux
+    valeur: 2
+- nom: Une Sélection composée ne nomme aucune playlist
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+- nom: Une Sélection vide est publiée avec zéro Morceau
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 0
+  valide: true
+- nom: Les réglages publiés disent toujours le nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+  valide: false
+- nom: À l’ajout, une Sélection composée ne fixe pas son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 3
+  valide: false
+- nom: À l’ajout, une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+  valide: false
+- nom: Un identifiant Deezer est un entier, jamais un nombre décimal
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135556.8
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135556
+- nom: La Sélection demandée porte la version relue
+  schema: SelectionDemandee
+  valeur:
+    idsDeezer:
+    - 3135553
+  valide: false
+- nom: La Sélection demandée ne répète aucun Morceau
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 3135553
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135553
+    - 67238735
+- nom: Le nombre d’artistes restants n’est annoncé qu’après le premier artiste trouvé
+  schema: BlocBlindTestSalle
+  valeur:
+    mancheId: 17400000-0000-4000-8000-000000000002
+    etat: EN_COURS
+    etapeId: 17400000-0000-4000-8000-000000000012
+    numero: 2
+    total: 2
+    phase: EXTRAIT
+    lecture:
+      etat: EN_LECTURE
+      positionMs: 4200
+      depuisLe: 2026-11-25T20:11:09.000Z
+    main: null
+    partiesTrouvees: []
+    artistesRestants: 2
+    arbitrage: null
+    revelation: null
+    lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
+  valide: false
+  correction:
+    chemin:
+    - artistesRestants
+    valeur: null
+- nom: Seule la Manette qui a la main connaît son nombre de champs Artiste
+  schema: BlocBlindTestManette
+  valeur:
+    mancheId: 17400000-0000-4000-8000-000000000002
+    etat: EN_COURS
+    etapeId: 17400000-0000-4000-8000-000000000012
+    numero: 2
+    total: 2
+    phase: PROPOSITION
+    lecture:
+      etat: EN_PAUSE
+      positionMs: 4200
+      depuisLe: null
+    main:
+      joueurId: 17400000-0000-4000-8000-000000000004
+      pseudo: Sam
+      echeanceLe: 2026-11-25T20:11:29.000Z
+      tempsRestantMs: null
+    partiesTrouvees: []
+    artistesRestants: null
+    arbitrage: null
+    revelation: null
+    peutBuzzer: false
+    bloque: false
+    aLaMain: false
+    champsDemandes:
+    - TITRE
+    - ARTISTE
+    champsArtiste: 2
+    monBrouillon: null
+  valide: false
+  correction:
+    chemin:
+    - champsArtiste
+    valeur: null
+- nom: L’arbitrage d’un artiste nomme l’artiste attendu visé
+  schema: ArbitrageSaisie
+  valeur:
+    propositionId: 17400000-0000-4000-8000-000000000083
+    partie: TITRE
+    artiste: Daft Punk
+    verdict: FAUX
+  valide: false
+  correction:
+    chemin:
+    - partie
+    valeur: ARTISTE

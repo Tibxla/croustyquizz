@@ -48,8 +48,9 @@ class FileAttenteCollectiveTest {
 
         assertThat(file.ajouterInterprete(ancienneCible, BORIS)).isInstanceOf(ResultatFile.Modifiee.class);
 
-        assertThat(file.ordreEffectif()).extracting(Passage::id).containsExactly(boris, celia, duo, ana);
-        assertThat(file.ordreEffectif()).extracting(Passage::tourNormal).containsExactly(1L, 1L, 2L, 3L);
+        // Le recul du duo libère dès l’acceptation le Tour 1 pour le solo d’Ana.
+        assertThat(file.ordreEffectif()).extracting(Passage::id).containsExactly(boris, celia, ana, duo);
+        assertThat(file.ordreEffectif()).extracting(Passage::tourNormal).containsExactly(1L, 1L, 1L, 2L);
         assertThat(file.trouver(duo).interpretes()).containsExactly(ANA, BORIS);
         assertThat(file.trouver(duo).numeroModification()).isEqualTo(1);
         assertThat(file.trouver(ana).numeroModification()).isEqualTo(1);

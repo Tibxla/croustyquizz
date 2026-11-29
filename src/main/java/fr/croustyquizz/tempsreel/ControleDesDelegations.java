@@ -21,8 +21,8 @@ import fr.croustyquizz.manche.Refuse;
  * Soirée. Une Soirée terminée n'a plus de Délégation, même avant l'effacement de ses lignes.
  *
  * <p>Les vues lisent les Délégations à chaque publication vers la Console et vers chaque Manette : elles sont
- * gardées en mémoire par Soirée, et {@link ServiceDesDelegations} les oublie à chaque attribution, retrait ou fin
- * de Soirée, sous le même verrou. Le contrôle d'une commande, lui, relit toujours la base.
+ * gardées en mémoire seulement pour les Soirées avec Délégation, jusqu'à l'attribution, au retrait, à la fin
+ * de Soirée ou à la purge de ses vues. Le contrôle d'une commande, lui, relit toujours la base.
  */
 @Component
 public class ControleDesDelegations implements PouvoirsDelegues {
@@ -65,22 +65,22 @@ public class ControleDesDelegations implements PouvoirsDelegues {
 				? EnumSet.noneOf(Pouvoir.class) : depot.pouvoirs(soireeId, joueur.identifiant()));
 	}
 
-	/** Pouvoirs enregistrés, pour un assemblage qui a déjà écarté une Soirée terminée. */
-	Set<Pouvoir> enregistres(UUID soireeId, UUID joueurId) {
-		return deLaSoiree(soireeId).getOrDefault(joueurId, Set.of());
-	}
-
 	/** Délégations de la Soirée, par Joueur, de la moins récemment modifiée à la plus récente. */
 	Map<UUID, Set<Pouvoir>> deLaSoiree(UUID soireeId) {
 		return verrous.executer(soireeId, () -> {
 			var connues = enMemoire.get(soireeId);
-			if (connues == null) {
-				Map<UUID, Set<Pouvoir>> lues = new LinkedHashMap<>();
-				depot.deLaSoiree(soireeId).forEach((joueur, pouvoirs) ->
-						lues.put(joueur, Collections.unmodifiableSet(EnumSet.copyOf(pouvoirs))));
-				connues = Collections.unmodifiableMap(lues);
-				enMemoire.put(soireeId, connues);
+			if (connues != null) {
+				return connues;
 			}
+			var enregistrees = depot.deLaSoiree(soireeId);
+			if (enregistrees.isEmpty()) {
+				return Map.of();
+			}
+			Map<UUID, Set<Pouvoir>> lues = new LinkedHashMap<>();
+			enregistrees.forEach((joueur, pouvoirs) ->
+					lues.put(joueur, Collections.unmodifiableSet(EnumSet.copyOf(pouvoirs))));
+			connues = Collections.unmodifiableMap(lues);
+			enMemoire.put(soireeId, connues);
 			return connues;
 		});
 	}

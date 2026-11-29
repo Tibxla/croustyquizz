@@ -41,9 +41,10 @@ import fr.croustyquizz.tempsreel.VerrousSoiree;
  * retente dans une nouvelle transaction et doit voir les Soirées déjà créées.
  */
 @DataJpaTest
+@MockitoBean(types = ServiceEcransDeSalle.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ TestcontainersConfiguration.class, ServiceSoiree.class, ServiceSoireeTest.Reglages.class,
+@Import({ TestcontainersConfiguration.class, ServiceSoiree.class, ServiceSalles.class, ServiceSoireeTest.Reglages.class,
 		VerrousSoiree.class, FiltreParListe.class })
 class ServiceSoireeTest {
 

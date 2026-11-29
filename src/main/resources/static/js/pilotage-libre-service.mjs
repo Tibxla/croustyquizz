@@ -68,7 +68,9 @@ export function monterPilotageLibreService(panneau, contexte) {
 	const fin = new AbortController();
 	const racine = `/api/soirees/${encodeURIComponent(contexte.soireeId)}`;
 	const boutons = [...panneau.querySelectorAll('[data-libre-action]')];
+	const resume = panneau.querySelector('summary');
 	const choixMode = panneau.querySelector('select');
+	const ajouter = panneau.querySelector('[data-libre-action="AJOUTER"]');
 	const musique = panneau.querySelector('[data-libre-action="MUSIQUE"]');
 	const dialogue = panneau.querySelector('dialog');
 	const confirmer = dialogue.querySelector('[data-libre-confirmer]');
@@ -79,6 +81,7 @@ export function monterPilotageLibreService(panneau, contexte) {
 	const signature = commande => JSON.stringify(commande);
 
 	function actualiser() {
+		const focus = panneau.ownerDocument.activeElement;
 		panneau.hidden = !commandes;
 		const indisponible = !synchronisee || enCours;
 		for (const bouton of boutons) {
@@ -86,8 +89,13 @@ export function monterPilotageLibreService(panneau, contexte) {
 			bouton.disabled = indisponible || bouton.hidden;
 		}
 		choixMode.disabled = indisponible;
+		ajouter.classList.toggle('bouton--action', Boolean(commandes && !commandes.LANCER && !commandes.MANCHE_SUIVANTE && !commandes.TERMINER));
 		if (commandes) musique.textContent = commandes.MUSIQUE.corps.etat === 'COUPEE' ? 'Couper la musique' : 'Relancer la musique';
-		if (dialogue.open && (indisponible || signature(commandes?.[confirmation.action]) !== confirmation.cible)) dialogue.close();
+		if (dialogue.open && (indisponible || signature(commandes?.[confirmation.action]) !== confirmation.cible)) {
+			dialogue.close();
+			if (commandes) resume.focus();
+		}
+		if (commandes && boutons.includes(focus) && (focus.hidden || !panneau.open)) resume.focus();
 	}
 
 	const desabonner = contexte.surEtatConnexion(etat => {
@@ -95,7 +103,7 @@ export function monterPilotageLibreService(panneau, contexte) {
 		actualiser();
 	});
 
-	async function envoyer(commande) {
+	async function envoyer(commande, recu = '') {
 		if (!commande || !synchronisee || enCours) return;
 		const { methode, chemin, corps } = commande;
 		const cible = signature(commande);
@@ -104,7 +112,7 @@ export function monterPilotageLibreService(panneau, contexte) {
 		enCours = true;
 		actualiser();
 		try {
-			const { statut } = await contexte.envoyer(methode, chemin, corps, { ...options, entetes: { 'Idempotency-Key': cle } });
+			const { statut } = await contexte.envoyer(methode, chemin, corps, { ...options, entetes: { 'Idempotency-Key': cle }, recu });
 			if (fin.signal.aborted) return;
 			if (statut < 500) reessai = undefined;
 			if (statut < 300 || statut >= 500 || statut === 409) contexte.resynchroniser();
@@ -123,9 +131,10 @@ export function monterPilotageLibreService(panneau, contexte) {
 		if (commande.confirmation) {
 			confirmation = { action, cible: signature(commande) };
 			titreDialogue.textContent = commande.confirmation;
+			confirmer.textContent = bouton.textContent;
 			ouvrirDialogue(dialogue, bouton);
 		} else if (action === 'AJOUTER') {
-			void envoyer({ ...commande, corps: { mode: choixMode.value } });
+			void envoyer({ ...commande, corps: { mode: choixMode.value } }, 'Manche ajoutée.');
 		} else {
 			void envoyer(commande);
 		}

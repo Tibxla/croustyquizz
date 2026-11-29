@@ -127,7 +127,7 @@ class SoireeHttpTest {
 		verifierRefus("retrouverEtatConsole", envoyer(HttpMethod.GET, route + "/etat/console", null, avecBearer),
 				401, "AUTHENTIFICATION_REQUISE");
 
-		jdbc.update("update soiree set lieu_id = null where id = ?::uuid", id);
+		jdbc.update("update soiree set lieu_id = null, salle_id = null where id = ?::uuid", id);
 		verifierRefus("consulterSoiree", envoyer(HttpMethod.GET, route, null, animateur.entetes()),
 				404, "RESSOURCE_INTROUVABLE");
 	}
