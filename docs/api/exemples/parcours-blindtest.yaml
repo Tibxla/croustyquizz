@@ -1148,7 +1148,7 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 140
+          points: 120
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
