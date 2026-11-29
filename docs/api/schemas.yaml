@@ -1360,21 +1360,12 @@ $defs:
           $ref: '#/$defs/LignePalmaresKaraoke'
       palmaresFreestyle:
         type: [array, 'null']
-        description: Palmarès de la dernière Manche de Freestyle terminée, entre deux Manches. Les trois premiers
-          Interprètes par victoires, puis les trois premiers Passages à un seul Interprète par note.
+        description: Palmarès de la dernière Manche de Freestyle terminée, entre deux Manches. Tous les Interprètes
+          des Passages à plusieurs par victoires, puis tous les Passages à un seul Interprète par note.
         items:
           oneOf:
-          - allOf:
-            - $ref: '#/$defs/LigneVictoiresFreestyle'
-            - properties:
-                rang:
-                  type: integer
-          - allOf:
-            - $ref: '#/$defs/LignePalmaresFreestyle'
-            - properties:
-                rang:
-                  type: integer
-        maxItems: 6
+          - $ref: '#/$defs/LigneVictoiresFreestyle'
+          - $ref: '#/$defs/LignePalmaresFreestyle'
       classement:
         type: array
         description: Classement général complet par rang croissant.

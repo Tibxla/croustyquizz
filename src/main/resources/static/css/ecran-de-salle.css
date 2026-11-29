@@ -672,9 +672,8 @@
   border-radius: var(--rayon);
   background: var(--fond-1);
 }
-/* La salle reçoit au plus trois victoires et trois notes. Une victoire tient sur une seule ligne. */
-.salle--coquille .palmares[data-mode="freestyle"] li { padding-block: 0.5vw; }
 .salle--coquille .palmares[data-mode="freestyle"] .palmares__ligne:not(:has(.palmares__numero)) {
+  /* La salle affiche au plus trois victoires et trois notes. Une victoire tient sur une seule ligne. */
   grid-template-columns: 4vw minmax(0, 1fr) auto auto;
   grid-template-areas: "rang interpretes chanson votes";
   column-gap: 1.2vw;

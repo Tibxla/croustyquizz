@@ -176,22 +176,42 @@ function zonesPalmares() {
 	return { document, principal, zones };
 }
 
-test('la salle montre les trois Interprètes par victoires et les trois Passages notés du Freestyle', () => {
+const passagesFreestyle = pseudos => pseudos.map((pseudo, i) => ({
+	numero: i + 4, rang: i + 1, instrumentale: { titre: 'Pavés mouillés' },
+	interprete: { pseudo }, nombreVotes: 2, moyenneDixiemes: 50 - i,
+}));
+
+test('la salle montre trois Interprètes par victoires et trois Passages notés du Freestyle, puis compte les autres résultats', () => {
 	const { document, zones } = zonesPalmares();
-	const victoires = ['Zoé', 'Inès', 'Maël'].map((pseudo, i) => ({
-		rang: i + 1, interprete: { pseudo }, nombreVictoires: 3 - i, nombrePassages: 3,
+	const victoires = ['Zoé', 'Inès', 'Maël', 'Léa'].map((pseudo, i) => ({
+		rang: i + 1, interprete: { pseudo }, nombreVictoires: 4 - i, nombrePassages: 4,
 	}));
-	const passages = ['Lou', 'Noé', 'Camille'].map((pseudo, i) => ({
-		numero: i + 4, rang: i + 1, instrumentale: { titre: 'Pavés mouillés' },
-		interprete: { pseudo }, nombreVotes: 2, moyenneDixiemes: 50 - i,
-	}));
+	victoires.push({ rang: null, interprete: { pseudo: 'Basile' }, nombreVictoires: 0, nombrePassages: 1 });
+	const passages = passagesFreestyle(['Lou', 'Noé', 'Camille', 'Bianca', 'Yanis']);
+	Object.assign(passages[4], { rang: null, nombreVotes: 0, moyenneDixiemes: null });
 	const { palmares } = decrireVue({ soiree: {}, joueurs: [], classement: [], palmaresFreestyle: [...victoires, ...passages] });
 
 	afficherPalmaresDeSalle(document, zones, palmares, 'freestyle');
 
 	assert.deepEqual(zones.liste.children.map(ligne => ligne.querySelector('.palmares__interpretes')?.textContent),
 		['Zoé', 'Inès', 'Maël', 'Lou', 'Noé', 'Camille']);
+	assert.equal(zones.suite.hidden, false);
+	assert.equal(zones.suite.textContent, 'et 4 autres résultats');
+});
+
+test('la salle affiche le singulier pour un résultat de Freestyle restant et efface la suite quand tous tiennent', () => {
+	const { document, zones } = zonesPalmares();
+	const { palmares } = decrireVue({ soiree: {}, joueurs: [], classement: [],
+		palmaresFreestyle: passagesFreestyle(['Lou', 'Noé', 'Camille', 'Léa']) });
+
+	afficherPalmaresDeSalle(document, zones, palmares, 'freestyle');
+	assert.equal(zones.liste.children.length, 3);
+	assert.equal(zones.suite.hidden, false);
+	assert.equal(zones.suite.textContent, 'et 1 autre résultat');
+
+	afficherPalmaresDeSalle(document, zones, palmares.slice(0, 3), 'freestyle');
 	assert.equal(zones.suite.hidden, true);
+	assert.equal(zones.suite.textContent, '');
 });
 
 test('la colonne principale adopte la disposition du Palmarès même vide, puis la quitte quand il disparaît', () => {

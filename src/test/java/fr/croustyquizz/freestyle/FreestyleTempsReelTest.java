@@ -286,12 +286,11 @@ class FreestyleTempsReelTest {
 
             appeler(POST, routeManche + "/commandes", null, Map.of("action", "TERMINER"), "piloterManche", 200);
             var palmares = evenement(messages, "manche-terminee").at("/donnees/palmaresFreestyle");
-            assertThat(palmares.size()).isEqualTo(1);
-            assertThat(palmares.at("/0/interprete/pseudo").asString()).isEqualTo("Zoé");
+            assertThat(palmares.findValuesAsString("pseudo")).containsExactly("Zoé", "Inès", "Maël");
             assertThat(palmares.at("/0/nombreVictoires").asInt()).isEqualTo(1);
+            assertThat(palmares.at("/1/rang").isNull()).isTrue();
             var lignes = appeler(GET, racine + "/etat/console", null, null, "retrouverEtatConsole", 200).at("/vue/palmaresFreestyle");
-            assertThat(lignes.findValuesAsString("pseudo")).containsExactly("Zoé", "Inès", "Maël");
-            assertThat(lignes.at("/1/rang").isNull()).isTrue();
+            assertThat(lignes).isEqualTo(palmares);
         } finally {
             if (session != null && session.isConnected()) { session.disconnect(); }
             stomp.stop();

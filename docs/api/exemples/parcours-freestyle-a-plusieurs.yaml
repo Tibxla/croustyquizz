@@ -705,7 +705,7 @@ evenements:
           - { interprete: *ines, nombreVoix: 0 }
           - { interprete: *mael, nombreVoix: 0 }
           - { interprete: *zoe, nombreVoix: 1 }
-- nom: Le Palmarès classe Zoé par victoires
+- nom: La salle reçoit le Palmarès complet des Interprètes
   canal: salle
   message:
     type: manche-terminee
@@ -721,12 +721,11 @@ evenements:
       dernierBuzz: null
       classement: *classement
       freestyle: null
-      palmaresFreestyle:
-      - rang: 1
-        interprete: *zoe
-        nombreVictoires: 1
-        nombrePassages: 1
-- nom: La Console garde aussi les Interprètes sans victoire
+      palmaresFreestyle: &palmares
+      - { rang: 1, interprete: *zoe, nombreVictoires: 1, nombrePassages: 1 }
+      - { rang: null, interprete: *ines, nombreVictoires: 0, nombrePassages: 1 }
+      - { rang: null, interprete: *mael, nombreVictoires: 0, nombrePassages: 1 }
+- nom: La Console reçoit le même Palmarès
   canal: console
   message:
     type: manche-terminee
@@ -748,10 +747,7 @@ evenements:
         etat: TERMINEE
         reglages: *reglages
       freestyle: null
-      palmaresFreestyle:
-      - { rang: 1, interprete: *zoe, nombreVictoires: 1, nombrePassages: 1 }
-      - { rang: null, interprete: *ines, nombreVictoires: 0, nombrePassages: 1 }
-      - { rang: null, interprete: *mael, nombreVictoires: 0, nombrePassages: 1 }
+      palmaresFreestyle: *palmares
 cases:
 - nom: Inscription Freestyle avec trois invités
   schema: InscriptionSelonMode
