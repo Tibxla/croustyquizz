@@ -90,7 +90,7 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 		return reconnaitre(secret).orElseGet(() -> {
 			if (Secrets.aLaForme(secret)) {
 				if (joueurs.findByEmpreinteJeton(Secrets.empreinte(secret)).filter(Joueur::isExclu).isPresent()) {
-					throw new Refuse(401, AUTHENTIFICATION_REQUISE, "Tu ne fais plus partie de cette Soirée.").exception();
+					throw new Refuse(403, "JOUEUR_EXCLU", JoueurExclu.MOTIF).exception();
 				}
 				// Une clé d'Écran purgée et un jeton Joueur inconnu ont la même forme.
 				throw new Refuse(401, AUTHENTIFICATION_REQUISE, "Accès invalide ou expiré. "

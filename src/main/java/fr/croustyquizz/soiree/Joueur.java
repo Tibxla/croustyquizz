@@ -118,4 +118,18 @@ public class Joueur {
 		return exclu;
 	}
 
+	/**
+	 * Exclusion décidée par l'Animateur (#11) : définitive pour la Soirée. Le pseudo reste pris, pour que personne
+	 * ne se fasse passer pour le Joueur exclu.
+	 *
+	 * @return {@code true} si le Joueur vient d'être exclu, {@code false} s'il l'était déjà
+	 */
+	boolean exclure() {
+		if (exclu) {
+			return false;
+		}
+		exclu = true;
+		return true;
+	}
+
 }

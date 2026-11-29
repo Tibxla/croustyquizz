@@ -49,6 +49,8 @@ final class RefusDeConnexionStomp implements ChannelInterceptor {
 			var erreur = StompHeaderAccessor.create(StompCommand.ERROR);
 			erreur.setSessionId(SimpMessageHeaderAccessor.getSessionId(message.getHeaders()));
 			erreur.setMessage(refus.refus().detail());
+			// Le code permet à la Manette d'un Joueur exclu de reconnaître son Exclusion (#11).
+			erreur.setNativeHeader("code", refus.refus().code());
 			sortant.send(MessageBuilder.createMessage(new byte[0], erreur.getMessageHeaders()));
 			return null;
 		}
