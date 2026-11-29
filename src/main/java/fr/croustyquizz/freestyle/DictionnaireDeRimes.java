@@ -17,4 +17,7 @@ public interface DictionnaireDeRimes {
      * ne remplissent pas une Grille de 32 mesures, le lexique général les complète.
      */
     List<String> rimesDe(String mot, ThemeDeRimes theme);
+
+    /** Mots de départ du thème, sans doublon. Le compositeur les mélange avant d’y chercher des familles. */
+    List<String> amorces(ThemeDeRimes theme);
 }

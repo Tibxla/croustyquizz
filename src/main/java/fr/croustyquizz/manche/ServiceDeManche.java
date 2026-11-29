@@ -16,6 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Chaque mode déclare un bean qui étend ce service et fournit sa fabrique et sa persistance JPA.
  */
 public class ServiceDeManche<R, E> {
+	private enum EffetSurManche { ENREGISTRER, TERMINER_AVEC_SOIREE, AUCUN }
+
 	private static final Set<Destination> TOUT = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
 	private final FabriqueDeDeroulement<R, E> fabrique;
 	private final PersistanceDuMode<E> persistance;
@@ -69,12 +71,12 @@ public class ServiceDeManche<R, E> {
 			d.demarrer();
 			return new Accepte(new AccuseCommande(envoi.envoiId(), recueLe, envoi.acteur().soireeId()),
 					TOUT, "manche-demarree");
-		}), EtatManche.EN_COURS, true, true);
+		}), EtatManche.EN_COURS, true, EffetSurManche.ENREGISTRER);
 	}
 	public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
 		return traiter(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
 				intervention.appliquer(d, new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))),
-				intervention.etatCible(), false, true);
+				intervention.etatCible(), false, EffetSurManche.ENREGISTRER);
 	}
 	ResultatDeCommande refuserPilotage(UUID mancheId, EnvoiDeCommande envoi, Refuse refus) {
 		return sousTransaction(envoi.acteur().soireeId(), mancheId, () -> {
@@ -92,7 +94,7 @@ public class ServiceDeManche<R, E> {
 	public final ResultatDeCommande terminerPourSoiree(UUID mancheId, EnvoiDeCommande envoi) {
 		return traiter(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
 				d.terminer(new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))), EtatManche.TERMINEE, false,
-				false);
+				EffetSurManche.TERMINER_AVEC_SOIREE);
 	}
 	/** La préparation externe est hors verrou ; sa fonction revalide ensuite le domaine sous verrou. */
 	public ResultatDeCommande executer(UUID mancheId, EnvoiDeCommande envoi, Supplier<PreparationDeCommande> preparer) {
@@ -100,10 +102,18 @@ public class ServiceDeManche<R, E> {
 	}
 	protected ResultatDeCommande executer(UUID mancheId, EnvoiDeCommande envoi,
 			Supplier<PreparationDeCommande> preparer, EtatManche etatApresAcceptation) {
-		return traiter(mancheId, envoi, preparer, etatApresAcceptation, false, true);
+		return traiter(mancheId, envoi, preparer, etatApresAcceptation, false, EffetSurManche.ENREGISTRER);
+	}
+	/**
+	 * Une commande de Soirée conserve les gardes et le reçu de la Manche active, sans modifier son cycle.
+	 * Le déroulement passé à la préparation vaut {@code null} dans ce chemin : elle ne doit pas l'utiliser.
+	 */
+	protected ResultatDeCommande executerPourSoiree(UUID mancheId, EnvoiDeCommande envoi,
+			Supplier<PreparationDeCommande> preparer) {
+		return traiter(mancheId, envoi, preparer, null, false, EffetSurManche.AUCUN);
 	}
 	private ResultatDeCommande traiter(UUID id, EnvoiDeCommande envoi, Supplier<PreparationDeCommande> preparer,
-			EtatManche cible, boolean demarrage, boolean finObservee) {
+			EtatManche cible, boolean demarrage, EffetSurManche effet) {
 		UUID soireeId = envoi.acteur().soireeId();
 		// Une répétition évite aussi un nouvel appel externe, sans retenir le verrou pendant la préparation.
 		ResultatDeCommande repetition = sousTransaction(soireeId, id, () -> {
@@ -125,11 +135,16 @@ public class ServiceDeManche<R, E> {
 				resultat = verifierEtat(manche, demarrage);
 				if (resultat == null) { resultat = verifierAvantPreparation(manche, envoi, demarrage); }
 				if (resultat == null) {
-					var deroulement = deroulement(manche);
+					var deroulement = effet == EffetSurManche.AUCUN ? null : deroulement(manche);
 					Instant recueLe = socle.horloge().maintenant().truncatedTo(MICROS);
 					resultat = preparation.appliquer().apply(deroulement, recueLe);
 					if (resultat instanceof Accepte accepte) {
-						enregistrer(manche, deroulement, cible, accepte, deroulement.instantane(), recueLe, finObservee);
+						if (deroulement != null) {
+							enregistrer(manche, deroulement, cible, accepte, deroulement.instantane(), recueLe,
+									effet == EffetSurManche.ENREGISTRER);
+						} else if (!accepte.aRepublier().isEmpty()) {
+							socle.vues().publier(soireeId, accepte);
+						}
 					}
 				}
 			}
@@ -156,6 +171,13 @@ public class ServiceDeManche<R, E> {
 			}
 			return resultat;
 		});
+	}
+	/**
+	 * Départ d'un Joueur pendant la Manche, par Exclusion ou à sa demande (#205). Un mode qui garde des Joueurs
+	 * dans son état le redéfinit par {@link #appliquer} ; par défaut, il n'y a rien à retirer.
+	 */
+	public void retirerJoueurParti(UUID soireeId, UUID mancheId, UUID joueurId) {
+		// Aucun état commun ne retient le Joueur.
 	}
 	/** Refus de {@link #appliquer} pour une Manche ni en cours ni en pause ; un mode peut le préciser. */
 	protected Refuse refusHorsDeroulement(ManchePersistante manche) {

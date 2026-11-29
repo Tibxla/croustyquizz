@@ -1,4 +1,5 @@
 import { decrireManche } from './vue-commune.mjs';
+import { monterReglagesFreestyle } from './modes/freestyle/reglages-console.mjs';
 
 /**
  * Emplacement des réglages propres à chaque Mode de jeu (#9). Pour proposer un mode dans la Console, lui
@@ -25,6 +26,12 @@ export const REGLAGES_DES_MODES = {
 		lire: () => ({}),
 		decrire: ({ limitePassagesEnAttente: limite }) => limite === undefined ? ''
 			: `Jusqu’à ${limite} Passage${limite === 1 ? '' : 's'} en attente`,
+	},
+	FREESTYLE: {
+		zone: 'reglages-freestyle',
+		lire: ({ freestyle }) => freestyle?.valeurs(),
+		decrire: ({ nombreMesures, schemaDeRimes }) => nombreMesures === undefined ? ''
+			: `${nombreMesures} mesures · ${schemaDeRimes}`,
 	},
 };
 
@@ -60,6 +67,8 @@ export function monterProgramme(panneau, contexte) {
 	const erreurAjout = element('ajout-manche-erreur');
 	const ajout = element('soumettre-manche');
 	const liste = element('programme');
+	const zoneFreestyle = element(REGLAGES_DES_MODES.FREESTYLE.zone);
+	const freestyle = zoneFreestyle ? monterReglagesFreestyle(zoneFreestyle, contexte, actualiserCommandes) : null;
 	const route = `/api/soirees/${contexte.soireeId}`;
 	let modifiable = false;
 	let synchronisee = false;
@@ -69,6 +78,7 @@ export function monterProgramme(panneau, contexte) {
 	const commandes = () => [...liste.querySelectorAll('[data-action-programme]')];
 	const peutEnvoyer = () => modifiable && synchronisee && !envoi;
 	function actualiserCommandes() {
+		ajout.disabled = mode.value === 'FREESTYLE' && !freestyle?.peutAjouter();
 		for (const bouton of [ajout, ...commandes()]) {
 			bouton.setAttribute('aria-disabled', String(!peutEnvoyer() || bouton.disabled));
 		}
@@ -107,11 +117,18 @@ export function monterProgramme(panneau, contexte) {
 	}
 
 	function actualiserReglages() {
-		effacerErreurs();
 		for (const [modeDeJeu, zone] of zonesDeReglages) {
+			if (!zone || zone === zoneFreestyle) continue;
 			zone.hidden = mode.value !== modeDeJeu;
 			zone.disabled = zone.hidden;
 		}
+		freestyle?.afficher(mode.value === 'FREESTYLE' && modifiable, synchronisee);
+		actualiserCommandes();
+	}
+
+	function changerMode() {
+		effacerErreurs();
+		actualiserReglages();
 	}
 
 	function effacerErreurs() {
@@ -146,12 +163,13 @@ export function monterProgramme(panneau, contexte) {
 	/** Saisie brute du formulaire, pour savoir si un refus tardif vise encore ce qui est affiché. */
 	function saisieCourante() {
 		return JSON.stringify([mode.value, element('nombre-etapes').value, element('temps-par-etape').value,
-			mode.value === 'BLIND_TEST' ? reglagesBlindTest({ element }) : null]);
+			mode.value === 'BLIND_TEST' ? reglagesBlindTest({ element }) : null,
+			mode.value === 'FREESTYLE' ? freestyle?.valeurs() : null]);
 	}
 
 	function ajouter(evenement) {
 		evenement.preventDefault();
-		if (!peutEnvoyer()) return;
+		if (!peutEnvoyer() || ajout.disabled) return;
 		effacerErreurs();
 		const modeDemande = mode.value;
 		const reglagesDuMode = REGLAGES_DES_MODES[modeDemande];
@@ -160,7 +178,7 @@ export function monterProgramme(panneau, contexte) {
 			erreurAjout.hidden = false;
 			return;
 		}
-		const reglages = reglagesDuMode.lire({ element, lireEntier });
+		const reglages = reglagesDuMode.lire({ element, lireEntier, freestyle });
 		if (reglages === undefined) return;
 		const envoyee = saisieCourante();
 		void modifier('POST', '/manches', { mode: modeDemande, reglages }, reponse => {
@@ -216,11 +234,11 @@ export function monterProgramme(panneau, contexte) {
 
 	const desabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
-		actualiserCommandes();
+		actualiserReglages();
 	});
 	formulaire.addEventListener('submit', ajouter);
-	mode.addEventListener('change', actualiserReglages);
-	actualiserReglages();
+	mode.addEventListener('change', changerMode);
+	changerMode();
 
 	return {
 		afficher(vue) {
@@ -237,7 +255,7 @@ export function monterProgramme(panneau, contexte) {
 			element('programme-fige').hidden = modifiable;
 			element('programme-vide').hidden = programme.length > 0;
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
-			actualiserCommandes();
+			actualiserReglages();
 
 			if (!modifiable && (focusListe || focusFormulaire)) {
 				panneau.querySelector('h2').focus();
@@ -251,9 +269,10 @@ export function monterProgramme(panneau, contexte) {
 		},
 		demonter() {
 			envoi?.abort();
+			freestyle?.demonter();
 			desabonner();
 			formulaire.removeEventListener('submit', ajouter);
-			mode.removeEventListener('change', actualiserReglages);
+			mode.removeEventListener('change', changerMode);
 			liste.replaceChildren();
 		},
 	};

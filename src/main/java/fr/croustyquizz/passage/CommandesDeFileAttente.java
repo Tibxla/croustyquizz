@@ -2,8 +2,10 @@ package fr.croustyquizz.passage;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,15 +26,32 @@ public final class CommandesDeFileAttente {
     }
 
     public ResultatDeCommande inscrire(NouveauPassage nouveau, UUID envoiId) {
-        ResultatFile resultat = file.inscrire(nouveau);
+        return inscrire(nouveau, envoiId, List.of());
+    }
+
+    public ResultatDeCommande inscrire(NouveauPassage nouveau, UUID envoiId, List<UUID> invitesIds) {
+        ResultatFile resultat = file.inscrire(nouveau, invitesIds);
         if (resultat instanceof ResultatFile.Refus refus) { return refus.refus(); }
         return new Accepte(accusePassage(envoiId, nouveau.recueLe(), nouveau.id(), "INSCRIRE"),
                 ECRANS, FILE_MODIFIEE, 201);
     }
 
+    public ResultatDeCommande repondreInvitation(RepondreInvitation commande) {
+        return resultatPassage(file.repondreInvitation(commande.joueurId(), commande.cible(), commande.accepte()),
+                commande.envoiId(), commande.recueLe(), commande.cible(), commande.action());
+    }
+
     public ResultatDeCommande desinscrire(DesinscrirePassage commande) {
         return resultatPassage(file.desinscrire(commande.joueurId(), commande.cible(), commande.recueLe()),
                 commande.envoiId(), commande.recueLe(), commande.cible(), "DESINSCRIRE");
+    }
+
+    /** Départ signalé par le serveur, sans reçu. Un refus évite de réécrire une File inchangée. */
+    public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        if (file.retirerJoueurParti(joueurId, recueLe) instanceof ResultatFile.SansEffet) {
+            return new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Joueur n’a aucun Passage en attente ni Invitation en suspens.");
+        }
+        return new Accepte(null, ECRANS, FILE_MODIFIEE, 200);
     }
 
     public ResultatDeCommande retirer(RetirerPassage commande) {
