@@ -764,6 +764,29 @@ test('Manette : un arbitrage qui retire un champ Artiste garde celui qu’on tap
 	b.module.demonter();
 });
 
+test('Manette : un champ Artiste rempli passe avant le champ vide qui a le focus, qui rend le focus en partant', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = (champsArtiste, champsDemandes) => vueManette('PROPOSITION', { lecture: lectureEnPause(5000),
+		main: mainDe('lea', 'Léa'), aLaMain: true, champsArtiste, ...(champsDemandes ? { champsDemandes } : {}) });
+	b.module.afficher(proposition(2), capture);
+	const [titre, premier, second] = b.principale.querySelectorAll('input');
+	premier.value = 'daft punk';
+	second.focus();
+
+	b.module.afficher(proposition(1), evenement('verdict-renverse'));
+
+	assert.deepEqual(b.principale.querySelectorAll('input'), [titre, premier], 'La saisie d’Artiste 1 reste.');
+	assert.equal(premier.value, 'daft punk');
+	assert.equal(b.document.activeElement, premier, 'Le focus ne retombe pas sur la page.');
+
+	// Plus aucun artiste demandé : le focus passe au titre.
+	b.module.afficher(proposition(0, ['TITRE']), evenement('verdict-renverse'));
+	assert.deepEqual(b.principale.querySelectorAll('input'), [titre]);
+	assert.equal(b.document.activeElement, titre);
+	b.module.demonter();
+});
+
 test('Manette : après une confirmation inconnue, le même envoiId repart avec le même contenu', async () => {
 	const b = bancManette();
 	b.connecter('synchronisee');

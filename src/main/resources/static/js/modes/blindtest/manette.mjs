@@ -82,19 +82,24 @@ export function monter(zones, contexte, dependances = {}) {
 	});
 
 	/**
-	 * Autant de champs Artiste que le formulaire en demande. Quand un arbitrage en retire, le champ qui a le focus
-	 * reste, puis les champs remplis, dans leur ordre : une saisie n'est perdue que si le formulaire en a moins que de
-	 * champs remplis. Les champs gardés ne sont jamais recréés ni déplacés, pour garder leur valeur et le focus.
+	 * Autant de champs Artiste que le formulaire en demande. Quand un arbitrage en retire, les champs remplis restent,
+	 * dans leur ordre, puis le champ qui a le focus : une saisie n'est perdue que si le formulaire en a moins que de
+	 * champs remplis. Les champs gardés ne sont jamais recréés ni déplacés, pour garder leur valeur et le focus. Si le
+	 * champ actif disparaît, le focus passe au premier champ Artiste restant, sinon au titre encore demandé.
 	 */
 	function ajusterArtistes(nombre) {
 		const libelles = libellesArtistes(nombre);
 		if (libelles.length === champsArtistes.length
 			&& libelles.every((libelle, i) => champsArtistes[i].label.textContent === libelle)) return;
 		const actif = socle.document.activeElement;
-		const priorite = ({ entree }) => (entree === actif ? 0 : entree.value.trim() ? 1 : 2);
+		const priorite = ({ entree }) => (entree.value.trim() ? 0 : entree === actif ? 1 : 2);
 		const gardes = new Set([...champsArtistes].sort((a, b) => priorite(a) - priorite(b)).slice(0, nombre));
-		for (const retire of champsArtistes.filter(existant => !gardes.has(existant))) retire.conteneur.remove();
+		const retires = champsArtistes.filter(existant => !gardes.has(existant));
+		for (const retire of retires) retire.conteneur.remove();
 		champsArtistes = champsArtistes.filter(existant => gardes.has(existant));
+		if (retires.some(({ entree }) => entree === actif)) {
+			(champsArtistes[0] ?? (demandes().includes('TITRE') ? champTitre : undefined))?.entree.focus();
+		}
 		while (champsArtistes.length < libelles.length) {
 			const nouveau = champ('', '');
 			socle.ecouter(nouveau.entree, 'input', surSaisie);
