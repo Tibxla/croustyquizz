@@ -31,11 +31,19 @@ function banc() {
 	};
 }
 
-async function ouvrirAvec(b, morceaux) {
+async function ouvrirAvec(b, morceaux, version = 4) {
 	b.selection.ouvrir('m', b.declencheur);
 	assert.deepEqual(b.appels.at(-1).args.slice(0, 2), ['GET', '/api/soirees/s/manches/m/selection']);
 	assert.equal(b.appels.at(-1).args[3].annoncer, false);
-	b.appels.at(-1).resoudre({ statut: 200, corps: { morceaux } });
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version, morceaux } });
+	await terminerMicrotaches();
+}
+
+async function chercher(b, texte, morceaux) {
+	b.saisie.value = texte;
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	const recherche = b.appels.at(-1);
+	recherche.resoudre({ statut: 200, corps: { rechercheId: rechercheIdDe(recherche), morceaux } });
 	await terminerMicrotaches();
 }
 
@@ -77,30 +85,36 @@ test('cherche dans le catalogue, ignore une réponse périmée et ajoute un Morc
 
 	b.q('[data-ajouter-morceau="67238735"]').click();
 	assert.deepEqual(b.appels.at(-1).args.slice(0, 3), ['PUT', '/api/soirees/s/manches/m/selection',
-		{ idsDeezer: [3135556, 67238735] }]);
-	assert.equal(b.q('[data-ajouter-morceau="3135553"]').disabled, true, 'un seul envoi à la fois');
-	b.appels.at(-1).resoudre({ statut: 200, corps: { morceaux: [HALO, GET_LUCKY] } });
+		{ version: 4, idsDeezer: [3135556, 67238735] }]);
+	const envois = b.appels.length;
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.equal(b.appels.length, envois, 'un seul envoi à la fois');
+	assert.equal(b.q('[data-ajouter-morceau="3135553"]').getAttribute('aria-disabled'), 'true');
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 5, morceaux: [HALO, GET_LUCKY] } });
 	await terminerMicrotaches();
 	assert.equal(b.statut.textContent, 'Get Lucky ajouté.');
 	assert.equal(b.q('[data-ajouter-morceau="67238735"]').disabled, true, 'déjà dans la Sélection');
 	assert.equal(b.q('[data-ajouter-morceau="3135553"]').disabled, false);
+	assert.equal(b.q('[data-ajouter-morceau="3135553"]').getAttribute('aria-disabled'), null);
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.equal(b.appels.at(-1).args[2].version, 5, 'chaque envoi part de la dernière version reçue');
 });
 
 test('déplace, retire et mélange en remplaçant la Sélection', async () => {
 	const b = banc();
 	await ouvrirAvec(b, [HALO, GET_LUCKY, ONE_MORE_TIME]);
 	b.q('[data-action-selection="descendre"][data-morceau="3135556"]').click();
-	assert.deepEqual(b.appels.at(-1).args[2], { idsDeezer: [67238735, 3135556, 3135553] });
-	b.appels.at(-1).resoudre({ statut: 200, corps: { morceaux: [GET_LUCKY, HALO, ONE_MORE_TIME] } });
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 4, idsDeezer: [67238735, 3135556, 3135553] });
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 5, morceaux: [GET_LUCKY, HALO, ONE_MORE_TIME] } });
 	await terminerMicrotaches();
 
 	b.q('[data-action-selection="retirer"][data-morceau="3135556"]').click();
-	assert.deepEqual(b.appels.at(-1).args[2], { idsDeezer: [67238735, 3135553] });
-	b.appels.at(-1).resoudre({ statut: 200, corps: { morceaux: [GET_LUCKY, ONE_MORE_TIME] } });
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 5, idsDeezer: [67238735, 3135553] });
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 6, morceaux: [GET_LUCKY, ONE_MORE_TIME] } });
 	await terminerMicrotaches();
 
 	b.q('[data-melanger-selection]').click();
-	assert.deepEqual(b.appels.at(-1).args[2], { idsDeezer: [3135553, 67238735] });
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 6, idsDeezer: [3135553, 67238735] });
 });
 
 test('un refus garde la Sélection affichée et montre son detail près de l’action', async () => {
@@ -137,4 +151,100 @@ test('une panne réseau relit la Sélection sans renvoyer la commande, et la fer
 	assert.equal(b.document.activeElement, b.declencheur);
 	b.selection.demonter();
 	assert.equal(b.q('[data-dialogue-selection]'), null);
+});
+
+test('une recherche pendant le chargement n’annule pas la lecture, et rien ne part avant elle (#324)', async () => {
+	const b = banc();
+	b.selection.ouvrir('m', b.declencheur);
+	const lecture = b.appels.at(-1);
+	await chercher(b, 'daft', [ONE_MORE_TIME]);
+	assert.equal(lecture.args[3].signal.aborted, false, 'la recherche a sa propre annulation');
+	const envois = b.appels.length;
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.equal(b.appels.length, envois, 'aucun remplacement depuis une Sélection pas encore lue');
+
+	lecture.resoudre({ statut: 200, corps: { version: 2, morceaux: [HALO, GET_LUCKY] } });
+	await terminerMicrotaches();
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 2, idsDeezer: [3135556, 67238735, 3135553] });
+});
+
+test('une lecture en échec bloque tout remplacement jusqu’à une relecture réussie (#324)', async () => {
+	const b = banc();
+	b.selection.ouvrir('m', b.declencheur);
+	b.appels.at(-1).rejeter(new TypeError('réseau'));
+	await terminerMicrotaches();
+	assert.match(b.statut.textContent, /ne se charge pas/);
+	const relire = b.q('[data-relire-selection]');
+	assert.equal(relire.hidden, false);
+	await chercher(b, 'daft', [ONE_MORE_TIME]);
+	const envois = b.appels.length;
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.equal(b.appels.length, envois);
+
+	relire.click();
+	assert.deepEqual(b.appels.at(-1).args.slice(0, 2), ['GET', '/api/soirees/s/manches/m/selection']);
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 3, morceaux: [HALO] } });
+	await terminerMicrotaches();
+	assert.equal(relire.hidden, true);
+	b.q('[data-ajouter-morceau="3135553"]').click();
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 3, idsDeezer: [3135556, 3135553] });
+});
+
+test('après une confirmation inconnue, rien ne part tant que la relecture n’a pas abouti (#324)', async () => {
+	const b = banc();
+	await ouvrirAvec(b, [HALO, GET_LUCKY]);
+	b.q('[data-action-selection="retirer"][data-morceau="3135556"]').click();
+	b.appels.at(-1).rejeter(new TypeError('réseau'));
+	await terminerMicrotaches();
+	b.appels.at(-1).rejeter(new TypeError('réseau'));
+	await terminerMicrotaches();
+	const envois = b.appels.length;
+	b.q('[data-action-selection="retirer"][data-morceau="67238735"]').click();
+	assert.equal(b.appels.length, envois);
+	assert.equal(b.q('[data-relire-selection]').hidden, false);
+});
+
+test('une Sélection changée ailleurs est relue, sans écraser l’autre changement (#324)', async () => {
+	const b = banc();
+	await ouvrirAvec(b, [HALO]);
+	await chercher(b, 'daft', [GET_LUCKY]);
+	b.q('[data-ajouter-morceau="67238735"]').click();
+	b.appels.at(-1).resoudre({ statut: 409, corps: { code: 'COMMANDE_PERIMEE', detail: 'La Sélection a changé.' } });
+	await terminerMicrotaches();
+	assert.deepEqual(b.appels.at(-1).args.slice(0, 2), ['GET', '/api/soirees/s/manches/m/selection']);
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 5, morceaux: [HALO, ONE_MORE_TIME] } });
+	await terminerMicrotaches();
+	assert.match(b.statut.textContent, /la voici relue/);
+	assert.match(b.choisis.textContent, /One More Time/);
+	b.q('[data-ajouter-morceau="67238735"]').click();
+	assert.deepEqual(b.appels.at(-1).args[2], { version: 5, idsDeezer: [3135556, 3135553, 67238735] });
+});
+
+test('au clavier, le focus suit le Morceau déplacé et reste dans la liste après un retrait (#324)', async () => {
+	const b = banc();
+	await ouvrirAvec(b, [HALO, GET_LUCKY, ONE_MORE_TIME]);
+	const descendre = b.q('[data-action-selection="descendre"][data-morceau="3135556"]');
+	descendre.focus();
+	descendre.click();
+	const pendant = b.document.activeElement;
+	assert.equal(pendant.getAttribute('data-cle'), 'descendre:3135556', 'le focus reste sur le geste pendant l’envoi');
+	assert.ok(b.choisis.contains(pendant));
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 5, morceaux: [GET_LUCKY, HALO, ONE_MORE_TIME] } });
+	await terminerMicrotaches();
+	assert.equal(b.document.activeElement.getAttribute('data-cle'), 'descendre:3135556');
+	assert.ok(b.choisis.contains(b.document.activeElement));
+
+	b.document.activeElement.click();
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 6, morceaux: [GET_LUCKY, ONE_MORE_TIME, HALO] } });
+	await terminerMicrotaches();
+	assert.equal(b.document.activeElement.getAttribute('data-cle'), 'monter:3135556',
+		'en bas de liste, le focus passe à un autre geste du même Morceau');
+
+	const retirer = b.q('[data-action-selection="retirer"][data-morceau="3135553"]');
+	retirer.focus();
+	retirer.click();
+	b.appels.at(-1).resoudre({ statut: 200, corps: { version: 7, morceaux: [GET_LUCKY, HALO] } });
+	await terminerMicrotaches();
+	assert.ok(b.choisis.contains(b.document.activeElement), 'le focus reste dans la Sélection');
 });
