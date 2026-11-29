@@ -7,57 +7,57 @@ import java.util.UUID;
 
 /**
  * Proposition de titre jugée sur le Morceau courant, conservée pour l'arbitrage de l'Animateur (ADR 0009, point 15).
- * Ses points se déduisent de ses champs justes : un arbitrage les recalcule sans autre état.
+ * Ses points se déduisent du titre juste et des artistes crédités : un arbitrage les recalcule sans autre état.
  *
  * @param propositionId identifiant attribué par le serveur, visé par l'arbitrage
  * @param tempsBuzzMs   temps d'extrait joué au Buzz qui a donné la main, compté au départage
+ * @param artistes      champs Artiste et artistes crédités (#327)
  */
 public record PropositionJugee(UUID propositionId, UUID joueurId, String pseudo, long tempsBuzzMs, ChampJuge titre,
-		ChampJuge artiste) {
+		ArtistesJuges artistes) {
 
 	public PropositionJugee {
 		Objects.requireNonNull(propositionId, "propositionId");
 		Objects.requireNonNull(joueurId, "joueurId");
 		Objects.requireNonNull(pseudo, "pseudo");
 		Objects.requireNonNull(titre, "titre");
-		Objects.requireNonNull(artiste, "artiste");
+		Objects.requireNonNull(artistes, "artistes");
 	}
 
-	ChampJuge champ(PartieDuMorceau partie) {
-		return partie == PartieDuMorceau.TITRE ? titre : artiste;
+	PropositionJugee avecTitre(ChampJuge champ) {
+		return new PropositionJugee(propositionId, joueurId, pseudo, tempsBuzzMs, champ, artistes);
 	}
 
-	PropositionJugee avec(PartieDuMorceau partie, ChampJuge champ) {
-		return partie == PartieDuMorceau.TITRE
-				? new PropositionJugee(propositionId, joueurId, pseudo, tempsBuzzMs, champ, artiste)
-				: new PropositionJugee(propositionId, joueurId, pseudo, tempsBuzzMs, titre, champ);
+	PropositionJugee avecArtistes(ArtistesJuges juges) {
+		return new PropositionJugee(propositionId, joueurId, pseudo, tempsBuzzMs, titre, juges);
 	}
 
-	/** Un champ demandé faux ou vide bloque le Joueur jusqu'au Morceau suivant. */
+	/** Un titre demandé faux ou vide, ou aucun artiste trouvé, bloque le Joueur jusqu'au Morceau suivant. */
 	boolean aUnChampFaux() {
-		return titre.verdict() == VerdictChamp.FAUX || artiste.verdict() == VerdictChamp.FAUX;
+		return titre.verdict() == VerdictChamp.FAUX || artistes.verdict() == VerdictChamp.FAUX;
 	}
 
 	int points() {
-		int points = 0;
-		for (PartieDuMorceau partie : PartieDuMorceau.values()) {
-			if (champ(partie).verdict() == VerdictChamp.JUSTE) {
-				points += partie.points();
-			}
-		}
-		return points;
+		return (titre.verdict() == VerdictChamp.JUSTE ? PartieDuMorceau.TITRE.points() : 0) + artistes.points();
 	}
 
-	/** Une seule attribution par Proposition, qui compte une bonne réponse au départage dès qu'un champ est juste. */
+	/** Une seule attribution par Proposition, qui compte une bonne réponse au départage dès qu'une partie est juste. */
 	Optional<AttributionDePoints> attribution() {
 		int points = points();
 		if (points == 0) {
 			return Optional.empty();
 		}
 		boolean titreJuste = titre.verdict() == VerdictChamp.JUSTE;
-		boolean artisteJuste = artiste.verdict() == VerdictChamp.JUSTE;
-		String motif = titreJuste && artisteJuste ? "Titre et artiste trouvés"
-				: titreJuste ? "Titre trouvé" : "Artiste trouvé";
+		int nombre = artistes.trouves().size();
+		String trouves = nombre <= 1 ? "artiste" : nombre + " artistes";
+		String motif;
+		if (titreJuste && nombre > 0) {
+			motif = "Titre et " + trouves + " trouvés";
+		} else if (titreJuste) {
+			motif = "Titre trouvé";
+		} else {
+			motif = nombre <= 1 ? "Artiste trouvé" : nombre + " artistes trouvés";
+		}
 		return Optional.of(new AttributionDePoints(joueurId, points, motif, true, tempsBuzzMs));
 	}
 

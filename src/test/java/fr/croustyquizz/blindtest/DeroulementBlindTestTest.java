@@ -1,6 +1,7 @@
 package fr.croustyquizz.blindtest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import fr.croustyquizz.manche.Accepte;
@@ -68,27 +69,158 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 
 	// --- Buzz et Proposition de titre ---
 
-	@Test
-	void laRevelationNommeTousLesArtistesLusALaPreparationSansChangerLeJugement() {
-		selection = List.of(GET_LUCKY, HALO, RESPECT);
+	// --- Plusieurs artistes (ADR 0009, points 6 à 10 et 15, #326 et #327) ---
+
+	/** Manche manuelle dont le premier Morceau a les artistes donnés, déjà en lecture. */
+	private void ouvrirFeaturing(Morceau premier, String... artistes) {
+		selection = List.of(premier, HALO, RESPECT);
 		blindTest = fabrique().creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> { }, false), REGLAGES);
 		blindTest.demarrer();
-		assertThat(blindTest.ouvrirMorceau(etape(), new ExtraitDeMorceau(LIEN, List.of("Daft Punk", "Pharrell Williams"))))
+		assertThat(blindTest.ouvrirMorceau(etape(), new ExtraitDeMorceau(LIEN, List.of(artistes))))
 				.isInstanceOf(Accepte.class);
+	}
 
-		Morceau prepare = blindTest.instantane().etat().selection().get(0);
-		assertThat(prepare.artistes()).containsExactly("Daft Punk", "Pharrell Williams");
-		@SuppressWarnings("unchecked")
-		Map<String, Object> console = (Map<String, Object>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(),
-				Destination.CONSOLE);
-		Map<?, ?> reponse = (Map<?, ?>) console.get("reponse");
+	@SuppressWarnings("unchecked")
+	private Map<String, Object> vue(Destination destination) {
+		return (Map<String, Object>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), destination);
+	}
+
+	private static AccuseProposition accuse(ResultatDeCommande resultat) {
+		return (AccuseProposition) ((Accepte) resultat).accuse();
+	}
+
+	@Test
+	void laRevelationEtLaReponseNommentTousLesArtistesLusALaPreparation() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+
+		assertThat(blindTest.instantane().etat().selection().get(0).artistes())
+				.containsExactly("Daft Punk", "Pharrell Williams");
+		Map<?, ?> reponse = (Map<?, ?>) vue(Destination.CONSOLE).get("reponse");
 		assertThat(reponse.get("artiste")).isEqualTo("Daft Punk");
 		assertThat(reponse.get("artistes")).isEqualTo(List.of("Daft Punk", "Pharrell Williams"));
+	}
 
-		// Seul l'artiste principal est encore jugé (#327 jugera chacun).
+	@Test
+	void chaqueArtisteDUnFeaturingEstUnePartieQuiRapporteSaPartDes40Points() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		// Avant le premier artiste trouvé, rien ne trahit le featuring, sauf au Joueur qui a la main.
+		assertThat(vue(Destination.SALLE).get("artistesRestants")).isNull();
 		buzz(LEA);
-		ResultatDeCommande jugement = valider(LEA, "", "Pharrell Williams");
-		assertThat(((AccuseProposition) ((Accepte) jugement).accuse()).artiste()).isEqualTo(VerdictChamp.FAUX);
+		assertThat(vue(Destination.joueur(LEA)).get("champsArtiste")).isEqualTo(2);
+		assertThat(vue(Destination.joueur(SAM)).get("champsArtiste")).isNull();
+
+		AccuseProposition lea = accuse(blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(),
+				UUID.randomUUID(), etape(), new BrouillonProposition("get lucky", List.of("daft punk", "")))));
+
+		// Le champ Artiste vide à côté d'un artiste trouvé ne bloque pas : Pharrell Williams reste à trouver.
+		assertThat(lea.artiste()).isEqualTo(VerdictChamp.JUSTE);
+		assertThat(lea.pointsGagnes()).isEqualTo(80);
+		assertThat(courant().bloques()).doesNotContain(LEA);
+		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
+		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::valeur, PartieTrouvee::points)
+				.containsExactly(tuple("Get Lucky", 60), tuple("Daft Punk", 20));
+		assertThat(vue(Destination.SALLE).get("artistesRestants")).isEqualTo(1);
+
+		buzz(SAM);
+		assertThat(vue(Destination.joueur(SAM)).get("champsDemandes")).isEqualTo(List.of("ARTISTE"));
+		assertThat(vue(Destination.joueur(SAM)).get("champsArtiste")).isEqualTo(1);
+		AccuseProposition sam = accuse(valider(SAM, "", "pharell williams"));
+
+		assertThat(sam.pointsGagnes()).isEqualTo(20);
+		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
+		assertThat(blindTest.points()).containsExactly(
+				new AttributionDePoints(LEA, 80, "Titre et artiste trouvés", true, 0),
+				new AttributionDePoints(SAM, 20, "Artiste trouvé", true, 0));
+	}
+
+	@Test
+	void lesChampsArtisteSontInterchangeablesEtUnMemeArtisteNeCompteQuUneFois() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+
+		AccuseProposition lea = accuse(blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(),
+				UUID.randomUUID(), etape(), new BrouillonProposition("", List.of("pharrell", "Pharrell Williams")))));
+
+		assertThat(lea.pointsGagnes()).isEqualTo(20);
+		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::valeur).containsExactly("Pharrell Williams");
+	}
+
+	@Test
+	void unTrioSePartageLes40PointsAvecLeResteALArtistePrincipal() {
+		assertThat(PartieDuMorceau.partArtiste(0, 3)).isEqualTo(14);
+		assertThat(PartieDuMorceau.partArtiste(1, 3)).isEqualTo(13);
+		assertThat(PartieDuMorceau.partArtiste(2, 3)).isEqualTo(13);
+		assertThat(PartieDuMorceau.partArtiste(0, 1)).isEqualTo(40);
+		assertThat(PartieDuMorceau.partArtiste(3, 4)).isEqualTo(10);
+	}
+
+	@Test
+	void aucunArtisteTrouveBloqueLeJoueur() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+
+		AccuseProposition lea = accuse(blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(),
+				UUID.randomUUID(), etape(), new BrouillonProposition("get lucky", List.of("justice", "")))));
+
+		assertThat(lea.artiste()).isEqualTo(VerdictChamp.FAUX);
+		assertThat(courant().bloques()).containsExactly(LEA);
+	}
+
+	@Test
+	void lAnimateurAccordeOuRefuseUnArtisteAttenduNommeParSonNom() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(), UUID.randomUUID(), etape(),
+				new BrouillonProposition("", List.of("daft punk", "Pharel l'ami"))));
+
+		ResultatDeCommande accord = arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams",
+				VerdictChamp.JUSTE);
+
+		assertThat(accord).isInstanceOf(Accepte.class);
+		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::valeur)
+				.containsExactly("Daft Punk", "Pharrell Williams");
+		assertThat(courant().propositions().getFirst().artistes().trouves())
+				.containsExactly(new ArtistesJuges.ArtisteCredite("Daft Punk", 20, false),
+						new ArtistesJuges.ArtisteCredite("Pharrell Williams", 20, true));
+		assertThat(courant().arbitrage()).isEqualTo(new ArbitrageMorceau(PartieDuMorceau.ARTISTE, "Pharrell Williams",
+				LEA, "Léa", VerdictChamp.JUSTE));
+		// Le titre reste faux : Léa reste bloquée, mais garde ses 40 points d'artiste.
+		assertThat(courant().bloques()).containsExactly(LEA);
+
+		// Refuser ses deux artistes rend sa partie Artiste fausse ; un artiste inconnu ou déjà refusé ne change rien.
+		arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Daft Punk", VerdictChamp.FAUX);
+		arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams", VerdictChamp.FAUX);
+		assertThat(courant().propositions().getFirst().artistes().verdict()).isEqualTo(VerdictChamp.FAUX);
+		assertThat(courant().partiesTrouvees()).isEmpty();
+		assertThat(((AccuseArbitrage) ((Accepte) arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Daft Punk",
+				VerdictChamp.FAUX)).accuse()).modifie()).isFalse();
+		refusAttendu(arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Justice", VerdictChamp.JUSTE),
+				"ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void unArtisteNeSAccordePasAUnePropositionSansChampArtisteRempli() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(), UUID.randomUUID(), etape(),
+				new BrouillonProposition("get lucky", List.of("", ""))));
+
+		refusAttendu(arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Daft Punk", VerdictChamp.JUSTE),
+				"ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void accorderLeDernierArtisteManquantDeclencheLaRevelation() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(), UUID.randomUUID(), etape(),
+				new BrouillonProposition("get lucky", List.of("daft punk", "Phareel W."))));
+
+		ResultatDeCommande accord = arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams",
+				VerdictChamp.JUSTE);
+
+		assertThat(((Accepte) accord).typeEvenement()).isEqualTo("morceau-revele");
+		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
 	}
 
 	@Test
@@ -232,7 +364,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant.lecture()).isEqualTo(new LectureExtrait(4000, horloge.maintenant()));
 		assertThat(courant.partiesTrouvees()).containsExactly(
 				new PartieTrouvee(PartieDuMorceau.TITRE, "Halo", LEA, "Léa", 60));
-		assertThat(courant.partiesDemandees()).containsExactly(PartieDuMorceau.ARTISTE);
+		assertThat(courant.partiesDemandees(artistesDuMorceau())).containsExactly(PartieDuMorceau.ARTISTE);
 		assertThat(courant.bloques()).containsExactly(LEA);
 		refusAttendu(buzz(LEA), "BUZZ_NON_AUTORISE");
 
@@ -693,8 +825,9 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant.partiesTrouvees()).extracting(PartieTrouvee::partie)
 				.containsExactly(PartieDuMorceau.TITRE, PartieDuMorceau.ARTISTE);
 		assertThat(courant.arbitrage())
-				.isEqualTo(new ArbitrageMorceau(PartieDuMorceau.ARTISTE, LEA, "Léa", VerdictChamp.JUSTE));
-		assertThat(courant.propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Queen B", VerdictChamp.JUSTE, true));
+				.isEqualTo(new ArbitrageMorceau(PartieDuMorceau.ARTISTE, "Beyoncé", LEA, "Léa", VerdictChamp.JUSTE));
+		assertThat(courant.propositions().getFirst().artistes()).isEqualTo(new ArtistesJuges(List.of("Queen B"), true,
+				List.of(new ArtistesJuges.ArtisteCredite("Beyoncé", 40, true))));
 		assertThat(blindTest.points())
 				.containsExactly(new AttributionDePoints(LEA, 100, "Titre et artiste trouvés", true, 4000));
 	}
@@ -711,7 +844,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 				accepte -> assertThat(accepte.typeEvenement()).isEqualTo("verdict-renverse"));
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
 		assertThat(courant().partiesTrouvees()).isEmpty();
-		assertThat(courant().partiesDemandees()).containsExactlyInAnyOrder(PartieDuMorceau.TITRE, PartieDuMorceau.ARTISTE);
+		assertThat(courant().partiesDemandees(artistesDuMorceau())).containsExactlyInAnyOrder(PartieDuMorceau.TITRE, PartieDuMorceau.ARTISTE);
 		assertThat(courant().bloques()).containsExactly(LEA);
 		assertThat(blindTest.points()).isEmpty();
 
@@ -747,7 +880,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 
 		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.FAUX);
 
-		assertThat(courant().propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Queen B", VerdictChamp.FAUX, false));
+		assertThat(courant().propositions().getFirst().artistes()).isEqualTo(new ArtistesJuges(List.of("Queen B"), true, List.of()));
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
 		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 0));
 	}
@@ -885,7 +1018,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 			assertThat(accuse.artiste()).isEqualTo(VerdictChamp.JUSTE);
 		});
 		assertThat(courant().bloques()).containsExactly(LEA);
-		assertThat(courant().partiesDemandees()).containsExactly(PartieDuMorceau.TITRE);
+		assertThat(courant().partiesDemandees(artistesDuMorceau())).containsExactly(PartieDuMorceau.TITRE);
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
 	}
 
@@ -1012,9 +1145,22 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		return arbitrer(etape(), joueurId, partie, verdict);
 	}
 
+	/** L'arbitrage d'un artiste vise l'artiste principal du Morceau affiché. */
 	private ResultatDeCommande arbitrer(UUID etapeId, UUID joueurId, PartieDuMorceau partie, VerdictChamp verdict) {
+		String artiste = partie == PartieDuMorceau.ARTISTE ? artistesDuMorceau().getFirst() : null;
+		return arbitrerArtiste(etapeId, joueurId, partie, artiste, verdict);
+	}
+
+	private ResultatDeCommande arbitrerArtiste(UUID etapeId, UUID joueurId, PartieDuMorceau partie, String artiste,
+			VerdictChamp verdict) {
 		return blindTest.commander(new ArbitrerProposition(pilotage().acteur(), horloge.maintenant(), UUID.randomUUID(),
-				etapeId, DeroulementBlindTest.propositionId(etapeId, joueurId), partie, verdict));
+				etapeId, DeroulementBlindTest.propositionId(etapeId, joueurId), partie, artiste, verdict));
+	}
+
+	/** Artistes du Morceau affiché, l'artiste principal en premier. */
+	private List<String> artistesDuMorceau() {
+		InstantaneBlindTest instantane = blindTest.instantane();
+		return instantane.etat().selection().get(instantane.courant().numero() - 1).artistes();
 	}
 
 	private static String pseudo(UUID joueurId) {
