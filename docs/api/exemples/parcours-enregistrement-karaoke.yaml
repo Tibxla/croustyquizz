@@ -167,6 +167,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id003
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -187,6 +189,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -208,6 +212,8 @@ evenements:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id003
           position: 3
           tour: 2
@@ -227,6 +233,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: true
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement:
         - 98000000-0000-4000-8000-000000000041
 - nom: autorisation-enregistrement-modifiee sur joueur (3)
@@ -292,6 +300,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id006
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -312,6 +322,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -333,6 +345,8 @@ evenements:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id006
           position: 3
           tour: 2
@@ -352,6 +366,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement:
         - 98000000-0000-4000-8000-000000000041
 - nom: accord-enregistrement-modifie sur joueur (4)
@@ -417,6 +433,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id106
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -437,6 +455,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -458,6 +478,8 @@ evenements:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id106
           position: 3
           tour: 2
@@ -477,6 +499,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
 - nom: autorisation-enregistrement-modifiee sur joueur (2)
   canal: joueur
@@ -540,6 +564,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id009
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -561,6 +587,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -581,6 +609,8 @@ evenements:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id009
           position: 3
           tour: 2
@@ -599,6 +629,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
 - nom: autorisation-enregistrement-modifiee sur console (2)
   canal: console
@@ -672,6 +704,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id012
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -692,6 +726,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id013
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -712,6 +748,8 @@ evenements:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id012
           position: 3
           tour: 2
@@ -730,6 +768,8 @@ evenements:
             album: null
             dureeMs: 200000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id013
           position: 4
           tour: 2
@@ -749,7 +789,10 @@ evenements:
         peutReprendreEnParolesSeules: false
         lecture: null
         fichierLocal: null
+        invitationsEnAttente: []
         enregistrementAutorise: false
+        suggestions: []
+        chansonsFavorites: []
 cases:
 - nom: Accord sans audio
   schema: AccordEnregistrement
@@ -808,6 +851,8 @@ cases:
         album: null
         dureeMs: 205000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: &id014
       - joueurId: 98000000-0000-4000-8000-000000000003
         pseudo: Alizé
@@ -828,6 +873,8 @@ cases:
         album: Album fictif
         dureeMs: 180000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes:
       - joueurId: 98000000-0000-4000-8000-000000000004
         pseudo: Basile
@@ -848,6 +895,8 @@ cases:
         album: null
         dureeMs: 240000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: *id014
       position: 3
       tour: 2
@@ -892,6 +941,8 @@ cases:
         album: null
         dureeMs: 205000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: &id015
       - joueurId: 98000000-0000-4000-8000-000000000003
         pseudo: Alizé
@@ -912,6 +963,8 @@ cases:
         album: Album fictif
         dureeMs: 180000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: &id016
       - joueurId: 98000000-0000-4000-8000-000000000004
         pseudo: Basile
@@ -932,6 +985,8 @@ cases:
         album: null
         dureeMs: 240000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: *id015
       position: 3
       tour: 2
@@ -950,6 +1005,8 @@ cases:
         album: null
         dureeMs: 200000
         etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
       interpretes: *id016
       position: 4
       tour: 2
@@ -969,7 +1026,10 @@ cases:
     peutReprendreEnParolesSeules: false
     lecture: null
     fichierLocal: null
+    invitationsEnAttente: []
     enregistrementAutorise: false
+    suggestions: []
+    chansonsFavorites: []
     mesAccordsEnregistrement:
     - 98000000-0000-4000-8000-000000000041
   valide: false
@@ -1037,6 +1097,8 @@ resynchronisation:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id017
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -1057,6 +1119,8 @@ resynchronisation:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -1078,6 +1142,8 @@ resynchronisation:
             album: null
             dureeMs: 240000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: *id017
           position: 3
           tour: 2
@@ -1097,6 +1163,8 @@ resynchronisation:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: true
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
   tampon:
   - *id020

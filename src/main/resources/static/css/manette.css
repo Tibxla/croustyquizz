@@ -36,6 +36,16 @@
   color: var(--texte-2);
 }
 
+/* Transition entre Manches (#123). */
+.manette__transition {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.manette__transition .chiffres {
+  color: var(--orange);
+}
+
 .manette__actions {
   display: flex;
   flex-direction: column;
@@ -113,6 +123,36 @@
   0% { transform: none; box-shadow: none; }
   30% { transform: translate(0, 2px) rotate(-0.4deg); }
   100% { transform: translate(-4px, 14px) rotate(-3deg); box-shadow: var(--ombre); }
+}
+
+/* Invités d'un Passage à plusieurs (#138, #74) : une ligne par Joueur, la case à
+   gauche du pseudo. Commun au Karaoké et au Freestyle, hors de tout « .champ ». */
+.karaoke__invites { display: grid; gap: var(--espace-2); margin: 0; padding: 0; border: 0; }
+.karaoke__invites legend { padding: 0; font-weight: 700; }
+.karaoke__invite { display: flex; gap: var(--espace-2); align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.karaoke__invite input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--citron); }
+/* « Tes Enregistrements » : présentés par le Karaoké pendant sa Manche, par la coquille sinon (#208).
+   Les règles vivent ici, car karaoke.css quitte la page avec le module. */
+.manette__enregistrements { display: contents; }
+.enregistrements,
+.enregistrements__liste {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+.enregistrements__fichier {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.enregistrements__fichier a.bouton {
+  color: var(--texte);
+  text-decoration: none;
+  white-space: normal;
+}
+.enregistrements audio {
+  max-width: 100%;
 }
 
 /* Ta Délégation (#67) : les pouvoirs confiés par l'Animateur, au-dessus de la vue de jeu.

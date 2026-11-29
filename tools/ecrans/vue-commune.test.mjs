@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afficherClassementDeSalle, decrireClassementDeSalle, decrirePalmaresDeSalle, decrireVue, enumererInterpretes } from '../../src/main/resources/static/js/vue-commune.mjs';
+import { afficherClassementDeSalle, decrireClassementDeSalle, decrirePalmaresDeSalle, decrireTransition,
+	decrireVue, enumererInterpretes, libellesTransition }
+	from '../../src/main/resources/static/js/vue-commune.mjs';
 import { creerDocument } from './karaoke-dom-factice.mjs';
 
 function creerZoneClassement() {
@@ -44,6 +46,14 @@ test('la salle affiche dix lignes entre deux Manches et retire le classement pen
 	assert.equal(zone.querySelector('ol').children.at(-1).textContent, '10. Joueur 10 · 6 points');
 	assert.equal(afficherClassementDeSalle(zone, { ...vue, mancheActive: { ordre: 1, etat: 'EN_PAUSE' } }), false);
 	assert.equal(zone.hidden, true);
+});
+
+test('le titre des Joueurs compte la présence du cinquième Joueur, même quand sa ligne est masquée', () => {
+	const joueurs = ['Léa', 'Sam', 'Lou', 'Jo', 'Maé'].map(pseudo => ({ pseudo, connecte: true }));
+	const vue = { soiree: { etat: 'OUVERTE' }, joueurs, classement: [] };
+	assert.equal(decrireVue(vue).titreJoueurs, 'Joueurs (5) · 5 en ligne');
+	joueurs[4].connecte = false;
+	assert.equal(decrireVue(vue).titreJoueurs, 'Joueurs (5) · 4 en ligne');
 });
 
 test('le podium réunit les ex æquo sur la même marche et distingue le rang, les noms et les points', () => {
@@ -178,9 +188,9 @@ test('le Palmarès affiche le rang éventuel, le numéro, les Interprètes et le
 			nombreVotes: 0, moyenneDixiemes: null },
 	] };
 	assert.deepEqual(decrireVue(vue).palmares, [
-		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', moyenne: '4,3', votes: '7 votes',
+		{ numero: 12, rang: 1, titre: 'Les quais', interpretes: 'Alizé et Basile', nombreInterpretes: 2, moyenne: '4,3', votes: '7 votes',
 			texte: '1. n° 12 · Les quais · Alizé et Basile · 4,3 sur 5 (7 votes)' },
-		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', moyenne: null, votes: 'Aucun vote',
+		{ numero: 9, rang: null, titre: 'Le phare', interpretes: 'Joueur parti', nombreInterpretes: 1, moyenne: null, votes: 'Aucun vote',
 			texte: 'n° 9 · Le phare · Joueur parti · Aucun vote' },
 	]);
 });
@@ -201,7 +211,7 @@ test('le Palmarès énumère trois Interprètes ou plus à la française', () =>
 	assert.equal(ligne.texte, '1. n° 4 · Le trio · Alizé, Basile et Chloé · 5,0 sur 5 (2 votes)');
 });
 
-test('le Palmarès du Karaoké prend la place du Classement de salle et du texte d’attente', () => {
+test('le Palmarès du Karaoké ou du Freestyle prend la place du Classement de salle et du texte d’attente', () => {
 	const classement = [{ rang: 1, nom: 'Lou', points: 10 }];
 	const vue = { soiree: { etat: 'EN_COURS' }, modeEnCours: null, mancheActive: null, joueurs: [], classement };
 	assert.equal(decrireVue(vue).attente, 'La prochaine Manche s’affichera ici.');
@@ -210,6 +220,8 @@ test('le Palmarès du Karaoké prend la place du Classement de salle et du texte
 	assert.equal(decrireClassementDeSalle({ ...vue, palmaresKaraoke: null }).titre, 'Classement général · Top 10');
 	assert.deepEqual(decrirePalmaresDeSalle({ ...vue, palmaresKaraoke: [] }), []);
 	assert.equal(decrirePalmaresDeSalle({ ...vue, palmaresKaraoke: null }), null);
+	assert.equal(decrireVue({ ...vue, palmaresFreestyle: [] }).attente, '');
+	assert.equal(decrireClassementDeSalle({ ...vue, palmaresFreestyle: [] }), null);
 });
 
 test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, et la Console garde le Palmarès', () => {
@@ -225,6 +237,65 @@ test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, 
 	assert.equal(decrirePalmaresDeSalle(avecPalmares), null);
 	assert.deepEqual(decrireVue(avecPalmares).palmares.map(ligne => ligne.texte),
 		['1. n° 2 · Les quais · Lou · 5,0 sur 5 (1 vote)']);
+});
+
+test('en fin de Soirée, le Podium final passe aussi avant le Palmarès du Freestyle sur la salle (#224)', () => {
+	const classement = [{ rang: 1, nom: 'Lou', points: 10 }];
+	const palmaresFreestyle = [{ passageId: 'p1', numero: 3, rang: 1, instrumentale: { titre: 'Boom bap' },
+		interprete: { pseudo: 'Lou' }, nombreVotes: 2, moyenneDixiemes: 45 }];
+	const terminee = { soiree: { etat: 'TERMINEE' }, modeEnCours: null, mancheActive: null, joueurs: [], classement,
+		palmaresFreestyle };
+	assert.deepEqual(decrireClassementDeSalle(terminee),
+		{ titre: 'Podium final', podium: true, marches: [{ rang: 1, concurrents: classement }] });
+	assert.equal(decrirePalmaresDeSalle(terminee), null);
+	assert.deepEqual(decrireVue(terminee).palmares.map(ligne => ligne.texte),
+		['1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)']);
+	const enCours = { ...terminee, soiree: { etat: 'EN_COURS' } };
+	assert.equal(decrireClassementDeSalle(enCours), null);
+	assert.deepEqual(decrirePalmaresDeSalle(enCours), [
+		{ numero: 3, rang: 1, titre: 'Boom bap', interpretes: 'Lou', nombreInterpretes: 1, moyenne: '4,5', votes: '2 votes',
+			texte: '1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)' },
+	]);
+});
+
+test('la transition annonce le Mode suivant ou la fin de la Soirée, arrondie à la seconde supérieure', () => {
+	const finPrevueLe = '2026-11-25T20:30:15.000Z';
+	const fin = Date.parse(finPrevueLe);
+	assert.equal(decrireTransition({ transitionManche: null }, fin), null);
+	assert.equal(decrireTransition({}, fin), null);
+	assert.deepEqual(decrireTransition({ transitionManche: { finPrevueLe, modeSuivant: 'BLIND_TEST' } }, fin - 12_000),
+		{ annonce: 'Prochaine Manche : Blind test', restantSecondes: 12, finDeSoiree: false });
+	assert.equal(decrireTransition({ transitionManche: { finPrevueLe, modeSuivant: 'QUIZ' } }, fin - 11_001).restantSecondes, 12);
+	assert.equal(decrireTransition({ transitionManche: { finPrevueLe, modeSuivant: 'QUIZ' } }, fin - 1).restantSecondes, 1);
+	assert.deepEqual(decrireTransition({ transitionManche: { finPrevueLe, modeSuivant: null } }, fin - 3_000),
+		{ annonce: 'Fin de la Soirée', restantSecondes: 3, finDeSoiree: true });
+	for (const retard of [0, 400, 20_000]) {
+		assert.equal(Object.is(decrireTransition({ transitionManche: { finPrevueLe, modeSuivant: null } }, fin + retard)
+			.restantSecondes, 0), true, `retard de ${retard} ms`);
+	}
+});
+
+test('chaque écran a son libellé de transition', () => {
+	const versQuiz = { annonce: 'Prochaine Manche : Quiz', restantSecondes: 12, finDeSoiree: false };
+	const versFin = { annonce: 'Fin de la Soirée', restantSecondes: 4, finDeSoiree: true };
+	assert.deepEqual(libellesTransition('ecran', versQuiz), { annonce: 'Prochaine Manche : Quiz', delai: 'dans 12 s' });
+	assert.deepEqual(libellesTransition('console', versQuiz), { annonce: 'Transition : Prochaine Manche : Quiz', delai: 'dans 12 s' });
+	assert.deepEqual(libellesTransition('manette', versQuiz), { annonce: 'Prochaine Manche', delai: 'dans 12 s' });
+	assert.deepEqual(libellesTransition('manette', versFin), { annonce: 'Fin de la Soirée', delai: 'dans 4 s' });
+});
+
+test('pendant la transition, la salle montre le Palmarès, sinon trois lignes du Classement général s’il en a', () => {
+	const classement = Array.from({ length: 5 }, (_, i) => ({ rang: i + 1, nom: `Joueur ${i + 1}`, points: 9 - i }));
+	const transitionManche = { finPrevueLe: '2026-11-25T20:30:15.000Z', modeSuivant: 'QUIZ' };
+	const vue = { soiree: { etat: 'EN_COURS' }, modeEnCours: null, mancheActive: null, joueurs: [], classement, transitionManche };
+	assert.deepEqual(decrireClassementDeSalle(vue), { titre: 'Classement général', podium: false,
+		lignes: ['1. Joueur 1 · 9 points', '2. Joueur 2 · 8 points', '3. Joueur 3 · 7 points'] });
+	assert.equal(decrireClassementDeSalle({ ...vue, classement: [] }), null);
+	assert.equal(decrireClassementDeSalle({ ...vue, palmaresKaraoke: [] }), null);
+	assert.equal(decrireClassementDeSalle({ ...vue, palmaresFreestyle: [] }), null);
+	assert.deepEqual(decrirePalmaresDeSalle({ ...vue, palmaresFreestyle: [] }), []);
+	assert.equal(decrireVue(vue).attente, '');
+	assert.equal(decrireClassementDeSalle({ ...vue, transitionManche: null }).titre, 'Classement général · Top 10');
 });
 
 test('la Console liste en lecture seule les Délégations en cours (#67)', () => {

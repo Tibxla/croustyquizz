@@ -92,6 +92,9 @@ http:
           dureeVoteMs: 30000
           dureeAffichageMoyenneMs: 10000
         votes: []
+        suggestions: []
+        chansonsFavorites: []
+        invitationsEnAttente: []
         passagesEnAttente: &fileInitiale
         - &passageBasile
           passageId: &passageA 67000000-0000-4000-8000-000000000041
@@ -104,6 +107,8 @@ http:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &interpretesBasile
           - joueurId: *basile
             pseudo: Basile
@@ -125,6 +130,8 @@ http:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: *alize
             pseudo: Alizé
@@ -180,6 +187,8 @@ http:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlize]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -236,6 +245,8 @@ http:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageBasile]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -433,6 +444,8 @@ evenements:
             album: Album fictif
             dureeMs: 180000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes:
           - joueurId: *alize
             pseudo: Alizé
@@ -446,6 +459,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -500,6 +515,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -554,6 +571,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true

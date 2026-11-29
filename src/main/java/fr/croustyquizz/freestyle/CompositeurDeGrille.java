@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.random.RandomGenerator;
 
 /** Choisit des familles distinctes et place un mot par mesure sur l’Instrumentale. */
 public final class CompositeurDeGrille {
@@ -19,13 +20,20 @@ public final class CompositeurDeGrille {
     }
 
     public Optional<GrilleDeRimes> composer(ReglagesFreestyle reglages, Instrumentale instrumentale,
-            List<String> motsDuTheme) {
+            List<String> motsDuTheme, RandomGenerator hasard) {
         int nombreMesures = reglages.nombreMesures();
         if (instrumentale.positionSurLeFichier(nombreMesures * GrilleDeRimes.TEMPS_PAR_MESURE)
                 > Instrumentale.POSITION_MAX_MS) {
             return Optional.empty();
         }
-        return choisirFamilles(reglages, motsDuTheme).map(familles -> placer(reglages, instrumentale, familles));
+        return choisirFamilles(reglages, melanger(motsDuTheme, hasard))
+                .map(familles -> placer(reglages, instrumentale, familles, hasard));
+    }
+
+    private static List<String> melanger(List<String> mots, RandomGenerator hasard) {
+        var melanges = new ArrayList<>(mots);
+        Collections.shuffle(melanges, hasard);
+        return melanges;
     }
 
     private Optional<Familles> choisirFamilles(ReglagesFreestyle reglages, List<String> motsDuTheme) {
@@ -61,10 +69,11 @@ public final class CompositeurDeGrille {
         }
     }
 
-    private static GrilleDeRimes placer(ReglagesFreestyle reglages, Instrumentale instrumentale, Familles familles) {
+    private static GrilleDeRimes placer(ReglagesFreestyle reglages, Instrumentale instrumentale, Familles familles,
+            RandomGenerator hasard) {
         var mots = new ArrayList<GrilleDeRimes.Mot>(reglages.nombreMesures());
-        var familleA = familles.a().iterator();
-        var familleB = familles.b().iterator();
+        var familleA = melanger(familles.a(), hasard).iterator();
+        var familleB = melanger(familles.b(), hasard).iterator();
         for (int mesure = 1; mesure <= reglages.nombreMesures(); mesure++) {
             int temps = GrilleDeRimes.TEMPS_DU_MOT;
             int tempsEcoules = (mesure - 1) * GrilleDeRimes.TEMPS_PAR_MESURE + temps - 1;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aligner, creerEnvoiBrouillon, extraitJouable, extraitRestantMs, formaterSecondes, positionCibleMs,
-	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge }
+	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge, nommerArtistes }
 	from '../../src/main/resources/static/js/modes/blindtest/logique.mjs';
 import { creerLecteurExtrait, VERROU_EXTRAIT } from '../../src/main/resources/static/js/modes/blindtest/lecteur-extrait.mjs';
 import { terminerMicrotaches } from './karaoke-dom-factice.mjs';
@@ -44,11 +44,11 @@ test('le compte à rebours vient de l’échéance du serveur, ou du reste gelé
 
 test('textes : partie trouvée et verdict lu dans la vue', () => {
 	assert.equal(textePartieTrouvee({ partie: 'ARTISTE', pseudo: 'Léa', valeur: 'Beyoncé' }), 'Artiste trouvé par Léa : Beyoncé');
-	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 };
-	const titre = { partie: 'TITRE', valeur: 'Halo', joueurId: 'lea', pseudo: 'Léa', points: 70 };
+	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 };
+	const titre = { partie: 'TITRE', valeur: 'Halo', joueurId: 'lea', pseudo: 'Léa', points: 60 };
 	assert.equal(verdictPersonnel({ partiesTrouvees: [], bloque: false }, 'lea'), null);
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: true }, 'lea'),
-		{ ton: 'refuse', texte: 'Artiste trouvé, +30 points. Le reste est faux : tu es bloqué sur ce Morceau.' });
+		{ ton: 'refuse', texte: 'Artiste trouvé, +40 points. Le reste est faux : tu es bloqué sur ce Morceau.' });
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: false }, 'sam'), null);
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [], bloque: true }, 'sam'),
 		{ ton: 'refuse', texte: 'Proposition fausse : tu es bloqué sur ce Morceau.' });
@@ -339,9 +339,9 @@ test('arbitrage : annonce de la salle, verdict personnel et gestes proposés à 
 	assert.equal(texteArbitrage(accorde), 'L’Animateur accorde l’artiste à Léa.');
 	assert.equal(texteArbitrage(refuse), 'L’Animateur refuse le titre de Léa.');
 
-	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 };
+	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 };
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: false, arbitrage: accorde }, 'lea'),
-		{ ton: 'accepte', texte: 'L’Animateur t’accorde l’artiste. Artiste trouvé, +30 points.' });
+		{ ton: 'accepte', texte: 'L’Animateur t’accorde l’artiste. Artiste trouvé, +40 points.' });
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [], bloque: true, arbitrage: refuse }, 'lea'),
 		{ ton: 'refuse', texte: 'L’Animateur refuse ton titre. Proposition fausse : tu es bloqué sur ce Morceau.' });
 	assert.equal(verdictPersonnel({ partiesTrouvees: [], bloque: false, arbitrage: accorde }, 'sam'), null,
@@ -356,4 +356,11 @@ test('arbitrage : annonce de la salle, verdict personnel et gestes proposés à 
 		'Artiste : « Beyonse », juste (arbitré)');
 	assert.equal(texteChampJuge('TITRE', { saisie: '', verdict: 'FAUX', arbitre: false }), 'Titre : vide, faux');
 	assert.equal(texteChampJuge('TITRE', { saisie: 'halo', verdict: 'NON_DEMANDE', arbitre: false }), 'Titre : déjà trouvé');
+});
+
+test('nomme tous les artistes, l’artiste principal en premier, ou le seul artiste d’une vue ancienne', () => {
+	assert.equal(nommerArtistes({ artiste: 'Daft Punk', artistes: ['Daft Punk', 'Pharrell Williams'] }),
+		'Daft Punk, Pharrell Williams');
+	assert.equal(nommerArtistes({ artiste: 'Beyoncé' }), 'Beyoncé');
+	assert.equal(nommerArtistes(null), '');
 });

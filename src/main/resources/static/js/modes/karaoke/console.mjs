@@ -1,3 +1,5 @@
+import { appelerSuivant, piloter, prochainPassage } from '../passage/pilotage.mjs';
+import { installerSuggestionsConsole } from './suggestions.mjs';
 import { creerInterface, creerTicket, creerCatalogue, texteEnvoi } from './commun.mjs';
 import { preparerPlacement } from './placement.mjs';
 import { enumererInterpretes, formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
@@ -42,12 +44,8 @@ function installerPassage(ui, commande) {
 	ui.principale.append(barre, fiche, votes);
 	let delaisVote = [];
 
-	const prochain = () => ui.bloc.passagesEnAttente.find(p => p.position === 1);
-	function pilotageDe(action) {
-		const courant = passageActif(ui.bloc.courant);
-		return commande('POST', '/commandes', { action, ...(courant ? { etapeId: courant.etapeId } : {}) }, { type: 'PILOTER' });
-	}
-	function envoyerPilotage(action) { ui.commande(pilotageDe(action)); }
+	const prochain = () => prochainPassage(ui.bloc);
+	const envoyerPilotage = action => piloter(ui, commande, action);
 	const basculer = bouton('Pause', () => envoyerPilotage(ui.bloc.etat === 'EN_PAUSE' ? 'REPRENDRE' : 'METTRE_EN_PAUSE'));
 	const passer = bouton('Passer', () => envoyerPilotage('PASSER_ETAPE'));
 	const terminer = bouton('Terminer la Manche', () => {
@@ -57,11 +55,7 @@ function installerPassage(ui, commande) {
 		d.annuler.textContent = 'Annuler';
 		d.contenu.append(e('p', '', 'Terminer cette Manche de Karaoké ?'), d.confirmer);
 	});
-	const appeler = bouton('Appeler le suivant', () => {
-		const p = prochain();
-		if (p) ui.commande(commande('POST', `/passages/${encodeURIComponent(p.passageId)}/appel`,
-			{ numeroModification: p.numeroModification }, { type: 'APPELER', passageId: p.passageId }));
-	}, 'bouton bouton--action');
+	const appeler = bouton('Appeler le suivant', () => appelerSuivant(ui, commande), 'bouton bouton--action');
 	const appelAutomatique = e('span', 'console__note', 'Appel automatique');
 	const boutonsPilotage = [basculer, passer, terminer, appeler];
 	pilotage.append(...boutonsPilotage);
@@ -178,8 +172,9 @@ function installerPassage(ui, commande) {
 	};
 }
 
-const estCommandePassage = envoi => Boolean(envoi.commande.type);
-const estCommandeFile = envoi => !estCommandePassage(envoi);
+const estCommandePassage = envoi => Boolean(envoi.commande.type)
+	&& !['RETIRER_SUGGESTION_CHANSON', 'DEFINIR_FAVORI_CHANSON'].includes(envoi.commande.type);
+const estCommandeFile = envoi => !envoi.commande.type;
 
 export function monter(zones, contexte) {
 	const ui = creerInterface(zones, contexte), { e, bouton, ecouter } = ui;
@@ -209,6 +204,7 @@ export function monter(zones, contexte) {
 	autorisation.append(regler, reessayerAutorisation, statutAutorisation);
 	ui.principale.append(titre, limite, autorisation, file, vide, commandes, message);
 	const catalogue = creerCatalogue(ui, ui.laterale);
+	const suggestions = installerSuggestionsConsole(ui);
 	let selection = null;
 	ui.messageInvalidation = () => { message.textContent = 'Le Passage a changé, vérifie avant de recommencer.'; };
 	const passages = () => ui.bloc.passagesEnAttente;
@@ -263,6 +259,14 @@ export function monter(zones, contexte) {
 		const tickets = [...passages()].sort((a, b) => a.position - b.position).map(p => {
 			const li = e('li');
 			const ticket = creerTicket(ui, p, { estimation: true, details: true, selectionner: id => { selection = id; message.textContent = ''; ui.rendre(); } });
+			// Les Invitations en suspens ne sont pas encore des Interprètes : la Console les nomme à part (#135).
+			const enSuspens = (ui.bloc.invitationsEnAttente ?? []).filter(i => i.passageId === p.passageId).map(i => i.invite);
+			if (enSuspens.length) {
+				const texte = `Invités sans réponse : ${enumererInterpretes(enSuspens)}`;
+				ticket.querySelector('.ticket__corps').append(e('p', 'karaoke__attente', texte));
+				// L'aria-label du ticket masque son contenu : il nomme aussi les invités en suspens.
+				ticket.setAttribute('aria-label', `${ticket.getAttribute('aria-label')} · ${texte}`);
+			}
 			ticket.setAttribute('aria-pressed', String(p.passageId === selection)); li.append(ticket); return li;
 		});
 		ui.remplacerListe(file, tickets, titre); vide.hidden = Boolean(tickets.length); file.hidden = !tickets.length;
@@ -297,6 +301,7 @@ export function monter(zones, contexte) {
 			(equivalente ?? Array.from(file.querySelectorAll('button')).find(b => b.getAttribute('aria-pressed') === 'true') ?? titre).focus();
 		}
 		catalogue.rendre();
+		suggestions.rendre();
 	};
 	ui.surManche = () => { selection = null; catalogue.reinitialiser(); message.textContent = ''; };
 	ui.surDestruction = () => { passage.detruire(); catalogue.detruire(); };

@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /** Domaine du Karaoké, sans source externe ni publication. */
-public final class DeroulementKaraoke implements DeroulementDeManche {
+public final class DeroulementKaraoke implements DeroulementDePassages {
     static final Duration DUREE_VOTE_PAR_DEFAUT = Duration.ofSeconds(30);
     private static final Set<Destination> ECRANS = Set.of(
             Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
@@ -143,11 +143,22 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         return apres(appliquerAction(action), action == null ? null : action.recueLe());
     }
 
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
+    }
+
     private ResultatDeCommande appliquerAction(ActionJoueur action) {
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
         if (action instanceof VoterPassage notation) { return vote.recevoir(notation, etat == EtatManche.EN_PAUSE); }
+        // Le Karaoké note toujours : le Vote du public refuse la désignation (422).
+        if (action instanceof DesignerMeilleurInterprete choix) { return vote.recevoir(choix, etat == EtatManche.EN_PAUSE); }
         if (action instanceof ConfirmerPresencePassage confirmation) { return confirmer(confirmation); }
+        if (action instanceof RepondreInvitation reponse) {
+            return commandesDeFile.repondreInvitation(reponse);
+        }
         if (action instanceof DesinscrirePassage desinscription) {
             return commandesDeFile.desinscrire(desinscription);
         }
@@ -166,10 +177,15 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
                     || raison == MotifIndisponibilite.PAROLES_NON_SYNCHRONISEES || raison == MotifIndisponibilite.DUREE_INCONNUE;
             return new Refuse(indisponible ? 422 : 409, indisponible ? "CHANSON_INDISPONIBLE" : raison.name(), raison.name());
         }
+        // Les invités viennent après les gardes de la Chanson et de l’inscrivant (#66).
+        if (inscription.invitesIds().contains(inscription.joueurId())) {
+            return new Refuse(422, "DONNEES_INVALIDES", "Tu ne peux pas t’inviter toi-même.");
+        }
+        if (!inscription.invitesPresents()) { return new Refuse(404, "RESSOURCE_INTROUVABLE", "Un Joueur invité est introuvable."); }
         var nouveau = new NouveauPassage(inscription.faits().passageId(),
                 contexte.soireeId(), contexte.mancheId(), inscription.joueurId(), List.of(inscription.joueurId()),
                 inscription.chansonId(), Duration.ofMillis(chanson.dureeMs()), inscription.faits().numeroPropose(), inscription.recueLe());
-        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId());
+        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId(), inscription.invitesIds());
         if (resultat instanceof Accepte) { contenus.put(nouveau.id(), inscription.contenu()); }
         return resultat;
     }
@@ -539,9 +555,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
 
     private void surCloture(CloturePassage cloture) {
         lectures.computeIfPresent(cloture.passageId(), (id, lecture) -> lecture.sansDemande());
-        if (cloture.etat() == EtatPassage.TERMINE) {
-            vote.ouvrir(cloture.passageId(), cloture.instant(), etat == EtatManche.EN_PAUSE);
-        }
+        vote.ouvrirApresCloture(cloture, etat);
         if (TraceTerminale.FIN_PREVUE.equals(cloture.motif())) { derniereCauseMinuteur = "passage-termine"; }
         if (TraceTerminale.ECHEANCE_APPEL.equals(cloture.motif())) { derniereCauseMinuteur = "passage-saute"; }
     }

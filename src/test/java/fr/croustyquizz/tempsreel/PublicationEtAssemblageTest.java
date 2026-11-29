@@ -2,6 +2,10 @@ package fr.croustyquizz.tempsreel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,6 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.manche.BancDuSocle;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.EtatDeSoiree;
+import fr.croustyquizz.manche.Pouvoir;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Publication après commit, repli de mode absent et portée des envois personnels. */
@@ -76,6 +82,73 @@ class PublicationEtAssemblageTest {
 		assertThat(vues.get(Destination.CONSOLE).champs()).containsEntry("palmares", "console 1");
 		assembleur.assembler(soiree, Set.of(Destination.joueur(UUID.randomUUID())), "manche-terminee");
 		assertThat(preparations).hasValue(1);
+	}
+
+	@Test
+	void lesDonneesDeChaquePouvoirSontLuesUneFoisParAssemblage() {
+		var banc = new BancDuSocle();
+		UUID soiree = UUID.randomUUID();
+		banc.creer(soiree);
+		var alize = Destination.joueur(UUID.randomUUID());
+		var basile = Destination.joueur(UUID.randomUUID());
+		var cleo = Destination.joueur(UUID.randomUUID());
+		var depot = mock(DepotDeDelegations.class);
+		when(depot.deLaSoiree(soiree)).thenReturn(Map.of(
+				alize.joueurId(), Set.of(Pouvoir.FILE_ATTENTE, Pouvoir.PHOTOS),
+				basile.joueurId(), Set.of(Pouvoir.FILE_ATTENTE)));
+		var controle = new ControleDesDelegations(depot, mock(EtatDeSoiree.class), banc.verrous);
+		var file = mock(DonneesDeDelegation.class);
+		when(file.pouvoir()).thenReturn(Pouvoir.FILE_ATTENTE);
+		when(file.champ()).thenReturn("fileAttente");
+		when(file.fournir(soiree)).thenReturn(null, Map.of("peutAppeler", true));
+		var photos = mock(DonneesDeDelegation.class);
+		when(photos.pouvoir()).thenReturn(Pouvoir.PHOTOS);
+		when(photos.champ()).thenReturn("photos");
+		when(photos.fournir(soiree)).thenReturn(Map.of("enAttente", List.of()));
+		var assembleur = avecChamps(banc, new FournisseurDeDelegation(controle, List.of(file, photos), banc.json));
+		var manettes = Set.of(alize, basile, cleo);
+
+		var vues = assembleur.assembler(soiree, manettes, "photos-modifiees");
+		verify(file).fournir(soiree);
+		verify(photos).fournir(soiree);
+		assertThat(banc.json.valueToTree(vues.get(alize).champs()).at("/delegation/photos/enAttente")).isEmpty();
+		var delegationBasile = banc.json.valueToTree(vues.get(basile).champs()).path("delegation");
+		assertThat(delegationBasile.path("fileAttente").isNull()).isTrue();
+		assertThat(delegationBasile.has("photos")).isFalse();
+		assertThat(vues.get(cleo).champs()).containsEntry("delegation", null);
+
+		vues = assembleur.assembler(soiree, manettes, "file-attente-modifiee");
+		verify(file, times(2)).fournir(soiree);
+		verify(photos, times(2)).fournir(soiree);
+		assertThat(banc.json.valueToTree(vues.get(basile).champs())
+				.at("/delegation/fileAttente/peutAppeler").asBoolean()).isTrue();
+	}
+
+	@Test
+	void unChampCommunSePrepareUneFoisParAssemblagePourToutesSesDestinations() {
+		var banc = new BancDuSocle();
+		UUID soiree = UUID.randomUUID();
+		banc.creer(soiree);
+		var preparations = new AtomicInteger();
+		var champ = new FournisseurDeChampCommun() {
+			@Override public String champ() { return "transitionManche"; }
+			@Override public boolean concerne(Destination destination) { return true; }
+			@Override public Object fournir(UUID soireeId, Destination destination, Map<String, Object> partieCommune) {
+				throw new AssertionError("La préparation sert toutes les destinations.");
+			}
+			@Override public ChampPrepare preparer(UUID soireeId) {
+				preparations.incrementAndGet();
+				return (destination, partieCommune) -> "même valeur";
+			}
+		};
+		var destinations = Set.of(Destination.SALLE, Destination.CONSOLE,
+				Destination.joueur(UUID.randomUUID()), Destination.joueur(UUID.randomUUID()));
+
+		var vues = avecChamps(banc, champ).assembler(soiree, destinations, "manche-terminee");
+
+		assertThat(preparations).hasValue(1);
+		assertThat(vues.values()).hasSize(4)
+				.allSatisfy(vue -> assertThat(vue.champs()).containsEntry("transitionManche", "même valeur"));
 	}
 
 	private static AssembleurDeVues avecChamps(BancDuSocle banc, FournisseurDeChampCommun... champs) {

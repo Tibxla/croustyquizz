@@ -11,6 +11,15 @@ public class PersistancePassageJpa {
     private static final String PARAMETRE_MANCHE = "manche";
     private final EntityManager entites;
     public PersistancePassageJpa(EntityManager entites) { this.entites = entites; }
+    public boolean estInterprete(UUID mancheId, UUID passageId, UUID joueurId) {
+        return !entites.createQuery("""
+                select i.passageId from InterpretePersistant i
+                join PassagePersistant p on p.id = i.passageId
+                where p.mancheId = :manche and i.passageId = :passage and i.joueurId = :joueur
+                """, UUID.class).setParameter(PARAMETRE_MANCHE, mancheId)
+                .setParameter("passage", passageId).setParameter("joueur", joueurId)
+                .setMaxResults(1).getResultList().isEmpty();
+    }
     public EtatFileAttente charger(UUID mancheId) {
         var file = entites.find(FileAttentePersistante.class, mancheId);
         if (file == null) { return null; }
@@ -21,7 +30,12 @@ public class PersistancePassageJpa {
         Map<UUID, Long> consommations = new HashMap<>();
         entites.createQuery("select t from TourConsommePersistant t where t.mancheId = :manche", TourConsommePersistant.class)
                 .setParameter(PARAMETRE_MANCHE, mancheId).getResultList().forEach(t -> consommations.put(t.getInterpreteId(), t.getDernierTourConsomme()));
-        return file.restaurer(passages, consommations);
+        return file.restaurer(passages, consommations, invitations(mancheId).stream().map(InvitationPersistante::restaurer).toList());
+    }
+
+    private List<InvitationPersistante> invitations(UUID mancheId) {
+        return entites.createQuery("select i from InvitationPersistante i where i.mancheId = :manche order by i.ordre",
+                InvitationPersistante.class).setParameter(PARAMETRE_MANCHE, mancheId).getResultList();
     }
     public void enregistrer(UUID mancheId, EtatFileAttente etat) {
         if (!mancheId.equals(etat.mancheId())) { throw new IllegalArgumentException("File d'une autre Manche."); }
@@ -58,6 +72,18 @@ public class PersistancePassageJpa {
         }
         aInscrire.forEach(entites::persist);
         etat.derniersToursConsommes().forEach((id, tour) -> entites.merge(new TourConsommePersistant(mancheId, id, tour)));
+        enregistrerInvitations(mancheId, etat.invitations());
+    }
+
+    /** Remplace les invitations de la Manche par celles de la capture, dans son ordre. */
+    private void enregistrerInvitations(UUID mancheId, List<InvitationPassage> invitations) {
+        Set<InvitationPersistante.Cle> actuelles = new HashSet<>();
+        for (int ordre = 0; ordre < invitations.size(); ordre++) {
+            var invitation = new InvitationPersistante(mancheId, invitations.get(ordre), ordre);
+            actuelles.add(invitation.cle());
+            entites.merge(invitation);
+        }
+        invitations(mancheId).stream().filter(i -> !actuelles.contains(i.cle())).forEach(entites::remove);
     }
 
     private Map<UUID, List<InterpretePersistant>> interpretesParPassage(UUID mancheId) {
@@ -118,7 +144,7 @@ public class PersistancePassageJpa {
         if (mancheIds.isEmpty()) { return List.of(); }
         var votes = entites.createQuery("""
                 select p.id as passageId, p.mancheId as mancheId, p.numero as numero,
-                       count(n.joueurId) as nombre, coalesce(sum(n.note), 0) as somme
+                       count(n.note) as nombre, coalesce(sum(n.note), 0) as somme
                 from VotePersistant v
                 join PassagePersistant p on p.id = v.passageId and p.mancheId = v.mancheId
                 left join NotePersistante n on n.passageId = v.passageId
@@ -131,12 +157,21 @@ public class PersistancePassageJpa {
         var interpretes = grouperInterpretes(entites.createQuery("""
                 select i from InterpretePersistant i where i.passageId in :passages order by i.ordre
                 """, InterpretePersistant.class).setParameter("passages", ids).getResultList());
+        Map<UUID, Map<UUID, Long>> voix = new HashMap<>();
+        entites.createQuery("""
+                select n.passageId as passageId, n.interpreteDesigneId as interpreteId, count(n.joueurId) as nombre
+                from NotePersistante n where n.passageId in :passages and n.interpreteDesigneId is not null
+                group by n.passageId, n.interpreteDesigneId
+                """, Tuple.class).setParameter("passages", ids).getResultList().forEach(ligne ->
+                        voix.computeIfAbsent(ligne.get("passageId", UUID.class), id -> new HashMap<>())
+                                .put(ligne.get("interpreteId", UUID.class), ligne.get("nombre", Long.class)));
         return votes.stream().map(vote -> {
             UUID id = vote.get("passageId", UUID.class);
             long nombre = vote.get("nombre", Long.class);
             long somme = vote.get("somme", Long.class);
             return new ResultatVote(id, vote.get("mancheId", UUID.class), vote.get("numero", Long.class),
-                    identifiantsDesInterpretes(interpretes, id), nombre, somme, VoteDuPublic.moyenneDixiemes(nombre, somme));
+                    identifiantsDesInterpretes(interpretes, id), nombre, somme, VoteDuPublic.moyenneDixiemes(nombre, somme),
+                    voix.getOrDefault(id, Map.of()));
         }).toList();
     }
 

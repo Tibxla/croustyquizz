@@ -49,10 +49,11 @@ final class FauxCatalogueMusical implements CatalogueMusical {
 	}
 
 	@Override
-	public Optional<URI> lienExtrait(long idDeezer) {
+	public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 		verifier();
 		return sansExtrait.contains(idDeezer) ? Optional.empty()
-				: Optional.of(URI.create("https://cdnt-preview.dzcdn.net/extrait-" + idDeezer + ".mp3?hdnea=signe"));
+				: Optional.of(new ExtraitDeMorceau(
+						URI.create("https://cdnt-preview.dzcdn.net/extrait-" + idDeezer + ".mp3?hdnea=signe"), List.of()));
 	}
 
 	private void verifier() {
