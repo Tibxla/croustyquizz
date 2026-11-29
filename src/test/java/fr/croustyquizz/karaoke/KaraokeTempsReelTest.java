@@ -8,6 +8,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import fr.croustyquizz.TestcontainersConfiguration;
+import fr.croustyquizz.passage.CorpsPassage;
 import fr.croustyquizz.manche.*;
 import fr.croustyquizz.tempsreel.*;
 import java.lang.reflect.Type;
@@ -775,7 +776,7 @@ class KaraokeTempsReelTest {
                 () -> verifierInvitationIntrouvable(premierRefus),
                 () -> verifierInvitationIntrouvable(rejeu),
                 () -> assertThat(socle.envois().retrouver(new EnvoiDeCommande(tiers, route, envoiId,
-                        new CorpsKaraoke.EmpreinteHttp("POST", new CorpsKaraoke.ReponseInvitation(envoiId, 0L, "ACCEPTER")))))
+                        new CorpsKaraoke.EmpreinteHttp("POST", new CorpsPassage.ReponseInvitation(envoiId, 0L, "ACCEPTER")))))
                         .as("reçu du Joueur non invité").isNull());
     }
 
@@ -817,8 +818,11 @@ class KaraokeTempsReelTest {
         KaraokeHttpTest.verifier("inscrirePassage", envoyer(HttpMethod.POST, racine + "/passages", inscrivant,
                 Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(1),
                         "invitesIds", List.of(UUID.randomUUID())), null), 404);
-        var inscription = envoyer(HttpMethod.POST, racine + "/passages", inscrivant, Map.of("envoiId", UUID.randomUUID(),
-                "chansonId", IdentifiantsChanson.encoder(1), "invitesIds", List.of(invite.identifiant(), silencieux.identifiant())), null);
+        UUID envoiInscription = UUID.randomUUID();
+        String chansonId = IdentifiantsChanson.encoder(1);
+        var corpsInscription = Map.of("envoiId", envoiInscription, "chansonId", chansonId,
+                "invitesIds", List.of(invite.identifiant(), silencieux.identifiant()));
+        var inscription = envoyer(HttpMethod.POST, racine + "/passages", inscrivant, corpsInscription, null);
         KaraokeHttpTest.verifier("inscrirePassage", inscription, 201);
         String passage = json.readTree(inscription.getBody()).path("passageId").asString();
         String route = racine + "/passages/" + passage + "/invitation";
@@ -830,6 +834,13 @@ class KaraokeTempsReelTest {
         assertThat(vues.get(manetteInvite).at("/karaoke/invitationsRecues/0/passage/passageId").asString()).isEqualTo(passage);
         assertThat(vues.get(manetteInvite).at("/karaoke/invitationsRecues/0/inscrivant/joueurId").asString())
                 .isEqualTo(inscrivant.identifiant().toString());
+        var rejeu = envoyer(HttpMethod.POST, racine + "/passages", inscrivant, corpsInscription, null);
+        KaraokeHttpTest.verifier("inscrirePassage", rejeu, 201);
+        assertThat(json.readTree(rejeu.getBody())).isEqualTo(json.readTree(inscription.getBody()));
+        var autresInvites = envoyer(HttpMethod.POST, racine + "/passages", inscrivant,
+                Map.of("envoiId", envoiInscription, "chansonId", chansonId, "invitesIds", List.of(invite.identifiant())), null);
+        KaraokeHttpTest.verifier("inscrirePassage", autresInvites, 409);
+        assertThat(json.readTree(autresInvites.getBody()).path("code").asString()).isEqualTo("ENVOI_REUTILISE");
 
         // L'invité qui a atteint sa limite garde son Invitation ouverte.
         var solo = envoyer(HttpMethod.POST, racine + "/passages", invite,
