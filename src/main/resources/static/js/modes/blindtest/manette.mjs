@@ -116,11 +116,35 @@ export function monter(zones, contexte, dependances = {}) {
 		main.envoi.saisir(saisie());
 	}
 
+	/**
+	 * Pendant la pause, la file de brouillons est suspendue, saisie gardée (#334) : un délai lancé juste avant la pause
+	 * ou une reconnexion sur une capture en pause n'envoient rien que le serveur refuserait.
+	 */
+	function suivrePause() {
+		if (main && bloc.etat === 'EN_PAUSE' && main.envoi.suspendre()) main.differe = true;
+	}
+
+	/**
+	 * De retour sur une vue EN_COURS synchronisée, ce qui restait part aussitôt, sans attendre le délai : l'échéance a
+	 * repris, et le serveur doit juger ce que le Joueur voit.
+	 */
+	function relancerEnvoi() {
+		if (!main || validation || !socle.synchronisee || bloc.etat !== 'EN_COURS') return;
+		main.envoi.relancer();
+		if (!main.differe) return;
+		main.differe = false;
+		main.envoi.renvoyer(saisie());
+	}
+
+	/** Les champs passent en lecture seule ou s'ouvrent sous le focus : la région de statut le dit, une fois. */
+	function annoncerPause(precedent) {
+		if (!main || precedent?.etapeId !== bloc.etapeId || precedent.etat === bloc.etat) return;
+		if (bloc.etat === 'EN_PAUSE') ecrire(statut, 'Pause : ta saisie est gardée, tu pourras la compléter à la reprise.');
+		else if (precedent.etat === 'EN_PAUSE' && bloc.etat === 'EN_COURS') ecrire(statut, 'Reprise : tu peux compléter ta saisie.');
+	}
+
 	function surConnexion() {
-		if (main?.differe && socle.synchronisee && !validation) {
-			main.differe = false;
-			main.envoi.saisir(saisie());
-		}
+		relancerEnvoi();
 		rendre();
 	}
 
@@ -277,6 +301,9 @@ export function monter(zones, contexte, dependances = {}) {
 			// Un reçu ou un doute ne vaut que pour la phase où il a été écrit : la vue suivante dit la suite.
 			if (precedent && (precedent.etapeId !== bloc.etapeId || precedent.phase !== bloc.phase)) ecrire(statut, '');
 			suivreMain(origine);
+			suivrePause();
+			relancerEnvoi();
+			annoncerPause(precedent);
 			rendre();
 		},
 		demonter() {

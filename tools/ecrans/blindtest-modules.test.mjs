@@ -627,3 +627,50 @@ test('Manette : pendant la pause, la saisie est figée puis rendue à la reprise
 	assert.equal(titre.readOnly, false);
 	b.module.demonter();
 });
+
+const propositionDeLea = (etat, monBrouillon = null) => vueManette('PROPOSITION', { etat, lecture: lectureEnPause(5000),
+	aLaMain: true, monBrouillon,
+	main: etat === 'EN_PAUSE' ? { joueurId: 'lea', pseudo: 'Léa', echeanceLe: null, tempsRestantMs: 12000 } : mainDe('lea', 'Léa') });
+
+test('Manette : un brouillon lancé juste avant la pause attend la reprise, puis part aussitôt (#334)', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	b.module.afficher(propositionDeLea('EN_COURS'), capture);
+	const [titre] = b.principale.querySelectorAll('input');
+	const statut = b.principale.querySelector('[role=status]');
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.module.afficher(propositionDeLea('EN_PAUSE'), evenement('manche-en-pause'));
+	assert.match(statut.textContent, /Pause : ta saisie est gardée/);
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Le délai lancé avant la pause ne part pas.');
+	assert.equal(titre.value, 'Halo', 'La saisie locale reste affichée.');
+
+	b.module.afficher(propositionDeLea('EN_COURS'), evenement('manche-reprise'));
+	await terminerMicrotaches();
+	assert.match(statut.textContent, /Reprise : tu peux compléter ta saisie\./);
+	assert.deepEqual(b.appels.map(a => a.args[2]), [{ numero: 1, titre: 'Halo', artiste: '' }],
+		'Sans attendre le délai : l’échéance a repris.');
+	b.module.demonter();
+});
+
+test('Manette : une reconnexion sur une capture en pause n’envoie rien avant la reprise (#334)', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	b.module.afficher(propositionDeLea('EN_COURS', { numero: 3, titre: 'Hal', artiste: '' }), capture);
+	b.connecter('coupure');
+	const [titre] = b.principale.querySelectorAll('input');
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.module.afficher(propositionDeLea('EN_PAUSE', { numero: 3, titre: 'Hal', artiste: '' }), capture);
+	b.connecter('synchronisee');
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Une capture en pause ne programme aucun envoi.');
+
+	b.module.afficher(propositionDeLea('EN_COURS', { numero: 3, titre: 'Hal', artiste: '' }), evenement('manche-reprise'));
+	await terminerMicrotaches();
+	assert.deepEqual(b.appels.map(a => a.args[2]), [{ numero: 4, titre: 'Halo', artiste: '' }]);
+	b.module.demonter();
+});
