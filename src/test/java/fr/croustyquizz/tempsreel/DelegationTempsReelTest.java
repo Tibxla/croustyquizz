@@ -262,6 +262,38 @@ class DelegationTempsReelTest {
 		assertThat(console.at("/vue/karaoke/courant/numeroModification").asLong()).isEqualTo(1);
 	}
 
+	@Test void laDelegationPreserveLaConfidentialiteDesAccordsDEnregistrement() throws Exception {
+		String manche = lancerKaraoke();
+		String passage = inscrire(manche, basile, IdentifiantsChanson.encoder(1));
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), animateur,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
+		var manetteBasile = abonner(jeton(basile), Canaux.joueur(id(basile)), "manette");
+		var captureAlize = capturer(manetteAlize);
+		assertThat(captureAlize.at("/vue/delegation/fileAttente/passagesEnAttente/0/passageId").asString()).isEqualTo(passage);
+		assertThat(captureAlize.at("/vue/karaoke/mesAccordsEnregistrement")).isEmpty();
+
+		verifier("definirAccordEnregistrement", 200, envoyer(HttpMethod.PUT,
+				routeManche(manche) + "/passages/" + passage + "/accord-enregistrement", jeton(basile),
+				Map.of("accord", true, "numeroModification", 0), UUID.randomUUID()));
+		assertThat(evenement(manetteBasile, "accord-enregistrement-modifie")
+				.at("/karaoke/mesAccordsEnregistrement/0").asString()).isEqualTo(passage);
+		assertThat(capturer(manetteAlize).path("revision")).isEqualTo(captureAlize.path("revision"));
+
+		String autorisation = routeManche(manche) + "/autorisation-enregistrement";
+		verifier("reglerAutorisationEnregistrement", 403, envoyer(HttpMethod.PUT, autorisation, jeton(alize),
+				Map.of("autorise", false), UUID.randomUUID()));
+		verifier("reglerAutorisationEnregistrement", 200, envoyer(HttpMethod.PUT, autorisation, animateur,
+				Map.of("autorise", false), UUID.randomUUID()));
+		var vueAlize = evenement(manetteAlize, "autorisation-enregistrement-modifiee");
+		assertThat(vueAlize.at("/karaoke/enregistrementAutorise").asBoolean()).isFalse();
+		assertThat(vueAlize.at("/karaoke/mesAccordsEnregistrement")).isEmpty();
+		assertThat(vueAlize.at("/delegation/fileAttente/passagesEnAttente/0/passageId").asString()).isEqualTo(passage);
+		assertThat(vueAlize.at("/delegation/fileAttente").has("mesAccordsEnregistrement")).isFalse();
+		assertThat(evenement(manetteBasile, "autorisation-enregistrement-modifiee")
+				.at("/karaoke/mesAccordsEnregistrement/0").asString()).isEqualTo(passage);
+	}
+
 	@Test void laMusiqueEtLesPhotosSuiventLaManetteDelegueeSansSecretDeConsole() throws Exception {
 		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
 		var manetteBasile = abonner(jeton(basile), Canaux.joueur(id(basile)), "manette");

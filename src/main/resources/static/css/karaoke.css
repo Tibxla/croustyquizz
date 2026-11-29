@@ -184,3 +184,27 @@
   .karaoke .ticket--detache .ticket__corps,
   .karaoke .mon-ticket--detachement .mon-ticket__bas { animation: none; }
 }
+
+.karaoke__autorisation-enregistrement {
+	display: grid;
+	gap: var(--espace-2);
+	justify-items: start;
+}
+
+.karaoke__enregistrement .bouton,
+.karaoke__autorisation-enregistrement .bouton {
+	white-space: normal;
+}
+
+.karaoke__enregistrement > p {
+	flex-basis: 100%;
+}
+
+/* Sur la teinte du ticket, le focus prend l'encre, comme « Je suis prêt ». */
+.karaoke .mon-ticket .karaoke__enregistrement .bouton:focus-visible {
+	outline-color: var(--encre);
+}
+
+.karaoke__autorisation-enregistrement > p:empty {
+	display: none;
+}
