@@ -8,7 +8,7 @@ Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les
 
 ## Recette de bout en bout avant une livraison
 
-Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et deux téléphones. Compter de 30 à 45 minutes.
+Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et trois Manettes sur téléphone. Compter de 30 à 45 minutes.
 
 ### Le parcours
 
@@ -16,7 +16,7 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et l'Écran de salle, avec le nombre de Joueurs en ligne.
 3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
 4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
-5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Sur un téléphone, chercher et inscrire une Chanson de la Bibliothèque de base, en duo avec l'autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
+5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
 7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
@@ -111,7 +111,7 @@ Le test constate le décodage, la progression et la fin du WAV dans Chromium. L�
 
 ### Énumération des Interprètes (#237)
 
-Les trois écrans énumèrent les Interprètes d’un Passage à la française, par `enumererInterpretes` de `vue-commune.mjs` : « Alizé », « Alizé et Basile », « Alizé, Basile et Chloé ». Le serveur ne crée pas encore de Passage à plusieurs Interprètes : pour la recette, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`, avec un `joueurId` qui n’est celui d’aucune Manette (par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`) : le script garde ainsi ses propres vérifications. Lancer ensuite la recette du Passage (#112).
+Les trois écrans énumèrent les Interprètes d’un Passage à la française, comme dans « Alizé et Basile » ou « Alizé, Basile et Chloé ». Les tickets conservent la troncature de chaque pseudo et un nom accessible complet. Reprendre la recette du Passage (#112) et inviter depuis la Manette un puis deux Joueurs qui acceptent leur Invitation.
 
 1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
 2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
@@ -198,6 +198,22 @@ deux Manettes de la même Soirée de démonstration.
 6. Terminer la Soirée juste après une Manche de Karaoké notée. Vérifier que la salle
    affiche le « Podium final » sans le Palmarès, et que la Console affiche toujours
    le Palmarès du Karaoké.
+
+### Recette des Passages à plusieurs (#66)
+
+Spécification #135, tickets #138 et #139. Reprendre la Soirée de démonstration du ticket #114 avec la Console, l’Écran de salle et les Manettes des Joueurs 1, 2 et 3, une Manche de Karaoké démarrée en Pilotage Manuel avec `limitePassagesEnAttente` à 1.
+
+1. Sur la Manette du Joueur 1, ouvrir la fiche d’une Chanson. Vérifier que « Chanter avec (trois au plus) » liste les autres Joueurs présents, sans le Joueur 1, et qu’une quatrième case se désactive quand trois sont cochées. Cocher les Joueurs 2 et 3, puis « M’inscrire ».
+2. Vérifier que le Passage entre dans la File avec le seul Joueur 1 sur les trois écrans. La Console ajoute « Invités sans réponse : Joueur 2 et Joueur 3 » sous le ticket ; l’Écran de salle ne montre aucune Invitation. Le Joueur 1 voit sous son ticket « Joueur 2 : pas encore répondu » et « Joueur 3 : pas encore répondu ».
+3. Sur la Manette du Joueur 2, vérifier la section « Invitations » : ticket du Passage, « Joueur 1 t’invite à chanter. », « Accepter » et « Refuser ». Inscrire d’abord un Passage seul avec le Joueur 2, puis cliquer sur « Accepter » : le refus « Ta limite de Passages en attente est atteinte. » s’affiche et l’Invitation reste ouverte. Désinscrire ce Passage seul, puis accepter.
+4. Vérifier que le Joueur 2 rejoint le ticket sur les trois écrans (« Joueur 1, Joueur 2 »), que le Passage apparaît dans « Tes Passages » du Joueur 2 avec « Quitter ce Passage », et que le Joueur 1 lit « Joueur 2 : a accepté ».
+5. Refuser l’Invitation sur la Manette du Joueur 3 : elle disparaît, le Joueur 1 lit « Joueur 3 : a refusé » et la Console ne nomme plus d’invité sans réponse.
+6. Sur la Manette du Joueur 1, cliquer sur « Me désinscrire » : la confirmation nomme « Joueur 2 perd aussi ce Passage. ». Annuler. Sur la Manette du Joueur 2, cliquer sur « Quitter ce Passage » : la confirmation dit que le Passage reste pour le Joueur 1. Confirmer et vérifier que le Passage reste dans la File avec le seul Joueur 1.
+7. Inscrire un nouveau Passage du Joueur 1 avec les Joueurs 2 et 3 (désinscrire le précédent d’abord), faire accepter le Joueur 2, laisser le Joueur 3 sans réponse, puis « Appeler le suivant » sur la Console. Vérifier que l’Invitation du Joueur 3 disparaît de sa Manette sans message d’erreur, que l’appel montre « Joueur 1, Joueur 2 », que la Manette du Joueur 2 propose « Je suis prêt » et qu’une seconde confirmation depuis le Joueur 1 est refusée.
+8. Après la fin du Passage, vérifier que le Vote du public est proposé au Joueur 3 seulement : les Manettes des Joueurs 1 et 2 affichent « Le public vote pour ton Passage. ».
+9. À 390 × 844, dans une Soirée enregistrée où quatre Joueurs ont rejoint par `rejoindre.html` avec des pseudos longs, former un Passage de quatre Interprètes : les pseudos tiennent sur deux lignes au plus dans le ticket de la Manette, de la Console et de l’Écran de salle, sans déborder, et le lecteur d’écran annonce la liste complète.
+
+Recette exécutée le 25/11/2026 sur l'application réelle (PostgreSQL), dans Chromium sans interface : Écran à 1920 × 1080, Console à 1440 px et trois Manettes de démonstration à 390 × 844. La fiche ne propose que les Joueurs 2, 3 et 4. Le Joueur 2 reçoit « Joueur de démonstration 1 t'invite à chanter » et accepte, le Joueur 3 refuse. L'inscripteur lit « a accepté » et « a refusé ». La Console et l'Écran affichent « Joueur de démonstration 1, Joueur de démonstration 2 », et la salle ne montre aucune Invitation. Après l'appel, l'invitée confirme « Je suis prêt » et le Passage démarre. Aucun écran ne déborde.
 
 ### Recette du Palmarès au-delà de trois Passages (#236)
 
@@ -299,6 +315,40 @@ La Console coupe ou relance la Musique d’attente depuis la barre de pilotage, 
 2. Hors Manche, choisir un dossier avec des morceaux dans `Attente`. Vérifier leur lecture et l’état affiché dans la Console. Couper la musique, recharger l’Écran de salle et choisir de nouveau le dossier. Vérifier le silence, puis relancer depuis la Console.
 3. Couper de nouveau et redémarrer le serveur avec la même base. Après resynchronisation, vérifier que la Console propose toujours de relancer et que la salle reste silencieuse. Choisir un dossier sans morceaux dans `Attente` et vérifier le message dans la Console.
 4. Avec un dossier contenant des morceaux, vérifier que la relance pendant un Passage laisse la Chanson audible seule et que la Musique d’attente reprend à la clôture.
+
+### Enregistrement (#71)
+
+Le son reste sur le téléphone de l’Interprète : la Manette capte le micro avec `MediaRecorder`, et le serveur ne reçoit que l’autorisation de la Soirée et l’accord de l’Interprète (ADR 0005, `docs/api/README.md`, « Enregistrement d’un Passage »). La machine d’états de la prise (`modes/karaoke/enregistrement.mjs`) et sa mise en page sur la Manette (`enregistrement-manette.mjs`) sont testées dans `tools/ecrans/karaoke-enregistrement.test.mjs`, avec un faux `MediaRecorder`. Les fichiers prêts vivent dans un registre de la page (`js/enregistrements.mjs`) : le module du Karaoké présente « Tes Enregistrements » pendant sa Manche, la coquille de la Manette le fait sinon (#208, `tools/ecrans/enregistrements-manette.test.mjs`). Le micro n’existe que dans un contexte sécurisé : sur un vrai téléphone, passer par la recette en HTTPS (Render) ou par un tunnel HTTPS, pas par l’adresse locale du poste en HTTP.
+
+Reprendre la Soirée de démonstration de la recette #114 avec la Console, l’Écran de salle et deux Manettes.
+
+1. Sur la Manette du Joueur 1, inscrire une Chanson. Le ticket en attente propose « Enregistrer mon Passage ». Le toucher : après le reçu, le bouton devient « Retirer mon accord » et « Autoriser le micro » apparaît. Aucun dialogue du navigateur ne s’ouvre avant ce second geste.
+2. Toucher « Autoriser le micro » et accepter. La Manette affiche « Micro prêt » et garde l’écran allumé (verrou d’écran) jusqu’à la fin de la prise. Vérifier que la Manette du Joueur 2 et l’Écran de salle n’affichent rien de l’accord, et que la Console ne montre que son bouton « Interdire les Enregistrements ».
+3. Appeler le Passage, confirmer « Je suis prêt » et chanter quelques secondes. La Manette affiche « Enregistrement en cours ». Mettre la Manche en pause puis la reprendre, et laisser le Passage se terminer. La Manette annonce « Ton Enregistrement est prêt », et « Tes Enregistrements » propose « Télécharger mon Enregistrement », un lecteur et « Retirer ». Le retrait demande une confirmation. Écouter la prise : la pause n’y laisse pas de blanc. Le fichier porte le titre de la Chanson et la date du Passage.
+4. Rejouer en refusant le micro. La Manette affiche « Le micro est refusé. Ton Passage aura lieu sans Enregistrement. » et le Passage se déroule normalement.
+5. Rejouer en rechargeant la Manette pendant le Passage. La prise est perdue et la Manette affiche « Le Passage a déjà commencé. Une prise ne redémarre pas après un rechargement. » Couper puis rétablir le réseau pendant une autre prise : elle continue, car le micro ne dépend pas de la connexion. Faire manquer `passage-demarre` à la Manette (couper le réseau juste après « Je suis prêt », puis le rétablir dans les secondes qui suivent) : la capture de reprise lance la prise, en retard. Au-delà de 15 secondes après le départ, la Manette dit que la prise n’a pas pu démarrer avec le Passage. Laisser partir un Passage sans avoir autorisé le micro, puis pendant la demande du navigateur : chaque cas a son propre message, sans parler de rechargement.
+6. Depuis la Console, choisir « Interdire les Enregistrements » pendant qu’un Joueur a donné son accord. L’option disparaît des Manettes sans accord. Si une prise tournait, elle s’arrête : la prise interrompue par l’interdiction reste proposée au Joueur, avec la mention « Cette prise a été interrompue. » Pendant l’interdiction, l’Interprète qui avait donné son accord garde seulement « Retirer mon accord », avec « Ton accord est suspendu » ; « Autoriser le micro » ne revient pas. Réautoriser : l’accord donné avant l’interdiction revient, sauf si l’Interprète l’a retiré entre-temps, et le micro attend de nouveau son geste.
+7. Terminer la Manche avant de télécharger. Hors Manche, « Tes Enregistrements » reste sur la Manette, sous la zone du Mode de jeu, avec « Télécharger mon Enregistrement », le lecteur et « Retirer » (confirmation comprise). Démarrer une Manche de Quiz : la liste reste en dessous, sans rien changer à la Manette du Quiz. Démarrer une autre Manche de Karaoké : la liste passe dans le module du Karaoké et n’apparaît qu’une fois. Terminer la Soirée : le fichier reste téléchargeable. Il vit dans la page, hors du module de la Manche, jusqu’au retrait ou à la fermeture de la page. Rien n’est écrit sur le téléphone : un rechargement le perd, et la Manette le dit sous « Tes Enregistrements ».
+   Terminer aussi la Manche pendant une prise : la Manette arrête le micro, puis la coquille annonce le fichier interrompu. Après le retrait du dernier fichier, le focus revient au titre de la Soirée.
+   Au clavier, terminer la Manche avec le focus sur « Retirer » ou « Télécharger mon Enregistrement » : le focus passe au même geste dans la liste de la coquille, sans tomber sur la page. Ouvrir ensuite la confirmation du retrait dans la coquille et démarrer une Manche de Karaoké : la confirmation se ferme sans rien retirer, et le focus va au « Retirer » du même fichier dans le module. Chanter deux Passages de la même Chanson : le lecteur d'écran annonce chaque fichier prêt.
+8. Verrouiller l’écran pendant « Micro prêt » : si le système coupe le micro, la Manette revient à « Autoriser le micro ». Pendant la prise, un micro coupé arrête la prise, et le fichier partiel est proposé comme interrompu. Une prise sans aucun son reste affichée comme un échec.
+9. Ouvrir la Manette en HTTP, sur l’adresse locale du poste : « Enregistrer mon Passage » n’est pas proposé, et la Manette explique que la page n’est pas en HTTPS.
+
+L’interdiction ne se règle que depuis la Console, pendant une Manche de Karaoké active, en attendant #180 qui la rattachera au Lieu. Hors Manche de Karaoké, le dernier réglage de la Soirée reste en vigueur.
+
+Le serveur gère déjà un accord par Interprète dans un Passage à plusieurs, mais l’inscription à plusieurs arrive avec #66 : ce cas reste à vérifier à ce moment-là.
+
+À vérifier à la main, sur un téléphone Android (Chrome) et sur un iPhone (Safari) :
+
+- la demande de permission au geste, puis son refus et son blocage durable dans les réglages du site ;
+- le format choisi : `audio/mp4` (fichier `.m4a`) dès que le navigateur le sait, sinon `audio/webm;codecs=opus` (fichier `.webm`) ; le fichier se lit hors du navigateur (Fichiers, lecteur du téléphone) ;
+- le téléchargement : sur iPhone, le lien `blob:` ouvre un aperçu ou propose « Télécharger » selon la version d’iOS ; vérifier que le fichier arrive dans Fichiers avec son nom ;
+- la prise quand l’écran se verrouille ou que l’Interprète change d’application, malgré le verrou d’écran : iOS coupe le micro d’une page en arrière-plan, Android peut le garder ; noter ce qui reste dans le fichier partiel ;
+- le micro ouvert entre « Autoriser le micro » et le départ : l’indicateur du système reste allumé pendant l’attente de l’appel ;
+- le niveau du son dans un Lieu bruyant, près des enceintes, et la durée d’une prise de quatre minutes ;
+- le mode silencieux de l’iPhone et un casque Bluetooth branché pendant la prise.
+
+Recette exécutée le 24/11/2026 sur l'application réelle (PostgreSQL), dans Chromium sans interface, avec le faux micro de Chromium (`--use-fake-device-for-media-stream`). Le Joueur 1 s'inscrit, donne son accord, puis autorise le micro (« Micro prêt »). « Je suis prêt » lance la prise (« Enregistrement en cours »). La pause de la Manche la suspend, et la reprise la relance. Après « Passer », la Manette propose « Télécharger mon Enregistrement » : un WebM d'environ 97 Ko, nommé `Metro Station - Shake It - 2026-11-24.webm`, avec « Écouter ». « Interdire les Enregistrements » retire l'option des Manettes. Rien ne déborde à 390 px. Le format MP4 de Safari, le micro réel et le téléchargement sur iOS restent à vérifier sur téléphone.
 
 ### Recharger l’Écran pendant l’appel (#144)
 

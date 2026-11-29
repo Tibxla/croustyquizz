@@ -260,6 +260,38 @@ class DelegationTempsReelTest {
 		assertThat(console.at("/vue/karaoke/courant/numeroModification").asLong()).isEqualTo(1);
 	}
 
+	@Test void laDelegationPreserveLaConfidentialiteDesAccordsDEnregistrement() throws Exception {
+		String manche = lancerKaraoke();
+		String passage = inscrire(manche, basile, IdentifiantsChanson.encoder(1));
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), animateur,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
+		var manetteBasile = abonner(jeton(basile), Canaux.joueur(id(basile)), "manette");
+		var captureAlize = capturer(manetteAlize);
+		assertThat(captureAlize.at("/vue/delegation/fileAttente/passagesEnAttente/0/passageId").asString()).isEqualTo(passage);
+		assertThat(captureAlize.at("/vue/karaoke/mesAccordsEnregistrement")).isEmpty();
+
+		verifier("definirAccordEnregistrement", 200, envoyer(HttpMethod.PUT,
+				routeManche(manche) + "/passages/" + passage + "/accord-enregistrement", jeton(basile),
+				Map.of("accord", true, "numeroModification", 0), UUID.randomUUID()));
+		assertThat(evenement(manetteBasile, "accord-enregistrement-modifie")
+				.at("/karaoke/mesAccordsEnregistrement/0").asString()).isEqualTo(passage);
+		assertThat(capturer(manetteAlize).path("revision")).isEqualTo(captureAlize.path("revision"));
+
+		String autorisation = routeManche(manche) + "/autorisation-enregistrement";
+		verifier("reglerAutorisationEnregistrement", 403, envoyer(HttpMethod.PUT, autorisation, jeton(alize),
+				Map.of("autorise", false), UUID.randomUUID()));
+		verifier("reglerAutorisationEnregistrement", 200, envoyer(HttpMethod.PUT, autorisation, animateur,
+				Map.of("autorise", false), UUID.randomUUID()));
+		var vueAlize = evenement(manetteAlize, "autorisation-enregistrement-modifiee");
+		assertThat(vueAlize.at("/karaoke/enregistrementAutorise").asBoolean()).isFalse();
+		assertThat(vueAlize.at("/karaoke/mesAccordsEnregistrement")).isEmpty();
+		assertThat(vueAlize.at("/delegation/fileAttente/passagesEnAttente/0/passageId").asString()).isEqualTo(passage);
+		assertThat(vueAlize.at("/delegation/fileAttente").has("mesAccordsEnregistrement")).isFalse();
+		assertThat(evenement(manetteBasile, "autorisation-enregistrement-modifiee")
+				.at("/karaoke/mesAccordsEnregistrement/0").asString()).isEqualTo(passage);
+	}
+
 	@Test void laMusiqueEtLesPhotosSuiventLaManetteDelegueeSansSecretDeConsole() throws Exception {
 		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
 		var manetteBasile = abonner(jeton(basile), Canaux.joueur(id(basile)), "manette");
@@ -371,6 +403,28 @@ class DelegationTempsReelTest {
 				cle));
 	}
 
+	@Test void uneJoueuseDelegueeNePeutNiPlacerNiPrioriserLePassageQuElleARejoint() throws Exception {
+		String manche = lancerKaraoke();
+		String route = routeManche(manche);
+		String passage = verifier("inscrirePassage", 201, envoyer(HttpMethod.POST, route + "/passages", jeton(basile),
+				Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(1),
+						"invitesIds", List.of(id(alize))), null)).path("passageId").asString();
+		String routePassage = route + "/passages/" + passage;
+		var accepte = verifier("repondreInvitation", 200, envoyer(HttpMethod.POST, routePassage + "/invitation", jeton(alize),
+				Map.of("envoiId", UUID.randomUUID(), "numeroModification", 0, "reponse", "ACCEPTER"), null));
+		int numeroModification = accepte.path("numeroModification").asInt();
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), animateur,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+
+		var placement = envoyer(HttpMethod.PUT, routePassage + "/placement", jeton(alize),
+				"{\"numeroModification\":%d,\"tour\":1,\"avant\":null}".formatted(numeroModification), UUID.randomUUID());
+		assertThat(verifier("deplacerPassage", 403, placement).path("code").asString()).isEqualTo("ACCES_REFUSE");
+		var priorite = envoyer(HttpMethod.PUT, route + "/file-attente/priorite", jeton(alize),
+				Map.of("passage", Map.of("passageId", passage, "numeroModification", numeroModification), "prioritaire", true),
+				UUID.randomUUID());
+		assertThat(verifier("definirPrioritePassage", 403, priorite).path("code").asString()).isEqualTo("ACCES_REFUSE");
+	}
+
 	@Test void leRefusDePrioriteLaisseLeMinuteurDAppelEnPlace() throws Exception {
 		ouvrirUneSoireeAvecDeuxJoueurs("AUTOMATIQUE");
 		String manche = lancerKaraoke();
@@ -474,8 +528,11 @@ class DelegationTempsReelTest {
 
 		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), animateur,
 				Map.of("pouvoirs", List.of("MUSIQUE_ATTENTE")), null));
+		var manetteAlize = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
+		long revisionAlize = capturer(manetteAlize).path("revision").asLong();
 		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(basile), animateur,
 				Map.of("pouvoirs", List.of("PHOTOS")), null));
+		assertThat(capturer(manetteAlize).path("revision").asLong()).isEqualTo(revisionAlize);
 		var console = verifier("retrouverEtatConsole", 200, envoyer(HttpMethod.GET, racine() + "/etat/console", animateur, null, null));
 		assertThat(console.at("/vue/delegations")).hasSize(2);
 		assertThat(console.at("/vue/delegations/0/pseudo").asString()).isEqualTo("Alizé");
@@ -497,7 +554,7 @@ class DelegationTempsReelTest {
 		await().atMost(Duration.ofSeconds(3)).until(() -> jdbc.queryForObject(
 				"select count(*) from tempsreel_delegation where soiree_id = ?::uuid", Integer.class, soiree) == 0);
 		assertThat(controle.deLaSoiree(UUID.fromString(soiree))).isEmpty();
-		var manette = verifier("retrouverEtatManette", 200, envoyer(HttpMethod.GET, racine() + "/etat/manette", jeton(alize), null, null));
+		var manette = capturer(manetteAlize);
 		assertThat(manette.at("/vue/delegation").isNull()).isTrue();
 		verifier("reglerMusiqueDAttente", 403, envoyer(HttpMethod.PUT, racine() + "/musique-attente", jeton(alize),
 				Map.of("etat", "COUPEE"), null));

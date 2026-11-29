@@ -88,8 +88,11 @@ export function creerMachineEnvoi({ envoyer, creerUuid, programmerDelai, annuler
 			}
 			const cle = creerUuid();
 			const e = { ...commande, cle, empreinte, corps: structuredClone(commande.corps), entetes: { ...commande.entetes }, tentatives: new Set() };
-			if (commande.acteurType === 'JOUEUR' && commande.type !== 'SUGGERER_CHANSON') e.corps.envoiId = cle;
-			if (commande.acteurType !== 'JOUEUR' || ['VOTER', 'SUGGERER_CHANSON'].includes(commande.type)) e.entetes['Idempotency-Key'] = cle;
+			const cleDansEntete = ['ACCORD_ENREGISTREMENT', 'SUGGERER_CHANSON'].includes(commande.type);
+			if (commande.acteurType === 'JOUEUR' && !cleDansEntete) e.corps.envoiId = cle;
+			if (commande.acteurType !== 'JOUEUR' || commande.type === 'VOTER' || cleDansEntete) {
+				e.entetes['Idempotency-Key'] = cle;
+			}
 			envois.set(cle, e); return partir(e);
 		},
 		reessayer(cle) {

@@ -94,6 +94,7 @@ http:
         votes: []
         suggestions: []
         chansonsFavorites: []
+        invitationsEnAttente: []
         passagesEnAttente: &fileInitiale
         - &passageBasile
           passageId: &passageA 67000000-0000-4000-8000-000000000041
@@ -186,6 +187,8 @@ http:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlize]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -242,6 +245,8 @@ http:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageBasile]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -454,6 +459,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -508,6 +515,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true
@@ -562,6 +571,8 @@ evenements:
         nombreAutresPassages: 0
         votes: []
         mesPassagesEnAttente: [*passageAlizeEnTete]
+        invitationsEmises: []
+        invitationsRecues: []
         nombrePersonnelEnAttente: 1
         peutRechercher: true
         peutInscrire: true

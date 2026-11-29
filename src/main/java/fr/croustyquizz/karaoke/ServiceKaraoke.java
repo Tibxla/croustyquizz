@@ -146,8 +146,11 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             return PreparationDeCommande.prete((d, recueLe) -> {
                 if (contenu.isEmpty()) { return introuvable(); }
                 long numero = passages.numeroPropose(envoi.acteur().soireeId());
+                boolean invitesPresents = corps.invites().stream()
+                        .allMatch(id -> participants.estPresent(envoi.acteur().soireeId(), id));
                 ResultatDeCommande resultat = d.recevoir(new InscrirePassage(envoi.acteur(), recueLe,
-                        envoi.envoiId(), new FaitsInscription(UUID.randomUUID(), numero), corps.chansonId(), contenu.get()));
+                        envoi.envoiId(), new FaitsInscription(UUID.randomUUID(), numero), corps.chansonId(), contenu.get(),
+                        corps.invites(), invitesPresents));
                 if (resultat instanceof Accepte) { passages.incrementerNumero(envoi.acteur().soireeId(), numero); }
                 return resultat;
             });
@@ -155,12 +158,22 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
     }
     public ResultatDeCommande desinscrirePassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.DesinscriptionPassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
-        socle.verrous().executer(envoi.acteur().soireeId(), () -> { verifierInscripteur(mancheId, passageId, envoi.acteur()); return null; });
+        socle.verrous().executer(envoi.acteur().soireeId(), () -> { verifierPortee(mancheId, passageId, envoi.acteur(), false); return null; });
         return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
-            verifierInscripteur(mancheId, passageId, envoi.acteur());
+            verifierPortee(mancheId, passageId, envoi.acteur(), false);
             return d.recevoir(new DesinscrirePassage(envoi.acteur(), recueLe, envoi.envoiId(),
                     new CiblePassage(passageId, corps.numeroModification())));
         }));
+    }
+    /** Acceptation ou refus de son Invitation par le Joueur invité (#138). */
+    public ResultatDeCommande repondreInvitation(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsKaraoke.ReponseInvitation corps) {
+        return socle.verrous().executer(envoi.acteur().soireeId(), () -> {
+            verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+            verifierPortee(mancheId, passageId, envoi.acteur(), true);
+            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.recevoir(new RepondreInvitation(
+                    envoi.acteur(), recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification()), corps.accepte()))));
+        });
     }
     public ResultatDeCommande voterPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.VotePassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
@@ -168,6 +181,43 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
                 d.recevoir(new VoterPassage(envoi.acteur(), recueLe, envoi.envoiId(),
                         new CiblePassage(passageId, corps.numeroModification()), corps.note().intValue()))));
     }
+    public ResultatDeCommande definirAccordEnregistrement(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsKaraoke.AccordEnregistrement corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        UUID joueurId = envoi.acteur().identifiant();
+        var cible = new CiblePassage(passageId, corps.numeroModification());
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            boolean autorise = persistance.enregistrementAutorise(soireeId);
+            // L'accord stocké, même suspendu par une interdiction : un retrait doit l'effacer.
+            boolean precedent = persistance.accordEnregistrement(passageId, joueurId);
+            var resultat = d.recevoir(new DefinirAccordEnregistrement(joueurId, recueLe, envoi.envoiId(),
+                    cible, corps.accord(), precedent, autorise));
+            if (resultat instanceof Accepte && precedent != corps.accord()) {
+                persistance.enregistrerAccord(passageId, joueurId, corps.accord());
+            }
+            return resultat;
+        }));
+    }
+
+    public ResultatDeCommande reglerAutorisationEnregistrement(UUID mancheId, EnvoiDeCommande envoi,
+            CorpsKaraoke.AutorisationEnregistrement corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            boolean autorise = corps.autorise();
+            boolean change = autorise != persistance.enregistrementAutorise(soireeId);
+            if (change) { persistance.reglerAutorisationEnregistrement(soireeId, autorise); }
+            return new Accepte(new AccuseAutorisationEnregistrement(envoi.envoiId(), soireeId, autorise, recueLe),
+                    change ? Set.of(Destination.CONSOLE, Destination.TOUTES_LES_MANETTES) : Set.of(),
+                    "autorisation-enregistrement-modifiee");
+        }));
+    }
+
+    AccordsEnregistrement accordsEnregistrement(UUID soireeId, UUID mancheId) {
+        return persistance.accordsEnregistrement(soireeId, mancheId);
+    }
+
     public ResultatDeCommande retirerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.RetraitPassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
         return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.commander(new RetirerPassage(envoi.acteur(),
@@ -430,9 +480,13 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.").exception();
         }
     }
-    private void verifierInscripteur(UUID mancheId, UUID passageId, Acteur acteur) {
+    /** Vérifie la portée sur un Passage connu avant tout reçu : invité, ou Interprète pour la désinscription. */
+    private void verifierPortee(UUID mancheId, UUID passageId, Acteur acteur, boolean invitationRequise) {
         EtatFileAttente file = passages.charger(mancheId);
-        if (file != null && file.passages().stream().anyMatch(p -> p.id().equals(passageId) && !p.inscripteurId().equals(acteur.identifiant()))) {
+        UUID joueur = acteur.identifiant();
+        if (file != null && file.passages().stream().anyMatch(p ->
+                p.id().equals(passageId) && (invitationRequise || !p.interpretes().contains(joueur)))
+                && file.invitations().stream().noneMatch(i -> i.passageId().equals(passageId) && i.inviteId().equals(joueur))) {
             throw introuvable().exception();
         }
     }

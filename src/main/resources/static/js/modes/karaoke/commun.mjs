@@ -2,11 +2,18 @@ import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
 import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
-	enumererInterpretes, libelleParoles, musiqueIncluse } from './presentation.mjs';
+	decomposerEnumerationInterpretes, enumererInterpretes, libelleParoles, musiqueIncluse } from './presentation.mjs';
 import { creerUuid } from '../../uuid.mjs';
 
 // Réexport pour les modules du Karaoké qui l'importent d'ici.
 export { creerUuid };
+
+function cibleAccord(bloc, joueurId, passageId) {
+	const courant = bloc.courant;
+	if (courant?.passageId === passageId && courant.etat === 'APPELE'
+		&& courant.interpretes.some(i => i.joueurId === joueurId)) return courant;
+	return bloc.mesPassagesEnAttente.find(p => p.passageId === passageId);
+}
 
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
 
@@ -31,7 +38,7 @@ export function texteEnvoi(e) {
 export function creerInterface(zones, contexte, { annoncerConnexion = true } = {}) {
 	const document = zones.principale.ownerDocument;
 	const ecouteurs = [], dialogues = new Set();
-	let detruite = false, machine, quitter, bloc, rendue = false, etatConnexion = 'synchronisation';
+	let detruite = false, machine, quitter, bloc, joueurs = [], rendue = false, etatConnexion = 'synchronisation';
 	let captures = 0, attendCapture = false, csrfInvalide = false, ordre = 0, commandeEnPreparation, suspendre = false;
 	const envois = new Map();
 	function e(tag, classe = '', texte) {
@@ -88,7 +95,10 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 	const ui = {
 		document, principale, laterale, e, bouton, ecouter, envois, contexte,
 		surRendu() {}, surManche() {}, surDestruction() {}, messageInvalidation() {},
-		get bloc() { return bloc; }, get synchronisee() { return etatConnexion === 'synchronisee' && rendue; },
+		get bloc() { return bloc; },
+		// Joueurs présents de la Soirée, partie commune de la vue : la Manette y choisit ses invités (#138).
+		get joueurs() { return joueurs; },
+		get synchronisee() { return etatConnexion === 'synchronisee' && rendue; },
 		get mutationsPermises() { return ui.synchronisee && !attendCapture && !csrfInvalide; },
 		get csrfInvalide() { return csrfInvalide; },
 		rendre,
@@ -101,7 +111,15 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				case 'SUGGERER_CHANSON':
 				case 'RETIRER_SUGGESTION_CHANSON':
 				case 'DEFINIR_FAVORI_CHANSON': return bloc.peutRechercher;
+				case 'ACCORD_ENREGISTREMENT': {
+					const passage = cibleAccord(bloc, contexte.acteur.identifiant, commande.passageId);
+					// L'interdiction bloque un nouvel accord, jamais le retrait d'un accord suspendu.
+					return (bloc.enregistrementAutorise !== false || commande.corps.accord === false)
+						&& passage?.numeroModification === commande.corps.numeroModification;
+				}
 				case 'VOTER': return (bloc.votes ?? []).some(vote => vote.passageId === commande.passageId && vote.peutVoter);
+				case 'REPONDRE_INVITATION':
+					return (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === commande.passageId);
 				case 'CONFIRMER_PRESENCE':
 					return bloc.peutConfirmerPresence && commande.passageId === bloc.courant?.passageId;
 				case 'APPELER': return bloc.peutAppeler && bloc.passagesEnAttente.some(p => p.position === 1 && p.passageId === commande.passageId);
@@ -165,12 +183,24 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			const attributs = ['data-passage-id', 'data-chanson-id', 'data-suggestion-id'];
 			const attribut = attributs.find(nom => actif?.getAttribute(nom) != null);
 			const id = attribut && actif.getAttribute(attribut);
+			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
-			if (avaitFocus) {
-				const equivalent = attribut && Array.from(liste.querySelectorAll(`[${attribut}]`))
-					.find(e => e.tagName === actif.tagName && e.getAttribute(attribut) === id);
-				(equivalent || titre)?.focus();
+			if (!avaitFocus) return;
+			if (actif.isConnected && !actif.hidden && !actif.disabled) {
+				actif.focus();
+				return;
 			}
+			const elements = attribut ? Array.from(liste.querySelectorAll(`[${attribut}]`)).filter(e => !e.hidden) : [];
+			let cible = elements.find(e => e.tagName === actif.tagName
+				&& e.getAttribute(attribut) === id
+				&& e.getAttribute('data-action') === action);
+			if (cible?.disabled) {
+				const commande = cible;
+				cible = elements.find(e => e.tagName === 'ARTICLE' && e.contains(commande));
+			}
+			// Le ticket garde le focus pendant l’envoi, sans ajouter d’arrêt à la tabulation.
+			if (cible?.tagName === 'ARTICLE') cible.tabIndex = -1;
+			(cible ?? titre)?.focus();
 		},
 		afficher(vue, origine) {
 			if (detruite) return;
@@ -184,6 +214,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 					bloc = vue.karaoke; machine = creerMachine(); ui.surManche(blocPrecedent);
 					if (confirmationInvalidee) ui.messageInvalidation();
 				} else bloc = vue.karaoke;
+				joueurs = vue.joueurs ?? [];
 				rendue = true;
 				if (origine?.source === 'capture') { captures++; attendCapture = false; }
 				const personnels = bloc.mesPassagesEnAttente ?? [];
@@ -193,10 +224,17 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				for (const [cle, e] of envois) {
 					const { acteurType, passageId, type } = e.commande;
 					if (acteurType !== 'JOUEUR' || !passageId) continue;
+					// Une réponse acceptée fait passer l'Invitation dans « Tes Passages » : son reçu reste visible.
+					const invite = type === 'REPONDRE_INVITATION'
+						&& (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === passageId);
 					const visible = type === 'VOTER' ? voteAttendUnRecu(bloc, passageId, e.etat)
 						: type === 'CONFIRMER_PRESENCE' ? bloc.courant?.passageId === passageId
-							: personnels.some(p => p.passageId === passageId);
-					if (!visible) { machine.oublier(cle); envois.delete(cle); }
+						: type === 'ACCORD_ENREGISTREMENT' ? Boolean(cibleAccord(bloc, contexte.acteur.identifiant, passageId))
+							: invite || personnels.some(p => p.passageId === passageId);
+					// Affiché à la réception, le refus définitif d'un accord cède la place à la nouvelle vue.
+					const refusAccord = type === 'ACCORD_ENREGISTREMENT' && e.etat === 'refuse'
+						&& e.code !== 'CSRF_INVALIDE' && !peutReessayer(e);
+					if (!visible || refusAccord) { machine.oublier(cle); envois.delete(cle); }
 				}
 			} finally { suspendre = false; }
 			rendre(origine);
@@ -221,6 +259,18 @@ function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 	return vote && (etatEnvoi === 'en-cours' || (vote.etat === 'OUVERT' && vote.maNote == null));
 }
 
+// Jusqu'à quatre pseudos : chacun se tronque seul, aucun ne disparaît, et le ticket garde les noms complets
+// dans son aria-label (#135).
+function lignePseudos(e, classe, interpretes) {
+	const ligne = e('p', classe);
+	for (const { type, value } of decomposerEnumerationInterpretes(interpretes)) {
+		const partie = e('span', type === 'element' ? 'karaoke__pseudo' : 'karaoke__separateur', value);
+		if (type === 'element') partie.setAttribute('title', value);
+		ligne.append(partie);
+	}
+	return ligne;
+}
+
 export function creerTicket(ui, passage, { personnel = false, courant = false, selectionner, estimation = false, details = false } = {}) {
 	const { e } = ui;
 	const teinte = teintePassage(passage.numero);
@@ -232,7 +282,7 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));
 	const bas = e('div', personnel ? 'mon-ticket__bas' : 'ticket__corps');
-	bas.append(e('p', personnel ? 'mon-ticket__quoi' : 'ticket__qui', enumererInterpretes(passage.interpretes)),
+	bas.append(lignePseudos(e, `${personnel ? 'mon-ticket__quoi' : 'ticket__qui'} karaoke__interpretes`, passage.interpretes),
 		e('p', personnel ? 'mon-ticket__quoi' : 'ticket__quoi', passage.chanson.titre),
 		e('p', 'ticket__quoi', passage.chanson.artiste));
 	if ((personnel && !courant) || details) bas.append(e('p', 'karaoke__position', `Position ${passage.position} · Tour ${passage.tour}`));
@@ -243,6 +293,55 @@ export function creerTicket(ui, passage, { personnel = false, courant = false, s
 	ticket.append(haut, bas);
 	if (selectionner) { ticket.type = 'button'; ticket.setAttribute('aria-pressed', 'false'); ui.ecouter(ticket, 'click', () => selectionner(passage.passageId)); }
 	return ticket;
+}
+
+/** Au plus trois autres Joueurs présents, cochés sur la fiche de Chanson (#138). */
+export const NOMBRE_INVITES_MAX = 3;
+
+export function invitesPossibles(joueurs, moi) {
+	return (joueurs ?? []).filter(joueur => joueur.id !== moi);
+}
+
+function creerChoixInvites(ui, moi) {
+	const { e, ecouter } = ui;
+	const element = e('div');
+	const groupe = e('fieldset', 'karaoke__invites');
+	const legende = e('legend', '', 'Chanter avec (trois au plus)');
+	const aide = e('p', 'champ__aide', 'Chaque Joueur coché reçoit une Invitation et choisit de te rejoindre.');
+	groupe.append(legende, aide);
+	const cases = new Map();
+	const choisis = () => [...cases.values()].filter(({ choix }) => choix.checked).map(({ choix }) => choix.value);
+	function limiter() {
+		const pleins = choisis().length >= NOMBRE_INVITES_MAX;
+		for (const { choix } of cases.values()) choix.disabled = pleins && !choix.checked;
+	}
+	function rendre() {
+		const candidats = invitesPossibles(ui.joueurs, moi);
+		const presents = new Set(candidats.map(joueur => joueur.id));
+		for (const [id, { ligne }] of cases) {
+			if (presents.has(id)) continue;
+			ligne.remove();
+			cases.delete(id);
+		}
+		for (const joueur of candidats) {
+			const existante = cases.get(joueur.id);
+			if (existante) {
+				if (existante.pseudo.textContent !== joueur.pseudo) existante.pseudo.textContent = joueur.pseudo;
+				continue;
+			}
+			const ligne = e('label', 'karaoke__invite'), choix = e('input'), pseudo = e('span', '', joueur.pseudo);
+			choix.type = 'checkbox'; choix.value = joueur.id;
+			ligne.append(choix, pseudo);
+			groupe.append(ligne);
+			cases.set(joueur.id, { ligne, choix, pseudo });
+			ecouter(choix, 'change', limiter);
+		}
+		element.hidden = !cases.size;
+		if (!cases.size) groupe.remove();
+		else if (!element.contains(groupe)) element.append(groupe);
+		limiter();
+	}
+	return { element, rendre, choisis };
 }
 
 export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
@@ -260,7 +359,7 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 	const CONSULTATION = 'Consultation en cours…';
 	const resultats = e(inscrire ? 'ul' : 'table', `karaoke__resultats${inscrire ? '' : ' resultats'}`);
 	parent.append(titre, formulaire, etatLecture, resultats);
-	let composition = false, recherche, fiche, dialogue, boutonInscription, motif, etatAction, reessai, declencheur;
+	let composition = false, recherche, fiche, dialogue, boutonInscription, motif, etatAction, reessai, declencheur, invitations;
 	let boutonFavori, statutFavori, reessaiFavori, favorisVus, lignesResultats = new Map();
 	const estFavorite = chansonId => ui.bloc.chansonsFavorites?.includes(chansonId) ?? false;
 	const envoiFavori = () => ui.dernierEnvoi(e => e.commande.type === 'DEFINIR_FAVORI_CHANSON'
@@ -345,9 +444,14 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			if (fiche.statut === 404 && fiche.detail) contenu.append(e('p', '', fiche.detail));
 			if (fiche.origineErreur === 'delai') contenu.append(bouton('Réessayer', () => consulter(courante.chansonId, declencheur)));
 		} else if (inscrire) {
+			invitations = creerChoixInvites(ui, ui.contexte.acteur.identifiant);
+			contenu.append(invitations.element);
 			boutonInscription = bouton("M'inscrire", () => {
 				if (!fiche?.donnees || !etatInscription(fiche.donnees, ui.bloc, ui.mutationsPermises).possible) return;
-				ui.commande({ methode: 'POST', chemin: `${ui.racine()}/passages`, corps: { chansonId: fiche.chansonId },
+				const invitesIds = invitations.choisis();
+				// Sans invité, le corps reste celui d'une inscription seule.
+				const corps = invitesIds.length ? { chansonId: fiche.chansonId, invitesIds } : { chansonId: fiche.chansonId };
+				ui.commande({ methode: 'POST', chemin: `${ui.racine()}/passages`, corps,
 					mancheId: ui.bloc.mancheId, acteurType: 'JOUEUR', chansonId: fiche.chansonId });
 			}, 'bouton bouton--action bouton--grand');
 			etatAction = e('p'); etatAction.setAttribute('role', 'status');
@@ -378,6 +482,7 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		const etat = etatInscription(fiche.donnees, ui.bloc, ui.mutationsPermises);
 		motif.textContent = etat.motif ?? '';
 		if (inscrire) {
+			invitations.rendre();
 			const cle = ui.inscription(fiche.chansonId), envoi = ui.envoiInscription(fiche.chansonId);
 			boutonInscription.disabled = !etat.possible || Boolean(cle);
 			etatAction.textContent = texteEnvoi(envoi);
