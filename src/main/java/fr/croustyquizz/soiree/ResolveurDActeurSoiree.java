@@ -72,7 +72,9 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 			}
 			return reconnaitre(secret).orElseGet(() -> {
 				UUID soireeId = soireeDeLaRoute(requete);
+				// Un geste de Libre-service garde son refus ACCES_REFUSE (README) ; toute autre route dit l'Exclusion.
 				verifierExclusionDuPilotage(requete, secret, soireeId);
+				refuserSiExclu(secret);
 				return limiter(profil.resoudre(requete), soireeId);
 			});
 		}
@@ -89,9 +91,7 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 		String secret = extraireSecret(connexion.getFirstNativeHeader(HttpHeaders.AUTHORIZATION));
 		return reconnaitre(secret).orElseGet(() -> {
 			if (Secrets.aLaForme(secret)) {
-				if (joueurs.findByEmpreinteJeton(Secrets.empreinte(secret)).filter(Joueur::isExclu).isPresent()) {
-					throw new Refuse(403, "JOUEUR_EXCLU", JoueurExclu.MOTIF).exception();
-				}
+				refuserSiExclu(secret);
 				// Une clé d'Écran purgée et un jeton Joueur inconnu ont la même forme.
 				throw new Refuse(401, AUTHENTIFICATION_REQUISE, "Accès invalide ou expiré. "
 						+ "Rouvre l'Écran de salle depuis la préparation de la Soirée pour obtenir une nouvelle clé, "
@@ -140,6 +140,17 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 	static String extraireSecret(String autorisation) {
 		return autorisation != null && autorisation.regionMatches(true, 0, PREFIXE, 0, PREFIXE.length())
 				? autorisation.substring(PREFIXE.length()) : null;
+	}
+
+	/**
+	 * Le jeton d'un Joueur exclu reçoit son propre refus, en HTTP comme au CONNECT (#11) : la Manette le distingue
+	 * d'un jeton inconnu, qu'elle oublierait, et garde le jeton pour refuser une nouvelle arrivée dans la Soirée.
+	 */
+	private void refuserSiExclu(String secret) {
+		if (Secrets.aLaForme(secret)
+				&& joueurs.findByEmpreinteJeton(Secrets.empreinte(secret)).filter(Joueur::isExclu).isPresent()) {
+			throw new Refuse(403, "JOUEUR_EXCLU", JoueurExclu.MOTIF).exception();
+		}
 	}
 
 	private Optional<Acteur> reconnaitre(String secret) {
