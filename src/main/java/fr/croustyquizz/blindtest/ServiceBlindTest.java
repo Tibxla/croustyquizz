@@ -244,6 +244,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 		Acteur acteur = envoi.acteur();
 		verifierPresence(acteur);
 		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> {
+			if (!estPresent(acteur)) {
+				return absent();
+			}
 			ResultatDeCommande resultat = deroulement.recevoir(
 					new BuzzerMorceau(acteur.identifiant(), pseudo, recueLe, envoi.envoiId(), etapeId));
 			if (resultat instanceof Accepte accepte && accepte.accuse() instanceof AccuseBuzz buzz) {
@@ -257,8 +260,10 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	public ResultatDeCommande deposerBrouillon(UUID mancheId, UUID etapeId, Acteur acteur, long numero,
 			BrouillonProposition brouillon) {
 		verifierPresence(acteur);
-		return appliquer(acteur.soireeId(), mancheId, deroulement -> deroulement.recevoir(new DeposerBrouillon(
-				acteur.identifiant(), socle.horloge().maintenant(), etapeId, numero, brouillon)));
+		return appliquer(acteur.soireeId(), mancheId, deroulement -> estPresent(acteur)
+				? deroulement.recevoir(new DeposerBrouillon(acteur.identifiant(), socle.horloge().maintenant(), etapeId,
+						numero, brouillon))
+				: absent());
 	}
 
 	/** Validation de la Proposition de titre, dédupliquée par l'{@code envoiId} du corps. */
@@ -266,9 +271,10 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 			BrouillonProposition proposition) {
 		Acteur acteur = envoi.acteur();
 		verifierPresence(acteur);
-		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) ->
-				deroulement.recevoir(new ValiderProposition(acteur.identifiant(), recueLe, envoi.envoiId(), etapeId,
-						proposition))));
+		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> estPresent(acteur)
+				? deroulement.recevoir(new ValiderProposition(acteur.identifiant(), recueLe, envoi.envoiId(), etapeId,
+						proposition))
+				: absent()));
 	}
 
 	/** Arbitrage de l'Animateur, dédupliqué par l'{@code Idempotency-Key} comme le pilotage (ADR 0009, point 15). */
@@ -279,10 +285,23 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 						propositionId, partie, artiste, verdict))));
 	}
 
+	/** Refus rapide, avant le verrou ; la commande revérifie sous le verrou (Exclusion, #11). */
 	private void verifierPresence(Acteur acteur) {
-		if (!participants.estPresent(acteur.soireeId(), acteur.identifiant())) {
-			throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.").exception();
+		if (!estPresent(acteur)) {
+			throw absent().exception();
 		}
+	}
+
+	/**
+	 * Relu sous le verrou de la Soirée : un Joueur exclu entre la vérification d'entrée et la commande n'est ni jugé ni
+	 * ne prend la main (#11). Le refus ne change rien à la Manche.
+	 */
+	private boolean estPresent(Acteur acteur) {
+		return participants.estPresent(acteur.soireeId(), acteur.identifiant());
+	}
+
+	private static Refuse absent() {
+		return new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.");
 	}
 
 }
