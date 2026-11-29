@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /** Domaine du Karaoké, sans source externe ni publication. */
-public final class DeroulementKaraoke implements DeroulementDeManche {
+public final class DeroulementKaraoke implements DeroulementDePassages {
     static final Duration DUREE_VOTE_PAR_DEFAUT = Duration.ofSeconds(30);
     private static final Set<Destination> ECRANS = Set.of(
             Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
@@ -138,15 +138,12 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
     }
 
     @Override public ResultatDeCommande recevoir(ActionJoueur action) {
+        // L'accord relève de la seule Manette de l'Interprète et ne déclenche aucun enchaînement.
+        if (action instanceof DefinirAccordEnregistrement choix) { return definirAccord(choix); }
         return apres(appliquerAction(action), action == null ? null : action.recueLe());
     }
 
-    /**
-     * Départ d’un Joueur, par Exclusion ou à sa demande (#205) : la File le retire de ses Passages en attente, en pause
-     * comme hors pause. Le Passage appelé ou en cours n’est pas touché. Aucun reçu : le geste vient du serveur. Un
-     * départ sans effet est refusé, pour que le service ne réécrive pas la Manche sans changement.
-     */
-    public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
         return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
@@ -180,10 +177,15 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
                     || raison == MotifIndisponibilite.PAROLES_NON_SYNCHRONISEES || raison == MotifIndisponibilite.DUREE_INCONNUE;
             return new Refuse(indisponible ? 422 : 409, indisponible ? "CHANSON_INDISPONIBLE" : raison.name(), raison.name());
         }
+        // Les invités viennent après les gardes de la Chanson et de l’inscrivant (#66).
+        if (inscription.invitesIds().contains(inscription.joueurId())) {
+            return new Refuse(422, "DONNEES_INVALIDES", "Tu ne peux pas t’inviter toi-même.");
+        }
+        if (!inscription.invitesPresents()) { return new Refuse(404, "RESSOURCE_INTROUVABLE", "Un Joueur invité est introuvable."); }
         var nouveau = new NouveauPassage(inscription.faits().passageId(),
                 contexte.soireeId(), contexte.mancheId(), inscription.joueurId(), List.of(inscription.joueurId()),
                 inscription.chansonId(), Duration.ofMillis(chanson.dureeMs()), inscription.faits().numeroPropose(), inscription.recueLe());
-        var resultat = commandesDeFile.inscrire(nouveau, inscription.invitesIds(), inscription.invitesPresents(), inscription.envoiId());
+        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId(), inscription.invitesIds());
         if (resultat instanceof Accepte) { contenus.put(nouveau.id(), inscription.contenu()); }
         return resultat;
     }
@@ -233,6 +235,31 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
 
     private void apresMinuteur() {
         if (enchainer(contexte.horloge().maintenant())) { derniereCauseMinuteur = PASSAGE_APPELE; }
+    }
+
+    private ResultatDeCommande definirAccord(DefinirAccordEnregistrement choix) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        var cible = choix.cible();
+        Passage passage = file.trouver(cible.passageId());
+        if (passage == null) { return introuvable(); }
+        if (!passage.interpretes().contains(choix.joueurId())) {
+            return new Refuse(403, "ACCES_REFUSE", "Seul un Interprète de ce Passage peut donner son accord.");
+        }
+        // L'interdiction bloque seulement un nouvel accord : l'Interprète peut toujours retirer le sien.
+        if (!choix.autorise() && choix.accord()) {
+            return new Refuse(409, "ENREGISTREMENT_INTERDIT", "Les Enregistrements sont interdits pour cette Soirée.");
+        }
+        if (passage.numeroModification() != cible.numeroModification()
+                || (passage.etat() != EtatPassage.EN_ATTENTE && passage.etat() != EtatPassage.APPELE)) {
+            return new Refuse(409, "COMMANDE_PERIMEE", "Ce Passage ne permet plus de modifier ton accord.");
+        }
+        var accuse = new AccuseAccordEnregistrement(choix.envoiId(), contexte.soireeId(), contexte.mancheId(),
+                passage.id(), choix.accord(), choix.recueLe());
+        // La vue de l'Interprète montre aussi ses accords suspendus : un retrait pendant l'interdiction la change.
+        Set<Destination> destinations = choix.accord() == choix.accordPrecedent()
+                ? Set.of() : Set.of(Destination.joueur(choix.joueurId()));
+        return new Accepte(accuse, destinations, "accord-enregistrement-modifie");
     }
 
     @Override public ResultatDeCommande commander(CommandeDeManche commande) {
@@ -528,9 +555,7 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
 
     private void surCloture(CloturePassage cloture) {
         lectures.computeIfPresent(cloture.passageId(), (id, lecture) -> lecture.sansDemande());
-        if (cloture.etat() == EtatPassage.TERMINE) {
-            vote.ouvrir(cloture.passageId(), cloture.instant(), etat == EtatManche.EN_PAUSE);
-        }
+        vote.ouvrirApresCloture(cloture, etat);
         if (TraceTerminale.FIN_PREVUE.equals(cloture.motif())) { derniereCauseMinuteur = "passage-termine"; }
         if (TraceTerminale.ECHEANCE_APPEL.equals(cloture.motif())) { derniereCauseMinuteur = "passage-saute"; }
     }

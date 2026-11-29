@@ -79,7 +79,7 @@ class ServiceKaraokeTest {
                 r -> assertThat(r.statutHttp()).isEqualTo(404));
         assertThat(banc.socle.envois().retrouver(envoi)).isInstanceOf(Refuse.class);
         banc.passages.files.remove(manche);
-        var retrait = new CorpsKaraoke.RetraitPassage(0L);
+        var retrait = new CorpsPassage.RetraitPassage(0L);
         var commande = envoi(animateur, UUID.randomUUID(), "POST", "/retrait", retrait);
         assertThat(banc.service.retirerPassage(manche, UUID.randomUUID(), commande, retrait)).isInstanceOf(Refuse.class);
         assertThat(banc.socle.envois().retrouver(commande)).isInstanceOf(Refuse.class);
@@ -90,7 +90,7 @@ class ServiceKaraokeTest {
         UUID manche = demarrer();
         UUID passage = inscrire(manche, 1).passageId();
         var autre = new Acteur(Acteur.Type.JOUEUR, joueursDe(soiree).get(1), soiree);
-        var corps = new CorpsKaraoke.DesinscriptionPassage(UUID.randomUUID(), 0L);
+        var corps = new CorpsPassage.DesinscriptionPassage(UUID.randomUUID(), 0L);
         var envoi = envoi(autre, corps.envoiId(), "POST", "/passages/" + passage + "/desinscription", corps);
         banc.registre.retirer(manche);
         assertThatThrownBy(() -> banc.service.desinscrirePassage(manche, passage, envoi, corps))
@@ -227,7 +227,7 @@ class ServiceKaraokeTest {
         assertThat(console.passagesEnAttente()).singleElement().satisfies(passage -> assertThat(passage.numero()).isEqualTo(2));
         var suivant = console.passagesEnAttente().getFirst();
         var courant = console.courant();
-        var presence = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), courant.etapeId(),
+        var presence = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), courant.etapeId(),
                 courant.numeroModification());
         assertThat(banc.service.confirmerPresencePassage(manche, courant.passageId(),
                 envoi(joueur, presence.envoiId(), "POST", "/presence", presence), presence)).isInstanceOf(Accepte.class);
@@ -326,7 +326,7 @@ class ServiceKaraokeTest {
     @Test void sansEffetEtRefusDeContenuNePublientRienEtNeConsommentPasDeNumero() {
         UUID manche = demarrer();
         int publications = banc.diffuseur.envois().size();
-        var limite = new CorpsKaraoke.LimitePassages(1L);
+        var limite = new CorpsPassage.LimitePassages(1L);
         assertThat(banc.service.reglerLimitePassages(manche, envoi(animateur, UUID.randomUUID(), "PUT", "/limite", limite), limite)).isInstanceOf(Accepte.class);
         doReturn(Optional.of(new ContenuKaraoke(contenu(1).chanson(), List.of()))).when(banc.source).charger(1);
         var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(1));
@@ -532,8 +532,8 @@ class ServiceKaraokeTest {
     @Test void deuxConfirmationsConcurrentesNePublientQuUnDepartEtLeursRecusSeRejouent() throws Exception {
         UUID manche = demarrer();
         var appel = appeler(manche, inscrire(manche, 1).passageId());
-        var premiere = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
-        var seconde = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
+        var premiere = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
+        var seconde = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
         var envoiInitial = envoi(joueur, premiere.envoiId(), "POST", "/presence", premiere);
         var envoiConcurrent = envoi(joueur, seconde.envoiId(), "POST", "/presence", seconde);
         var depart = new CountDownLatch(1);
@@ -601,13 +601,13 @@ class ServiceKaraokeTest {
         UUID manche = demarrer(), passage = ouvrirVote(manche);
         var premier = votant(1);
         var second = votant(2);
-        var note = new CorpsKaraoke.VotePassage(UUID.randomUUID(), 3L, 4L);
+        var note = new CorpsPassage.VotePassage(UUID.randomUUID(), 3L, 4L);
         var attente = new CountDownLatch(1);
         int avant = banc.diffuseur.envois().size();
         try (var fils = Executors.newFixedThreadPool(2)) {
             var uneNote = fils.submit(() -> { attendre(attente); return voter(manche, passage, premier, note); });
             var autreNote = fils.submit(() -> { attendre(attente); return voter(manche, passage, second,
-                    new CorpsKaraoke.VotePassage(UUID.randomUUID(), 3L, 5L)); });
+                    new CorpsPassage.VotePassage(UUID.randomUUID(), 3L, 5L)); });
             attente.countDown();
             assertThat(ReponsesDeCommande.statut(uneNote.get(PLAFOND_SECONDES, TimeUnit.SECONDS))).isEqualTo(200);
             assertThat(ReponsesDeCommande.statut(autreNote.get(PLAFOND_SECONDES, TimeUnit.SECONDS))).isEqualTo(200);
@@ -618,9 +618,9 @@ class ServiceKaraokeTest {
         assertThat(console.votes().getFirst().nombreVotes()).isEqualTo(2L);
         assertThat(voter(manche, passage, premier, note)).isInstanceOfSatisfying(Accepte.class,
                 recu -> assertThat(banc.json.valueToTree(recu.accuse()).path("note").asInt()).isEqualTo(4));
-        assertThat(voter(manche, passage, premier, new CorpsKaraoke.VotePassage(note.envoiId(), 3L, 1L)))
+        assertThat(voter(manche, passage, premier, new CorpsPassage.VotePassage(note.envoiId(), 3L, 1L)))
                 .isInstanceOfSatisfying(Refuse.class, refus -> assertThat(refus.code()).isEqualTo("ENVOI_REUTILISE"));
-        assertThat(voter(manche, passage, premier, new CorpsKaraoke.VotePassage(UUID.randomUUID(), 3L, 1L)))
+        assertThat(voter(manche, passage, premier, new CorpsPassage.VotePassage(UUID.randomUUID(), 3L, 1L)))
                 .isInstanceOfSatisfying(Refuse.class, refus -> assertThat(refus.code()).isEqualTo("VOTE_DEJA_ENREGISTRE"));
         assertThat(banc.diffuseur.envois()).hasSize(avant + 6);
     }
@@ -628,7 +628,7 @@ class ServiceKaraokeTest {
     @Test void controleLeRoleEtLaPresencePuisAnnuleUnVoteSiLeCommitEchoue() {
         UUID manche = demarrer(), passage = ouvrirVote(manche);
         var votant = votant(1);
-        var corps = new CorpsKaraoke.VotePassage(UUID.randomUUID(), 3L, 4L);
+        var corps = new CorpsPassage.VotePassage(UUID.randomUUID(), 3L, 4L);
         assertThatThrownBy(() -> voter(manche, passage, animateur, corps)).isInstanceOfSatisfying(
                 RefusDeCommande.class, refus -> assertThat(refus.refus().statutHttp()).isEqualTo(403));
         banc.ports.absents.add(votant.identifiant());
@@ -659,7 +659,7 @@ class ServiceKaraokeTest {
         banc.pilotage.choisir(soiree, true);
         UUID manche = demarrer();
         UUID passage = inscrire(manche, 1).passageId();
-        var presence = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), etapeCourante(manche), 1L);
+        var presence = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), etapeCourante(manche), 1L);
         assertThat(banc.service.confirmerPresencePassage(manche, passage,
                 envoi(joueur, presence.envoiId(), "POST", "/presence", presence), presence)).isInstanceOf(Accepte.class);
         banc.horloge.avancer(Duration.ofSeconds(180));
@@ -706,13 +706,13 @@ class ServiceKaraokeTest {
         return new Acteur(Acteur.Type.JOUEUR, ConfigurationTroisJoueurs.joueursDe(soiree).get(index), soiree);
     }
 
-    ResultatDeCommande voter(UUID manche, UUID passage, Acteur votant, CorpsKaraoke.VotePassage corps) {
+    ResultatDeCommande voter(UUID manche, UUID passage, Acteur votant, CorpsPassage.VotePassage corps) {
         var envoi = envoi(votant, corps.envoiId(), "POST", "/passages/" + passage + "/vote", corps);
         return banc.service.voterPassage(manche, passage, envoi, corps);
     }
 
     AccuseCyclePassage appeler(UUID manche, UUID passage) {
-        var corps = new CorpsKaraoke.AppelPassage(0L);
+        var corps = new CorpsPassage.AppelPassage(0L);
         return (AccuseCyclePassage) ((Accepte) banc.service.appelerPassage(manche, passage,
                 envoi(animateur, UUID.randomUUID(), "POST", "/appel", corps), corps)).accuse();
     }
@@ -732,7 +732,7 @@ class ServiceKaraokeTest {
     }
 
     ResultatDeCommande confirmer(UUID manche, AccuseCyclePassage appel) {
-        var corps = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
+        var corps = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), appel.etapeId(), 1L);
         return banc.service.confirmerPresencePassage(manche, appel.passageId(),
                 envoi(joueur, corps.envoiId(), "POST", "/presence", corps), corps);
     }
@@ -814,15 +814,19 @@ class ServiceKaraokeTest {
             setRollbackOnCommitFailure(true);
             when(source.charger(anyLong())).thenAnswer(a -> Optional.of(contenu(a.getArgument(0))));
             when(source.rechercher(anyString())).thenReturn(List.of(contenu(1).chanson()));
+            var catalogue = mock(CatalogueKaraokeSql.class);
             var commun = new ConfigurationTroisJoueurs.Commun(depot);
             var beans = new StaticListableBeanFactory();
             bloc = new FournisseurDeBlocKaraoke(depot, beans.getBeanProvider(ServiceKaraoke.class), participantsDesVues, PROPRIETES, SOURCE,
-                    CATALOGUE);
+                    CATALOGUE, catalogue);
             assembleur = new AssembleurDeVues(commun, List.of(bloc), verrous, json);
             var vues = new PublicationDeVues(assembleur, commun, new PublicationApresCommit(), diffuseur, evenement -> { });
             socle = new SocleDeManche(verrous, this, depot, registre, new RegistreDesEnvois(depot, json), vues, horloge, json,
                     pilotage, java.util.List.of());
             var persistance = new PersistanceKaraokeJpa(null, json, passages) {
+                @Override AccordsEnregistrement accordsEnregistrement(UUID soireeId, UUID mancheId) {
+                    return new AccordsEnregistrement(true, Map.of());
+                }
                 @Override public EtatKaraokePersiste charger(UUID id) { return etats.get(id); }
                 @Override public void enregistrer(UUID id, Object valeur) {
                     var etat = (InstantaneKaraoke) valeur;
@@ -832,7 +836,7 @@ class ServiceKaraokeTest {
             };
             service = new ServiceKaraoke(fabrique, persistance, socle, ports, ports, passages,
                     new SourcesDeChansons(CATALOGUE, source), PROPRIETES, SOURCE, new ChoixDeVersionParoles(source, SOURCE),
-                    calages, PouvoirsDelegues.ANIMATEUR_SEUL);
+                    calages, catalogue, PouvoirsDelegues.ANIMATEUR_SEUL);
             beans.addBean("service", service);
         }
         @Override protected Object doGetTransaction() { return new Object(); }

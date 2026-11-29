@@ -4,7 +4,6 @@ import fr.croustyquizz.manche.*;
 import fr.croustyquizz.passage.*;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -19,18 +18,19 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
     private final ProprietesSourceKaraoke proprietesSource;
     private final ChoixDeVersionParoles choixParoles;
     private final MemoireDeCalageJpa calages;
+    private final CatalogueKaraokeSql catalogue;
     private final PouvoirsDelegues pouvoirs;
 
     public ServiceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance,
             SocleDeManche socle, PorteeDePassage portee, ParticipantsDePassage participants,
             PersistancePassageJpa passages, SourcesDeChansons chansons, ProprietesKaraoke proprietes,
             ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages,
-            PouvoirsDelegues pouvoirs) {
+            CatalogueKaraokeSql catalogue, PouvoirsDelegues pouvoirs) {
         super(fabrique, persistance, socle, portee, participants, passages);
         this.pouvoirs = pouvoirs;
         this.persistance = persistance;
         this.chansons = chansons; this.proprietes = proprietes; this.proprietesSource = proprietesSource;
-        this.choixParoles = choixParoles; this.calages = calages;
+        this.choixParoles = choixParoles; this.calages = calages; this.catalogue = catalogue;
     }
 
     @Override protected ReglagesKaraoke resoudreReglages(Object reglages) {
@@ -57,6 +57,54 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
         return inscrirePassage(mancheId, envoi, new CorpsKaraoke.InscriptionPassage(corps.envoiId(), corps.chansonId(), corps.invitesIds()));
     }
 
+    public ResultatDeCommande suggererChanson(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.SuggestionChanson corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+        Acteur acteur = envoi.acteur();
+        return executerPourSoiree(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                switch (catalogue.ajouterDemande(acteur.soireeId(), acteur.identifiant(), corps)) {
+                    case LIMITE_JOUEUR -> new Refuse(409, "LIMITE_ATTEINTE", "Tu participes déjà à "
+                            + CatalogueKaraokeSql.GROUPES_PAR_JOUEUR_MAX + " suggestions en attente.");
+                    case LIMITE_SOIREE -> new Refuse(409, "LIMITE_ATTEINTE", "La Soirée compte déjà "
+                            + CatalogueKaraokeSql.GROUPES_PAR_SOIREE_MAX + " suggestions en attente.");
+                    case AJOUTEE -> accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", true);
+                    case DEJA_COMPTEE -> accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", false);
+                }));
+    }
+
+    public ResultatDeCommande retirerSuggestionChanson(UUID mancheId, UUID suggestionId, EnvoiDeCommande envoi,
+            CorpsKaraoke.RetraitSuggestionChanson corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executerPourSoiree(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            var nombre = catalogue.compterDemandes(soireeId, suggestionId);
+            if (nombre.isEmpty()) { return introuvable(); }
+            if (!nombre.get().equals(corps.nombreJoueurs())) {
+                return new Refuse(409, "COMMANDE_PERIMEE", "De nouvelles demandes ont été reçues pour cette suggestion.");
+            }
+            catalogue.retirerSuggestion(soireeId, suggestionId);
+            return accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", true);
+        }));
+    }
+
+    public ResultatDeCommande definirFavoriChanson(UUID mancheId, String chansonId, EnvoiDeCommande envoi,
+            CorpsKaraoke.ChoixFavoriChanson corps) {
+        CorpsKaraoke.identifiantChanson(chansonId);
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executerPourSoiree(mancheId, envoi, () -> {
+            if (corps.favorite() && chargerContenu(chansonId).isEmpty()) {
+                return PreparationDeCommande.prete(d -> introuvable());
+            }
+            return PreparationDeCommande.prete((d, recueLe) -> accepterPourConsole(envoi, recueLe,
+                    "favoris-chansons-modifies", catalogue.definirFavori(soireeId, chansonId, corps.favorite())));
+        });
+    }
+
+    private static Accepte accepterPourConsole(EnvoiDeCommande envoi, Instant recueLe, String evenement, boolean modifie) {
+        return new Accepte(new AccuseCommande(envoi.envoiId(), recueLe, envoi.acteur().soireeId()),
+                modifie ? Set.of(Destination.CONSOLE) : Set.of(), evenement);
+    }
+
     public ResultatDeCommande inscrirePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.InscriptionPassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
         return executer(mancheId, envoi, () -> {
@@ -73,13 +121,44 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
             });
         });
     }
-
-    @Override
-    public void retirerJoueurParti(UUID soireeId, UUID mancheId, UUID joueurId) {
-        appliquer(soireeId, mancheId, d -> ((DeroulementKaraoke) d).retirerJoueurParti(joueurId,
-                socle.horloge().maintenant().truncatedTo(ChronoUnit.MICROS)));
+    @Override public ResultatDeCommande definirAccordEnregistrement(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsPassage.AccordEnregistrement corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        UUID joueurId = envoi.acteur().identifiant();
+        var cible = new CiblePassage(passageId, corps.numeroModification());
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            boolean autorise = persistance.enregistrementAutorise(soireeId);
+            // L'accord stocké, même suspendu par une interdiction : un retrait doit l'effacer.
+            boolean precedent = persistance.accordEnregistrement(passageId, joueurId);
+            var resultat = d.recevoir(new DefinirAccordEnregistrement(joueurId, recueLe, envoi.envoiId(),
+                    cible, corps.accord(), precedent, autorise));
+            if (resultat instanceof Accepte && precedent != corps.accord()) {
+                persistance.enregistrerAccord(passageId, joueurId, corps.accord());
+            }
+            return resultat;
+        }));
     }
 
+    public ResultatDeCommande reglerAutorisationEnregistrement(UUID mancheId, EnvoiDeCommande envoi,
+            CorpsKaraoke.AutorisationEnregistrement corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            boolean autorise = corps.autorise();
+            boolean change = autorise != persistance.enregistrementAutorise(soireeId);
+            if (change) { persistance.reglerAutorisationEnregistrement(soireeId, autorise); }
+            return new Accepte(new AccuseAutorisationEnregistrement(envoi.envoiId(), soireeId, autorise, recueLe),
+                    change ? Set.of(Destination.CONSOLE, Destination.TOUTES_LES_MANETTES) : Set.of(),
+                    "autorisation-enregistrement-modifiee");
+        }));
+    }
+
+    AccordsEnregistrement accordsEnregistrement(UUID soireeId, UUID mancheId) {
+        return persistance.accordsEnregistrement(soireeId, mancheId);
+    }
+
+    // Le verrou couvre le contrôle du pouvoir, la commande et sa publication.
     @Override
     protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
         Acteur acteur = envoi.acteur();
@@ -223,10 +302,13 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
         try { nettoyee = RechercheKaraoke.nettoyer(recherche, proprietesSource.longueurRechercheMax()); }
         catch (IllegalArgumentException erreur) { throw new Refuse(400, "REQUETE_INVALIDE", "La recherche est invalide.").exception(erreur); }
         var trouvees = appelerSource(() -> RechercheKaraoke.classer(nettoyee, chansons.rechercher(nettoyee)));
+        var ordrePertinence = trouvees.stream().map(Chanson::chansonId).toList();
         return lecture(soireeId, () -> {
             verifierLecture(acteur, soireeId, mancheId);
+            Set<String> favoris = Set.copyOf(catalogue.favoris(soireeId));
             return new VuesKaraoke.ResultatsChansons(rechercheId, nettoyee, trouvees.stream()
-                    .map(chanson -> VuesKaraoke.ResumeChanson.de(chanson, chansons.catalogue())).toList());
+                    .sorted(Comparator.comparing(chanson -> !favoris.contains(chanson.chansonId())))
+                    .map(chanson -> VuesKaraoke.ResumeChanson.de(chanson, chansons.catalogue())).toList(), ordrePertinence);
         });
     }
     public VuesKaraoke.FicheChanson consulterChanson(Acteur acteur, UUID soireeId, UUID mancheId, String chansonId) {

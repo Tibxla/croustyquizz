@@ -389,6 +389,8 @@ http:
             pseudo: Basile
         peutGererFile: true
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -827,6 +829,8 @@ evenements:
             pseudo: Célia-Marguerite de la Roche
         peutGererFile: true
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -1547,6 +1551,8 @@ evenements:
         invitationsEnAttente: []
         peutGererFile: true
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false

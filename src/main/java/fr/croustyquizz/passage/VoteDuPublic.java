@@ -2,6 +2,7 @@ package fr.croustyquizz.passage;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.Minuteur;
 import fr.croustyquizz.manche.Refuse;
@@ -52,7 +53,13 @@ public final class VoteDuPublic {
         etat.votes().forEach(vote -> votes.put(vote.passageId(), vote));
     }
 
-    public void ouvrir(UUID passageId, Instant instant, boolean enPause) {
+    public void ouvrirApresCloture(CloturePassage cloture, EtatManche etatManche) {
+        if (cloture.etat() == EtatPassage.TERMINE) {
+            ouvrir(cloture.passageId(), cloture.instant(), etatManche == EtatManche.EN_PAUSE);
+        }
+    }
+
+    void ouvrir(UUID passageId, Instant instant, boolean enPause) {
         var vote = new EtatVotePassage(passageId, instant, instant.plus(dureeVote),
                 enPause ? instant : null, null, List.of());
         if (votes.putIfAbsent(passageId, vote) == null && !enPause) {

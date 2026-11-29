@@ -128,14 +128,14 @@ class RegistreServicesDeMancheTest {
 		@Override public void rollback(TransactionStatus statut) { ouverte = false; annulees++; }
 	}
 
-	/** Dépôt factice : seules les lectures sont attendues. */
+	/** Dépôt factice qui observe les transactions de lecture. */
 	private final class Depot implements DepotDeManches {
 		private final List<ManchePersistante> manches;
 		private boolean lectureEnTransaction;
 		Depot(List<ManchePersistante> manches) { this.manches = manches; }
 		@Override public List<ManchePersistante> deLaSoiree(UUID soireeId) {
 			lectureEnTransaction = transactions.ouverte;
-			return manches;
+			return manches.stream().filter(manche -> manche.getSoireeId().equals(soireeId)).toList();
 		}
 		@Override public ManchePersistante charger(UUID mancheId) {
 			lectureEnTransaction = transactions.ouverte;

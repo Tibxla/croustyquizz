@@ -105,6 +105,37 @@ test('la coquille réaffiche le statut lors d’un refus de connexion pendant le
 	]);
 });
 
+test('la Console vérifie sa session si le serveur refuse son ancien jeton de démonstration', async t => {
+	const soiree = '00000000-0000-4000-8000-000000000001';
+	const jeton = `demo:ANIMATEUR:${soiree}:${soiree}`;
+	const destination = `/console.html?soiree=${soiree}`;
+	const stockage = new Map([['croustyquizz.jeton', jeton]]);
+	const appels = [];
+	const redirections = [];
+	const adresse = new URL(destination, 'https://exemple.test');
+	adresse.replace = retour => redirections.push(retour);
+	remplacerGlobal(t, 'location', adresse);
+	remplacerGlobal(t, 'document', {
+		body: { dataset: { ecran: 'console' } },
+		querySelector: selecteur => ['[data-connexion]', '[data-erreur]'].includes(selecteur) ? {} : null,
+	});
+	remplacerGlobal(t, 'sessionStorage', {
+		getItem: cle => stockage.get(cle),
+		removeItem: cle => stockage.delete(cle),
+	});
+	remplacerGlobal(t, 'fetch', async (route, options) => {
+		const url = new URL(route, adresse);
+		appels.push([url.pathname, options.headers.Authorization]);
+		return Response.json({ code: 'AUTHENTIFICATION_REQUISE' }, { status: 401 });
+	});
+
+	await import('../../src/main/resources/static/js/page.mjs?demonstration-refusee');
+	await setImmediate();
+	assert.deepEqual(appels, [[`/api/soirees/${soiree}/etat/console`, `Bearer ${jeton}`], ['/api/animateurs/session', undefined]]);
+	assert.equal(stockage.has('croustyquizz.jeton'), false);
+	assert.deepEqual(redirections, [`/connexion.html?${new URLSearchParams({ retour: destination })}`]);
+});
+
 test('la coquille réaffiche le statut lors d’un échec au démarrage', async (t) => {
 	const connexion = { className: 'connexion connexion--synchronisee' };
 	const erreur = { hidden: true };

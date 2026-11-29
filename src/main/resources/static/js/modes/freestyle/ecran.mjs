@@ -1,8 +1,8 @@
 import { creerInterface, creerTicket, texteAutresPassages } from '../karaoke/commun.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
 import { positionDansGrille } from './grille.mjs';
 import { pseudos, texteAnnonce, texteCouplet, texteOrdre } from './couplets.mjs';
 import { creerAppelSalle, creerVoteSalle, voteAuCentre } from '../passage/salle.mjs';
+import { installerVotesPublics } from './votes-publics.mjs';
 
 // Écart toléré entre le lecteur et la position estimée par le serveur avant de recaler la lecture.
 const ECART_DE_RECALAGE_MS = 300;
@@ -57,11 +57,13 @@ export function monter(zones, contexte) {
 		if (actif && decompte === undefined) decompte = setInterval(decompter, 250);
 		if (!actif && decompte !== undefined) { clearInterval(decompte); decompte = undefined; }
 	}
-	const titresVotes = e('h2', '', 'Vote du public');
+	const zoneVotes = e('section', 'karaoke__votes');
 	const votes = e('ul', 'karaoke__liste-votes');
+	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur, () => voteCentre);
 	const file = e('ol', 'rouleau a-venir');
 	const autres = e('p');
-	ui.laterale.append(ordreCouplets, coupletCourant, titresVotes, votes, e('h2', '', 'À venir'), file, autres);
+	ui.laterale.append(ordreCouplets, coupletCourant, zoneVotes, e('h2', '', 'À venir'), file, autres);
 
 	let source, image, positionConnue = null, derniersTemps, dernierMot, dernierPassage, recaler = false;
 	let sonDeManche = false, autorisation = Promise.resolve(false);
@@ -274,9 +276,7 @@ export function monter(zones, contexte) {
 		phase.hidden = Boolean(appele || voteCentre);
 		rythme.hidden = !grille;
 		if (grille) afficherPosition(positionConnue);
-		votes.replaceChildren(...bloc.votes.filter(vote => vote.etat === 'OUVERT' && vote !== voteCentre).map(vote =>
-			e('li', '', `${pseudos(vote.interpretes)} · ${formaterNombreVotes(vote.nombreVotes)}`)));
-		titresVotes.hidden = !votes.childElementCount;
+		votePublic.afficher();
 		file.replaceChildren(...bloc.passagesEnAttente.map(passage => {
 			const ligne = e('li');
 			ligne.append(creerTicket(ui, passage));
@@ -289,6 +289,7 @@ export function monter(zones, contexte) {
 	};
 	ui.surDestruction = () => {
 		suivreDecompte(false);
+		votePublic.demonter();
 		arreter();
 		sonDeManche = false;
 		void contexte.signalerSonDeManche?.(false);

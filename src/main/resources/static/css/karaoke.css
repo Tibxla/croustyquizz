@@ -27,7 +27,7 @@
 .karaoke .karaoke__ticket-vote .bouton:focus-visible { outline-color: var(--encre); }
 .karaoke .karaoke__ticket-vote .bouton--action:hover:not(:disabled) { background: var(--citron-appuye); }
 .karaoke .karaoke__ticket-vote .bouton--action:disabled { background: var(--teinte); }
-.karaoke__personnels { display: grid; gap: var(--espace-5); }
+.karaoke__personnels { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espace-5); }
 .karaoke__resultats {
   margin: 0;
   padding: 0;
@@ -36,8 +36,8 @@
 }
 .karaoke__resultats > li { padding-block: var(--espace-3); border-bottom: 1px solid var(--fond-3); }
 /* Résultat de la Manette (#280) : une carte entière qu'on touche, titre en gras, artiste dessous, durée à droite. */
-ul.karaoke__resultats { display: grid; gap: var(--espace-2); }
-ul.karaoke__resultats > li { padding: 0; border: 0; }
+.manette ul.karaoke__resultats { display: grid; gap: var(--espace-2); }
+.manette ul.karaoke__resultats > li { padding: 0; border: 0; }
 .karaoke__carte {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -74,8 +74,13 @@ ul.karaoke__resultats > li { padding: 0; border: 0; }
   font-weight: 700;
   scroll-margin-top: var(--espace-4);
 }
-.karaoke__resultats .titre { text-align: left; }
+/* Un titre long passe à la ligne au lieu d’élargir le Catalogue de la Console (.bouton est en nowrap). */
+.karaoke__resultats .titre { text-align: left; white-space: normal; max-width: 100%; justify-content: flex-start; }
 .karaoke__resultats td:last-child { width: auto; }
+.karaoke__suggestions { display: grid; gap: var(--espace-2); overflow-wrap: anywhere; }
+.karaoke__suggestions .bouton, .karaoke__suggestion .bouton { justify-self: start; }
+.karaoke__suggestions li > .bouton { margin-top: var(--espace-2); }
+.karaoke__suggestions .karaoke__reessai-suggestion { text-align: left; white-space: normal; max-width: 100%; }
 /* Chanson de la Bibliothèque de base (ADR 0011) : étiquette imprimée en vert d'eau, sous de l'encre brune ; le texte dit le sens. */
 .karaoke__musique {
   justify-self: start;
@@ -338,6 +343,30 @@ ul.karaoke__resultats > li { padding: 0; border: 0; }
   white-space: nowrap;
   vertical-align: bottom;
 }
+/* Garder deux pseudos et leurs séparateurs sur une ligne, même avec « et ». */
+.karaoke .karaoke__pseudo:not(:only-child) {
+  max-width: min(13ch, calc(50% - 1em));
+}
 .karaoke__invitations { display: grid; gap: var(--espace-3); }
 .karaoke__texte-invitation { font-weight: 700; }
-.karaoke__etat-invitations { margin: 0; padding: 0; list-style: none; color: var(--encre-2); font-size: 0.9375rem; }
+.karaoke__etat-invitations { margin: 0; padding: 0; list-style: none; color: var(--encre-2); font-size: 0.9375rem; overflow-wrap: anywhere; }
+
+.karaoke__autorisation-enregistrement {
+	display: grid;
+	gap: var(--espace-2);
+	justify-items: start;
+}
+
+.karaoke__enregistrement .bouton,
+.karaoke__autorisation-enregistrement .bouton {
+	white-space: normal;
+}
+
+/* Sur la teinte du ticket, le focus prend l'encre, comme « Je suis prêt ». */
+.karaoke .mon-ticket .karaoke__enregistrement .bouton:focus-visible {
+	outline-color: var(--encre);
+}
+
+.karaoke__autorisation-enregistrement > p:empty {
+	display: none;
+}

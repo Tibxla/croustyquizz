@@ -144,7 +144,10 @@ test('salle du Freestyle : la désignation du meilleur Interprète prend la zone
 	const instrumentale = { instrumentaleId: 'i', titre: 'À la lueur', tempoBpm: 120, departBeatMs: 0, dureeMs: 95000 };
 	const { chanson: _, ...base } = voteOuvert('f', 3);
 	const vote = { ...base, instrumentale, scrutin: 'MEILLEUR_INTERPRETE', voix: null, nombreVotes: 0 };
+	const resultat = { ...voteClos({ ...vote, passageId: 'ancien', numero: 2 }), moyenneDixiemes: null,
+		voix: [{ interprete: lea, nombreVoix: 4 }, { interprete: bartho, nombreVoix: 3 }] };
 	const bloc = votes => ({ modeEnCours: 'FREESTYLE', freestyle: { mancheId: 'm', etat: 'EN_COURS', instrumentales: [instrumentale], votes,
+		configurationInterface: { dureeAffichageMoyenneMs: 10_000 },
 		passagesEnAttente: [], nombreEnAttente: 0, grille: null,
 		courant: { passageId: 'f', numero: 3, numeroModification: 1, instrumentale, interpretes: [lea, bartho], etapeId: 'e', etat: 'TERMINE',
 			delaiAppelRestantMs: null, demarreLe: null, finPrevueLe: null, positionChronologiqueMs: null, calculeLe: new Date(heure).toISOString(), couplets: null } } });
@@ -154,6 +157,11 @@ test('salle du Freestyle : la désignation du meilleur Interprète prend la zone
 	assert.ok(b.principale.querySelector('.freestyle__interprete').hidden);
 	assert.ok(b.principale.querySelector('.freestyle__phase').hidden);
 	assert.equal(b.laterale.querySelector('.karaoke__liste-votes').childElementCount, 0);
+	assert.ok(b.laterale.querySelector('.karaoke__votes').hidden);
+	b.module.afficher(bloc([vote, resultat]), evenement);
+	const lignesLaterales = b.laterale.querySelector('.karaoke__liste-votes');
+	assert.equal(lignesLaterales.childElementCount, 1);
+	assert.match(lignesLaterales.textContent, /Vote clos · Léa 4, Bartholoméo 3/);
 	const { scrutin: __, ...note } = vote;
 	b.module.afficher(bloc([{ ...note, scrutin: 'NOTE', interpretes: [lea] }]), capture);
 	assert.equal(lignes(panneau)[0], 'Note ce Passage sur ta Manette');

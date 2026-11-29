@@ -13,6 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,7 +90,7 @@ public final class AdaptateurDeezer implements CatalogueMusical {
 	}
 
 	@Override
-	public Optional<URI> lienExtrait(long idDeezer) {
+	public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 		JsonNode morceau;
 		try {
 			morceau = consulter("track/" + idDeezer);
@@ -100,7 +101,27 @@ public final class AdaptateurDeezer implements CatalogueMusical {
 		if (!morceau.isObject() || morceau.path("id").asLong() != idDeezer) {
 			throw new SourceMusicaleIndisponible("Détail de Morceau Deezer mal formé.");
 		}
-		return extrait(morceau);
+		return extrait(morceau).map(lien -> new ExtraitDeMorceau(lien, artistes(morceau)));
+	}
+
+	/**
+	 * L'artiste principal, puis les contributeurs de rôle {@code Main} ou {@code Featured}, dans l'ordre de Deezer
+	 * (ADR 0009, point 6) ; {@link Morceau} retire les doublons. Un contributeur sans nom est écarté.
+	 */
+	private static List<String> artistes(JsonNode morceau) {
+		List<String> artistes = new ArrayList<>();
+		String principal = texte(morceau.path("artist").path("name"));
+		if (principal != null) {
+			artistes.add(principal);
+		}
+		for (JsonNode contributeur : morceau.path("contributors")) {
+			String role = texte(contributeur.path("role"));
+			String nom = texte(contributeur.path("name"));
+			if (nom != null && ("Main".equals(role) || "Featured".equals(role))) {
+				artistes.add(nom);
+			}
+		}
+		return artistes;
 	}
 
 	private static JsonNode donnees(JsonNode racine) {

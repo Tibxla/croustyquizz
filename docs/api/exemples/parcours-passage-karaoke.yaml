@@ -197,6 +197,8 @@ http:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: false
           peutAppeler: true
@@ -1094,6 +1096,8 @@ http:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -1769,6 +1773,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: true
@@ -1852,6 +1858,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2021,6 +2029,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2174,6 +2184,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2327,6 +2339,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2467,6 +2481,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2712,6 +2728,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -2946,6 +2964,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -3101,6 +3121,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -3254,6 +3276,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -3407,6 +3431,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -3680,6 +3706,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -3820,6 +3848,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: true
@@ -4029,6 +4059,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -4253,6 +4285,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -4470,6 +4504,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -4609,6 +4645,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -4817,6 +4855,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5025,6 +5065,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: true
@@ -5219,6 +5261,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5421,6 +5465,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5537,6 +5583,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5662,6 +5710,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5796,6 +5846,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -5989,6 +6041,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: true
@@ -6168,6 +6222,8 @@ evenements:
           peutGererFile: true
           invitationsEnAttente: []
           peutReglerLimite: true
+          suggestions: []
+          chansonsFavorites: []
           peutRechercher: true
           lecteurDesigne: true
           peutAppeler: false
@@ -6795,6 +6851,8 @@ cases:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: true
         peutAppeler: false
@@ -6831,6 +6889,8 @@ cases:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: true
         peutAppeler: false
