@@ -6,8 +6,9 @@ create table equipe (
 	soiree_id     uuid        not null references soiree (id) on delete cascade,
 	-- La longueur (1 à 30 caractères) est vérifiée par l'application, comme pour le pseudo.
 	nom           varchar(30) not null,
-	-- Clé de Joueur.cleDePseudo : accents, casse et espaces ignorés.
-	nom_normalise varchar(40) not null,
+	-- Clé de Joueur.cleDePseudo : accents, casse et espaces ignorés. En text : la décomposition Unicode d'un nom
+	-- de 30 caractères peut dépasser 40 points de code.
+	nom_normalise text        not null,
 	creee_le      timestamptz not null
 );
 
