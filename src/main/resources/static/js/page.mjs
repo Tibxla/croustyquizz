@@ -15,6 +15,7 @@ import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilo
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
 import { monterContactManette } from './contact-manette.mjs';
+import { monterEquipeManette } from './equipe-manette.mjs';
 import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
@@ -297,6 +298,9 @@ async function monterSoiree({ soireeId, installation }) {
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const zoneContact = element('contact');
 	const contact = accesManette && zoneContact ? monterContactManette(zoneContact, contexte) : null;
+	// Format Équipe : le Joueur choisit son Équipe sur sa Manette (#342).
+	const zoneEquipe = element('equipe');
+	const equipe = accesManette && zoneEquipe ? monterEquipeManette(zoneEquipe, contexte) : null;
 	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
 	const zoneEnregistrements = element('enregistrements');
 	const enregistrements = zoneEnregistrements
@@ -333,6 +337,7 @@ async function monterSoiree({ soireeId, installation }) {
 			buzz?.afficher(vue);
 			boutonBuzz?.classList.toggle('bouton--action', !vue.libreService);
 			contact?.afficher(vue);
+			equipe?.afficher(vue);
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
@@ -384,6 +389,7 @@ async function monterSoiree({ soireeId, installation }) {
 		if (colonneTalon && zoneTalon.parentNode !== colonneTalon) colonneTalon.append(zoneTalon);
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		contact?.demonter();
+		equipe?.demonter();
 		delegation?.demonter();
 		enregistrements?.demonter();
 		pilotage?.demonter(); joueursConsole?.demonter(); menu?.demonter();
