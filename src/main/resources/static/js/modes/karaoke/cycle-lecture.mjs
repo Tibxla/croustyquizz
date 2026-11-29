@@ -1,18 +1,18 @@
-import { trouverFichierDeChanson } from './fichiers.mjs';
+import { choisirFichierDeChanson, fichierParUrl } from './fichiers.mjs';
 import { passageActif } from './presentation.mjs';
 
 const estPreparation = etat => etat === 'preparation' || etat === 'preparee';
 const joueOuEstEnPause = etat => etat === 'lecture' || etat === 'pause';
 
-export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
+export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat, attendreDisparitionLecteur, peutDesigner = () => true }) {
 	let phase = 'sans-dossier', phaseInterrompue, sonDebloque = false, aEteLectrice = false, autreLecteur = false;
-	let fichiers, prochainDossier, versionDossier = 0, intentionDesignation = false;
+	let fichiers, prochainDossier, versionDossier = 0, intentionDesignation = false, bibliothequeSeule = false, relais, relaisEchoue = false;
 	let vue, derniereDesignation, preparation, depart, essaiSon = 0, detruit = false;
 	const declarations = new Set(), demandesTraitees = new Set();
 	const lecturesJouees = new Set(), erreursSignalees = new Set();
 
 	function etat() {
-		return { etat: phase, aEteLectrice, sonDebloque, autreLecteur, dureeMs: preparation?.fichier?.dureeMs ?? null };
+		return { etat: phase, aEteLectrice, sonDebloque, autreLecteur, relaisEchoue, dureeMs: preparation?.fichier?.dureeMs ?? null };
 	}
 	function changerPhase(nouvellePhase) {
 		if (phase === nouvellePhase) return;
@@ -23,7 +23,50 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 		try { return await envoyer(methode, chemin, { lecteurId, ...corps }); }
 		catch { return null; } // Une réponse perdue peut être rattrapée par la vue. Aucun réessai.
 	}
-	function designation() { void commander('PUT', '/lecteur', {}); }
+	function designation() { return commander('PUT', '/lecteur', {}); }
+	function annulerRelais() {
+		relais?.controle?.abort();
+		relais = undefined;
+	}
+	function signalerEchecRelais(echec) {
+		if (relaisEchoue === echec) return;
+		relaisEchoue = echec;
+		surEtat(etat());
+	}
+	function demanderRelais(id) {
+		annulerRelais();
+		const tentative = relais = { id, demande: true };
+		intentionDesignation = false;
+		signalerEchecRelais(false);
+		void designation().then(reponse => {
+			if (relais !== tentative || (reponse?.statut >= 200 && reponse.statut < 300)) return;
+			relais = undefined;
+			// Sans lecteur, la prochaine vue peut rendre la fenêtre candidate à nouveau.
+			if (id == null) intentionDesignation = true;
+			signalerEchecRelais(true);
+		});
+	}
+	function actualiserRelais() {
+		if (detruit || !bibliothequeSeule || !vue || !sonDebloque || !peutDesigner()) return;
+		const { lecteurDesigneId: id, courant } = vue;
+		if (relais && relais.id !== id) annulerRelais();
+		if (id === lecteurId) {
+			intentionDesignation = false;
+			signalerEchecRelais(false);
+			return;
+		}
+		if (relais?.demande) return;
+		if (intentionDesignation && (id == null || !passageActif(courant))) {
+			demanderRelais(id);
+		} else if (id != null && attendreDisparitionLecteur && !relais) {
+			const attente = relais = { id, controle: new AbortController() };
+			void attendreDisparitionLecteur(id, attente.controle.signal).then(disparu => {
+				if (!disparu || relais !== attente) return;
+				if (peutDesigner() && sonDebloque && vue.lecteurDesigneId === id) demanderRelais(id);
+				else annulerRelais();
+			}, () => {});
+		}
+	}
 	const cheminPassage = (courant, suffixe) => `/passages/${encodeURIComponent(courant.passageId)}/${suffixe}`;
 
 	function signaler(suffixe, champs = {}) {
@@ -38,10 +81,13 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 		if (avaitFichier) lecteur.detruire();
 	}
 	function appliquerDossier(nouveauxFichiers) {
+		bibliothequeSeule = false;
+		annulerRelais();
+		signalerEchecRelais(false);
 		fichiers = nouveauxFichiers;
 		prochainDossier = undefined;
 		versionDossier++;
-		designation();
+		void designation();
 	}
 	function redevenirPret() {
 		libererPassage();
@@ -88,19 +134,26 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 		const cible = { passageId, numeroModification, version: versionDossier };
 		preparation = cible;
 		changerPhase('preparation');
-		const resultat = trouverFichierDeChanson(fichiers, chanson);
+		const resultat = choisirFichierDeChanson(fichiers, chanson);
 		let fichier = null, motif = 'FICHIER_' + resultat.etat.toUpperCase();
-		if (resultat.etat === 'unique') {
-			const { name: nom, size: tailleOctets } = resultat.fichier;
+		const candidats = resultat.etat === 'unique' ? [resultat.fichier] : [];
+		if (!resultat.bibliotheque && chanson.bibliotheque) {
+			const libre = chanson.bibliotheque;
+			candidats.push(fichierParUrl(libre.fichier, libre.tailleOctets));
+		}
+		for (const candidat of candidats) {
+			const { name: nom, size: tailleOctets } = candidat;
 			motif = 'FICHIER_ILLISIBLE';
 			// FichierAudioLocal.nom accepte un nom seul, sans séparateur de chemin.
 			if (/^[^/\\]+$/.test(nom)) {
 				cible.charge = true;
 				try {
-					const { dureeMs } = await lecteur.charger(resultat.fichier);
+					const { dureeMs } = await lecteur.charger(candidat);
 					fichier = { nom, tailleOctets, dureeMs };
 					motif = null;
+					break;
 				} catch { /* Le fichier reste illisible. */ }
+				if (!estToujoursEnPreparation(cible)) return;
 			}
 		}
 		if (!estToujoursEnPreparation(cible) || cible.declaree) return;
@@ -215,7 +268,8 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 		reprendreDossier(dossier) {
 			if (detruit || phase !== 'sans-dossier') return;
 			({ fichiers, aEteLectrice, sonDebloque } = dossier);
-			intentionDesignation = aEteLectrice;
+			bibliothequeSeule = dossier.dossier === null;
+			intentionDesignation = bibliothequeSeule || aEteLectrice;
 			changerPhase(sonDebloque ? 'pret' : 'son-bloque');
 		},
 		async debloquer({ attendreVue = () => false } = {}) {
@@ -238,7 +292,10 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 				reprendreApresDeblocage();
 				traiterVue();
 			} else if (change) surEtat(etat());
+			if (bibliothequeSeule && (change || relaisEchoue)) intentionDesignation = true;
+			actualiserRelais();
 		},
+		actualiserRelais,
 		surVue(nouvelleVue, origine) {
 			if (detruit) return;
 			const precedente = vue;
@@ -247,9 +304,9 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 			const avant = aEteLectrice, avantAutre = autreLecteur;
 			autreLecteur = lecteurDesigneId != null && lecteurDesigneId !== lecteurId;
 			if (lecteurDesigneId != null) aEteLectrice = !autreLecteur;
-			if (intentionDesignation) {
+			if (intentionDesignation && !bibliothequeSeule) {
 				intentionDesignation = false;
-				if (lecteurDesigneId == null) designation();
+				if (lecteurDesigneId == null) void designation();
 			}
 			const redesigne = lecteurDesigneId === lecteurId && derniereDesignation && derniereDesignation !== lecteurId;
 			if (redesigne && (phase === 'pret' || phase === 'son-bloque')) versionDossier++;
@@ -257,10 +314,12 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat }) {
 			if (avant !== aEteLectrice || avantAutre !== autreLecteur) surEtat(etat());
 			if (phase === 'son-bloque' && sonDebloque) reprendreApresDeblocage();
 			traiterVue(origine, precedente?.etat);
+			actualiserRelais();
 		},
 		detruire() {
 			if (detruit) return;
 			detruit = true;
+			annulerRelais();
 			retirerFin?.();
 			retirerErreur?.();
 			preparation = undefined;

@@ -173,6 +173,8 @@ http:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -230,6 +232,7 @@ http:
   reponse:
     rechercheId: 82000000-0000-4000-8000-000000000030
     recherche: Étoiles Lucioles
+    ordrePertinence: [ch_azur_7, ch_brume_4, ch_sable_2, ch_ambre_9]
     chansons:
     - &a8
       chansonId: ch_azur_7
@@ -238,6 +241,8 @@ http:
       album: null
       dureeMs: 180000
       etatParoles: SYNCHRONISEES
+      origine: LRCLIB
+      bibliotheque: null
     - &a177
       chansonId: ch_brume_4
       titre: Sous les étoiles
@@ -245,6 +250,8 @@ http:
       album: null
       dureeMs: null
       etatParoles: INCONNU
+      origine: LRCLIB
+      bibliotheque: null
     - &a9
       chansonId: ch_sable_2
       titre: Sous les étoiles
@@ -252,6 +259,8 @@ http:
       album: null
       dureeMs: null
       etatParoles: SYNCHRONISEES
+      origine: LRCLIB
+      bibliotheque: null
     - &a14
       chansonId: ch_ambre_9
       titre: La traversée
@@ -259,6 +268,8 @@ http:
       album: null
       dureeMs: 210000
       etatParoles: SYNCHRONISEES
+      origine: LRCLIB
+      bibliotheque: null
 - nom: Recherche vide sans panne
   operationId: rechercherChansons
   acteur: animateur:82000000-0000-4000-8000-000000000006
@@ -270,6 +281,43 @@ http:
     rechercheId: 82000000-0000-4000-8000-000000000031
     recherche: Introuvable
     chansons: []
+    ordrePertinence: []
+- nom: Recherche servie par la Bibliothèque de base pendant une panne de LRCLIB
+  operationId: rechercherChansons
+  acteur: joueur:82000000-0000-4000-8000-000000000003
+  parametres:
+    recherche: Lanterne
+    rechercheId: 82000000-0000-4000-8000-000000000032
+  statut: 200
+  reponse:
+    rechercheId: 82000000-0000-4000-8000-000000000032
+    recherche: Lanterne
+    ordrePertinence: [63726f75-7374-7962-516b-24e8a9d3705e]
+    chansons:
+    - &chansonBibliotheque
+      chansonId: 63726f75-7374-7962-516b-24e8a9d3705e
+      titre: La lanterne
+      artiste: Les Lucioles
+      album: null
+      dureeMs: 150000
+      etatParoles: SYNCHRONISEES
+      origine: BIBLIOTHEQUE
+      bibliotheque:
+        fichier: /bibliotheque/chansons/les-lucioles-la-lanterne.mp3
+        tailleOctets: 2400000
+        licence: CC BY-SA 4.0
+        urlLicence: https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+        urlSource: https://example.org/les-lucioles/la-lanterne
+- nom: Fiche d’une Chanson de la Bibliothèque de base, sans LRCLIB
+  operationId: consulterChanson
+  acteur: joueur:82000000-0000-4000-8000-000000000003
+  parametres:
+    chansonId: 63726f75-7374-7962-516b-24e8a9d3705e
+  statut: 200
+  reponse:
+    chanson: *chansonBibliotheque
+    inscriptionPossible: true
+    motifIndisponibilite: null
 - nom: Fiche inscriptible sans condition sur la source audio
   operationId: consulterChanson
   acteur: joueur:82000000-0000-4000-8000-000000000003
@@ -1086,6 +1134,8 @@ http:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -1290,6 +1340,8 @@ http:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -1602,6 +1654,61 @@ http:
     passageId: 82000000-0000-4000-8000-000000000046
     numeroModification: 0
     etatApres: EN_ATTENTE
+- nom: Un Joueur suggère une Chanson
+  operationId: suggererChanson
+  acteur: joueur:82000000-0000-4000-8000-000000000003
+  parametres:
+    Idempotency-Key: 82000000-0000-4000-8000-000000000074
+  requete:
+    titre: Éclat du soir
+    artiste: Les Accords
+  statut: 200
+  reponse:
+    envoiId: 82000000-0000-4000-8000-000000000074
+    soireeId: 82000000-0000-4000-8000-000000000001
+    recueLe: 2026-11-17T20:00:05.000Z
+- nom: Un Joueur déjà présent dans cinq groupes ouverts ne peut pas en ouvrir un sixième
+  operationId: suggererChanson
+  acteur: joueur:82000000-0000-4000-8000-000000000003
+  parametres:
+    Idempotency-Key: 82000000-0000-4000-8000-000000000077
+  requete:
+    titre: Sixième envie
+    artiste: Les Accords
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: LIMITE_ATTEINTE
+    detail: Tu participes déjà à 5 suggestions en attente.
+    instance: /api/soirees/82000000-0000-4000-8000-000000000001/manches/82000000-0000-4000-8000-000000000002/suggestions
+- nom: L’Animateur retire la suggestion traitée
+  operationId: retirerSuggestionChanson
+  acteur: animateur:82000000-0000-4000-8000-000000000006
+  parametres:
+    Idempotency-Key: 82000000-0000-4000-8000-000000000075
+    suggestionId: 82000000-0000-4000-8000-000000000073
+  requete:
+    nombreJoueurs: 2
+  statut: 200
+  reponse:
+    envoiId: 82000000-0000-4000-8000-000000000075
+    soireeId: 82000000-0000-4000-8000-000000000001
+    recueLe: 2026-11-17T20:00:06.000Z
+- nom: L’Animateur place une Chanson parmi les favoris
+  operationId: definirFavoriChanson
+  acteur: animateur:82000000-0000-4000-8000-000000000006
+  parametres:
+    Idempotency-Key: 82000000-0000-4000-8000-000000000076
+    chansonId: 63726f75-7374-7900-516b-24e8a9d3705e
+  requete:
+    favorite: true
+  statut: 200
+  reponse:
+    envoiId: 82000000-0000-4000-8000-000000000076
+    soireeId: 82000000-0000-4000-8000-000000000001
+    recueLe: 2026-11-17T20:00:07.000Z
 evenements:
 - nom: File vide au démarrage, ouverte — salle
   canal: salle
@@ -1719,6 +1826,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -1871,6 +1980,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2037,6 +2148,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2204,6 +2317,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2384,6 +2499,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2564,6 +2681,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2688,6 +2807,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -2835,6 +2956,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3015,6 +3138,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3195,6 +3320,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3375,6 +3502,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3555,6 +3684,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3722,6 +3853,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -3904,6 +4037,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -4071,6 +4206,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -4262,6 +4399,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -4415,6 +4554,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -4590,6 +4731,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -4733,6 +4876,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -4860,6 +5005,8 @@ evenements:
         peutGererFile: true
         invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -4906,6 +5053,184 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
 cases:
+- nom: Une suggestion regroupée contient le nombre de Joueurs
+  schema: SuggestionChansonConsole
+  valide: true
+  valeur:
+    suggestionId: 82000000-0000-4000-8000-000000000073
+    titre: Éclat du soir
+    artiste: Les Accords
+    nombreJoueurs: 2
+- nom: Le pseudo d’un auteur ne peut pas figurer dans le groupe
+  schema: SuggestionChansonConsole
+  valide: false
+  valeur:
+    suggestionId: 82000000-0000-4000-8000-000000000073
+    titre: Éclat du soir
+    artiste: Les Accords
+    nombreJoueurs: 2
+    pseudo: Joueur de démonstration
+- nom: La Console reçoit au plus 50 groupes ouverts
+  schema: BlocKaraokeConsole
+  valide: true
+  valeur:
+    mancheId: 82000000-0000-4000-8000-000000000002
+    etat: EN_COURS
+    limitePassagesEnAttente: 1
+    nombreEnAttente: 0
+    tourOuvert: 1
+    passagePrioritaireId: null
+    courant: null
+    lecture: null
+    fichierLocal: null
+    configurationInterface: *a6
+    votes: []
+    passagesEnAttente: []
+    invitationsEnAttente: []
+    peutGererFile: true
+    peutReglerLimite: true
+    suggestions:
+      - &a900
+        suggestionId: 82000000-0000-4000-8000-000000000073
+        titre: Éclat du soir
+        artiste: Les Accords
+        nombreJoueurs: 1
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+    chansonsFavorites: []
+    peutRechercher: true
+    lecteurDesigne: false
+    peutAppeler: false
+    peutPasser: false
+    peutReprendre: false
+    peutCaler: false
+    peutReprendreEnParolesSeules: false
+- nom: Un 51e groupe ouvert dépasse la borne de la Soirée
+  schema: BlocKaraokeConsole
+  valide: false
+  valeur:
+    mancheId: 82000000-0000-4000-8000-000000000002
+    etat: EN_COURS
+    limitePassagesEnAttente: 1
+    nombreEnAttente: 0
+    tourOuvert: 1
+    passagePrioritaireId: null
+    courant: null
+    lecture: null
+    fichierLocal: null
+    configurationInterface: *a6
+    votes: []
+    passagesEnAttente: []
+    invitationsEnAttente: []
+    peutGererFile: true
+    peutReglerLimite: true
+    suggestions:
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+      - *a900
+    chansonsFavorites: []
+    peutRechercher: true
+    lecteurDesigne: false
+    peutAppeler: false
+    peutPasser: false
+    peutReprendre: false
+    peutCaler: false
+    peutReprendreEnParolesSeules: false
 - nom: Création avec limite configurée
   schema: CreationManche
   valeur:
@@ -5202,6 +5527,8 @@ cases:
       peutGererFile: true
       invitationsEnAttente: []
       peutReglerLimite: true
+      suggestions: []
+      chansonsFavorites: []
       peutRechercher: true
       lecteurDesigne: false
       peutAppeler: true
@@ -5238,6 +5565,8 @@ cases:
       peutGererFile: true
       invitationsEnAttente: []
       peutReglerLimite: true
+      suggestions: []
+      chansonsFavorites: []
       peutRechercher: true
       lecteurDesigne: false
       peutAppeler: true
@@ -5274,6 +5603,8 @@ cases:
       peutGererFile: true
       invitationsEnAttente: []
       peutReglerLimite: true
+      suggestions: []
+      chansonsFavorites: []
       peutRechercher: true
       lecteurDesigne: false
       peutAppeler: true
@@ -5639,6 +5970,58 @@ cases:
     inscriptionPossible: true
     motifIndisponibilite: null
   valide: true
+- nom: Chanson LRCLIB avec un fichier de la bibliothèque refusée
+  schema: ResumeChanson
+  valeur:
+    chansonId: ch_azur_7
+    titre: Sous les étoiles
+    artiste: Les Lucioles
+    album: null
+    dureeMs: 180000
+    etatParoles: SYNCHRONISEES
+    origine: LRCLIB
+    bibliotheque:
+      fichier: /bibliotheque/chansons/les-lucioles-la-lanterne.mp3
+      tailleOctets: 2400000
+      licence: CC BY-SA 4.0
+      urlLicence: https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+      urlSource: https://example.org/les-lucioles/la-lanterne
+  valide: false
+  correction:
+    chemin: [bibliotheque]
+    valeur: null
+- nom: Fichier de la bibliothèque hors de son dossier refusé
+  schema: ResumeChanson
+  valeur:
+    chansonId: 63726f75-7374-7962-516b-24e8a9d3705e
+    titre: La lanterne
+    artiste: Les Lucioles
+    album: null
+    dureeMs: 150000
+    etatParoles: SYNCHRONISEES
+    origine: BIBLIOTHEQUE
+    bibliotheque:
+      fichier: /bibliotheque/../chansons/les-lucioles-la-lanterne.mp3
+      tailleOctets: 2400000
+      licence: CC BY-SA 4.0
+      urlLicence: https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+      urlSource: https://example.org/les-lucioles/la-lanterne
+  valide: false
+  correction:
+    chemin: [bibliotheque, fichier]
+    valeur: /bibliotheque/chansons/les-lucioles-la-lanterne.mp3
+- nom: Chanson de la bibliothèque sans entrée au catalogue acceptée
+  schema: ResumeChanson
+  valeur:
+    chansonId: 63726f75-7374-7962-516b-24e8a9d3705e
+    titre: La lanterne
+    artiste: Les Lucioles
+    album: null
+    dureeMs: 150000
+    etatParoles: SYNCHRONISEES
+    origine: BIBLIOTHEQUE
+    bibliotheque: null
+  valide: true
 - nom: Fiche vraie sans durée refusée
   schema: FicheChanson
   valeur:
@@ -5656,6 +6039,8 @@ cases:
       album: null
       dureeMs: 180000
       etatParoles: NON_SYNCHRONISEES
+      origine: LRCLIB
+      bibliotheque: null
     inscriptionPossible: true
     motifIndisponibilite: null
   valide: false

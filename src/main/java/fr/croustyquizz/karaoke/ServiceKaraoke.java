@@ -7,43 +7,30 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /** Accès et préparation externe ; le domaine décide dans la transaction finale. */
-public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraokePersiste> {
+public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKaraokePersiste> {
     private static final String CLE_LIMITE = "limitePassagesEnAttente";
-    private final SocleDeManche socle;
     private final PersistanceKaraokeJpa persistance;
-    private final PorteeDePassage portee;
-    private final ParticipantsDePassage participants;
-    private final PersistancePassageJpa passages;
-    private final SourceDeParoles source;
+    private final SourcesDeChansons chansons;
     private final ProprietesKaraoke proprietes;
     private final ProprietesSourceKaraoke proprietesSource;
     private final ChoixDeVersionParoles choixParoles;
     private final MemoireDeCalageJpa calages;
+    private final CatalogueKaraokeSql catalogue;
     private final PouvoirsDelegues pouvoirs;
 
     public ServiceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance,
             SocleDeManche socle, PorteeDePassage portee, ParticipantsDePassage participants,
-            PersistancePassageJpa passages, SourceDeParoles source, ProprietesKaraoke proprietes,
-            ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages) {
-        this(fabrique, persistance, socle, portee, participants, passages, source, proprietes, proprietesSource,
-                choixParoles, calages, PouvoirsDelegues.ANIMATEUR_SEUL);
-    }
-
-    public ServiceKaraoke(FabriqueKaraoke fabrique, PersistanceKaraokeJpa persistance,
-            SocleDeManche socle, PorteeDePassage portee, ParticipantsDePassage participants,
-            PersistancePassageJpa passages, SourceDeParoles source, ProprietesKaraoke proprietes,
+            PersistancePassageJpa passages, SourcesDeChansons chansons, ProprietesKaraoke proprietes,
             ProprietesSourceKaraoke proprietesSource, ChoixDeVersionParoles choixParoles, MemoireDeCalageJpa calages,
-            PouvoirsDelegues pouvoirs) {
-        super(fabrique, persistance, socle);
+            CatalogueKaraokeSql catalogue, PouvoirsDelegues pouvoirs) {
+        super(fabrique, persistance, socle, portee, participants, passages);
         this.pouvoirs = pouvoirs;
         this.persistance = persistance;
-        this.socle = socle; this.portee = portee; this.participants = participants; this.passages = passages;
-        this.source = source; this.proprietes = proprietes; this.proprietesSource = proprietesSource;
-        this.choixParoles = choixParoles; this.calages = calages;
+        this.chansons = chansons; this.proprietes = proprietes; this.proprietesSource = proprietesSource;
+        this.choixParoles = choixParoles; this.calages = calages; this.catalogue = catalogue;
     }
 
     @Override protected ReglagesKaraoke resoudreReglages(Object reglages) {
@@ -63,39 +50,59 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         return super.resoudreReglages(resolus);
     }
 
-    @Override public ResultatDeCommande demarrer(UUID mancheId, EnvoiDeCommande envoi) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return super.demarrer(mancheId, envoi);
-    }
-    @Override public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
-        // Passer le courant est le seul pilotage délégable (#67) ; pause, reprise et fin restent à l'Animateur.
-        if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
-            return piloterFile(mancheId, envoi, () -> super.piloter(mancheId, envoi, intervention));
-        }
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return super.piloter(mancheId, envoi, intervention);
-    }
-    @Override protected Refuse verifierEtat(ManchePersistante manche, boolean demarrage) {
-        if (demarrage) { return super.verifierEtat(manche, true); }
-        if (manche.getEtat() == EtatManche.PRETE) { throw inactive().exception(); }
-        return manche.getEtat() == EtatManche.TERMINEE
-                ? new Refuse(409, "ETAT_INCOMPATIBLE", "Cette Manche est terminée.") : null;
-    }
-    @Override protected Refuse verifierAvantPreparation(ManchePersistante manche, EnvoiDeCommande envoi, boolean demarrage) {
-        Refuse etat = verifierEtat(manche, demarrage);
-        if (etat != null) { return etat; }
-        verifierAcces(envoi.acteur(), manche.getSoireeId(), manche.getMancheId());
-        if (!demarrage) {
-            verifierActivite(manche.getSoireeId(), manche.getMancheId());
-            if (passages.charger(manche.getMancheId()) == null) { return introuvable(); }
-        }
-        return null;
-    }
     @Override protected EtatManche etatApresAcceptation(EtatManche etatParDefaut, Object instantane) {
         return ((InstantaneKaraoke) instantane).etatManche();
     }
-    @Override protected boolean doitConserverRecu(ResultatDeCommande resultat) {
-        return !(resultat instanceof Refuse refus && "ETAPE_INACTIVE".equals(refus.code()));
+    @Override public ResultatDeCommande inscrire(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.Inscription corps) {
+        return inscrirePassage(mancheId, envoi, new CorpsKaraoke.InscriptionPassage(corps.envoiId(), corps.chansonId(), corps.invitesIds()));
+    }
+
+    public ResultatDeCommande suggererChanson(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.SuggestionChanson corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+        Acteur acteur = envoi.acteur();
+        return executerPourSoiree(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                switch (catalogue.ajouterDemande(acteur.soireeId(), acteur.identifiant(), corps)) {
+                    case LIMITE_JOUEUR -> new Refuse(409, "LIMITE_ATTEINTE", "Tu participes déjà à "
+                            + CatalogueKaraokeSql.GROUPES_PAR_JOUEUR_MAX + " suggestions en attente.");
+                    case LIMITE_SOIREE -> new Refuse(409, "LIMITE_ATTEINTE", "La Soirée compte déjà "
+                            + CatalogueKaraokeSql.GROUPES_PAR_SOIREE_MAX + " suggestions en attente.");
+                    case AJOUTEE -> accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", true);
+                    case DEJA_COMPTEE -> accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", false);
+                }));
+    }
+
+    public ResultatDeCommande retirerSuggestionChanson(UUID mancheId, UUID suggestionId, EnvoiDeCommande envoi,
+            CorpsKaraoke.RetraitSuggestionChanson corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executerPourSoiree(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            var nombre = catalogue.compterDemandes(soireeId, suggestionId);
+            if (nombre.isEmpty()) { return introuvable(); }
+            if (!nombre.get().equals(corps.nombreJoueurs())) {
+                return new Refuse(409, "COMMANDE_PERIMEE", "De nouvelles demandes ont été reçues pour cette suggestion.");
+            }
+            catalogue.retirerSuggestion(soireeId, suggestionId);
+            return accepterPourConsole(envoi, recueLe, "suggestions-chansons-modifiees", true);
+        }));
+    }
+
+    public ResultatDeCommande definirFavoriChanson(UUID mancheId, String chansonId, EnvoiDeCommande envoi,
+            CorpsKaraoke.ChoixFavoriChanson corps) {
+        CorpsKaraoke.identifiantChanson(chansonId);
+        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        UUID soireeId = envoi.acteur().soireeId();
+        return executerPourSoiree(mancheId, envoi, () -> {
+            if (corps.favorite() && chargerContenu(chansonId).isEmpty()) {
+                return PreparationDeCommande.prete(d -> introuvable());
+            }
+            return PreparationDeCommande.prete((d, recueLe) -> accepterPourConsole(envoi, recueLe,
+                    "favoris-chansons-modifies", catalogue.definirFavori(soireeId, chansonId, corps.favorite())));
+        });
+    }
+
+    private static Accepte accepterPourConsole(EnvoiDeCommande envoi, Instant recueLe, String evenement, boolean modifie) {
+        return new Accepte(new AccuseCommande(envoi.envoiId(), recueLe, envoi.acteur().soireeId()),
+                modifie ? Set.of(Destination.CONSOLE) : Set.of(), evenement);
     }
 
     public ResultatDeCommande inscrirePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.InscriptionPassage corps) {
@@ -115,74 +122,46 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             });
         });
     }
-    public ResultatDeCommande desinscrirePassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.DesinscriptionPassage corps) {
+    @Override public ResultatDeCommande definirAccordEnregistrement(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsPassage.AccordEnregistrement corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
-        socle.verrous().executer(envoi.acteur().soireeId(), () -> { verifierPortee(mancheId, passageId, envoi.acteur(), false); return null; });
+        UUID soireeId = envoi.acteur().soireeId();
+        UUID joueurId = envoi.acteur().identifiant();
+        var cible = new CiblePassage(passageId, corps.numeroModification());
         return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
-            verifierPortee(mancheId, passageId, envoi.acteur(), false);
-            return d.recevoir(new DesinscrirePassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                    new CiblePassage(passageId, corps.numeroModification())));
+            boolean autorise = persistance.enregistrementAutorise(soireeId);
+            // L'accord stocké, même suspendu par une interdiction : un retrait doit l'effacer.
+            boolean precedent = persistance.accordEnregistrement(passageId, joueurId);
+            var resultat = d.recevoir(new DefinirAccordEnregistrement(joueurId, recueLe, envoi.envoiId(),
+                    cible, corps.accord(), precedent, autorise));
+            if (resultat instanceof Accepte && precedent != corps.accord()) {
+                persistance.enregistrerAccord(passageId, joueurId, corps.accord());
+            }
+            return resultat;
         }));
     }
-    /** Acceptation ou refus de son Invitation par le Joueur invité (#138). */
-    public ResultatDeCommande repondreInvitation(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
-            CorpsKaraoke.ReponseInvitation corps) {
-        return socle.verrous().executer(envoi.acteur().soireeId(), () -> {
-            verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
-            verifierPortee(mancheId, passageId, envoi.acteur(), true);
-            return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.recevoir(new RepondreInvitation(
-                    envoi.acteur(), recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification()), corps.accepte()))));
-        });
-    }
-    /**
-     * Départ d’un Joueur (#205) : retiré de ses Passages en attente, il laisse le Passage aux autres Interprètes. Sans
-     * reçu ; un départ sans effet ou une Manche terminée entre-temps refuse sans mutation ni publication, et ce refus
-     * n’a personne à qui répondre.
-     */
-    @Override public void retirerJoueurParti(UUID soireeId, UUID mancheId, UUID joueurId) {
-        appliquer(soireeId, mancheId, d -> ((DeroulementKaraoke) d).retirerJoueurParti(joueurId,
-                socle.horloge().maintenant().truncatedTo(java.time.temporal.ChronoUnit.MICROS)));
-    }
-    public ResultatDeCommande voterPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.VotePassage corps) {
-        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                d.recevoir(new VoterPassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                        new CiblePassage(passageId, corps.numeroModification()), corps.note().intValue()))));
-    }
-    public ResultatDeCommande retirerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.RetraitPassage corps) {
+
+    public ResultatDeCommande reglerAutorisationEnregistrement(UUID mancheId, EnvoiDeCommande envoi,
+            CorpsKaraoke.AutorisationEnregistrement corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.commander(new RetirerPassage(envoi.acteur(),
-                recueLe, envoi.envoiId(), new CiblePassage(passageId, corps.numeroModification())))));
-    }
-    public ResultatDeCommande deplacerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.PlacementPassage corps) {
-        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                d.commander(new DeplacerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                        new CiblePassage(passageId, corps.numeroModification()),
-                        corps.tour(), corps.avant() == null ? null : corps.avant().cible())))));
-    }
-    public ResultatDeCommande definirPrioritePassage(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.PrioritePassage corps) {
-        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-                d.commander(new DefinirPrioritePassage(envoi.acteur(), recueLe, envoi.envoiId(), corps.passage().cible(),
-                        corps.prioritaire())))));
-    }
-    public ResultatDeCommande reglerLimitePassages(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.LimitePassages corps) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> d.commander(new ReglerLimitePassages(envoi.acteur(),
-                recueLe, envoi.envoiId(), corps.limitePassagesEnAttente()))));
+        UUID soireeId = envoi.acteur().soireeId();
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
+            boolean autorise = corps.autorise();
+            boolean change = autorise != persistance.enregistrementAutorise(soireeId);
+            if (change) { persistance.reglerAutorisationEnregistrement(soireeId, autorise); }
+            return new Accepte(new AccuseAutorisationEnregistrement(envoi.envoiId(), soireeId, autorise, recueLe),
+                    change ? Set.of(Destination.CONSOLE, Destination.TOUTES_LES_MANETTES) : Set.of(),
+                    "autorisation-enregistrement-modifiee");
+        }));
     }
 
-    public ResultatDeCommande appelerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsKaraoke.AppelPassage corps) {
-        return piloterFile(mancheId, envoi, () -> executer(mancheId, envoi, () -> PreparationDeCommande.prete(
-                (d, recueLe) -> d.commander(new AppelerPassage(envoi.acteur(), recueLe, envoi.envoiId(),
-                        new CiblePassage(passageId, corps.numeroModification()))))));
+    AccordsEnregistrement accordsEnregistrement(UUID soireeId, UUID mancheId) {
+        return persistance.accordsEnregistrement(soireeId, mancheId);
     }
 
-    /**
-     * Commande du pouvoir FILE_ATTENTE (#67) : l'Animateur, ou un Joueur délégué. Le verrou de la Soirée est tenu
-     * du contrôle du pouvoir jusqu'à la publication, si bien qu'un retrait vaut dès la commande suivante ; ces
-     * commandes n'ont pas de préparation externe. Un refus d'accès n'est pas conservé comme reçu.
-     */
-    private ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
+    // Le verrou couvre le contrôle du pouvoir, la commande et sa publication.
+    @Override
+    protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
         Acteur acteur = envoi.acteur();
         UUID soireeId = acteur.soireeId();
         AccesAuxVues.verifier(acteur, soireeId, null);
@@ -191,29 +170,6 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             verifierAcces(acteur, soireeId, mancheId);
             return commande.get();
         });
-    }
-
-    public ResultatDeCommande confirmerPresencePassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
-            CorpsKaraoke.ConfirmationPresencePassage corps) {
-        Acteur acteur = envoi.acteur();
-        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
-        lecture(acteur.soireeId(), () -> {
-            verifierInterprete(mancheId, passageId, acteur);
-            return null;
-        });
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) -> {
-            verifierInterprete(mancheId, passageId, acteur);
-            return d.recevoir(new ConfirmerPresencePassage(acteur, recueLe, envoi.envoiId(),
-                    new CiblePassage(passageId, corps.numeroModification()), corps.etapeId()));
-        }));
-    }
-
-    private void verifierInterprete(UUID mancheId, UUID passageId, Acteur acteur) {
-        var file = passages.charger(mancheId);
-        if (file != null && file.passages().stream().anyMatch(p -> p.id().equals(passageId)
-                && !p.interpretes().contains(acteur.identifiant()))) {
-            throw introuvable().exception();
-        }
     }
 
     public ResultatDeCommande designerLecteurChanson(UUID mancheId, EnvoiDeCommande envoi, CorpsKaraoke.DesignationLecteur corps) {
@@ -251,7 +207,17 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
 
     private ChoixDeVersionParoles.ResultatChoix choisirParoles(boolean vise, FichierAudioLocal fichier, ContenuKaraoke inscription) {
         if (fichier == null) { return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.INSCRIPTION); }
-        if (fichier.dureeMs() == null || !vise) {
+        if (!vise) { return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.REPLI_INSCRIPTION); }
+        // Le LRC du catalogue est calé sur son fichier : aucune version de LRCLIB ne s'en rapprocherait (ADR 0011).
+        String chansonId = inscription.chanson().chansonId();
+        if (OrigineChanson.de(chansonId) == OrigineChanson.BIBLIOTHEQUE) {
+            boolean fichierDuCatalogue = chansons.catalogue().bibliotheque(chansonId)
+                    .filter(chanson -> chanson.fichier().endsWith("/" + fichier.nom()) && chanson.tailleOctets() == fichier.tailleOctets())
+                    .isPresent();
+            var origine = fichierDuCatalogue ? OrigineParoles.VERSION_ADAPTEE : OrigineParoles.REPLI_INSCRIPTION;
+            return new ChoixDeVersionParoles.ResultatChoix(inscription, origine);
+        }
+        if (fichier.dureeMs() == null) {
             return new ChoixDeVersionParoles.ResultatChoix(inscription, OrigineParoles.REPLI_INSCRIPTION);
         }
         return choixParoles.choisir(inscription, fichier.dureeMs());
@@ -329,13 +295,6 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         }));
     }
 
-    private ResultatDeCommande commander(UUID mancheId, EnvoiDeCommande envoi, Acteur.Type role,
-            Function<Instant, CommandeDeManche> commande) {
-        verifierEntree(mancheId, envoi, role);
-        return executer(mancheId, envoi, () -> PreparationDeCommande.prete(
-                (d, recueLe) -> d.commander(commande.apply(recueLe))));
-    }
-
     public VuesKaraoke.ResultatsChansons rechercherChansons(Acteur acteur, UUID soireeId, UUID mancheId, String recherche, UUID rechercheId) {
         if (rechercheId == null || recherche == null || recherche.codePointCount(0, recherche.length()) < 1
                 || recherche.codePointCount(0, recherche.length()) > 120) { CorpsKaraoke.invalide(); }
@@ -343,10 +302,14 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         String nettoyee;
         try { nettoyee = RechercheKaraoke.nettoyer(recherche, proprietesSource.longueurRechercheMax()); }
         catch (IllegalArgumentException erreur) { throw new Refuse(400, "REQUETE_INVALIDE", "La recherche est invalide.").exception(erreur); }
-        var chansons = appelerSource(() -> RechercheKaraoke.classer(nettoyee, source.rechercher(nettoyee)));
+        var trouvees = appelerSource(() -> RechercheKaraoke.classer(nettoyee, chansons.rechercher(nettoyee)));
+        var ordrePertinence = trouvees.stream().map(Chanson::chansonId).toList();
         return lecture(soireeId, () -> {
             verifierLecture(acteur, soireeId, mancheId);
-            return new VuesKaraoke.ResultatsChansons(rechercheId, nettoyee, chansons.stream().map(VuesKaraoke.ResumeChanson::de).toList());
+            Set<String> favoris = Set.copyOf(catalogue.favoris(soireeId));
+            return new VuesKaraoke.ResultatsChansons(rechercheId, nettoyee, trouvees.stream()
+                    .sorted(Comparator.comparing(chanson -> !favoris.contains(chanson.chansonId())))
+                    .map(chanson -> VuesKaraoke.ResumeChanson.de(chanson, chansons.catalogue())).toList(), ordrePertinence);
         });
     }
     public VuesKaraoke.FicheChanson consulterChanson(Acteur acteur, UUID soireeId, UUID mancheId, String chansonId) {
@@ -369,30 +332,10 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
                 var instantane = (InstantaneKaraoke) instantane(soireeId, mancheId);
                 motif = DeroulementKaraoke.motifInscription(FileAttente.depuis(instantane.file()), acteur.identifiant(), chanson).orElse(null);
             }
-            return new VuesKaraoke.FicheChanson(VuesKaraoke.ResumeChanson.de(chanson), motif == null, motif);
+            return new VuesKaraoke.FicheChanson(VuesKaraoke.ResumeChanson.de(chanson, chansons.catalogue()), motif == null, motif);
         });
     }
 
-    private void verifierEntree(UUID mancheId, EnvoiDeCommande envoi, Acteur.Type role) {
-        AccesAuxVues.verifier(envoi.acteur(), envoi.acteur().soireeId(), role);
-        verifierAcces(envoi.acteur(), envoi.acteur().soireeId(), mancheId);
-    }
-    private void verifierAcces(Acteur acteur, UUID soireeId, UUID mancheId) {
-        portee.verifier(acteur, soireeId, mancheId);
-        if (acteur.type() == Acteur.Type.JOUEUR && !participants.estPresent(soireeId, acteur.identifiant())) {
-            throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.").exception();
-        }
-    }
-    /** Vérifie la portée sur un Passage connu avant tout reçu : invité, ou Interprète pour la désinscription. */
-    private void verifierPortee(UUID mancheId, UUID passageId, Acteur acteur, boolean invitationRequise) {
-        EtatFileAttente file = passages.charger(mancheId);
-        UUID joueur = acteur.identifiant();
-        if (file != null && file.passages().stream().anyMatch(p ->
-                p.id().equals(passageId) && (invitationRequise || !p.interpretes().contains(joueur)))
-                && file.invitations().stream().noneMatch(i -> i.passageId().equals(passageId) && i.inviteId().equals(joueur))) {
-            throw introuvable().exception();
-        }
-    }
     private void verifierLecture(Acteur acteur, UUID soireeId, UUID mancheId) {
         AccesAuxVues.verifier(acteur, soireeId, null);
         if (acteur.type() == Acteur.Type.ECRAN) { throw new Refuse(403, "ACCES_REFUSE", "Cet accès est réservé aux Manettes et à la Console.").exception(); }
@@ -401,9 +344,6 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         if (manche == null || !manche.getSoireeId().equals(soireeId) || manche.getMode() != mode()) { throw introuvable().exception(); }
         if (manche.getEtat() != EtatManche.EN_COURS && manche.getEtat() != EtatManche.EN_PAUSE) { throw inactive().exception(); }
         verifierActivite(soireeId, mancheId);
-    }
-    private void verifierActivite(UUID soireeId, UUID mancheId) {
-        if (!portee.estActive(soireeId, mancheId)) { throw inactive().exception(); }
     }
     List<VuesKaraoke.LignePalmaresKaraoke> composerPalmares(UUID soireeId, List<ManchePersistante> manches) {
         var manchesKaraoke = manches.stream().filter(manche -> manche.getMode() == mode())
@@ -415,16 +355,12 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
         var classables = resultats.stream().filter(resultat -> contenus.containsKey(resultat.passageId())).toList();
         var pseudos = participants.pseudos(soireeId);
         return ClassementParVote.classer(classables).stream()
-                .map(ligne -> VuesKaraoke.lignePalmares(ligne, contenus.get(ligne.resultat().passageId()), pseudos))
+                .map(ligne -> VuesKaraoke.lignePalmares(ligne, contenus.get(ligne.resultat().passageId()), pseudos, chansons.catalogue()))
                 .toList();
     }
 
-    <T> T lecture(UUID soireeId, Supplier<T> lire) {
-        return socle.verrous().executer(soireeId, () -> new TransactionTemplate(socle.transactions()).execute(s -> lire.get()));
-    }
     private Optional<ContenuKaraoke> chargerContenu(String chansonId) {
-        var id = IdentifiantsChanson.decoder(chansonId);
-        return id.isEmpty() ? Optional.empty() : appelerSource(() -> source.charger(id.getAsLong()));
+        return appelerSource(() -> chansons.charger(chansonId));
     }
     private <T> T appelerSource(Supplier<T> appel) {
         try { return appel.get(); }
@@ -432,6 +368,4 @@ public class ServiceKaraoke extends ServiceDeManche<ReglagesKaraoke, EtatKaraoke
             throw new Refuse(503, "SOURCE_PAROLES_INDISPONIBLE", "La source de paroles est temporairement indisponible.").exception(erreur);
         }
     }
-    private static Refuse introuvable() { return new Refuse(404, "RESSOURCE_INTROUVABLE", "Ressource introuvable."); }
-    private static Refuse inactive() { return new Refuse(409, "ETAPE_INACTIVE", "La Manche n'est pas active."); }
 }

@@ -2,17 +2,29 @@ import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerMachineEnvoi, exigeCapture, peutReessayer } from './envois.mjs';
 import { creerMachineRecherche } from './recherche.mjs';
 import { teintePassage, formaterDuree, formaterAttente, etatInscription, libelleEtatTicketPublic,
-	decomposerEnumerationInterpretes, enumererInterpretes } from './presentation.mjs';
+	decomposerEnumerationInterpretes, enumererInterpretes, libelleParoles, musiqueIncluse } from './presentation.mjs';
 import { creerUuid } from '../../uuid.mjs';
 
 // Réexport pour les modules du Karaoké qui l'importent d'ici.
 export { creerUuid };
 
+function cibleAccord(bloc, joueurId, passageId) {
+	const courant = bloc.courant;
+	if (courant?.passageId === passageId && courant.etat === 'APPELE'
+		&& courant.interpretes.some(i => i.joueurId === joueurId)) return courant;
+	return bloc.mesPassagesEnAttente.find(p => p.passageId === passageId);
+}
+
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
 
 const styles = new WeakMap();
-const paroles = { SYNCHRONISEES: 'Paroles synchronisées', NON_SYNCHRONISEES: 'Paroles non synchronisées',
-	ABSENTES: 'Sans paroles', SANS_VOIX: 'Sans voix', INCONNU: 'Paroles à vérifier' };
+
+// Un bouton inactif reste focalisable : aria-disabled plutôt que disabled, et une garde dans son gestionnaire.
+export function marquerInactif(bouton, inactif) {
+	if (inactif) bouton.setAttribute('aria-disabled', 'true');
+	else bouton.removeAttribute('aria-disabled');
+}
+export const estInactif = bouton => bouton.getAttribute('aria-disabled') === 'true';
 
 export function texteEnvoi(e) {
 	if (!e) return '';
@@ -23,7 +35,7 @@ export function texteEnvoi(e) {
 }
 
 // Adaptateur commun aux trois modules : cycle de vie, connexion, reçus et DOM sûr.
-export function creerInterface(zones, contexte, { annoncerConnexion = true } = {}) {
+export function creerInterface(zones, contexte, { annoncerConnexion = true, mode = 'karaoke' } = {}) {
 	const document = zones.principale.ownerDocument;
 	const ecouteurs = [], dialogues = new Set();
 	let detruite = false, machine, quitter, bloc, joueurs = [], rendue = false, etatConnexion = 'synchronisation';
@@ -38,13 +50,21 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 	function bouton(texte, rappel, classe = 'bouton') {
 		const b = e('button', classe, texte); b.type = 'button'; ecouter(b, 'click', rappel); return b;
 	}
-	let feuille = styles.get(document);
+	const feuilles = styles.get(document) ?? new Map();
+	styles.set(document, feuilles);
+	let feuille = feuilles.get(mode);
 	if (!feuille) {
-		const lien = e('link'); lien.setAttribute('rel', 'stylesheet'); lien.setAttribute('href', '/css/karaoke.css'); lien.setAttribute('data-mode', 'karaoke');
-		document.head.append(lien); feuille = { lien, nombre: 0 }; styles.set(document, feuille);
+		const lien = e('link');
+		lien.setAttribute('rel', 'stylesheet');
+		lien.setAttribute('href', `/css/${mode}.css`);
+		lien.setAttribute('data-mode', mode);
+		document.head.append(lien);
+		feuille = { lien, nombre: 0 };
+		feuilles.set(mode, feuille);
 	}
 	feuille.nombre++;
-	const principale = e('section', 'karaoke'), laterale = zones.laterale ? e('section', 'karaoke') : null;
+	const classe = mode === 'karaoke' ? mode : `karaoke ${mode}`;
+	const principale = e('section', classe), laterale = zones.laterale ? e('section', classe) : null;
 	zones.principale.replaceChildren(principale); if (laterale) zones.laterale.replaceChildren(laterale);
 	const connexion = e('p', 'coupure');
 	if (annoncerConnexion) connexion.setAttribute('role', 'status');
@@ -68,7 +88,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 		return creerMachineEnvoi({ envoyer: (methode, chemin, corps, options) =>
 			contexte.envoyer(methode, chemin, corps, { ...options, annoncer: false }), creerUuid,
 			programmerDelai: (f, ms) => setTimeout(f, ms), annulerDelai: clearTimeout,
-			delaiConfirmationMs: bloc.configurationInterface.delaiConfirmationNavigateurMs,
+			delaiConfirmationMs: bloc.configurationInterface?.delaiConfirmationNavigateurMs ?? 10000,
 			resynchroniser: () => contexte.resynchroniser(),
 			surEtat(etat) {
 				const precedent = envois.get(etat.cle);
@@ -96,6 +116,15 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 		capacite(commande) {
 			if (!bloc) return false;
 			switch (commande.type) {
+				case 'SUGGERER_CHANSON':
+				case 'RETIRER_SUGGESTION_CHANSON':
+				case 'DEFINIR_FAVORI_CHANSON': return bloc.peutRechercher;
+				case 'ACCORD_ENREGISTREMENT': {
+					const passage = cibleAccord(bloc, contexte.acteur.identifiant, commande.passageId);
+					// L'interdiction bloque un nouvel accord, jamais le retrait d'un accord suspendu.
+					return (bloc.enregistrementAutorise !== false || commande.corps.accord === false)
+						&& passage?.numeroModification === commande.corps.numeroModification;
+				}
 				case 'VOTER': return (bloc.votes ?? []).some(vote => vote.passageId === commande.passageId && vote.peutVoter);
 				case 'REPONDRE_INVITATION':
 					return (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === commande.passageId);
@@ -108,7 +137,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 				case 'PILOTER':
 					switch (commande.corps.action) {
 						case 'METTRE_EN_PAUSE': return bloc.etat === 'EN_COURS';
-						case 'REPRENDRE': return bloc.peutReprendre;
+						case 'REPRENDRE': return bloc.peutReprendre ?? (mode === 'freestyle' && bloc.etat === 'EN_PAUSE');
 						case 'PASSER_ETAPE': return bloc.peutPasser;
 						case 'TERMINER': return true;
 						default: return false;
@@ -146,20 +175,32 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			function terminer() {
 				if (!dialogues.delete(d)) return;
 				fermer(); dialog.remove();
-				if (!declencheur?.isConnected) (principale.querySelector('input') ?? principale.querySelector('h2'))?.focus();
+				// Déclencheur connecté : ouvrirDialogue lui rend le focus. Sinon, son équivalent redessiné.
+				if (declencheur?.isConnected) return;
+				const id = declencheur?.getAttribute('data-chanson-id');
+				const equivalent = id == null ? null : [principale, laterale].filter(Boolean)
+					.flatMap(zone => Array.from(zone.querySelectorAll('[data-chanson-id]')))
+					.find(e => e.getAttribute('data-chanson-id') === id);
+				(equivalent ?? principale.querySelector('input') ?? principale.querySelector('h2'))?.focus();
 			}
 			dialog.append(titreElement, contenu, annuler); principale.append(dialog);
 			dialogues.add(d); ecouter(dialog, 'close', terminer); ouvrirDialogue(dialog, declencheur); return d;
 		},
 		remplacerListe(liste, enfants, titre) {
 			const actif = document.activeElement, avaitFocus = liste.contains(actif);
-			const id = actif?.getAttribute('data-passage-id') ?? actif?.getAttribute('data-chanson-id');
+			const attributs = ['data-passage-id', 'data-chanson-id', 'data-suggestion-id'];
+			const attribut = attributs.find(nom => actif?.getAttribute(nom) != null);
+			const id = attribut && actif.getAttribute(attribut);
 			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
 			if (!avaitFocus) return;
-			const elements = Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).filter(e => !e.hidden);
+			if (actif.isConnected && !actif.hidden && !actif.disabled) {
+				actif.focus();
+				return;
+			}
+			const elements = attribut ? Array.from(liste.querySelectorAll(`[${attribut}]`)).filter(e => !e.hidden) : [];
 			let cible = elements.find(e => e.tagName === actif.tagName
-				&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
+				&& e.getAttribute(attribut) === id
 				&& e.getAttribute('data-action') === action);
 			if (cible?.disabled) {
 				const commande = cible;
@@ -173,14 +214,14 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			if (detruite) return;
 			suspendre = true;
 			try {
-				if (vue.karaoke.mancheId !== bloc?.mancheId) {
+				if (vue[mode].mancheId !== bloc?.mancheId) {
 					const confirmationInvalidee = [...dialogues].some(d => d.valide);
 					machine?.detruire(); envois.clear(); attendCapture = false;
 					for (const d of [...dialogues]) d.fermer();
 					const blocPrecedent = bloc;
-					bloc = vue.karaoke; machine = creerMachine(); ui.surManche(blocPrecedent);
+					bloc = vue[mode]; machine = creerMachine(); ui.surManche(blocPrecedent);
 					if (confirmationInvalidee) ui.messageInvalidation();
-				} else bloc = vue.karaoke;
+				} else bloc = vue[mode];
 				joueurs = vue.joueurs ?? [];
 				rendue = true;
 				if (origine?.source === 'capture') { captures++; attendCapture = false; }
@@ -196,8 +237,12 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 						&& (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === passageId);
 					const visible = type === 'VOTER' ? voteAttendUnRecu(bloc, passageId, e.etat)
 						: type === 'CONFIRMER_PRESENCE' ? bloc.courant?.passageId === passageId
+						: type === 'ACCORD_ENREGISTREMENT' ? Boolean(cibleAccord(bloc, contexte.acteur.identifiant, passageId))
 							: invite || personnels.some(p => p.passageId === passageId);
-					if (!visible) { machine.oublier(cle); envois.delete(cle); }
+					// Affiché à la réception, le refus définitif d'un accord cède la place à la nouvelle vue.
+					const refusAccord = type === 'ACCORD_ENREGISTREMENT' && e.etat === 'refuse'
+						&& e.code !== 'CSRF_INVALIDE' && !peutReessayer(e);
+					if (!visible || refusAccord) { machine.oublier(cle); envois.delete(cle); }
 				}
 			} finally { suspendre = false; }
 			rendre(origine);
@@ -208,7 +253,7 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			for (const d of [...dialogues]) d.fermer();
 			for (const [element, type, rappel] of ecouteurs) element.removeEventListener(type, rappel);
 			ecouteurs.length = 0; envois.clear();
-			if (--feuille.nombre === 0) { feuille.lien.remove(); styles.delete(document); }
+			if (--feuille.nombre === 0) { feuille.lien.remove(); feuilles.delete(mode); }
 			for (const zone of Object.values(zones)) zone.replaceChildren();
 		},
 	};
@@ -237,20 +282,24 @@ function lignePseudos(e, classe, interpretes) {
 export function creerTicket(ui, passage, { personnel = false, courant = false, selectionner, estimation = false, details = false } = {}) {
 	const { e } = ui;
 	const teinte = teintePassage(passage.numero);
+	const interpretes = passage.interpretes ?? [passage.interprete];
+	const pseudos = enumererInterpretes(interpretes);
+	const contenu = passage.chanson ?? passage.instrumentale;
+	const artiste = passage.chanson?.artiste;
 	const ticket = e(selectionner ? 'button' : 'article', personnel ? 'mon-ticket' : `ticket ticket--${teinte}`);
 	ticket.style.setProperty('--teinte', `var(--${teinte})`);
 	ticket.setAttribute('data-passage-id', passage.passageId);
-	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${enumererInterpretes(passage.interpretes)} · ${passage.chanson.titre} · ${passage.chanson.artiste}${passage.prioritaire ? ' · Prioritaire' : ''}`);
+	ticket.setAttribute('aria-label', `Passage ${passage.numero} · ${pseudos} · ${contenu.titre}${artiste ? ` · ${artiste}` : ''}${passage.prioritaire ? ' · Prioritaire' : ''}`);
 	const haut = e(personnel ? 'div' : 'span', personnel ? 'mon-ticket__haut' : 'ticket__numero', personnel ? undefined : passage.numero);
 	if (personnel) haut.append(e('span', 'mon-ticket__numero', passage.numero));
 	if (personnel) haut.append(e('span', 'mon-ticket__etiquette', passage.prioritaire ? 'Prioritaire' : 'En attente'));
 	const bas = e('div', personnel ? 'mon-ticket__bas' : 'ticket__corps');
-	bas.append(lignePseudos(e, `${personnel ? 'mon-ticket__quoi' : 'ticket__qui'} karaoke__interpretes`, passage.interpretes),
-		e('p', personnel ? 'mon-ticket__quoi' : 'ticket__quoi', passage.chanson.titre),
-		e('p', 'ticket__quoi', passage.chanson.artiste));
-	if ((personnel && !courant) || details) bas.append(e('p', 'karaoke__position', `Position ${passage.position} · Tour ${passage.tour}`));
-	if (details) bas.append(e('p', 'chiffres', formaterDuree(passage.chanson.dureeMs)));
-	if (estimation) bas.append(e('p', personnel ? 'mon-ticket__place' : 'karaoke__attente', formaterAttente(passage.attente, personnel)));
+	bas.append(lignePseudos(e, `${personnel ? 'mon-ticket__quoi' : 'ticket__qui'} karaoke__interpretes`, interpretes),
+		e('p', personnel ? 'mon-ticket__quoi' : 'ticket__quoi', contenu.titre));
+	if (artiste) bas.append(e('p', 'ticket__quoi', artiste));
+	if ((personnel && !courant) || details) bas.append(e('p', 'karaoke__position', `Position ${passage.position}${passage.tour ? ` · Tour ${passage.tour}` : ''}`));
+	if (details && passage.chanson) bas.append(e('p', 'chiffres', formaterDuree(passage.chanson.dureeMs)));
+	if (estimation && passage.attente) bas.append(e('p', personnel ? 'mon-ticket__place' : 'karaoke__attente', formaterAttente(passage.attente, personnel)));
 	if (passage.prioritaire && !personnel) bas.append(e('p', 'karaoke__priorite', 'Prioritaire'));
 	if (courant && !personnel) bas.append(e('p', 'karaoke__etat-ticket', libelleEtatTicketPublic(passage)));
 	ticket.append(haut, bas);
@@ -323,6 +372,10 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 	const resultats = e(inscrire ? 'ul' : 'table', `karaoke__resultats${inscrire ? '' : ' resultats'}`);
 	parent.append(titre, formulaire, etatLecture, resultats);
 	let composition = false, recherche, fiche, dialogue, boutonInscription, motif, etatAction, reessai, declencheur, invitations;
+	let boutonFavori, statutFavori, reessaiFavori, favorisVus, lignesResultats = new Map();
+	const estFavorite = chansonId => ui.bloc.chansonsFavorites?.includes(chansonId) ?? false;
+	const envoiFavori = () => ui.dernierEnvoi(e => e.commande.type === 'DEFINIR_FAVORI_CHANSON'
+		&& e.commande.chansonId === fiche?.chansonId);
 	const machine = creerMachineRecherche({ envoyer: (...args) => ui.contexte.envoyer(...args), creerUuid,
 		programmerDelai: (f, ms) => setTimeout(f, ms), annulerDelai: clearTimeout,
 		surEtat(etat) {
@@ -343,23 +396,40 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		if (erreur.hidden) champ.removeAttribute('aria-invalid'); else champ.setAttribute('aria-invalid', 'true');
 		etatLecture.textContent = !recherche ? '' : recherche.etat === 'chargement' ? 'Recherche en cours…' :
 			recherche.etat === 'vide' ? 'Aucune Chanson trouvée.' : recherche.etat === 'erreur' && erreur.hidden ? (recherche.detail ?? 'La recherche est indisponible.') : '';
-		const lignes = [];
+		lignesResultats = new Map();
 		for (const chanson of recherche?.donnees?.chansons ?? []) {
 			const ligne = e(inscrire ? 'li' : 'tr');
 			const cellule = inscrire ? ligne : e('td');
 			const ouvrir = bouton(chanson.titre, () => consulter(chanson.chansonId, ouvrir), 'bouton bouton--lien titre');
 			ouvrir.setAttribute('data-chanson-id', chanson.chansonId);
-			cellule.append(ouvrir, e('p', 'artiste', chanson.artiste));
+			cellule.append(ouvrir);
+			if (musiqueIncluse(chanson)) cellule.append(e('p', 'karaoke__musique', 'Musique incluse'));
+			cellule.append(e('p', 'artiste', chanson.artiste));
 			if (chanson.album) cellule.append(e('p', '', chanson.album));
-			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
-			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
+			cellule.append(e('p', 'duree', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
+			if (!inscrire) ligne.append(cellule);
+			lignesResultats.set(chanson.chansonId, ligne);
 		}
+		const lignes = inscrire ? [...lignesResultats.values()] : lignesParFavori();
 		if (recherche?.origineErreur === 'delai') {
 			const ligne = e(inscrire ? 'li' : 'tr'), cellule = inscrire ? ligne : e('td');
 			cellule.append(bouton('Réessayer', () => { void machine.chercher(champ.value, contexteLecture()); }));
 			if (!inscrire) ligne.append(cellule); lignes.push(ligne);
 		}
 		ui.remplacerListe(resultats, lignes, titre);
+	}
+	function lignesParFavori() {
+		const favorites = [], autres = [];
+		const ordrePertinence = recherche?.donnees?.ordrePertinence ?? lignesResultats.keys();
+		for (const chansonId of ordrePertinence) {
+			(estFavorite(chansonId) ? favorites : autres).push(lignesResultats.get(chansonId));
+		}
+		return [...favorites, ...autres];
+	}
+	function trierResultatsAffiches() {
+		const triees = lignesParFavori();
+		if (triees.every((ligne, i) => ligne === resultats.children[i])) return;
+		ui.remplacerListe(resultats, triees, titre);
 	}
 	function ouvrirFiche() {
 		const courante = fiche;
@@ -375,9 +445,10 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 		const contenu = dialogue.contenu;
 		if (fiche.donnees) {
 			const chanson = fiche.donnees.chanson;
+			if (musiqueIncluse(chanson)) contenu.append(e('p', 'karaoke__musique', 'Musique incluse'));
 			contenu.append(e('p', '', chanson.artiste));
 			if (chanson.album) contenu.append(e('p', '', chanson.album));
-			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', paroles[chanson.etatParoles]));
+			contenu.append(e('p', 'chiffres', formaterDuree(chanson.dureeMs)), e('p', '', libelleParoles(chanson.etatParoles)));
 		}
 		motif = e('p'); contenu.append(motif);
 		if (fiche.etat === 'erreur') {
@@ -398,11 +469,27 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			etatAction = e('p'); etatAction.setAttribute('role', 'status');
 			reessai = bouton('Réessayer le même envoi', () => ui.reessayer(ui.envoiInscription(fiche.chansonId)?.cle));
 			contenu.append(boutonInscription, etatAction, reessai);
+		} else {
+			boutonFavori = bouton('', () => {
+				if (estInactif(boutonFavori)) return;
+				const id = fiche.chansonId;
+				ui.commande({ type: 'DEFINIR_FAVORI_CHANSON', methode: 'PUT', acteurType: 'ANIMATEUR',
+					chemin: `${ui.racine()}/chansons/${encodeURIComponent(id)}/favori`,
+					mancheId: ui.bloc.mancheId, chansonId: id, corps: { favorite: !estFavorite(id) } });
+			});
+			statutFavori = e('p'); statutFavori.setAttribute('role', 'status');
+			reessaiFavori = bouton('Réessayer le favori', () => ui.reessayer(envoiFavori()?.cle));
+			contenu.append(boutonFavori, statutFavori, reessaiFavori);
 		}
 		rendre();
 	}
 	function rendre() {
 		chercher.disabled = !ui.bloc?.peutRechercher;
+		if (!inscrire) {
+			const precedents = favorisVus;
+			favorisVus = JSON.stringify(ui.bloc?.chansonsFavorites ?? []);
+			if (precedents != null && favorisVus !== precedents) trierResultatsAffiches();
+		}
 		if (!dialogue || !fiche?.donnees) return;
 		const etat = etatInscription(fiche.donnees, ui.bloc, ui.mutationsPermises);
 		motif.textContent = etat.motif ?? '';
@@ -412,6 +499,15 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			boutonInscription.disabled = !etat.possible || Boolean(cle);
 			etatAction.textContent = texteEnvoi(envoi);
 			reessai.hidden = !ui.reessaiPossible(envoi);
+		} else {
+			const recu = envoiFavori();
+			const libelle = estFavorite(fiche.chansonId) ? 'Retirer des favoris' : 'Ajouter aux favoris';
+			if (boutonFavori.textContent !== libelle) boutonFavori.textContent = libelle;
+			marquerInactif(boutonFavori, !ui.mutationsPermises || !ui.bloc.peutRechercher
+				|| recu?.etat === 'en-cours' || Boolean(peutReessayer(recu)));
+			const texte = texteEnvoi(recu);
+			if (statutFavori.textContent !== texte) statutFavori.textContent = texte;
+			reessaiFavori.hidden = !ui.reessaiPossible(recu);
 		}
 	}
 	ecouter(formulaire, 'submit', evenement => {

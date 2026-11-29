@@ -1,3 +1,5 @@
+import { appelerSuivant, piloter, prochainPassage } from '../passage/pilotage.mjs';
+import { installerSuggestionsConsole } from './suggestions.mjs';
 import { creerInterface, creerTicket, creerCatalogue, texteEnvoi } from './commun.mjs';
 import { preparerPlacement } from './placement.mjs';
 import { enumererInterpretes, formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
@@ -42,12 +44,8 @@ function installerPassage(ui, commande) {
 	ui.principale.append(barre, fiche, votes);
 	let delaisVote = [];
 
-	const prochain = () => ui.bloc.passagesEnAttente.find(p => p.position === 1);
-	function pilotageDe(action) {
-		const courant = passageActif(ui.bloc.courant);
-		return commande('POST', '/commandes', { action, ...(courant ? { etapeId: courant.etapeId } : {}) }, { type: 'PILOTER' });
-	}
-	function envoyerPilotage(action) { ui.commande(pilotageDe(action)); }
+	const prochain = () => prochainPassage(ui.bloc);
+	const envoyerPilotage = action => piloter(ui, commande, action);
 	const basculer = bouton('Pause', () => envoyerPilotage(ui.bloc.etat === 'EN_PAUSE' ? 'REPRENDRE' : 'METTRE_EN_PAUSE'));
 	const passer = bouton('Passer', () => envoyerPilotage('PASSER_ETAPE'));
 	const terminer = bouton('Terminer la Manche', () => {
@@ -57,11 +55,7 @@ function installerPassage(ui, commande) {
 		d.annuler.textContent = 'Annuler';
 		d.contenu.append(e('p', '', 'Terminer cette Manche de Karaoké ?'), d.confirmer);
 	});
-	const appeler = bouton('Appeler le suivant', () => {
-		const p = prochain();
-		if (p) ui.commande(commande('POST', `/passages/${encodeURIComponent(p.passageId)}/appel`,
-			{ numeroModification: p.numeroModification }, { type: 'APPELER', passageId: p.passageId }));
-	}, 'bouton bouton--action');
+	const appeler = bouton('Appeler le suivant', () => appelerSuivant(ui, commande), 'bouton bouton--action');
 	const appelAutomatique = e('span', 'console__note', 'Appel automatique');
 	const boutonsPilotage = [basculer, passer, terminer, appeler];
 	pilotage.append(...boutonsPilotage);
@@ -178,8 +172,9 @@ function installerPassage(ui, commande) {
 	};
 }
 
-const estCommandePassage = envoi => Boolean(envoi.commande.type);
-const estCommandeFile = envoi => !estCommandePassage(envoi);
+const estCommandePassage = envoi => Boolean(envoi.commande.type)
+	&& !['RETIRER_SUGGESTION_CHANSON', 'DEFINIR_FAVORI_CHANSON'].includes(envoi.commande.type);
+const estCommandeFile = envoi => !envoi.commande.type;
 
 export function monter(zones, contexte) {
 	const ui = creerInterface(zones, contexte), { e, bouton, ecouter } = ui;
@@ -197,8 +192,19 @@ export function monter(zones, contexte) {
 	limite.append(label, champ, appliquer, erreur, valeurSoumise);
 	const file = e('ol', 'rouleau a-venir'), vide = e('p', '', 'Aucun Passage en attente.');
 	const commandes = e('div', 'karaoke__commandes'), message = e('p'); message.setAttribute('role', 'status');
-	ui.principale.append(titre, limite, file, vide, commandes, message);
+	const autorisation = e('div', 'karaoke__autorisation-enregistrement');
+	const enregistrementsPermis = () => ui.bloc.enregistrementAutorise !== false;
+	const envoiAutorisation = () => ui.dernierEnvoi(e => e.commande.type === 'AUTORISATION_ENREGISTREMENT');
+	const regler = bouton('', () => ui.commande(commande('PUT', '/autorisation-enregistrement',
+		{ autorise: !enregistrementsPermis() }, { type: 'AUTORISATION_ENREGISTREMENT' })));
+	const reessayerAutorisation = bouton('Réessayer le réglage des Enregistrements',
+		() => ui.reessayer(envoiAutorisation()?.cle));
+	const statutAutorisation = e('p');
+	statutAutorisation.setAttribute('role', 'status');
+	autorisation.append(regler, reessayerAutorisation, statutAutorisation);
+	ui.principale.append(titre, limite, autorisation, file, vide, commandes, message);
 	const catalogue = creerCatalogue(ui, ui.laterale);
+	const suggestions = installerSuggestionsConsole(ui);
 	let selection = null;
 	ui.messageInvalidation = () => { message.textContent = 'Le Passage a changé, vérifie avant de recommencer.'; };
 	const passages = () => ui.bloc.passagesEnAttente;
@@ -238,6 +244,13 @@ export function monter(zones, contexte) {
 	ui.surRendu = () => {
 		if (!ui.bloc) return;
 		passage.rendre(automatique);
+		const envoi = envoiAutorisation();
+		const rejouable = ui.reessaiPossible(envoi);
+		regler.textContent = enregistrementsPermis() ? 'Interdire les Enregistrements' : 'Autoriser les Enregistrements';
+		regler.disabled = !ui.mutationsPermises || envoi?.etat === 'en-cours' || rejouable;
+		reessayerAutorisation.hidden = !rejouable;
+		const statut = texteEnvoi(envoi);
+		if (statutAutorisation.textContent !== statut) statutAutorisation.textContent = statut;
 		if (!passages().some(p => p.passageId === selection)) selection = null;
 		const envoiLimite = [...ui.envois.values()].filter(e => e.commande.chemin.endsWith('/limite')).at(-1);
 		if (ui.document.activeElement !== champ && envoiLimite?.etat !== 'en-cours') champ.value = String(ui.bloc.limitePassagesEnAttente);
@@ -288,6 +301,7 @@ export function monter(zones, contexte) {
 			(equivalente ?? Array.from(file.querySelectorAll('button')).find(b => b.getAttribute('aria-pressed') === 'true') ?? titre).focus();
 		}
 		catalogue.rendre();
+		suggestions.rendre();
 	};
 	ui.surManche = () => { selection = null; catalogue.reinitialiser(); message.textContent = ''; };
 	ui.surDestruction = () => { passage.detruire(); catalogue.detruire(); };

@@ -8,11 +8,14 @@ import { monterAudioSalle } from './audio-salle.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
+import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { memoire } from './api.js';
+import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
+import { monterTransition } from './transition.mjs';
 
 const ecran = document.body.dataset.ecran;
 const element = nom => document.querySelector(`[data-${nom}]`);
@@ -48,13 +51,13 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 function afficherPalmares(palmares) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
-	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
 	if (ecran === 'ecran') {
-		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares);
 		return;
 	}
+	zone.hidden = palmares === null;
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
 		const li = document.createElement('li');
@@ -67,6 +70,7 @@ function afficherCommun(vue, origine) {
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
+	texte('titre-palmares', vue.palmaresFreestyle != null ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
 	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', `Joueurs (${vue.joueurs.length})`);
@@ -107,7 +111,7 @@ async function demarrer() {
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
 	const audioSalle = zoneAudio
-		? monterAudioSalle(zoneAudio, acces.soireeId, document.getElementById('titre-classement')) : null;
+		? monterAudioSalle(zoneAudio, acces.soireeId, { titrePodium: document.getElementById('titre-classement') }) : null;
 	let suivi;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
@@ -122,7 +126,10 @@ async function demarrer() {
 			envoi.textContent = detail;
 		},
 	});
-	if (audioSalle) Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche });
+	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte,
+		element('etat-instrumentales'), element('redeclarer-instrumentales')) : null;
+	if (audioSalle) Object.assign(contexte, { audioSalle, catalogueInstrumentales, signalerSonDeManche: audioSalle.signalerSonDeManche,
+		crediterSonDeManche: audioSalle.crediterSonDeManche });
 	const boutonMusique = element('musique-attente');
 	const musiqueConsole = boutonMusique
 		? monterMusiqueDAttenteConsole(boutonMusique, element('musique-attente-statut'), contexte) : null;
@@ -142,13 +149,21 @@ async function demarrer() {
 		{ refuge: element('titre') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
+	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
+	const zoneEnregistrements = element('enregistrements');
+	const enregistrements = zoneEnregistrements
+		? monterEnregistrements(zoneEnregistrements, { repli: () => element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
+	const zoneTransition = element('zone-transition');
+	const transition = zoneTransition
+		? monterTransition(zoneTransition, { ecran, maintenantServeur: contexte.maintenantServeur }) : null;
 	let connexionRefusee = false;
 	boutonReprise?.addEventListener('click', () => suivi?.resynchroniser({ explicite: true }));
 	if (boutonReprise) boutonReprise.disabled = false;
 	suivi = suivreVue({ ...acces,
 		surVue(vue, origine) {
 			afficherCommun(vue, origine);
+			transition?.afficher(vue);
 			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
@@ -178,8 +193,9 @@ async function demarrer() {
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		delegation?.demonter();
-		pilotage?.demonter();
-		musiqueConsole?.demonter(); musiqueSalle?.demonter();
+		enregistrements?.demonter();
+		pilotage?.demonter(); transition?.demonter();
+		musiqueConsole?.demonter(); musiqueSalle?.demonter(); catalogueInstrumentales?.demonter();
 		void audioSalle?.detruire();
 	});
 	addEventListener('pageshow', evenement => {

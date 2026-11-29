@@ -94,6 +94,10 @@
   color: var(--texte-2);
   font-size: 0.875rem;
 }
+.pilotage__credits {
+  color: var(--texte-2);
+  font-size: 0.875rem;
+}
 
 .indicateurs {
   display: flex;
@@ -229,6 +233,16 @@
   font-size: 0.9375rem;
 }
 
+/* Transition entre Manches (#123) : les commandes de Soirée restent dans la barre de pilotage. */
+.console__transition {
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.console__transition .chiffres {
+  color: var(--orange);
+}
+
 .programme, .programme__ajout {
   display: grid;
   gap: var(--espace-3);
@@ -273,3 +287,21 @@
 .programme__commandes .bouton {
   padding-inline: var(--espace-2);
 }
+
+.programme__instrumentales {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--espace-2);
+  border: 1px solid var(--fond-4);
+  border-radius: var(--rayon);
+}
+
+.programme__instrumentales label {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: 44px;
+}
+
+.programme__instrumentales input { accent-color: var(--citron); }

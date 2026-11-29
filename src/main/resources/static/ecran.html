@@ -13,6 +13,10 @@
 <body class="salle salle--coquille" data-ecran="ecran">
 <main class="salle__scene">
   <section class="salle__principal" aria-label="Soirée et mode en cours">
+    <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
+      <p class="salle__transition-annonce" data-transition-annonce></p>
+      <p class="salle__transition-delai" data-transition-delai></p>
+    </section>
     <div class="coquille__commun">
       <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
       <p data-manche>En attente de la prochaine Manche</p>
@@ -21,7 +25,7 @@
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
     <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
-      <h2 id="titre-palmares">Palmarès du Karaoké</h2>
+      <h2 id="titre-palmares" data-titre-palmares></h2>
       <ul data-palmares role="list"></ul>
       <p class="palmares__suite" data-palmares-suite hidden></p>
       <p data-palmares-vide hidden>Aucun Passage noté.</p>
@@ -36,10 +40,12 @@
       <button class="bouton" type="button" data-choisir-dossier>Choisir le dossier de musique</button>
       <input type="file" webkitdirectory multiple hidden>
       <p data-aide-son role="status"></p>
+      <p data-etat-instrumentales role="status"></p>
+      <button class="bouton" type="button" data-redeclarer-instrumentales hidden>Réessayer la déclaration des Instrumentales</button>
       <p data-son-bloque hidden>Son bloqué</p>
       <button class="bouton" type="button" data-activer-son hidden>Activer le son</button>
     </div>
-    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><p class="salle__credit" data-credit-salle hidden></p><span><span class="salle__pied-nom">Écran de salle · </span><a class="salle__credits" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a></span></footer>
   </section>
   <aside class="salle__cote" aria-label="La salle">
     <div class="coquille__mode" data-laterale></div>

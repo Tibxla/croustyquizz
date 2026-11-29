@@ -4,6 +4,7 @@
 import { preparerPlacement } from './modes/karaoke/placement.mjs';
 import { creerImage, element } from './photos/commun.mjs';
 import { creerUuid } from './uuid.mjs';
+import { enumererInterpretes } from './vue-commune.mjs';
 
 const NOMS = { FILE_ATTENTE: 'la File d’attente', MUSIQUE_ATTENTE: 'la Musique d’attente', PHOTOS: 'les photos' };
 
@@ -43,7 +44,7 @@ export function commandesFile(file, soireeId) {
 	return { appel, passage, gestes };
 }
 
-const titreChanson = p => `n° ${p.numero} · ${p.chanson.titre} · ${p.interpretes.map(i => i.pseudo).join(', ')}`;
+const titreChanson = p => `n° ${p.numero} · ${p.chanson.titre} · ${enumererInterpretes(p.interpretes)}`;
 const ETATS_COURANT = { APPELE: 'appelé', EN_COURS: 'sur scène', EN_PAUSE: 'en pause', TERMINE: 'terminé', SAUTE: 'passé' };
 
 /**
