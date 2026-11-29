@@ -69,9 +69,19 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	// --- Ajout de la Manche ---
 
-	/** Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. */
+	/**
+	 * Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. Une
+	 * Sélection composée (#295) part vide, sans appeler le catalogue : l'Animateur la compose ensuite.
+	 */
 	@Override
 	public AjoutDeManche preparerAjout(UUID soireeId, Object reglages) {
+		String source = socle.json().valueToTree(reglages).path("source").path("type").asString("");
+		if (SourceDeMorceaux.Type.SELECTION.name().equals(source)) {
+			// Sans étape, la Manche ne passe pas par les réglages communs : le lancement la refuse tant qu'elle est vide.
+			ManchePersistante composee = new ManchePersistante(UUID.randomUUID(), soireeId, mode(),
+					socle.json().writeValueAsString(ReglagesBlindTest.composee(0)), socle.horloge().maintenant());
+			return new AjoutDeManche(composee, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), List.of()));
+		}
 		ReglagesBlindTest valeurs = resoudreReglages(reglages);
 		List<Morceau> selection;
 		try {
@@ -84,6 +94,15 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 		}
 		ManchePersistante manche = preparer(soireeId, reglages);
 		return new AjoutDeManche(manche, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), selection));
+	}
+
+	/** Une Sélection composée vide ne se joue pas : le lancement de la Soirée la refuse (#295). */
+	@Override
+	public Optional<String> incompletude(ManchePersistante manche) {
+		ReglagesBlindTest reglages = socle.json().readValue(manche.getReglages(), ReglagesBlindTest.class);
+		return reglages.nombreMorceaux() == 0
+				? Optional.of("Compose la Sélection de chaque Manche de Blind test avant de lancer la Soirée.")
+				: Optional.empty();
 	}
 
 	// --- Préparation de chaque Morceau ---

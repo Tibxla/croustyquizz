@@ -28,6 +28,11 @@ public class PersistanceBlindTestJpa implements PersistanceDuMode<EtatBlindTestP
 		entites.persist(new MancheBlindTestPersistante(mancheId, json.writeValueAsString(selection)));
 	}
 
+	/** Remplace la Sélection composée d'une Manche encore prête, dans la transaction de la commande. */
+	void remplacerSelection(UUID mancheId, List<Morceau> selection) {
+		trouver(mancheId).changerSelection(json.writeValueAsString(selection));
+	}
+
 	@Override
 	public List<Morceau> de(UUID mancheId) {
 		return json.readValue(trouver(mancheId).getSelection(), new TypeReference<List<Morceau>>() { });

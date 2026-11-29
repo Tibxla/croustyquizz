@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Sélection tirée à l'ajout, puis état du déroulement, en JSON : privés au serveur. */
+/** Sélection tirée à l'ajout ou composée par l'Animateur, puis état du déroulement, en JSON : privés au serveur. */
 @Entity
 @Table(name = "blindtest_manche")
 public class MancheBlindTestPersistante {
@@ -34,6 +34,10 @@ public class MancheBlindTestPersistante {
 
 	String getEtat() {
 		return etat;
+	}
+
+	void changerSelection(String nouvelleSelection) {
+		selection = nouvelleSelection;
 	}
 
 	void changerEtat(String nouvelEtat) {
