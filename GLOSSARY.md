@@ -118,6 +118,10 @@ _Éviter_ : choix, vote
 Titre musical dont un extrait est diffusé pendant un Blind test, à reconnaître.
 _Éviter_ : chanson, piste, track
 
+**Sélection** :
+Liste ordonnée des Morceaux d'une Manche de Blind test, tirée par le serveur dans une playlist ou un genre, ou composée par l'Animateur depuis le catalogue (#295). Privée jusqu'à la Révélation de chaque Morceau : ni l'Écran de salle ni les Manettes ne la reçoivent.
+_Éviter_ : playlist (réservé à la source Deezer), setlist
+
 **Buzz** :
 Signal envoyé depuis une Manette pour réclamer la parole pendant un Blind test. Le premier Buzz donne la main : le droit de faire une Proposition de titre, l'extrait en pause.
 _Éviter_ : clic, main levée
