@@ -68,6 +68,11 @@ public final class CompositionDeSelection {
 				}
 			}
 			rappeles.stream().findFirst().ifPresent(precedent -> {
+				// Deux versions au même titre : nommer le titre deux fois ne dirait pas ce qui cloche.
+				if (precedent.titre().equalsIgnoreCase(morceau.titre())) {
+					throw new SelectionInvalide("« " + morceau.titre() + " » de " + morceau.artiste()
+							+ " est déjà dans la Sélection, dans une autre version : garde l’une des deux.");
+				}
 				throw new SelectionInvalide("« " + morceau.titre() + " » de " + morceau.artiste() + " se confond avec « "
 						+ precedent.titre() + " » : garde l’un des deux.");
 			});

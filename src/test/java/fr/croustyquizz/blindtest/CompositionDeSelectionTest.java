@@ -62,6 +62,17 @@ class CompositionDeSelectionTest {
 	}
 
 	@Test
+	void deux_versions_au_meme_titre_sont_nommees_comme_un_titre_deja_choisi() {
+		Morceau autreVersion = new Morceau(68442505, "Get Lucky (feat. Pharrell Williams)", "Daft Punk", null);
+		catalogue.avecMorceaux(autreVersion);
+
+		assertThatThrownBy(() -> composition.composer(List.of(67238735L, 68442505L), List.of()))
+				.isInstanceOf(SelectionInvalide.class)
+				.hasMessage("« Get Lucky (feat. Pharrell Williams) » de Daft Punk est déjà dans la Sélection, dans une "
+						+ "autre version : garde l’une des deux.");
+	}
+
+	@Test
 	void refuse_un_identifiant_repete() {
 		assertThatThrownBy(() -> composition.composer(List.of(3135553L, 3135553L), List.of()))
 				.isInstanceOf(IllegalArgumentException.class);
