@@ -14,7 +14,6 @@ import tools.jackson.databind.json.JsonMapper;
 /** Ouvre une vraie session de test avec son cookie et le CSRF renouvelé. */
 public record SessionAnimateurHttp(String cookie, String csrf) {
 	private static final String CONTRAT = "docs/api/openapi.yaml";
-	private static final String SESSION = "/api/animateurs/session";
 	private static final String CSRF = "X-CSRF-TOKEN";
 	/** Chaque session vient de sa propre adresse (198.18.0.0/15, réservée aux tests) : la limite d'inscription et de connexion par adresse (#238) ne la bloque pas. */
 	private static final AtomicInteger ADRESSES = new AtomicInteger();
@@ -39,10 +38,7 @@ public record SessionAnimateurHttp(String cookie, String csrf) {
 						"lieu", Map.of("nom", "Le Balcon", "ville", "Nanterre")))
 				.retrieve().toEntity(String.class);
 		ContratApi.verifier(CONTRAT, "inscrireAnimateur", inscription);
-		var connexion = client.post().uri(SESSION).headers(entetes -> entetes.addAll(anonyme.entetes()))
-				.body(Map.of("email", email, "motDePasse", motDePasse)).retrieve().toEntity(String.class);
-		ContratApi.verifier(CONTRAT, "connecterAnimateur", connexion);
-		String cookie = cookie(connexion);
+		String cookie = cookie(inscription);
 		var renouvellement = client.get().uri("/api/csrf").header(HttpHeaders.COOKIE, cookie)
 				.retrieve().toEntity(String.class);
 		ContratApi.verifier(CONTRAT, "obtenirCsrf", renouvellement);

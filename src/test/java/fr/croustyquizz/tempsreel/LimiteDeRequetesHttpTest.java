@@ -92,19 +92,19 @@ class LimiteDeRequetesHttpTest {
 
 	@Test
 	void laLimiteSuitLEmailSansDistinctionDeCasseSurLaMemeAdresseSeulement() throws Exception {
-		var navigateur = navigateur("198.51.100.55");
+		String adresse = "198.51.100.55";
 		String email = "élise.animateur@exemple.test";
 		String mauvaisMotDePasse = "un-mot-de-passe-incorrect";
-		verifier("inscrireAnimateur", inscrire(navigateur, email), 201);
+		verifier("inscrireAnimateur", inscrire(adresse, email), 201);
+		var navigateur = navigateur(adresse);
 		for (int i = 0; i < 4; i++) {
 			verifier("connecterAnimateur", connecter(navigateur, email, mauvaisMotDePasse), 401);
 		}
 
 		// Le succès d'un autre Animateur, sur le même réseau, laisse le dernier essai de cet e-mail disponible.
-		var voisin = navigateur("198.51.100.55");
 		String autreEmail = "autre-animateur@exemple.test";
-		verifier("inscrireAnimateur", inscrire(voisin, autreEmail), 201);
-		verifier("connecterAnimateur", connecter(voisin, autreEmail, MOT_DE_PASSE), 200);
+		verifier("inscrireAnimateur", inscrire(adresse, autreEmail), 201);
+		verifier("connecterAnimateur", connecter(navigateur(adresse), autreEmail, MOT_DE_PASSE), 200);
 		verifier("connecterAnimateur", connecter(navigateur, email, mauvaisMotDePasse), 401);
 
 		String emailMajuscule = "ÉLISE.ANIMATEUR@EXEMPLE.TEST";
@@ -121,7 +121,7 @@ class LimiteDeRequetesHttpTest {
 	void lesConnexionsReussiesLaissentLaRafaleDEchecsDisponible() throws Exception {
 		String adresse = "198.51.100.57";
 		String email = "connexions-reussies@exemple.test";
-		verifier("inscrireAnimateur", inscrire(navigateur(adresse), email), 201);
+		verifier("inscrireAnimateur", inscrire(adresse, email), 201);
 		for (int i = 0; i < 6; i++) {
 			verifier("connecterAnimateur", connecter(navigateur(adresse), email, MOT_DE_PASSE), 200);
 		}
@@ -135,21 +135,21 @@ class LimiteDeRequetesHttpTest {
 
 	@Test
 	void laLimiteDInscriptionParAdresseSeRouvreAuDelaiAnnonce() throws Exception {
-		var navigateur = navigateur("198.51.100.53");
+		String adresse = "198.51.100.53";
 		for (int i = 0; i < 20; i++) {
-			verifier("inscrireAnimateur", inscrire(navigateur, "inscription-" + i + "@exemple.test"), 201);
+			verifier("inscrireAnimateur", inscrire(adresse, "inscription-" + i + "@exemple.test"), 201);
 		}
 
 		String autreEmail = "autre-inscription@exemple.test";
-		verifierLimite("inscrireAnimateur", inscrire(navigateur, autreEmail), "30");
-		verifier("inscrireAnimateur", inscrire(navigateur("198.51.100.54"), autreEmail), 201);
+		verifierLimite("inscrireAnimateur", inscrire(adresse, autreEmail), "30");
+		verifier("inscrireAnimateur", inscrire("198.51.100.54", autreEmail), 201);
 
 		horloge.avancer(Duration.ofSeconds(30).minusMillis(1));
 		String dernierEmail = "derniere-inscription@exemple.test";
-		verifierLimite("inscrireAnimateur", inscrire(navigateur, dernierEmail), "1");
+		verifierLimite("inscrireAnimateur", inscrire(adresse, dernierEmail), "1");
 		horloge.avancer(Duration.ofMillis(1));
-		verifier("inscrireAnimateur", inscrire(navigateur, dernierEmail), 201);
-		verifierLimite("inscrireAnimateur", inscrire(navigateur, "inscription-suivante@exemple.test"), "30");
+		verifier("inscrireAnimateur", inscrire(adresse, dernierEmail), 201);
+		verifierLimite("inscrireAnimateur", inscrire(adresse, "inscription-suivante@exemple.test"), "30");
 	}
 
 	@Test
@@ -289,8 +289,9 @@ class LimiteDeRequetesHttpTest {
 		return envoyerCompte(navigateur, SESSION, Map.of("email", email, "motDePasse", motDePasse));
 	}
 
-	private ResponseEntity<String> inscrire(Navigateur navigateur, String email) {
-		return envoyerCompte(navigateur, ANIMATEURS, Map.of("email", email, "motDePasse", MOT_DE_PASSE,
+	private ResponseEntity<String> inscrire(String adresse, String email) throws Exception {
+		// Chaque inscription part d'une session anonyme, renouvelée lorsqu'elle réussit.
+		return envoyerCompte(navigateur(adresse), ANIMATEURS, Map.of("email", email, "motDePasse", MOT_DE_PASSE,
 				"nom", "Camille", "lieu", Map.of("nom", "Les Étoiles", "ville", "Nanterre")));
 	}
 
