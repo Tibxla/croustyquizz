@@ -1,0 +1,189 @@
+package fr.croustyquizz.soiree;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.client.RestClient;
+
+import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
+import fr.croustyquizz.TestcontainersConfiguration;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Choix de l'Équipe à l'arrivée en Format Équipe (#342, ADR 0015). */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfiguration.class)
+class EquipesHttpTest {
+
+	private static final String CONTRAT = "docs/api/openapi.yaml";
+
+	@LocalServerPort
+	private int port;
+
+	@Autowired
+	private JsonMapper json;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	private SessionAnimateurHttp animateur;
+
+	@BeforeEach
+	void connecterLAnimateur() throws Exception {
+		animateur = SessionAnimateurHttp.ouvrir(port, json);
+	}
+
+	@AfterEach
+	void toutEffacer() {
+		jdbc.update("delete from acces_ecran");
+		jdbc.update("delete from joueur");
+		jdbc.update("delete from equipe");
+		jdbc.update("delete from soiree");
+	}
+
+	@Test
+	void unJoueurCreeUneEquipeQuUnAutreRejointEtLaConsoleLesVoit() throws Exception {
+		JsonNode soiree = soireeOuverte("EQUIPE");
+		String id = soiree.path("id").asString();
+		String lea = rejoindre(soiree, "Léa");
+		String tom = rejoindre(soiree, "Tom");
+
+		var creation = verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", " Les Croustillants "), lea),
+				201);
+		String croustillants = creation.path("id").asString();
+		assertThat(creation.path("nom").asString()).isEqualTo("Les Croustillants");
+		// Un envoi répété rend l'Équipe dont Léa est membre.
+		assertThat(verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea),
+				200)).isEqualTo(creation);
+		verifierRefus("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "les CROUSTILLANTS"), tom),
+				409, "NOM_DEJA_PRIS");
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), tom), 204);
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), tom), 204);
+
+		JsonNode vue = console(id);
+		assertThat(vue.path("equipes")).hasSize(1);
+		assertThat(vue.path("equipes").get(0).path("nom").asString()).isEqualTo("Les Croustillants");
+		assertThat(vue.path("joueurs").valueStream().map(joueur -> joueur.path("equipeId").asString()))
+				.containsOnly(croustillants);
+	}
+
+	@Test
+	void uneFoisLaSoireeLanceeLEquipeEstFigeeEtUnJoueurSansEquipeNeBuzzePas() throws Exception {
+		JsonNode soiree = soireeOuverte("EQUIPE");
+		String id = soiree.path("id").asString();
+		String lea = rejoindre(soiree, "Léa");
+		String nina = rejoindre(soiree, "Nina");
+		String croustillants = verifier("creerEquipe",
+				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea), 201).path("id").asString();
+		String fondants = verifier("creerEquipe",
+				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Fondants"), nina), 201).path("id").asString();
+		// Avant le lancement, Nina change d'avis librement ; elle quitte les Fondants, qui restent dans la liste.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), nina), 204);
+		assertThat(console(id).path("equipes")).hasSize(2);
+
+		String sam = rejoindre(soiree, "Sam");
+		verifierRefus("envoyerBuzz", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/buzz",
+				Map.of("envoiId", UUID.randomUUID()), sam), 409, "EQUIPE_REQUISE");
+
+		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", id);
+		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), nina), 409,
+				"ETAT_INCOMPATIBLE");
+		// Un retardataire sans Équipe en choisit une, puis la sienne est figée.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), sam), 204);
+		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), sam), 409,
+				"ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void horsFormatEquipeOuPourUnNomInvalideLaCreationEstRefusee() throws Exception {
+		JsonNode solo = soireeOuverte("SOLO");
+		String id = solo.path("id").asString();
+		String lea = rejoindre(solo, "Léa");
+		verifierRefus("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea),
+				409, "ETAT_INCOMPATIBLE");
+		assertThat(console(id).has("equipes")).isFalse();
+		assertThat(console(id).path("joueurs").get(0).has("equipeId")).isFalse();
+
+		JsonNode equipe = soireeOuverte("EQUIPE");
+		String autre = equipe.path("id").asString();
+		String tom = rejoindre(equipe, "Tom");
+		verifierRefus("creerEquipe", envoyer(HttpMethod.POST, equipes(autre), Map.of("nom", "   "), tom), 422,
+				"DONNEES_INVALIDES");
+		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(autre), Map.of("equipeId", UUID.randomUUID()), tom),
+				404, "RESSOURCE_INTROUVABLE");
+		assertThat(console(autre).path("joueurs").get(0).path("equipeId").isNull()).isTrue();
+	}
+
+	private static String equipes(String soireeId) {
+		return "/api/soirees/" + soireeId + "/equipes";
+	}
+
+	private static String equipe(String soireeId) {
+		return "/api/soirees/" + soireeId + "/equipe";
+	}
+
+	private JsonNode console(String soireeId) throws Exception {
+		return verifier("retrouverEtatConsole", envoyer(HttpMethod.GET, "/api/soirees/" + soireeId + "/etat/console",
+				null, null), 200).path("vue");
+	}
+
+	private JsonNode soireeOuverte(String format) {
+		String id = json.readTree(envoyer(HttpMethod.POST, "/api/soirees",
+				Map.of("titre", "Quiz du jeudi", "format", format, "pilotage", "MANUEL"), null).getBody())
+				.path("id").asString();
+		return json.readTree(envoyer(HttpMethod.POST, "/api/soirees/" + id + "/ouverture", null, null).getBody());
+	}
+
+	/** Rend le jeton du Joueur arrivé. */
+	private String rejoindre(JsonNode soiree, String pseudo) {
+		var reponse = envoyer(HttpMethod.POST, "/api/soirees/rejoindre",
+				Map.of("codeAcces", soiree.path("codeAcces").asString(), "pseudo", pseudo), "");
+		assertThat(reponse.getStatusCode().value()).as("arrivée de " + pseudo).isEqualTo(201);
+		return json.readTree(reponse.getBody()).path("jetonReconnexion").asString();
+	}
+
+	private JsonNode verifier(String operation, ResponseEntity<String> reponse, int statut) throws Exception {
+		assertThat(reponse.getStatusCode().value()).as(operation + " : " + reponse.getBody()).isEqualTo(statut);
+		ContratApi.verifier(CONTRAT, operation, reponse);
+		return reponse.getBody() == null ? json.nullNode() : json.readTree(reponse.getBody());
+	}
+
+	private void verifierRefus(String operation, ResponseEntity<String> reponse, int statut, String code)
+			throws Exception {
+		assertThat(verifier(operation, reponse, statut).path("code").asString()).isEqualTo(code);
+	}
+
+	/** Jeton nul : session de l'Animateur ; jeton vide : aucune identité, comme une arrivée. */
+	private ResponseEntity<String> envoyer(HttpMethod methode, String route, Object corps, String jeton) {
+		var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
+		if (jeton == null) {
+			requete.headers(entetes -> entetes.addAll(animateur.entetes()));
+		} else if (!jeton.isEmpty()) {
+			requete.header("Authorization", "Bearer " + jeton);
+		}
+		if (route.endsWith("/ouverture")) {
+			requete.header("Idempotency-Key", UUID.randomUUID().toString());
+		}
+		if (corps != null) {
+			requete.contentType(MediaType.APPLICATION_JSON).body(corps);
+		}
+		return requete.retrieve().onStatus(statut -> statut.isError(), (demande, reponse) -> { })
+				.toEntity(String.class);
+	}
+
+}

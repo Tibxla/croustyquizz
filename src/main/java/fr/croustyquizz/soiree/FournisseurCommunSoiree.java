@@ -43,13 +43,15 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 	private final ResultatsDeSoiree resultats;
 	private final PhotosEnMemoire photos;
 	private final ConnexionsDesManettes connexions;
+	private final DepotDEquipes depotDEquipes;
 	private final ObjectProvider<FournisseurPartieCommune> fournisseurs;
 
 	FournisseurCommunSoiree(DepotDeSoirees depotDeSoirees, DepotDeJoueurs depotDeJoueurs,
 			DepotDeManches depotDeManches, JsonMapper json, ClassementDeSoiree calculDuClassement,
 			ResultatsDeSoiree resultats,
 			ObjectProvider<FournisseurPartieCommune> fournisseurs, PhotosEnMemoire photos,
-			ConnexionsDesManettes connexions) {
+			ConnexionsDesManettes connexions, DepotDEquipes depotDEquipes) {
+		this.depotDEquipes = depotDEquipes;
 		this.depotDeSoirees = depotDeSoirees;
 		this.depotDeJoueurs = depotDeJoueurs;
 		this.depotDeManches = depotDeManches;
@@ -86,11 +88,16 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 		vue.put("soiree", ProjectionSoiree.de(soiree));
 		vue.put("mancheActive", active == null ? null : ProjectionManche.de(active, json));
 		vue.put("modeEnCours", active == null ? null : active.getMode());
+		boolean enEquipe = soiree.getFormat() == Format.EQUIPE;
 		vue.put("joueurs", joueurs.stream()
 				// Hors ligne une fois fermée la dernière connexion STOMP de sa Manette (#8).
-				.map(joueur -> new ProjectionAccesJoueur.JoueurPublic(joueur.getId(), joueur.getPseudo(),
-						connexions.estConnecte(joueur.getId())))
+				.map(joueur -> joueurPublic(joueur, enEquipe))
 				.toList());
+		if (enEquipe) {
+			// Équipes de la Soirée et Équipe de chaque Joueur, en Format Équipe seulement (#342, ADR 0015).
+			vue.put("equipes", depotDEquipes.findBySoireeIdOrderByCreeeLeAscIdAsc(soireeId).stream()
+					.map(EquipesControleur.ProjectionEquipe::de).toList());
+		}
 		vue.put("classement", classement(soiree, programme, joueurs));
 		vue.put("dernierBuzz", soiree.getDernierBuzz());
 		if (soiree.getPilotage() == Pilotage.LIBRE_SERVICE && soiree.accepteLesArrivees()) {
@@ -130,6 +137,18 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 			vue.put("resultatPersonnel", resultats.resultatPersonnel(soireeId, destination.joueurId()).orElse(null));
 		}
 		return vue;
+	}
+
+	/** JoueurPublic du contrat ; equipeId, nul tant qu'aucune Équipe n'est choisie, n'existe qu'en Format Équipe. */
+	private Map<String, Object> joueurPublic(Joueur joueur, boolean enEquipe) {
+		Map<String, Object> projection = new LinkedHashMap<>();
+		projection.put("id", joueur.getId());
+		projection.put("pseudo", joueur.getPseudo());
+		projection.put("connecte", connexions.estConnecte(joueur.getId()));
+		if (enEquipe) {
+			projection.put("equipeId", joueur.getEquipeId());
+		}
+		return projection;
 	}
 
 	/** Lecture ponctuelle de la même projection, sous le verrou de la Soirée. */

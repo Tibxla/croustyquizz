@@ -90,6 +90,10 @@ class ServiceBuzz {
 		if (precedent != null) {
 			return Aiguillage.decide(precedent);
 		}
+		// Format Équipe : sans Équipe, le Joueur suit la Soirée sans jouer (ADR 0015).
+		if (soiree.getFormat() == Format.EQUIPE && joueur.getEquipeId() == null) {
+			return Aiguillage.decide(new Refuse(409, "EQUIPE_REQUISE", "Choisis une Équipe pour jouer."));
+		}
 		ManchePersistante active = manches.deLaSoiree(soiree.getId()).stream()
 				.filter(manche -> manche.getEtat() == EtatManche.EN_COURS || manche.getEtat() == EtatManche.EN_PAUSE)
 				.findFirst().orElse(null);
