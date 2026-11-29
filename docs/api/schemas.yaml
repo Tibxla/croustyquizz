@@ -2370,7 +2370,8 @@ $defs:
         - type: string
           minLength: 1
         - type: 'null'
-        description: Artiste visé pour la partie ARTISTE, null pour le titre (n° 327).
+        description: Artiste visé pour la partie ARTISTE, null pour le titre (n° 327). Un artiste refusé avant la
+          Révélation redevient à trouver : son nom n’est pas publié (null), l’annonce reste générique.
       joueurId:
         type: string
         format: uuid
