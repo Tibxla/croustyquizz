@@ -196,6 +196,10 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		if (refus != null) {
 			return refus;
 		}
+		if (etatManche != EtatManche.EN_COURS) {
+			// La saisie est figée pendant la pause : sinon la pause offrirait tout son temps au Joueur (#334).
+			return incompatible("La Manche est en pause.");
+		}
 		MainBlindTest main = courant.main();
 		if (!main.retiendrait(depot.numero())) {
 			// Rejeu en retard d'un brouillon déjà dépassé : ignoré, sans publication.

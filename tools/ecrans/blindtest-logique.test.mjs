@@ -124,6 +124,30 @@ test('un brouillon en échec est signalé sans être renvoyé tout seul, et la n
 	assert.equal(envois.length, 3, 'Un envoi détruit ne part plus.');
 });
 
+test('suspendu, l’envoi garde la saisie sans partir, puis la renvoie à la relance (#334)', async () => {
+	const temps = minuteries(), envois = [];
+	const envoi = creerEnvoiBrouillon({ ...temps,
+		envoyer: corps => new Promise((resolve, reject) => envois.push({ corps, resolve, reject })) });
+	envoi.saisir({ titre: 'Hal', artiste: '' });
+	assert.equal(envoi.suspendre(), true, 'Un délai lancé juste avant la pause est en suspens.');
+	assert.equal(temps.nombre, 0, 'Le délai déjà lancé est annulé.');
+	envoi.saisir({ titre: 'Halo', artiste: '' });
+	envoi.renvoyer({ titre: 'Halo', artiste: '' });
+	temps.declencher();
+	await terminerMicrotaches();
+	assert.equal(envois.length, 0, 'Rien ne part pendant la suspension.');
+
+	envoi.relancer();
+	await terminerMicrotaches();
+	assert.deepEqual(envois.map(e => e.corps), [{ numero: 1, titre: 'Halo', artiste: '' }], 'La saisie gardée part aussitôt.');
+	assert.equal(envoi.suspendre(), true, 'Une requête en vol à la pause compte comme en suspens.');
+	envois[0].resolve({ statut: 409 });
+	await terminerMicrotaches();
+	envoi.relancer();
+	assert.equal(envois.length, 1, 'La relance seule ne renvoie rien : la Manette lui donne la saisie courante.');
+	assert.equal(envoi.suspendre(), false, 'Rien en attente ni en vol.');
+});
+
 const bloc = (phase, lecture, lienExtrait = 'https://cdnt-preview.dzcdn.net/a.mp3') => ({
 	phase, lecture, lienExtrait: ['EXTRAIT', 'PROPOSITION'].includes(phase) ? lienExtrait : null });
 

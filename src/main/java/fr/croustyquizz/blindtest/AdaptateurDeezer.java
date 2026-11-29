@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -41,6 +42,8 @@ public final class AdaptateurDeezer implements CatalogueMusical {
 	static final int TAILLE_PAGE = 100;
 	/** Pages de playlist lues au plus, soit 2 000 Morceaux, la taille maximale d'une playlist Deezer. */
 	static final int PAGES_MAX = 20;
+	/** Résultats demandés à Deezer pour une recherche : un peu plus que montrés, certains n'ayant pas d'extrait. */
+	static final int RESULTATS_DEMANDES = 25;
 	/** Erreur Deezer « no data » : l'objet demandé n'existe pas. */
 	static final int AUCUNE_DONNEE = 800;
 	private static final String A_CORRIGER = " : vérifie l’identifiant et le type (playlist ou genre).";
@@ -90,18 +93,47 @@ public final class AdaptateurDeezer implements CatalogueMusical {
 	}
 
 	@Override
+	public List<Morceau> rechercher(String recherche, int limite) {
+		Map<Long, Morceau> morceaux = new LinkedHashMap<>();
+		String requete = URLEncoder.encode(recherche, StandardCharsets.UTF_8);
+		try {
+			retenirJouables(donnees(consulter("search/track?q=" + requete + "&limit=" + RESULTATS_DEMANDES)), morceaux);
+		} catch (AucuneDonnee aucune) {
+			return List.of();
+		}
+		return morceaux.values().stream().limit(limite).toList();
+	}
+
+	@Override
+	public Optional<Morceau> morceau(long idDeezer) {
+		return detail(idDeezer).filter(detail -> extrait(detail).isPresent()).flatMap(detail -> {
+			try {
+				return Optional.of(morceau(detail));
+			} catch (IllegalArgumentException mal) {
+				throw new SourceMusicaleIndisponible("Détail de Morceau Deezer mal formé.", mal);
+			}
+		});
+	}
+
+	@Override
 	public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
+		// Un Morceau retiré de Deezer depuis le tirage n'a plus d'extrait : il sera sauté (ADR 0009, point 14).
+		return detail(idDeezer).flatMap(morceau -> extrait(morceau)
+				.map(lien -> new ExtraitDeMorceau(lien, artistes(morceau))));
+	}
+
+	/** Détail d'un Morceau, vide si Deezer ne le connaît pas. */
+	private Optional<JsonNode> detail(long idDeezer) {
 		JsonNode morceau;
 		try {
 			morceau = consulter("track/" + idDeezer);
-		} catch (AucuneDonnee retire) {
-			// Un Morceau retiré de Deezer depuis le tirage n'a plus d'extrait : il sera sauté (ADR 0009, point 14).
+		} catch (AucuneDonnee inconnu) {
 			return Optional.empty();
 		}
 		if (!morceau.isObject() || morceau.path("id").asLong() != idDeezer) {
 			throw new SourceMusicaleIndisponible("Détail de Morceau Deezer mal formé.");
 		}
-		return extrait(morceau).map(lien -> new ExtraitDeMorceau(lien, artistes(morceau)));
+		return Optional.of(morceau);
 	}
 
 	/**

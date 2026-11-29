@@ -16,6 +16,12 @@ public interface CatalogueMusical {
 	/** Morceaux du classement d'un genre qui ont un extrait. */
 	List<Morceau> morceauxDuGenre(long genreId);
 
+	/** Morceaux qui ont un extrait et répondent à la recherche, au plus {@code limite}, par pertinence (#295). */
+	List<Morceau> rechercher(String recherche, int limite);
+
+	/** Morceau qui a un extrait ; vide s'il n'existe pas ou n'a pas d'extrait (#295). */
+	Optional<Morceau> morceau(long idDeezer);
+
 	/**
 	 * Lien signé de l'extrait de 30 s et tous les artistes, redemandés au moment de jouer en un seul appel ; vide si le
 	 * Morceau n'a plus d'extrait ou n'existe plus.

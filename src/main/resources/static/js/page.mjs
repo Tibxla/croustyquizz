@@ -15,7 +15,8 @@ import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
-import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION } from './compte.mjs';
+import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
+import { monterInvitationConsole } from './invitation.mjs';
 import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
 import { monterTransition } from './transition.mjs';
@@ -142,7 +143,7 @@ async function demarrer() {
 		if (!session.ok || !session.corps?.id) throw new Error(session.detail ?? 'Impossible de vérifier ta session. Recharge la Console.');
 		identite = session.corps;
 		if (soireeId === null) {
-			location.replace('/preparer-soiree.html');
+			location.replace(SOIREES_DU_LIEU);
 			return;
 		}
 	}
@@ -162,6 +163,8 @@ async function demarrer() {
 			return;
 		}
 		if (!soiree.ok) throw new Error(soiree.detail ?? 'Impossible d’ouvrir la Soirée. Recharge la Console.');
+		monterInvitationConsole(element('inviter-animateur'), element('dialogue-invitation'),
+			{ retourFocus: element('menu-bouton') });
 		activerDeconnexion(transport.envoyer, () => arreterTout?.());
 		arreterMaintien = maintenirSession();
 	}

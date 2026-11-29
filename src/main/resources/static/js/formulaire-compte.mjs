@@ -1,5 +1,5 @@
 import { appelerAvecCsrf, memoire } from './api.js';
-import { adresseConnexion, retourApresConnexion, ROUTE_SESSION } from './compte.mjs';
+import { adresseConnexion, retourApresConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
 
 const messages = {
 	EMAIL_DEJA_UTILISE: { champ: 'email', texte: 'Cet e-mail est déjà utilisé. Tu peux te connecter.' },
@@ -37,26 +37,35 @@ export function validerChamp(champ, inscription) {
 	return !value.trim() || value.includes('\0') || taille > 120 ? champsTexte[name] : '';
 }
 
+export function afficherErreurChamp(champ, message) {
+	const note = champ.ownerDocument.getElementById(`${champ.id}-erreur`);
+	note.textContent = message;
+	note.hidden = !message;
+	if (message) champ.setAttribute('aria-invalid', 'true');
+	else champ.removeAttribute('aria-invalid');
+}
+
+export function validerChamps(champs, inscription) {
+	let premier;
+	for (const champ of champs) {
+		const message = validerChamp(champ, inscription);
+		afficherErreurChamp(champ, message);
+		if (message && !premier) premier = champ;
+	}
+	premier?.focus();
+	return !premier;
+}
+
 function monterFormulaire(formulaire) {
 	const inscription = formulaire.dataset.compte === 'inscription';
 	const retour = retourApresConnexion(location.search);
 	const champs = [...formulaire.querySelectorAll('input[name]')];
 	const bouton = formulaire.querySelector('button[type="submit"]');
 	const erreur = formulaire.querySelector('[role="alert"]');
-	const confirmation = document.getElementById('compte-cree');
 	const lien = document.querySelector('[data-autre-page]');
 	const libelle = bouton.textContent;
 
-	if (confirmation && new URLSearchParams(location.search).get('inscription') === '1') confirmation.hidden = false;
 	lien.href = inscription ? adresseConnexion(retour) : `/inscription.html?${new URLSearchParams({ retour })}`;
-
-	function afficherErreurChamp(champ, message) {
-		const note = document.getElementById(`${champ.id}-erreur`);
-		note.textContent = message;
-		note.hidden = !message;
-		if (message) champ.setAttribute('aria-invalid', 'true');
-		else champ.removeAttribute('aria-invalid');
-	}
 
 	for (const champ of champs) {
 		champ.addEventListener('input', () => afficherErreurChamp(champ, ''));
@@ -65,16 +74,7 @@ function monterFormulaire(formulaire) {
 		evenement.preventDefault();
 		if (bouton.disabled) return;
 		erreur.hidden = true;
-		let premier;
-		for (const champ of champs) {
-			const message = validerChamp(champ, inscription);
-			afficherErreurChamp(champ, message);
-			if (message && !premier) premier = champ;
-		}
-		if (premier) {
-			premier.focus();
-			return;
-		}
+		if (!validerChamps(champs, inscription)) return;
 
 		const { email, motDePasse, lieuNom, ville, nom } = Object.fromEntries(new FormData(formulaire));
 		const corps = inscription ? { email, motDePasse, nom: nom.trim(), lieu: { nom: lieuNom.trim(), ville: ville.trim() } }
@@ -85,10 +85,10 @@ function monterFormulaire(formulaire) {
 			const resultat = await appelerAvecCsrf('POST', inscription ? '/api/animateurs' : ROUTE_SESSION, { corps });
 			const identite = inscription ? resultat.corps?.animateur : resultat.corps;
 			if (resultat.statut === (inscription ? 201 : 200) && identite?.id) {
-				if (!inscription && memoire.lire('croustyquizz.jeton')?.startsWith('demo:ANIMATEUR:')) {
+				if (memoire.lire('croustyquizz.jeton')?.startsWith('demo:ANIMATEUR:')) {
 					memoire.oublier('croustyquizz.jeton');
 				}
-				location.replace(inscription ? adresseConnexion(retour, { compteCree: true }) : retour);
+				location.replace(inscription ? `${SOIREES_DU_LIEU}?inscription=1` : retour);
 				return;
 			}
 			const refus = erreurDeCompte(resultat.code, resultat.detail);

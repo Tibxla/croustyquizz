@@ -76,7 +76,7 @@ const interditsParVue = {
     'InvitationEnAttente', 'PropositionJugee'],
 };
 const secretsCommuns = ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
-  'InscriptionAnimateur'];
+  'InscriptionAnimateur', 'MorceauDuCatalogue', 'ResultatsCatalogueMusical', 'SelectionComposee', 'SelectionDemandee'];
 // Seule la Délégation (#67) apporte à une Manette les photos en attente, sans leur JPEG : le reste de la vue
 // garde la règle commune, et la Délégation n’emprunte aucun bloc ni secret de la Console.
 const delegationManette = 'DelegationManette';

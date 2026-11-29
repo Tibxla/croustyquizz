@@ -195,6 +195,50 @@ class AdaptateurDeezerTest {
 		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().extrait(42));
 	}
 
+	// --- Sélection composée (#295) ---
+
+	@Test
+	void chercheDesMorceauxJouablesEnEncodantLaRecherche() {
+		servir("search/track?q=daft+punk+%26+co&limit=25", "recherche-daft-punk.json");
+
+		assertThat(adaptateur().rechercher("daft punk & co", 20)).containsExactly(
+				new Morceau(3135553, "One More Time", "Daft Punk",
+						URI.create("https://e-cdns-images.dzcdn.net/images/cover/5a/250x250-000000-80-0-0.jpg")),
+				new Morceau(67238735, "Get Lucky", "Daft Punk", null));
+	}
+
+	@Test
+	void borneLeNombreDeResultatsDeRecherche() {
+		servir("search/track?q=daft&limit=25", "recherche-daft-punk.json");
+
+		assertThat(adaptateur().rechercher("daft", 1)).extracting(Morceau::idDeezer).containsExactly(3135553L);
+	}
+
+	@Test
+	void consulteUnMorceauQuiAUnExtrait() {
+		servir("track/3135556", "track-3135556.json");
+
+		assertThat(adaptateur().morceau(3135556)).contains(new Morceau(3135556, "Halo", "Beyoncé", POCHETTE_HALO));
+	}
+
+	@Test
+	void unMorceauInconnuOuSansExtraitNEstPasConsultable() {
+		servir("track/42", "erreur-aucune-donnee.json");
+		servir("track/916424", "track-sans-extrait.json");
+
+		assertThat(adaptateur().morceau(42)).isEmpty();
+		assertThat(adaptateur().morceau(916424)).isEmpty();
+	}
+
+	@Test
+	void uneRechercheOuUneConsultationEnPanneEstUnePanne() {
+		servir("search/track?q=halo&limit=25", "erreur-quota.json");
+		servir("track/42", "track-3135556.json");
+
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().rechercher("halo", 20));
+		assertThatExceptionOfType(SourceMusicaleIndisponible.class).isThrownBy(() -> adaptateur().morceau(42));
+	}
+
 	// --- Source que Deezer ne connaît pas : à corriger, pas à réessayer ---
 
 	@Test
