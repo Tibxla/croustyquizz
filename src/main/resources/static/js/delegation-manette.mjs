@@ -4,6 +4,7 @@
 import { preparerPlacement } from './modes/karaoke/placement.mjs';
 import { creerImage, element } from './photos/commun.mjs';
 import { creerUuid } from './uuid.mjs';
+import { decrireMusique } from './pilotage-musique-attente.mjs';
 import { enumererInterpretes } from './vue-commune.mjs';
 
 const NOMS = { FILE_ATTENTE: 'la File d’attente', MUSIQUE_ATTENTE: 'la Musique d’attente', PHOTOS: 'les photos' };
@@ -53,7 +54,7 @@ const ETATS_COURANT = { APPELE: 'appelé', EN_COURS: 'sur scène', EN_PAUSE: 'en
  */
 export function monterDelegation(zone, contexte, { refuge = null, cle = creerUuid, ...adaptations } = {}) {
 	const document = zone.ownerDocument;
-	const titre = element(document, 'h2', { id: 'titre-delegation', tabindex: '-1' }, 'Ta Délégation');
+	const titre = element(document, 'summary', { id: 'titre-delegation' }, 'Ta Délégation');
 	const resume = element(document, 'p', { class: 'manette__aide' });
 	const corps = element(document, 'div', { class: 'delegation__corps' });
 	zone.setAttribute('aria-labelledby', 'titre-delegation');
@@ -73,17 +74,17 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 		for (const bouton of zone.querySelectorAll('[data-cible]')) {
 			const cible = bouton.getAttribute('data-cible');
 			const pretePhoto = !cible.startsWith('accepter:') || photos.get(cible.slice('accepter:'.length))?.prete;
-			bouton.setAttribute('aria-disabled', String(!synchronisee || envois.has(cible) || !pretePhoto));
+			bouton.setAttribute('aria-disabled', String(bouton.disabled || !synchronisee || envois.has(cible) || !pretePhoto));
 		}
 	}
 
-	async function envoyer({ methode, chemin, corps: contenu, cible }) {
+	async function envoyer({ methode, chemin, corps: contenu, cible, recu }) {
 		if (!synchronisee || envois.has(cible) || zone.hidden) return;
 		const envoi = new AbortController();
 		envois.set(cible, envoi);
 		reglerCommandes();
 		try {
-			await contexte.envoyer(methode, chemin, contenu, { entetes: { 'Idempotency-Key': cle() }, signal: envoi.signal });
+			await contexte.envoyer(methode, chemin, contenu, { entetes: { 'Idempotency-Key': cle() }, signal: envoi.signal, recu });
 		} catch {
 			// La coquille annonce l'envoi, son reçu ou son refus ; aucune commande n'est rejouée seule.
 		} finally {
@@ -95,7 +96,7 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 	// Boutons ordinaires : l'action citron de la Manette reste celle du jeu (« Je suis prêt », le vote).
 	function bouton(commande, { etiquette } = {}) {
 		const noeud = element(document, 'button', { type: 'button', class: 'bouton',
-			'data-cible': commande.cible, ...(etiquette ? { 'aria-label': etiquette } : {}) }, commande.libelle);
+			'data-cible': commande.cible, 'data-garder-menu': '', ...(etiquette ? { 'aria-label': etiquette } : {}) }, commande.libelle);
 		noeud.addEventListener('click', () => {
 			if (noeud.getAttribute('aria-disabled') !== 'true') void envoyer(commande);
 		});
@@ -140,10 +141,13 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 		const bloc = element(document, 'section', { class: 'delegation__bloc', 'aria-labelledby': 'delegation-musique' });
 		bloc.append(element(document, 'h3', { id: 'delegation-musique' }, 'Musique d’attente'));
 		const joue = musique?.etat === 'JOUE';
-		bloc.append(element(document, 'p', {}, joue ? 'La musique d’attente joue entre les sons de Manche.' : 'Musique d’attente coupée.'));
-		bloc.append(bouton({ libelle: joue ? 'Couper la musique' : 'Relancer la musique', methode: 'PUT',
+		const statut = element(document, 'p', { id: 'delegation-musique-statut' }, decrireMusique(musique ?? undefined));
+		const commande = bouton({ libelle: joue ? 'Couper la musique' : 'Relancer la musique', methode: 'PUT',
 			chemin: `/api/soirees/${contexte.soireeId}/musique-attente`, corps: { etat: joue ? 'COUPEE' : 'JOUE' },
-			cible: 'musique' }));
+			cible: 'musique', recu: joue ? 'Musique coupée.' : 'Musique relancée.' });
+		commande.disabled = !musique?.morceauxDisponibles;
+		commande.setAttribute('aria-describedby', statut.id);
+		bloc.append(statut, commande);
 		return bloc;
 	}
 
@@ -221,7 +225,7 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 			reglerCommandes();
 			if (avaitFocus) {
 				const meme = cibleFocus && zone.querySelector(`[data-cible="${cibleFocus}"]`);
-				(meme || titre).focus();
+				(meme && !meme.disabled ? meme : titre).focus();
 			}
 		},
 		demonter() {

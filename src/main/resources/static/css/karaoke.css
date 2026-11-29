@@ -15,14 +15,19 @@
 .karaoke__ticket-vote p:empty { margin: 0; padding: 0; }
 .karaoke__notes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--espace-1); }
 .karaoke .karaoke__notes .bouton { padding-inline: 0; font-variant-numeric: tabular-nums; }
-.karaoke .karaoke__ticket-vote .bouton[aria-pressed="true"] {
+/* Désignation du meilleur Interprète (#283) : un pseudo par ligne, entier, sur deux lignes au besoin. */
+.karaoke__notes--designation { grid-template-columns: minmax(0, 1fr); gap: var(--espace-2); }
+.karaoke .karaoke__notes--designation .bouton { padding-inline: var(--espace-4); white-space: normal; overflow-wrap: anywhere; text-align: center; }
+.karaoke .karaoke__ticket-vote .bouton[aria-pressed="true"],
+.karaoke .karaoke__ticket-vote .bouton[aria-pressed="true"]:hover {
+  border-color: var(--encre);
   background: var(--encre);
   color: var(--teinte);
 }
 .karaoke .karaoke__ticket-vote .bouton:focus-visible { outline-color: var(--encre); }
 .karaoke .karaoke__ticket-vote .bouton--action:hover:not(:disabled) { background: var(--citron-appuye); }
 .karaoke .karaoke__ticket-vote .bouton--action:disabled { background: var(--teinte); }
-.karaoke__personnels { display: grid; gap: var(--espace-5); }
+.karaoke__personnels { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espace-5); }
 .karaoke__resultats {
   margin: 0;
   padding: 0;
@@ -30,8 +35,52 @@
   overflow-wrap: anywhere;
 }
 .karaoke__resultats > li { padding-block: var(--espace-3); border-bottom: 1px solid var(--fond-3); }
-.karaoke__resultats .titre { text-align: left; }
+/* Résultat de la Manette (#280) : une carte entière qu'on touche, titre en gras, artiste dessous, durée à droite. */
+.manette ul.karaoke__resultats { display: grid; gap: var(--espace-2); }
+.manette ul.karaoke__resultats > li { padding: 0; border: 0; }
+.karaoke__carte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--espace-1) var(--espace-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--espace-3) var(--espace-4);
+  border: 2px solid var(--fond-4);
+  border-radius: var(--rayon);
+  background: var(--fond-1);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms var(--sortie), border-color 120ms var(--sortie), transform 120ms var(--sortie);
+}
+.karaoke__carte:active:not(:disabled) { transform: translateY(1px); }
+@media (hover: hover) { .karaoke__carte:hover:not(:disabled) { background: var(--fond-2); border-color: var(--texte-3); } }
+.karaoke__carte:focus-visible { outline: 3px solid var(--citron); outline-offset: 3px; }
+.karaoke__carte-titre { overflow-wrap: anywhere; font-weight: 700; font-size: 1.125rem; }
+.karaoke__carte-duree { align-self: start; color: var(--texte-2); }
+.karaoke__carte-artiste, .karaoke__carte-paroles { grid-column: 1 / -1; color: var(--texte-2); overflow-wrap: anywhere; }
+.karaoke__carte-paroles { font-size: 1rem; }
+.karaoke__carte:disabled { border-color: var(--fond-3); background: transparent; color: var(--texte-3); cursor: not-allowed; }
+.karaoke__carte:disabled .karaoke__carte-titre { color: var(--texte-2); }
+.karaoke__carte:disabled .karaoke__carte-paroles { color: var(--texte-2); }
+.karaoke__voir-plus { justify-self: stretch; }
+/* Message vrai après une inscription (#280), dans le vert d'eau des envois acceptés. */
+.karaoke__annonce-inscription {
+  padding: var(--espace-3) var(--espace-4);
+  border-radius: var(--rayon);
+  background: var(--eau);
+  color: var(--encre);
+  font-weight: 700;
+  scroll-margin-top: var(--espace-4);
+}
+/* Un titre long passe à la ligne au lieu d’élargir le Catalogue de la Console (.bouton est en nowrap). */
+.karaoke__resultats .titre { text-align: left; white-space: normal; max-width: 100%; justify-content: flex-start; }
 .karaoke__resultats td:last-child { width: auto; }
+.karaoke__suggestions { display: grid; gap: var(--espace-2); overflow-wrap: anywhere; }
+.karaoke__suggestions .bouton, .karaoke__suggestion .bouton { justify-self: start; }
+.karaoke__suggestions li > .bouton { margin-top: var(--espace-2); }
+.karaoke__suggestions .karaoke__reessai-suggestion { text-align: left; white-space: normal; max-width: 100%; }
 /* Chanson de la Bibliothèque de base (ADR 0011) : étiquette imprimée en vert d'eau, sous de l'encre brune ; le texte dit le sens. */
 .karaoke__musique {
   justify-self: start;
@@ -45,6 +94,7 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
+.manette .karaoke__musique { font-size: 1rem; }
 .karaoke__commandes {
   display: flex;
   flex-wrap: wrap;
@@ -52,6 +102,10 @@
   align-items: center;
 }
 .karaoke__commandes > p { flex-basis: 100%; }
+/* Calage des paroles (#279) : un titre, les trois constats de l'Animateur, puis le décalage en cours. */
+.karaoke__calage { padding-top: var(--espace-2); border-top: 1px solid var(--fond-3); }
+.karaoke__calage-titre { flex-basis: 100%; font-size: 1rem; color: var(--texte-2); }
+.karaoke__decalage { color: var(--texte-2); font-variant-numeric: tabular-nums; }
 .karaoke__limite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--espace-2); }
 .karaoke__limite label, .karaoke__limite p { grid-column: 1 / -1; }
 .karaoke__limite input { width: 100%; min-width: 0; }
@@ -94,13 +148,18 @@
 .karaoke__priorite { font-weight: 700; }
 .karaoke .mon-ticket .bouton--lien { color: var(--encre); }
 .karaoke .mon-ticket .bouton { border-color: var(--encre-2); color: var(--encre); }
+/* Sur un ticket, le fond brun du survol commun mettrait l'encre sur du brun : le fond reste celui du ticket.
+   Un téléphone garde le survol sur le bouton touché ; seule la souris voit la bordure s'encrer (#278). */
 .karaoke .mon-ticket .bouton:hover { background: var(--teinte); }
+@media (hover: hover) {
+  .karaoke .mon-ticket .bouton:hover:not(:disabled) { border-color: var(--encre); }
+}
 .karaoke .mon-ticket .bouton:disabled { opacity: 0.65; }
 .karaoke__scene-manette { display: grid; gap: var(--espace-3); }
-.karaoke__scene-manette .mon-ticket--appele { margin-bottom: var(--espace-5); }
+.karaoke__scene-manette .mon-ticket--appele { margin-bottom: var(--espace-7); }
 .karaoke__scene-manette .mon-ticket__etiquette { max-width: 24ch; line-height: 1.15; text-align: right; }
 .karaoke__scene-manette .mon-ticket__etiquette--texte {
-  font: 700 0.95rem/1.15 var(--police-texte);
+  font: 700 1rem/1.15 var(--police-texte); /* 16 px au moins sur la Manette (#280, M1). */
   letter-spacing: normal;
   text-transform: none;
 }
@@ -128,19 +187,108 @@
 .salle .karaoke__prochain .ticket__qui { font-size: 2.8vw; }
 .salle .karaoke__prochain .ticket__quoi { font-size: 2.2vw; }
 .salle .karaoke__priorite { font-size: 1.5vw; }
-.salle .karaoke__delai { font-size: 5vw; }
+/* Appel du Passage sur la salle (#277) : qui monte sur scène en grand, dans la teinte de son ticket, puis la
+   Chanson ou l'Instrumentale, puis le temps restant en second. Partagé avec le Freestyle. */
+.salle .passage-salle { display: grid; gap: 1.2vw; align-content: start; }
+.salle .passage-salle[hidden] { display: none; }
+.salle .karaoke .passage-salle__appel {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font: 700 min(5.2vw, 9.2vh)/1.08 var(--police-texte);
+  letter-spacing: normal;
+  text-transform: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.salle .passage-salle__noms { color: var(--teinte-passage, var(--orange)); }
+.salle .karaoke .passage-salle--noms-longs .passage-salle__appel { font-size: min(4vw, 7.1vh); }
+.salle .karaoke .passage-salle--noms-tres-longs .passage-salle__appel { font-size: min(3vw, 5.3vh); }
+.salle .passage-salle__quoi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  color: var(--texte-2);
+  font-size: min(2.4vw, 4.3vh);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.salle .passage-salle__temps {
+  margin: 0;
+  color: var(--texte-2);
+  font-size: min(2.2vw, 3.9vh);
+  font-weight: 700;
+}
+.salle .passage-salle__temps .chiffres {
+  color: var(--texte);
+  font: 800 min(3.4vw, 6vh)/1 var(--police-chiffres);
+  font-variant-numeric: tabular-nums;
+}
+.salle .passage-salle__temps [hidden] { display: none; }
+/* Vote au centre de la salle (#278) : l'invitation à voter, qui et quoi, puis le temps restant en chiffres géants
+   à côté du nombre de votes. Aucun aplat citron : la salle ne touche pas l'écran. */
+.salle .karaoke .passage-salle__invitation {
+  margin: 0;
+  font: 700 min(3.4vw, 6vh)/1.1 var(--police-texte);
+  letter-spacing: normal;
+  text-transform: none;
+  text-wrap: balance;
+}
+.salle .passage-salle__qui {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0;
+  font-size: min(2.8vw, 5vh);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.salle .passage-salle--noms-longs .passage-salle__qui { -webkit-line-clamp: 3; line-clamp: 3; font-size: min(2vw, 3.6vh); }
+.salle .passage-salle__compte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4vw 1.6vw;
+  margin: 0;
+}
+.salle .passage-salle__secondes {
+  color: var(--texte);
+  font: 800 min(7vw, 12.5vh)/0.9 var(--police-chiffres);
+  font-variant-numeric: tabular-nums;
+}
+.salle .passage-salle__votes {
+  color: var(--texte-2);
+  font-size: min(2.4vw, 4.3vh);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .salle .karaoke__paroles { display: grid; gap: 0.4vw; overflow-wrap: anywhere; }
 /* Le courant et trois prochains Passages laissent au talon sa place à 1080 px. */
 .salle__cote .karaoke { gap: 0.5vw; }
-.salle__cote .karaoke .ticket { min-height: 4.1vw; }
-.salle__cote .karaoke .ticket__corps { gap: 0; padding: 0.3vw 0.7vw; }
+.salle__cote .karaoke h2 { font-size: 1.6vw; }
+.salle__cote .karaoke .ticket { min-height: 4.6vw; }
+.salle__cote .karaoke .ticket__corps { gap: 0; padding: 0.35vw 0.7vw; }
 .salle__cote .karaoke .ticket p { line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .salle__cote .karaoke .ticket__numero { font-size: 2.8vw; }
-.salle__cote .karaoke .ticket__qui { font-size: 1.32vw; }
-.salle__cote .karaoke .ticket__quoi { font-size: 1.07vw; }
-.salle__cote .karaoke .karaoke__priorite { font-size: 1.1vw; }
+/* À 5 m, le texte de la colonne ne descend pas sous 1,6vw (#278) : le ticket du rouleau garde qui et quoi,
+   l'artiste reste sur la Console et la Manette. */
+.salle__cote .karaoke .ticket__qui { font-size: 1.75vw; }
+.salle__cote .karaoke .ticket__quoi { font-size: 1.6vw; }
+.salle__cote .karaoke .ticket__corps > .ticket__quoi + .ticket__quoi { display: none; }
+/* Sur une seule ligne tronquée, les pseudos d'un Passage à plusieurs se suivent : « Léa, Bartholo… » plutôt que « Léa, … ». */
+.salle__cote .karaoke .ticket .karaoke__pseudo { display: inline; max-width: none; }
+.salle__cote .karaoke .karaoke__priorite { font-size: 1.6vw; }
 .salle__cote .karaoke__courant-salle { margin: 0 0.8vw 0.4vw 0; }
-.salle__cote .karaoke__etat-ticket { font-size: 1.1vw; font-weight: 700; }
+.salle__cote .karaoke__etat-ticket { font-size: 1.6vw; font-weight: 700; }
 .karaoke__bandeaux-vote { display: grid; gap: 0.5vw; }
 .bandeau-vote {
   display: grid;
@@ -150,7 +298,7 @@
   border-radius: var(--rayon);
   background: var(--fond-2);
   color: var(--texte);
-  font: 400 1.15vw/1.12 var(--police-texte);
+  font: 400 1.6vw/1.12 var(--police-texte);
 }
 .bandeau-vote__numero {
   display: grid;
@@ -183,4 +331,42 @@
   .karaoke *, .karaoke *::before, .karaoke *::after { animation: none; transition: none; }
   .karaoke .ticket--detache .ticket__corps,
   .karaoke .mon-ticket--detachement .mon-ticket__bas { animation: none; }
+}
+/* Passages à plusieurs (#135) : chaque pseudo se tronque seul ; quatre pseudos longs tiennent sur deux
+   lignes d'un ticket à 390 px, et aucun ne disparaît. */
+.karaoke .karaoke__interpretes { overflow-wrap: normal; }
+.karaoke .karaoke__pseudo {
+  display: inline-block;
+  max-width: min(100%, 13ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+/* Garder deux pseudos et leurs séparateurs sur une ligne, même avec « et ». */
+.karaoke .karaoke__pseudo:not(:only-child) {
+  max-width: min(13ch, calc(50% - 1em));
+}
+.karaoke__invitations { display: grid; gap: var(--espace-3); }
+.karaoke__texte-invitation { font-weight: 700; }
+.karaoke__etat-invitations { margin: 0; padding: 0; list-style: none; color: var(--encre-2); font-size: 0.9375rem; overflow-wrap: anywhere; }
+
+.karaoke__autorisation-enregistrement {
+	display: grid;
+	gap: var(--espace-2);
+	justify-items: start;
+}
+
+.karaoke__enregistrement .bouton,
+.karaoke__autorisation-enregistrement .bouton {
+	white-space: normal;
+}
+
+/* Sur la teinte du ticket, le focus prend l'encre, comme « Je suis prêt ». */
+.karaoke .mon-ticket .karaoke__enregistrement .bouton:focus-visible {
+	outline-color: var(--encre);
+}
+
+.karaoke__autorisation-enregistrement > p:empty {
+	display: none;
 }

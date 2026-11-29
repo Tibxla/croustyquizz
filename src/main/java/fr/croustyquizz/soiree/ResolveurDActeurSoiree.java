@@ -42,6 +42,7 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 	private static final Set<String> ROUTES_ECRAN = Set.of(
 			"GET " + SOIREES + "/etat/salle", "GET " + SOIREES + "/qrcode", "GET " + SOIREES + "/photos/{photoId}",
 			"PUT " + SOIREES + "/musique-attente/disponibilite", "PUT " + SOIREES + "/manches/{mancheId}/lecteur",
+			"PUT " + SOIREES + "/freestyle/instrumentales",
 			POST_PASSAGE + "/lecture", POST_PASSAGE + "/fin-lecture",
 			POST_PASSAGE + "/erreur-lecture", POST_PASSAGE + "/calage/position");
 

@@ -5,7 +5,7 @@ export function creerDocument() {
 			this.tagName = tag.toUpperCase();
 			// Liens vers le haut non énumérables : un message d'échec d'assert ne parcourt que les enfants (18 Go le 24/11, #120).
 			Object.defineProperties(this, { ownerDocument: { value: document, writable: true }, parentNode: { value: null, writable: true } });
-			this.children = []; this.attributes = new Map();
+			this.children = []; this.attributes = new Map(); this.dataset = {};
 			this.ecouteurs = new Map(); this.hidden = false; this.disabled = false; this.value = ''; this.open = false; this.texte = '';
 			const proprietes = new Map(); this.style = { setProperty: (k, v) => proprietes.set(k, v), getPropertyValue: k => proprietes.get(k) ?? '' };
 			this.classList = { contains: c => this.className.split(/\s+/).includes(c), add: c => { if (!this.classList.contains(c)) this.className += ` ${c}`; }, remove: c => { this.className = this.className.split(/\s+/).filter(x => x !== c).join(' '); }, toggle: (c, force) => { const ajouter = force ?? !this.classList.contains(c); this.classList[ajouter ? 'add' : 'remove'](c); return ajouter; } };
@@ -29,8 +29,8 @@ export function creerDocument() {
 			e.parentNode = this;
 			return e;
 		}
-		replaceChildren(...enfants) { for (const e of this.children) e.parentNode = null; this.children = []; this.texte = ''; this.append(...enfants); }
-		remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; }
+		replaceChildren(...enfants) { for (const e of this.children) { e.parentNode = null; perdreFocus(e); } this.children = []; this.texte = ''; this.append(...enfants); }
+		remove() { if (this.parentNode) { this.parentNode.children = this.parentNode.children.filter(e => e !== this); perdreFocus(this); } this.parentNode = null; }
 		contains(cible) { return this === cible || this.children.some(e => e.contains(cible)); }
 		matches(selecteur) {
 			if (selecteur.includes(',')) return selecteur.split(',').some(s => this.matches(s.trim()));
@@ -47,11 +47,15 @@ export function creerDocument() {
 		dispatchEvent(evenement) { evenement.target ??= this; evenement.preventDefault ??= () => {}; for (const e of [...(this.ecouteurs.get(evenement.type) ?? [])]) { if (e.once) this.removeEventListener(evenement.type, e.rappel); e.rappel(evenement); } return true; }
 		click() { if (!this.disabled) this.dispatchEvent({ type: 'click' }); }
 		focus() { document.activeElement = this; }
+		scrollIntoView(options) { document.defilements.push({ element: this, options }); }
 		showModal() { this.open = true; }
 		close() { this.open = false; this.dispatchEvent({ type: 'close' }); }
 	}
+	// Comme un navigateur : détacher l'élément actif, même pour le déplacer, rend le focus au body.
+	const perdreFocus = sousArbre => { if (sousArbre.contains(document.activeElement)) document.activeElement = document.body; };
 	const document = { isConnected: true, createElement: tag => new Element(tag), createDocumentFragment: () => new Element('fragment') };
 	document.head = document.createElement('head'); document.body = document.createElement('body'); document.activeElement = document.body;
+	document.defilements = [];
 	const evenementsDocument = document.createElement('document');
 	for (const methode of ['addEventListener', 'removeEventListener', 'dispatchEvent']) {
 		document[methode] = evenementsDocument[methode].bind(evenementsDocument);

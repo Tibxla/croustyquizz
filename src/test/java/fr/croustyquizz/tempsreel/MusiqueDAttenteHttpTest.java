@@ -155,6 +155,8 @@ class MusiqueDAttenteHttpTest {
 
 		try (var redemarrage = new SpringApplicationBuilder(CroustyQuizzApplication.class).profiles("recette")
 				.run("--server.port=0", "--spring.docker.compose.enabled=false",
+						"--croustyquizz.contacts.adresse-publique="
+								+ application.getEnvironment().getRequiredProperty("croustyquizz.contacts.adresse-publique"),
 						"--spring.datasource.url=" + postgres.getJdbcUrl(),
 						"--spring.datasource.username=" + postgres.getUsername(),
 						"--spring.datasource.password=" + postgres.getPassword())) {

@@ -8,9 +8,13 @@ Plateforme d'animation de soirées pour les lieux qui accueillent du public : le
 Établissement qui organise des Soirées : bar, salle, association.
 _Éviter_ : bar, client, établissement
 
+**Salle** :
+Espace d'un Lieu où se joue une Soirée, avec son propre Écran de salle : la salle commune d'un bar, ou une box privatisée. Un Lieu peut en avoir plusieurs. L'Écran d'une Salle s'y installe une seule fois et affiche ensuite la Soirée en cours sans que personne n'y touche.
+_Éviter_ : box (sauf pour en décrire une), pièce, room, espace
+
 **Soirée** :
-Événement organisé dans un Lieu, que les Joueurs rejoignent une seule fois grâce à un code d'accès. Une Soirée enchaîne plusieurs Manches.
-_Éviter_ : session, partie, salle
+Événement organisé dans une Salle d'un Lieu, que les Joueurs rejoignent une seule fois grâce à un code d'accès. Une Soirée enchaîne plusieurs Manches.
+_Éviter_ : session, partie
 
 **Manche** :
 Séquence d'un seul Mode de jeu à l'intérieur d'une Soirée.
@@ -37,8 +41,12 @@ Groupe de Joueurs qui marquent des points ensemble en Format Équipe. La premiè
 _Éviter_ : table, groupe, mode équipe
 
 **Pilotage** :
-Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer, ou Automatique, où la Soirée s'enchaîne seule. Dans les deux cas, l'Animateur peut intervenir.
-_Éviter_ : mode auto, mode animé
+Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. En Libre-service, tous les Joueurs ont les mêmes gestes ; l'Exclusion, l'Avertissement, les Délégations, les réglages du Lieu et la fin de la Soirée restent à l'Animateur. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
+_Éviter_ : mode auto, mode animé, mode box
+
+**Heure de fin** :
+Heure à laquelle une Soirée se termine d'elle-même, fixée facultativement par l'Animateur, par exemple pour le créneau loué d'une box. Il peut la repousser. À l'heure dite, la Manche en cours s'arrête et le Podium final s'affiche.
+_Éviter_ : timer, durée de location
 
 **Concurrent** :
 Ce qui marque des points dans une Soirée : le Joueur en Format Solo, l'Équipe en Format Équipe.
@@ -56,6 +64,10 @@ _Éviter_ : warning, sanction
 Retrait définitif d'un Joueur d'une Soirée, décidé par l'Animateur. Elle vaut pour la Soirée et pour la Manette du Joueur.
 _Éviter_ : ban, kick, bannissement
 
+**Départ** :
+Sortie d'un Joueur de la Soirée, par Exclusion ou à sa demande depuis sa Manette. Une Manette déconnectée, même longtemps, ne vaut pas Départ : le Joueur reste dans la Soirée et revient avec son jeton de reconnexion.
+_Éviter_ : déconnexion, abandon
+
 **Classement général** :
 Cumul des points des Joueurs, ou des Équipes en Format Équipe, sur les Manches de Quiz et de Blind test d'une Soirée. Le Karaoké et le Freestyle n'y comptent pas.
 _Éviter_ : score, leaderboard
@@ -69,7 +81,7 @@ Classement du Freestyle d'une Soirée selon le Vote du public, séparé du Class
 _Éviter_ : classement freestyle, score de rap
 
 **Délégation** :
-Pouvoirs limités que l'Animateur confie, le temps d'une Soirée, à la Manette d'un Joueur présent, et qu'il modifie ou retire quand il veut. Les pouvoirs forment une liste fermée : gérer la File d'attente (placer, prioriser, appeler et passer un Passage), couper ou relancer la Musique d'attente, accepter ou refuser les photos. Au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir une. Elle ne crée pas de compte et disparaît à la fin de la Soirée. L'Exclusion, l'Avertissement, la commande de fin de Manche et le pilotage de la Soirée restent réservés à l'Animateur.
+Pouvoirs limités que l'Animateur confie à la Manette d'un Joueur présent pendant une Soirée ouverte ou en cours, et qu'il peut modifier ou retirer. Les pouvoirs forment une liste fermée : gérer la File d'attente (placer, prioriser, appeler et passer un Passage), couper ou relancer la Musique d'attente, accepter ou refuser les photos. Un Joueur délégué modère les photos des autres Joueurs. Il peut placer ou prioriser les Passages dont tous les Interprètes sont d'autres Joueurs. Au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir une. Elle ne crée pas de compte et disparaît à la fin de la Soirée. L'Exclusion, l'Avertissement, la commande de fin de Manche et le pilotage de la Soirée restent réservés à l'Animateur.
 _Éviter_ : co-animateur, modérateur, admin
 
 ## Modes de jeu
@@ -106,12 +118,16 @@ _Éviter_ : choix, vote
 Titre musical dont un extrait est diffusé pendant un Blind test, à reconnaître.
 _Éviter_ : chanson, piste, track
 
+**Sélection** :
+Liste ordonnée des Morceaux d'une Manche de Blind test, tirée par le serveur dans une playlist ou un genre, ou composée par l'Animateur depuis le catalogue (#295). Privée jusqu'à la Révélation de chaque Morceau : ni l'Écran de salle ni les Manettes ne la reçoivent.
+_Éviter_ : playlist (réservé à la source Deezer), setlist
+
 **Buzz** :
 Signal envoyé depuis une Manette pour réclamer la parole pendant un Blind test. Le premier Buzz donne la main : le droit de faire une Proposition de titre, l'extrait en pause.
 _Éviter_ : clic, main levée
 
 **Proposition de titre** :
-Titre et artiste d'un Morceau tapés par le Joueur qui a la main, dans deux champs, et jugés par le serveur. Chaque partie juste rapporte ses points ; un champ faux ou vide bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
+Titre et artistes d'un Morceau tapés par le Joueur qui a la main, dans un champ Titre et un champ par artiste encore à trouver, et jugés par le serveur. Chaque partie juste (le titre, chaque artiste) rapporte ses points ; un titre faux ou vide, ou aucun artiste trouvé, bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
 _Éviter_ : réponse (réservé au Quiz), devinette
 
 **Révélation** :
@@ -146,7 +162,7 @@ Joueur qui fait partie d'un Passage, qu'il l'ait inscrit ou qu'il y ait été in
 _Éviter_ : chanteur, rappeur, artiste
 
 **Invitation** :
-Proposition qu'un Joueur fait à un autre, en inscrivant un Passage, de devenir Interprète de ce Passage. L'invité l'accepte ou la refuse ; sans réponse, elle expire à l'appel du Passage.
+Proposition qu'un Joueur fait à un autre, en inscrivant un Passage, de devenir Interprète de ce Passage. L'invité l'accepte ou la refuse ; sans réponse, elle expire à l'appel du Passage, à son retrait ou à la fin de la Manche.
 _Éviter_ : demande d'ami, ajout
 
 **File d'attente** :
@@ -172,7 +188,7 @@ Page web ouverte sur le téléphone d'un joueur en scannant un QR code, sans ins
 _Éviter_ : extension, appli mobile, client mobile
 
 **Écran de salle** :
-Page affichée sur la télévision ou le projecteur du lieu, visible par toute la salle : Questions, paroles, Grilles de rimes, scores.
+Page affichée sur la télévision ou le projecteur d'une Salle, visible par tous les Joueurs : Questions, paroles, Grilles de rimes, scores. Elle est réservée aux Joueurs : aucune commande ni aucun réglage n'y apparaît. Sa mise en route se fait une fois, à son installation dans la Salle, et tout réglage passe ensuite par la Console d'animation.
 _Éviter_ : écran principal, TV, affichage
 
 **Musique d'attente** :

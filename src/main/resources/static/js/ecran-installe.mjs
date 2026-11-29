@@ -305,6 +305,7 @@ export async function monterEcranInstalle(document, monterSoiree) {
 	accueil.hidden = false;
 	let jeton = cle === null ? memoire.lire() : null;
 	if (cle === null && !jeton) {
+		message.hidden = false;
 		message.textContent = 'Installe cet Écran depuis la Console d’animation.';
 		return;
 	}
