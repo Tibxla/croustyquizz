@@ -64,9 +64,10 @@ class GestionDesEquipesHttpTest {
 				"format", "EQUIPE", "pilotage", "MANUEL", "creationEquipes", "ANIMATEUR"), null), 201);
 		String id = creee.path("id").asString();
 		assertThat(creee.path("creationEquipes").asString()).isEqualTo("ANIMATEUR");
-		// Dès la préparation, l'Animateur crée une Équipe, sans en être membre.
-		String gourmands = verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Gourmands"),
-				null), 201).path("id").asString();
+		// Dès la préparation, l'Animateur prépare une Équipe, sans en être membre.
+		UUID cle = UUID.randomUUID();
+		String gourmands = verifier("creerEquipePreparee", preparer(id, "Les Gourmands", null, cle), 201)
+				.path("id").asString();
 
 		JsonNode soiree = verifier("ouvrirSoiree", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/ouverture", null, null),
 				200);
@@ -80,6 +81,11 @@ class GestionDesEquipesHttpTest {
 		JsonNode renommee = verifier("renommerEquipe", envoyer(HttpMethod.PUT, equipes(id) + "/" + gourmands,
 				Map.of("nom", "Les Gourmets"), null), 200);
 		assertThat(renommee.path("nom").asString()).isEqualTo("Les Gourmets");
+		// Rejeu de la préparation après le renommage : le reçu initial, pas une seconde Équipe.
+		assertThat(verifier("creerEquipePreparee", preparer(id, "Les Gourmands", null, cle), 201).path("id").asString())
+				.isEqualTo(gourmands);
+		assertThat(console(id).path("equipes")).hasSize(1);
+		verifierRefus("creerEquipePreparee", preparer(id, "Les Gloutons", null, cle), 409, "ENVOI_REUTILISE");
 		verifierRefus("renommerEquipe", envoyer(HttpMethod.PUT, equipes(id) + "/" + gourmands,
 				Map.of("nom", "Les Gourmets"), jetonLea), 403, "ACCES_REFUSE");
 
@@ -103,11 +109,24 @@ class GestionDesEquipesHttpTest {
 		verifier("attribuerDelegation", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/delegations/"
 				+ alize.at("/joueur/id").asString(), Map.of("pouvoirs", List.of("EQUIPES")), null), 200);
 
-		String rouges = verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Rouges"),
-				jetonAlize), 201).path("id").asString();
+		// Le parcours personnel reste fermé avec le réglage ANIMATEUR, même délégué : Alizé prépare, sans adhérer.
+		verifierRefus("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Rouges"), jetonAlize), 403,
+				"ACCES_REFUSE");
+		String rouges = verifier("creerEquipePreparee", preparer(id, "Les Rouges", jetonAlize, UUID.randomUUID()), 201)
+				.path("id").asString();
+		String bleus = verifier("creerEquipePreparee", preparer(id, "Les Bleus", jetonAlize, UUID.randomUUID()), 201)
+				.path("id").asString();
+		assertThat(console(id).path("joueurs").get(0).path("equipeId").isNull()).isTrue();
 		verifier("renommerEquipe", envoyer(HttpMethod.PUT, equipes(id) + "/" + rouges, Map.of("nom", "Les Écarlates"),
 				jetonAlize), 200);
-		verifier("supprimerEquipe", envoyer(HttpMethod.DELETE, equipes(id) + "/" + rouges, null, jetonAlize), 204);
+
+		// Membre des Écarlates, Alizé ne les supprime pas : elle s'en libérerait. L'Animateur, lui, le peut.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/equipe", Map.of("equipeId", rouges),
+				jetonAlize), 204);
+		verifierRefus("supprimerEquipe", envoyer(HttpMethod.DELETE, equipes(id) + "/" + rouges, null, jetonAlize), 403,
+				"ACCES_REFUSE");
+		verifier("supprimerEquipe", envoyer(HttpMethod.DELETE, equipes(id) + "/" + bleus, null, jetonAlize), 204);
+		verifier("supprimerEquipe", envoyer(HttpMethod.DELETE, equipes(id) + "/" + rouges, null, null), 204);
 		assertThat(console(id).path("equipes")).isEmpty();
 	}
 
@@ -117,6 +136,8 @@ class GestionDesEquipesHttpTest {
 				"format", "EQUIPE", "pilotage", "MANUEL"), null), 201);
 		String id = creee.path("id").asString();
 		assertThat(creee.path("creationEquipes").asString()).isEqualTo("JOUEURS");
+		verifierRefus("creerEquipePreparee", preparer(id, "Les Gourmands", null, UUID.randomUUID()), 409,
+				"ETAT_INCOMPATIBLE");
 		String reglage = "/api/soirees/" + id + "/creation-equipes";
 		verifier("reglerCreationEquipes", envoyer(HttpMethod.PUT, reglage, Map.of("creationEquipes", "ANIMATEUR"), null),
 				204);
@@ -130,9 +151,24 @@ class GestionDesEquipesHttpTest {
 		verifierRefus("reglerCreationEquipes", envoyer(HttpMethod.PUT, reglage, Map.of("creationEquipes", "JOUEURS"),
 				jetonTom), 403, "ACCES_REFUSE");
 
+		// Une Équipe préparée reste quand son dernier membre la quitte, même le réglage repassé à JOUEURS.
+		String gourmands = verifier("creerEquipePreparee", preparer(id, "Les Gourmands", null, UUID.randomUUID()), 201)
+				.path("id").asString();
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/equipe", Map.of("equipeId", gourmands),
+				jetonTom), 204);
+		verifier("reglerCreationEquipes", envoyer(HttpMethod.PUT, reglage, Map.of("creationEquipes", "JOUEURS"), null), 204);
+		verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Fougueux"), jetonTom), 201);
+		assertThat(console(id).path("equipes").valueStream().map(equipe -> equipe.path("nom").asString()))
+				.containsExactly("Les Gourmands", "Les Fougueux");
+
 		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", id);
 		verifierRefus("reglerCreationEquipes", envoyer(HttpMethod.PUT, reglage, Map.of("creationEquipes", "JOUEURS"), null),
 				409, "ETAT_INCOMPATIBLE");
+	}
+
+	private ResponseEntity<String> preparer(String soireeId, String nom, String jeton, UUID cle) {
+		return envoyer(HttpMethod.POST, equipes(soireeId) + "/preparees", Map.of("nom", nom), jeton,
+				Map.of("Idempotency-Key", cle.toString()));
 	}
 
 	private static String equipes(String soireeId) {
@@ -164,7 +200,13 @@ class GestionDesEquipesHttpTest {
 
 	/** Jeton nul : session de l'Animateur ; jeton vide : aucune identité, comme une arrivée. */
 	private ResponseEntity<String> envoyer(HttpMethod methode, String route, Object corps, String jeton) {
+		return envoyer(methode, route, corps, jeton, Map.of());
+	}
+
+	private ResponseEntity<String> envoyer(HttpMethod methode, String route, Object corps, String jeton,
+			Map<String, String> entetesEnPlus) {
 		var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
+		entetesEnPlus.forEach(requete::header);
 		if (jeton == null) {
 			requete.headers(entetes -> entetes.addAll(animateur.entetes()));
 		} else if (!jeton.isEmpty()) {

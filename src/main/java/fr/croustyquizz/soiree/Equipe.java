@@ -26,12 +26,21 @@ public class Equipe {
 
 	private Instant creeeLe;
 
+	/** Préparée par l'Animateur ou son délégué EQUIPES (#343) : elle reste quand ses membres la quittent. */
+	private boolean preparee;
+
 	protected Equipe() {
 		// Pour JPA.
 	}
 
 	/** @throws PseudoInvalide si le nom est vide ou dépasse 30 caractères, comme un pseudo */
 	Equipe(UUID soireeId, String nom, Instant creeeLe) {
+		this(soireeId, nom, creeeLe, false);
+	}
+
+	/** @param preparee vrai pour une Équipe préparée sans membre par l'Animateur ou son délégué (#343) */
+	Equipe(UUID soireeId, String nom, Instant creeeLe, boolean preparee) {
+		this.preparee = preparee;
 		this.id = UUID.randomUUID();
 		this.soireeId = Objects.requireNonNull(soireeId, "soireeId");
 		this.nom = Joueur.nettoyerPseudo(nom);
@@ -53,6 +62,10 @@ public class Equipe {
 
 	String getNomNormalise() {
 		return nomNormalise;
+	}
+
+	boolean isPreparee() {
+		return preparee;
 	}
 
 	/**
