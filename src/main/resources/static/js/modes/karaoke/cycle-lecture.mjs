@@ -6,6 +6,7 @@ const joueOuEstEnPause = etat => etat === 'lecture' || etat === 'pause';
 
 export function creerCycleLecture({
 	lecteur, lecteurId, envoyer, surEtat, attendreDisparitionLecteur, peutDesigner = () => true, surSonBloque,
+	restauration,
 }) {
 	let phase = 'sans-dossier', phaseInterrompue, sonDebloque = false, aEteLectrice = false, autreLecteur = false;
 	let fichiers, prochainDossier, versionDossier = 0, intentionDesignation = false, bibliothequeSeule = false, relais, relaisEchoue = false;
@@ -112,8 +113,9 @@ export function creerCycleLecture({
 	function declarer(cible) {
 		if (phase !== 'preparation' || !estToujoursEnPreparation(cible) || cible.declaree || !cible.resultat) return;
 		cible.declaree = true;
-		const { fichier, motif } = cible.resultat;
+		const { fichier, motif, url } = cible.resultat;
 		cible.fichier = fichier;
+		if (fichier) restauration?.memoriser(cible.passageId, fichier, url);
 		if (motif && cible.charge) {
 			cible.charge = false;
 			lecteur.detruire();
@@ -137,7 +139,7 @@ export function creerCycleLecture({
 		preparation = cible;
 		changerPhase('preparation');
 		const resultat = choisirFichierDeChanson(fichiers, chanson);
-		let fichier = null, motif = 'FICHIER_' + resultat.etat.toUpperCase();
+		let fichier = null, url, motif = 'FICHIER_' + resultat.etat.toUpperCase();
 		const candidats = resultat.etat === 'unique' ? [resultat.fichier] : [];
 		if (!resultat.bibliotheque && chanson.bibliotheque) {
 			const libre = chanson.bibliotheque;
@@ -152,6 +154,7 @@ export function creerCycleLecture({
 				try {
 					const { dureeMs } = await lecteur.charger(candidat);
 					fichier = { nom, tailleOctets, dureeMs };
+					url = candidat.url;
 					motif = null;
 					break;
 				} catch { /* Le fichier reste illisible. */ }
@@ -159,7 +162,7 @@ export function creerCycleLecture({
 			}
 		}
 		if (!estToujoursEnPreparation(cible) || cible.declaree) return;
-		cible.resultat = { fichier, motif };
+		cible.resultat = { fichier, motif, url };
 		declarer(cible);
 	}
 
@@ -178,10 +181,18 @@ export function creerCycleLecture({
 			signaler('erreur-lecture');
 		}
 	}
-	async function jouer(reprise) {
-		const tentative = depart = { lectureId: vue.lecture.lectureId, enCours: true };
+	async function jouer(reprise, fichierRestaure) {
+		const tentative = depart = { lectureId: vue.lecture.lectureId, enCours: true,
+			restaure: Boolean(fichierRestaure || depart?.restaure) };
+		const enPause = () => vue.etat === 'EN_PAUSE';
 		try {
-			await (reprise ? lecteur.reprendre() : lecteur.lire());
+			if (fichierRestaure) {
+				const { dureeMs } = await lecteur.charger(fichierRestaure);
+				if (tentative !== depart) return;
+				preparation.fichier = { dureeMs };
+				await lecteur.lire(() => tentative === depart ? restauration.position(vue, dureeMs) : null,
+					() => { tentative.lectureEnPause = enPause(); return tentative.lectureEnPause; });
+			} else await (reprise ? lecteur.reprendre() : lecteur.lire());
 		} catch (erreur) {
 			if (tentative === depart) {
 				passerEnErreur();
@@ -193,9 +204,12 @@ export function creerCycleLecture({
 		if (tentative !== depart) return;
 		tentative.enCours = false;
 		lecturesJouees.add(tentative.lectureId);
-		if (vue.etat === 'EN_PAUSE') {
+		if (enPause()) {
 			lecteur.pause();
 			changerPhase('pause');
+		} else if (fichierRestaure && tentative.lectureEnPause) {
+			// Une reprise reçue entre le positionnement et la fin du chargement doit jouer.
+			void jouer(true);
 		} else changerPhase('lecture');
 		releverPosition();
 	}
@@ -207,7 +221,7 @@ export function creerCycleLecture({
 	}
 
 	function traiterVue(origine, etatManchePrecedent, reexaminer = true) {
-		if (!vue || phase === 'sans-dossier' || phase === 'son-bloque') return;
+		if (!vue) return;
 		const { courant, lecture, lecteurDesigneId } = vue;
 		const actif = passageActif(courant);
 		const locale = lecture?.source === 'FICHIER_LOCAL';
@@ -215,11 +229,16 @@ export function creerCycleLecture({
 		const appel = actif?.etat === 'APPELE';
 		const autrePassage = actif?.passageId !== preparation?.passageId;
 		const evenement = origine?.source === 'evenement';
+		const demarree = actif?.etat === 'EN_COURS' && locale && notreLecture && lecture.etat === 'DEMARREE';
+		if (phase === 'sans-dossier' || phase === 'son-bloque') {
+			if (demarree && restauration?.sonRefuse()) passerEnErreur();
+			return;
+		}
 
 		if (phase === 'erreur' && !(appel && autrePassage)) return;
 		const lectureEngagee = depart || phase === 'fin';
 		const abandonnerPreparation = lecteurDesigneId !== lecteurId || (locale ? !notreLecture : !appel);
-		if (phase === 'erreur' || (lectureEngagee ? !actif || autrePassage || !locale
+		if (phase === 'erreur' || (lectureEngagee ? !actif || autrePassage || !locale || (depart && lecture.lectureId !== depart.lectureId)
 			: estPreparation(phase) && (!actif || autrePassage || abandonnerPreparation))) {
 			redevenirPret();
 			if (reexaminer) traiterVue(undefined, undefined, false);
@@ -232,7 +251,7 @@ export function creerCycleLecture({
 			if (phase === 'lecture' && vue.etat === 'EN_PAUSE') {
 				lecteur.pause();
 				changerPhase('pause');
-			} else if (phase === 'pause' && evenement && etatManchePrecedent === 'EN_PAUSE'
+			} else if (phase === 'pause' && (evenement || depart.restaure) && etatManchePrecedent === 'EN_PAUSE'
 				&& vue.etat === 'EN_COURS' && actif.etat === 'EN_COURS' && depart.lectureId === lecture.lectureId) {
 				void jouer(true);
 			}
@@ -242,7 +261,13 @@ export function creerCycleLecture({
 		if (actif && locale && notreLecture && lecture.etat === 'DEMARREE') {
 			if (phase === 'preparee' && evenement && origine.type === 'passage-demarre' && preparation?.fichier) void jouer(false);
 			else if ((!origine || origine.source === 'capture' || (evenement && origine.type === 'passage-demarre'))
-				&& !lecturesJouees.has(lecture.lectureId) && !erreursSignalees.has(lecture.lectureId)) passerEnErreur();
+				&& !lecturesJouees.has(lecture.lectureId) && !erreursSignalees.has(lecture.lectureId)) {
+				const fichier = demarree && restauration?.retrouver(courant, fichiers);
+				if (fichier) {
+					preparation = { passageId: courant.passageId, charge: true };
+					void jouer(false, fichier);
+				} else passerEnErreur();
+			}
 			return;
 		}
 		if (phase === 'preparation') declarer(preparation);

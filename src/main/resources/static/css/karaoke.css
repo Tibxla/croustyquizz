@@ -177,7 +177,6 @@
 .karaoke__passage-courant { overflow-wrap: anywhere; }
 .karaoke__passage-courant p:empty:not([role]) { display: none; }
 .karaoke__barre-passage .bouton { justify-self: start; }
-.karaoke .ticket--immobile .ticket__corps { animation: none; }
 .salle .karaoke { gap: 1vw; }
 .salle .karaoke h2 { font-size: 1.5vw; }
 .salle .karaoke .karaoke__invitation { font: 700 2.6vw/1.2 var(--police-texte); text-transform: none; letter-spacing: normal; }
@@ -329,7 +328,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .karaoke *, .karaoke *::before, .karaoke *::after { animation: none; transition: none; }
-  .karaoke .ticket--detache .ticket__corps,
+  .karaoke .ticket--detache:not(.ticket--immobile) .ticket__corps,
   .karaoke .mon-ticket--detachement .mon-ticket__bas { animation: none; }
 }
 /* Passages à plusieurs (#135) : chaque pseudo se tronque seul ; quatre pseudos longs tiennent sur deux

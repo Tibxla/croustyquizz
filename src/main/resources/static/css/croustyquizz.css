@@ -327,6 +327,8 @@ a {
   border-left-style: solid;
   border-left-color: transparent;
   box-shadow: var(--ombre);
+}
+.ticket--detache:not(.ticket--immobile) .ticket__corps {
   animation: detacher 900ms var(--sortie) both;
 }
 .ticket--detache .ticket__numero {
