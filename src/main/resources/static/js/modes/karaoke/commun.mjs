@@ -8,6 +8,13 @@ import { creerUuid } from '../../uuid.mjs';
 // Réexport pour les modules du Karaoké qui l'importent d'ici.
 export { creerUuid };
 
+function cibleAccord(bloc, joueurId, passageId) {
+	const courant = bloc.courant;
+	if (courant?.passageId === passageId && courant.etat === 'APPELE'
+		&& courant.interpretes.some(i => i.joueurId === joueurId)) return courant;
+	return bloc.mesPassagesEnAttente.find(p => p.passageId === passageId);
+}
+
 export const texteAutresPassages = n => (n ? `et ${n} ${n > 1 ? 'autres' : 'autre'}` : '');
 
 const styles = new WeakMap();
@@ -94,6 +101,12 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 		capacite(commande) {
 			if (!bloc) return false;
 			switch (commande.type) {
+				case 'ACCORD_ENREGISTREMENT': {
+					const passage = cibleAccord(bloc, contexte.acteur.identifiant, commande.passageId);
+					// L'interdiction bloque un nouvel accord, jamais le retrait d'un accord suspendu.
+					return (bloc.enregistrementAutorise !== false || commande.corps.accord === false)
+						&& passage?.numeroModification === commande.corps.numeroModification;
+				}
 				case 'VOTER': return (bloc.votes ?? []).some(vote => vote.passageId === commande.passageId && vote.peutVoter);
 				case 'REPONDRE_INVITATION':
 					return (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === commande.passageId);
@@ -155,6 +168,10 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 			const action = actif?.getAttribute('data-action') ?? null;
 			liste.replaceChildren(...enfants);
 			if (!avaitFocus) return;
+			if (actif.isConnected && !actif.hidden && !actif.disabled) {
+				actif.focus();
+				return;
+			}
 			const elements = Array.from(liste.querySelectorAll('[data-passage-id], [data-chanson-id]')).filter(e => !e.hidden);
 			let cible = elements.find(e => e.tagName === actif.tagName
 				&& (e.getAttribute('data-passage-id') ?? e.getAttribute('data-chanson-id')) === id
@@ -194,8 +211,12 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true } = {
 						&& (bloc.invitationsRecues ?? []).some(i => i.passage.passageId === passageId);
 					const visible = type === 'VOTER' ? voteAttendUnRecu(bloc, passageId, e.etat)
 						: type === 'CONFIRMER_PRESENCE' ? bloc.courant?.passageId === passageId
+						: type === 'ACCORD_ENREGISTREMENT' ? Boolean(cibleAccord(bloc, contexte.acteur.identifiant, passageId))
 							: invite || personnels.some(p => p.passageId === passageId);
-					if (!visible) { machine.oublier(cle); envois.delete(cle); }
+					// Affiché à la réception, le refus définitif d'un accord cède la place à la nouvelle vue.
+					const refusAccord = type === 'ACCORD_ENREGISTREMENT' && e.etat === 'refuse'
+						&& e.code !== 'CSRF_INVALIDE' && !peutReessayer(e);
+					if (!visible || refusAccord) { machine.oublier(cle); envois.delete(cle); }
 				}
 			} finally { suspendre = false; }
 			rendre(origine);

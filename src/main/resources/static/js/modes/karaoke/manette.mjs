@@ -1,4 +1,5 @@
 import { creerInterface, creerTicket, creerCatalogue, texteEnvoi, texteAutresPassages } from './commun.mjs';
+import { installerEnregistrementsManette } from './enregistrement-manette.mjs';
 import { peutReessayer } from './envois.mjs';
 import { formaterTempsRestant } from './presentation.mjs';
 import { delaiAppelRestant } from './paroles.mjs';
@@ -16,6 +17,9 @@ export function monter(zones, contexte) {
 	titreInvitations.hidden = invitations.hidden = true;
 	ui.principale.append(titreInvitations, invitations);
 	const titre = e('h2', '', 'Tes Passages'); titre.tabIndex = -1;
+	// Le titre de la scène ou de la liste reçoit le focus quand le bouton d'Enregistrement disparaît.
+	const enregistrements = installerEnregistrementsManette(ui,
+		{ repli: commandes => (commandes && scene.contains(commandes) ? titreScene : titre) });
 	const personnels = e('div', 'karaoke__personnels');
 	const expirees = e('ul');
 	expirees.setAttribute('aria-label', 'Invitations expirées des Passages sortis de la File');
@@ -102,6 +106,7 @@ export function monter(zones, contexte) {
 				scene.append(titreScene, ticketCourant);
 			}
 		}
+		if (personnel && ticketCourant) enregistrements.placer(p, ticketCourant.querySelector('.mon-ticket__bas'));
 		dernierCourant = p?.passageId;
 		if (origine?.source === 'capture') ticketCourant?.classList.remove('mon-ticket--detachement');
 		const envoi = envoiPresence();
@@ -159,14 +164,15 @@ export function monter(zones, contexte) {
 		return ui.dernierEnvoi(e => e.commande.type === 'CONFIRMER_PRESENCE' && e.commande.passageId === ui.bloc.courant?.passageId);
 	}
 	const horloge = setInterval(() => {
-		decompter();
 		const actif = ui.document.activeElement;
+		decompter();
 		if ((actif === confirmerPresence || actif === reessai) && actif.hidden) titreScene.focus();
 		votes.decompter();
 	}, 1000);
 	ui.surRendu = origine => {
 		if (!ui.bloc) return;
 		votes.rendre(titre, origine);
+		enregistrements.rendre(origine);
 		rendreScene(origine);
 		rendreInvitations();
 		const tickets = ui.bloc.mesPassagesEnAttente.map(p => {
@@ -183,13 +189,16 @@ export function monter(zones, contexte) {
 			}
 			const retirer = bouton(inscripteur ? 'Me désinscrire' : 'Quitter ce Passage', () => desinscrire(p, retirer), 'bouton bouton--lien');
 			retirer.setAttribute('data-passage-id', p.passageId); retirer.disabled = !ui.mutationsPermises;
-			const envoi = [...ui.envois.values()].filter(e => e.commande.passageId === p.passageId).at(-1);
+			const envoi = ui.dernierEnvoi(e => e.commande.passageId === p.passageId && e.commande.type !== 'ACCORD_ENREGISTREMENT');
 			if (envoi?.etat === 'en-cours') retirer.disabled = true;
 			const commandes = e('div', 'karaoke__commandes'); commandes.append(retirer);
 			const etat = e('p', '', texteEnvoi(envoi)); etat.setAttribute('role', 'status'); commandes.append(etat);
 			if (ui.reessaiPossible(envoi)) commandes.append(bouton('Réessayer le même envoi', () => ui.reessayer(envoi.cle)));
 			// Le lien de désinscription reste sur le ticket, avec l'encre du ticket.
-			ticket.querySelector('.mon-ticket__bas').append(commandes); return ticket;
+			const bas = ticket.querySelector('.mon-ticket__bas');
+			bas.append(commandes);
+			enregistrements.placer(p, bas);
+			return ticket;
 		});
 		ui.remplacerListe(personnels, tickets.length ? tickets : [e('p', '', "Tu n'attends aucun Passage.")], titre);
 		const idsEnAttente = new Set(ui.bloc.mesPassagesEnAttente.map(p => p.passageId));
@@ -203,13 +212,15 @@ export function monter(zones, contexte) {
 		autres.textContent = texteAutresPassages(ui.bloc.nombreAutresPassages);
 		autres.hidden = !ui.bloc.nombreAutresPassages;
 		catalogue.rendre();
+		enregistrements.restaurerFocus();
 	};
 	ui.surManche = () => {
 		votes.reinitialiser();
+		enregistrements.reinitialiser();
 		dernierCourant = undefined; descriptionTicket = undefined;
 		catalogue.reinitialiser(); invalidation.textContent = '';
 	};
-	ui.surDestruction = () => { clearInterval(horloge); catalogue.detruire(); };
+	ui.surDestruction = () => { clearInterval(horloge); catalogue.detruire(); enregistrements.detruire(); };
 	return {
 		afficher(vue, origine) {
 			automatique = vue.soiree?.pilotage === 'AUTOMATIQUE';

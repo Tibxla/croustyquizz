@@ -58,14 +58,14 @@ public final class VuesKaraoke {
             List<PassageEnAttentePublic> passagesEnAttente, List<InvitationEnAttente> invitationsEnAttente, boolean peutGererFile, boolean peutReglerLimite, boolean peutRechercher,
             boolean lecteurDesigne, boolean peutAppeler, boolean peutPasser, boolean peutReprendre, boolean peutCaler,
             boolean peutReprendreEnParolesSeules, LectureDeChanson lecture, FichierAudioLocal fichierLocal,
-            List<VoteDuPassage> votes) { }
+            List<VoteDuPassage> votes, boolean enregistrementAutorise) { }
     public record BlocKaraokeManette(UUID mancheId, EtatManche etat, long limitePassagesEnAttente, long nombreEnAttente, long tourOuvert,
             UUID passagePrioritaireId, CourantPourFile courant, ConfigurationInterfaceKaraoke configurationInterface,
             List<PassageEnAttentePublic> prochainsPassages, long nombreAutresPassages,
             List<PassageEnAttentePublic> mesPassagesEnAttente, List<InvitationEmise> invitationsEmises,
             List<InvitationRecue> invitationsRecues, long nombrePersonnelEnAttente,
             boolean peutRechercher, boolean peutInscrire, String motifInscriptionRefusee, boolean peutConfirmerPresence,
-            List<VoteDuPassageManette> votes) { }
+            List<VoteDuPassageManette> votes, boolean enregistrementAutorise, List<UUID> mesAccordsEnregistrement) { }
     /**
      * File d'attente du pouvoir délégué FILE_ATTENTE (#67) : la partie de la Console qui sert à placer, prioriser,
      * appeler et passer, sans lecture, fichier local, paroles ni votes.
@@ -87,7 +87,8 @@ public final class VuesKaraoke {
             long numeroModificationCalage, DemandePositionLecture demandePosition) { }
 
     public static Object projeter(InstantaneKaraoke instantane, Destination destination, Map<UUID, String> pseudos,
-            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source, CatalogueDeBase catalogue) {
+            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source,
+            CatalogueDeBase catalogue, AccordsEnregistrement accords) {
         var etat = instantane.file();
         if (destination.type() == Destination.Type.JOUEUR && !pseudos.containsKey(destination.joueurId())) {
             throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Joueur introuvable.").exception();
@@ -130,7 +131,7 @@ public final class VuesKaraoke {
                     projection.actif(), enPause && !lectureEnErreur, enCours && lecture != null
                             && projection.courant().etat() == EtatPassage.EN_COURS && lecture.etat() == EtatLecture.DEMARREE,
                     lectureEnErreur, lecturePublique, lecture == null ? null : lecture.fichier(),
-                    projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue));
+                    projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue), accords.autorise());
             case JOUEUR -> {
                 UUID joueur = destination.joueurId();
                 var personnels = publics.stream().filter(p -> p.interpretes().stream().anyMatch(i -> i.joueurId().equals(joueur))).toList();
@@ -143,7 +144,8 @@ public final class VuesKaraoke {
                         invitationsRecues(instantane, file, pseudos, joueur, catalogue),
                         personnels.size(), true, peutInscrire, peutInscrire ? null : "LIMITE_ATTEINTE", peutConfirmer,
                         VoteDuPublic.visibles(instantane.voteDuPublic(), file).stream()
-                                .map(vote -> projeterVoteManette(instantane, file, pseudos, maintenant, vote, joueur, catalogue)).toList());
+                                .map(vote -> projeterVoteManette(instantane, file, pseudos, maintenant, vote, joueur, catalogue)).toList(),
+                        accords.autorise(), accords.de(joueur));
             }
             default -> throw new IllegalArgumentException("Une destination concrète est requise.");
         };

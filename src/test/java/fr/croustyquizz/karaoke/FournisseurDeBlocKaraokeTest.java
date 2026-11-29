@@ -97,11 +97,13 @@ class FournisseurDeBlocKaraokeTest {
         banc.ports.absents.add(invite);
         var apresDepart = new InstantaneKaraoke(instantane.etatManche(), file.etat(), instantane.contenus());
         var pseudos = banc.ports.pseudos(parcours.soiree);
+        var accords = new AccordsEnregistrement(true, Map.of(parcours.joueur.identifiant(), List.of(passage)));
 
         var manette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
                 Destination.joueur(parcours.joueur.identifiant()), pseudos, maintenant,
-                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE);
+                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE, accords);
         assertThat(manette.mesPassagesEnAttente()).extracting(VuesKaraoke.PassageEnAttentePublic::passageId).containsExactly(passage);
+        assertThat(manette.mesAccordsEnregistrement()).containsExactly(passage);
         assertThat(manette.invitationsEmises()).singleElement().satisfies(invitation -> {
             assertThat(invitation.passageId()).isEqualTo(passage);
             assertThat(invitation.etat()).isEqualTo(InvitationPassage.Etat.EXPIREE);
@@ -109,8 +111,9 @@ class FournisseurDeBlocKaraokeTest {
         });
         var autreManette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
                 Destination.joueur(tiers), pseudos, maintenant, ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE,
-                ServiceKaraokeTest.CATALOGUE);
+                ServiceKaraokeTest.CATALOGUE, accords);
         assertThat(autreManette.invitationsEmises()).isEmpty();
+        assertThat(autreManette.mesAccordsEnregistrement()).isEmpty();
     }
 
     @Test void retardataireAutoriseEtJoueurAbsentSousQuotaRefuse() {
@@ -324,7 +327,8 @@ class FournisseurDeBlocKaraokeTest {
         var capture = new InstantaneKaraoke(EtatManche.EN_COURS, file.etat(), contenus, EtatCyclePassage.vide(),
                 Map.of(), null, new EtatVoteDuPublic(votes));
         var vue = (VuesKaraoke.BlocKaraokeConsole) VuesKaraoke.projeter(capture, Destination.CONSOLE, banc.ports.pseudos(parcours.soiree), maintenant,
-                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE);
+                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE,
+                new AccordsEnregistrement(true, Map.of()));
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::numero).containsExactly(4L, 3L, 2L);
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::etat).containsExactly("OUVERT", "OUVERT", "CLOS");
         assertThat(vue.votes().getLast().nombreVotes()).isZero();

@@ -1697,12 +1697,14 @@ paths:
       operationId: attribuerDelegation
       summary: Attribuer ou modifier la Délégation d’un Joueur
       description: >
-        Animateur de la Soirée uniquement (#67) ; un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Remplace
-        l’ensemble des pouvoirs du Joueur, au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir
-        une. Réglée par valeur, sans Idempotency-Key : le même ensemble réussit avec 200, sans publication. Un
-        changement publie delegation-modifiee sur la Console et la seule Manette de ce Joueur, qui reçoit sa propre
-        vue. La publication se fait sous le verrou de la Soirée : la commande suivante du Joueur suit déjà le
-        nouvel ensemble. Un pouvoir inconnu, un ensemble vide ou un doublon donnent 400 REQUETE_INVALIDE.
+        Seul l’Animateur de la Soirée peut remplacer l’ensemble des pouvoirs du Joueur (#67).
+        Un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Plusieurs Joueurs peuvent avoir une Délégation,
+        à raison d’une par Joueur.
+        La commande est réglée par valeur, sans Idempotency-Key. Le même ensemble réussit avec 200,
+        sans publication. Un changement publie delegation-modifiee sur la Console et la seule Manette
+        de ce Joueur, qui reçoit sa propre vue. La publication a lieu sous le verrou de la Soirée.
+        La commande suivante du Joueur applique les nouveaux pouvoirs.
+        Un pouvoir inconnu, un ensemble vide ou un doublon donnent 400 REQUETE_INVALIDE.
         Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur absent, exclu ou d’une autre Soirée
         donnent 404 RESSOURCE_INTROUVABLE. L’attribution exige une Soirée OUVERTE ou EN_COURS. Dans les autres
         états, elle donne 409 ETAT_INCOMPATIBLE. La Délégation ne crée aucun compte. Elle est conservée avec
@@ -2446,6 +2448,131 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '429':
           $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/accord-enregistrement:
+    put:
+      operationId: definirAccordEnregistrement
+      summary: Donner ou retirer son accord pour enregistrer un Passage sur sa Manette
+      description: >-
+        L’Interprète donne ou retire son propre accord en attente ou après appel, jusqu’au départ du
+        Passage. Par défaut, aucun accord. Seule sa Manette reçoit accord-enregistrement-modifie
+        si son choix change. Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 409 ENREGISTREMENT_INTERDIT (nouvel accord pendant
+        l’interdiction de la Soirée ; le retrait reste accepté et publié),
+        409 COMMANDE_PERIMEE (Passage démarré, sorti de la File ou compteur dépassé),
+        503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: passageId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AccordEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAccordEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/autorisation-enregistrement:
+    put:
+      operationId: reglerAutorisationEnregistrement
+      summary: Autoriser ou interdire les Enregistrements pour la Soirée
+      description: >-
+        Seul l’Animateur règle l’autorisation depuis la Manche active de Karaoké. Le réglage vaut pour
+        toute la Soirée en attendant le Lieu (#180) et autorise les Enregistrements par défaut.
+        Un changement utile publie autorisation-enregistrement-modifiee à la Console et aux Manettes.
+        Une interdiction suspend les accords existants et arrête les prises sur les Manettes.
+        Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        403 CSRF_INVALIDE, 404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AutorisationEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAutorisationEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/retrait:
