@@ -416,7 +416,7 @@ export function creerCatalogue(ui, parent, { inscrire = false } = {}) {
 			if (!inscrire) ligne.append(cellule);
 			lignesResultats.set(chanson.chansonId, ligne);
 		}
-		const lignes = inscrire ? [...lignesResultats.values()] : lignesParFavori();
+		const lignes = [...lignesResultats.values()];
 		if (recherche?.origineErreur === 'delai') {
 			const ligne = e(inscrire ? 'li' : 'tr'), cellule = inscrire ? ligne : e('td');
 			cellule.append(bouton('Réessayer', () => { void machine.chercher(champ.value, contexteLecture()); }));

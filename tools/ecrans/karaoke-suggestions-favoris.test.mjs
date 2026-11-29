@@ -263,6 +263,13 @@ async function ouvrirFicheConsole(b, chansons, { chansonsFavorites = [], ordrePe
 	return { declencheur, dialogue: b.principale.querySelector('dialog') };
 }
 
+test('Console : une recherche respecte les favoris du serveur dès la réponse', async t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	await ouvrirFicheConsole(b, [autre, chanson], { ordrePertinence: ['c', 'd'] });
+	assert.deepEqual(ordreResultats(b.laterale), ['d', 'c']);
+});
+
 test('Console : retirer un favori déjà présent lors de la recherche restaure son rang de pertinence', async t => {
 	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
 	t.after(() => b.module.demonter());

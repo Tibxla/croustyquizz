@@ -52,7 +52,9 @@ class KaraokeSurSoireeEnregistreeHttpTest {
     static class SourceLocale {
         @Bean @Primary SourceDeParoles sourceLocale() {
             return new SourceDeParoles() {
-                public List<Chanson> rechercher(String recherche) { return List.of(ServiceKaraokeTest.contenu(1).chanson()); }
+                public List<Chanson> rechercher(String recherche) {
+                    return List.of(ServiceKaraokeTest.contenu(1).chanson(), ServiceKaraokeTest.contenu(2).chanson());
+                }
                 public Optional<ContenuKaraoke> charger(long id) { return Optional.of(ServiceKaraokeTest.contenu(id)); }
             };
         }
