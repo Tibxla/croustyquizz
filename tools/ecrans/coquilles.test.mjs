@@ -123,7 +123,7 @@ test('Manette : aucun texte sous 16 px (#280, M1)', async () => {
 	assert.match(regle[2], /font-size:\s*1rem/);
 });
 
-test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le titre, le son et la connexion (#281)', async () => {
+test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le titre et le crédit musical (#281, #311)', async () => {
 	const html = await lire('ecran.html');
 	const principal = bloc(html, 'class="salle__principal"');
 	const accueil = bloc(principal, 'data-accueil');
@@ -134,9 +134,10 @@ test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le 
 	assert.match(talon, /Scanne pour jouer/);
 	assert.doesNotMatch(talon, /Code d’accès de la Soirée/);
 	const pied = bloc(bloc(html, 'data-scene-soiree'), 'class="salle__pied"');
-	for (const attribut of ['data-titre-pied', 'data-connexion', 'data-audio-salle', 'data-son-etat']) assert.match(pied, new RegExp(attribut), attribut);
-	// Les commandes de mise en route quittent la scène pour le pied.
-	assert.doesNotMatch(principal.replace(pied, ''), /data-choisir-dossier|data-activer-son/);
+	for (const attribut of ['data-titre-pied', 'data-credit-salle']) assert.match(pied, new RegExp(attribut), attribut);
+	const scene = bloc(html, 'data-scene-soiree');
+	assert.doesNotMatch(scene, /<button|<a |data-son-etat|data-etat-instrumentales|data-erreur|data-envoi/);
+	assert.match(bloc(html, 'data-installation-ecran'), /data-son-installation/);
 });
 
 test('Écran de salle : en Manche, la scène commence par le mode ; à l’accueil, la colonne s’efface (#281, #283)', async () => {

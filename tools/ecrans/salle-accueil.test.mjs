@@ -1,7 +1,7 @@
 // Écran de salle hors Passage (#281) : accueillir les arrivées, annoncer le Buzz en grand, sortir la mise en route du son.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { creerAnnonceBuzz, creerArrivees, decrireSon, estAccueil, placesArrivees } from '../../src/main/resources/static/js/salle-accueil.mjs';
+import { creerAnnonceBuzz, creerArrivees, estAccueil, placesArrivees } from '../../src/main/resources/static/js/salle-accueil.mjs';
 import { creerDocument } from './karaoke-dom-factice.mjs';
 
 const capture = { source: 'capture', type: 'capture' };
@@ -70,15 +70,6 @@ test('le Buzz s’annonce en grand sur un événement, puis s’efface ; une cap
 	assert.equal(element.hidden, true, 'le même Buzz ne se rejoue pas');
 	annonce.afficher(vue('b3'), capture);
 	assert.equal(element.hidden, true, 'une capture ne joue pas d’animation');
-});
-
-test('la mise en route du son est un panneau d’installation, puis une pastille (#281, I8)', () => {
-	assert.deepEqual(decrireSon({ fichiers: null, sonDebloque: false }), { etat: 'installation', pastille: 'Son coupé' });
-	assert.deepEqual(decrireSon({ fichiers: [{}, {}], sonDebloque: false }), { etat: 'installation', pastille: 'Son coupé' });
-	assert.deepEqual(decrireSon({ fichiers: null, sonDebloque: true }), { etat: 'pret', pastille: 'Son activé' });
-	assert.deepEqual(decrireSon({ fichiers: [], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé' });
-	assert.deepEqual(decrireSon({ fichiers: [{}], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé · 1 morceau' });
-	assert.deepEqual(decrireSon({ fichiers: [{}, {}, {}], sonDebloque: true }), { etat: 'pret', pastille: 'Son activé · 3 morceaux' });
 });
 
 test('le nombre d’arrivées visibles suit la hauteur : seulement des rangées complètes, « et N autres » compte le reste', () => {

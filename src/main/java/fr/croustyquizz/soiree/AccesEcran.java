@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 
@@ -29,6 +30,9 @@ public class AccesEcran {
 
 	private Instant expireLe;
 
+	@Embedded
+	private SignalEcran suivi;
+
 	protected AccesEcran() {
 		// Pour JPA.
 	}
@@ -43,6 +47,14 @@ public class AccesEcran {
 
 	boolean estValideA(Instant instant) {
 		return instant.isBefore(expireLe);
+	}
+
+	void signaler(EcranDeSalle.EtatLecteur lecteur, Instant maintenant) {
+		suivi = new SignalEcran(maintenant, lecteur);
+	}
+
+	SignalEcran dernierSignal() {
+		return suivi;
 	}
 
 	public UUID getId() {

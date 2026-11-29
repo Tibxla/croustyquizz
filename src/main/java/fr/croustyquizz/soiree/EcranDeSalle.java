@@ -6,6 +6,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 import fr.croustyquizz.manche.Refuse;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -15,7 +17,6 @@ import jakarta.persistence.Id;
 class EcranDeSalle {
 
 	static final Duration VALIDITE_APPAIRAGE = Duration.ofMinutes(15);
-	private static final Duration VALIDITE_SIGNAL = Duration.ofSeconds(15);
 
 	@Id
 	private UUID salleId;
@@ -23,10 +24,8 @@ class EcranDeSalle {
 	private Instant expirationAppairage;
 	private UUID installationId;
 	private byte[] empreinteJeton;
-	private Instant dernierSignal;
-	private Boolean sonAutorise;
-	@Enumerated(EnumType.STRING)
-	private SourceMusique sourceMusique;
+	@Embedded
+	private SignalEcran suivi;
 
 	protected EcranDeSalle() {
 		// Pour JPA.
@@ -53,24 +52,20 @@ class EcranDeSalle {
 		expirationAppairage = null;
 		installationId = UUID.randomUUID();
 		empreinteJeton = jeton.clone();
-		dernierSignal = null;
-		sonAutorise = null;
-		sourceMusique = null;
+		suivi = null;
 		return precedente;
 	}
 
 	void signaler(EtatLecteur lecteur, Instant maintenant) {
-		dernierSignal = maintenant;
-		sonAutorise = lecteur.sonAutorise();
-		sourceMusique = lecteur.sourceMusique();
+		suivi = new SignalEcran(maintenant, lecteur);
 	}
 
 	boolean estConnecte(Instant maintenant) {
-		return dernierSignal != null && maintenant.isBefore(dernierSignal.plus(VALIDITE_SIGNAL));
+		return suivi != null && suivi.estRecent(maintenant);
 	}
 
 	EtatLecteur lecteur() {
-		return dernierSignal == null ? null : new EtatLecteur(sonAutorise, sourceMusique);
+		return suivi == null ? null : suivi.lecteur();
 	}
 
 	UUID getSalleId() {
@@ -89,5 +84,17 @@ class EcranDeSalle {
 		BIBLIOTHEQUE_DE_BASE, DOSSIER_DU_LIEU
 	}
 
-	record EtatLecteur(Boolean sonAutorise, SourceMusique sourceMusique) { }
+	enum EtatDossier {
+		ATTENTE_ILLISIBLE, INACCESSIBLE
+	}
+
+	enum IncidentManche {
+		AUTRE_LECTEUR_CHANSON, RELAIS_CHANSON_EN_ECHEC, CHANSON_ILLISIBLE, EXTRAIT_ILLISIBLE,
+		AUTRE_LECTEUR_INSTRUMENTALE, DECLARATION_INSTRUMENTALES_EN_ECHEC, INSTRUMENTALE_ILLISIBLE
+	}
+
+	@Embeddable
+	record EtatLecteur(Boolean sonAutorise, @Enumerated(EnumType.STRING) SourceMusique sourceMusique,
+			@Enumerated(EnumType.STRING) EtatDossier etatDossier, @Enumerated(EnumType.STRING) IncidentManche incidentManche,
+			Integer instrumentalesDeclarees) { }
 }

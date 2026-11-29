@@ -180,6 +180,9 @@ test('seule la Console voit qui est déconnecté ; ailleurs, les pseudos suffise
 	assert.deepEqual(decrireVue(vue, { ecran: 'console' }).joueurs, ['Léa · connecté', 'Max · déconnecté']);
 	assert.deepEqual(decrireVue(vue, { ecran: 'ecran' }).joueurs, ['Léa', 'Max']);
 	assert.deepEqual(decrireVue(vue, { ecran: 'manette' }).joueurs, ['Léa', 'Max']);
+	assert.equal(decrireVue(vue, { ecran: 'console' }).titreJoueurs, 'Joueurs (2) · 1 en ligne');
+	assert.equal(decrireVue(vue, { ecran: 'ecran' }).titreJoueurs, 'Joueurs (2)');
+	assert.equal(decrireVue(vue, { ecran: 'manette' }).titreJoueurs, 'Joueurs (2)');
 });
 
 test('le Buzz ne s’affiche que hors Manche, et seulement s’il y en a un (#281, M4)', () => {

@@ -256,7 +256,7 @@ Un fond chaud et sourd, quatre teintes de ticket vives et une couleur d'action u
 
 ### Secondary
 - **Orange ticket** (orange): première teinte de ticket et de Réponse (A), fond de l'accent du mot-symbole, barre du minuteur, numéro du Passage dans le titre des paroles, et repli de la partie chantée des paroles.
-- **Vert d'eau** (eau): deuxième teinte de ticket et de Réponse (B), ticket par défaut, pastille « connecté » des trois interfaces, interrupteur allumé, fond de l'envoi accepté et couleur du gain d'une Question.
+- **Vert d'eau** (eau): deuxième teinte de ticket et de Réponse (B), ticket par défaut, pastille « connecté » de la Console et de la Manette, interrupteur allumé, fond de l'envoi accepté et couleur du gain d'une Question.
 - **Bleu ticket** (bleu): troisième teinte de ticket et de Réponse (C).
 - **Rose ticket** (rose): quatrième teinte de ticket et de Réponse (D).
 
@@ -277,7 +277,7 @@ Un fond chaud et sourd, quatre teintes de ticket vives et une couleur d'action u
 - **Encre de perforation** (encre-perforation): l'encre brune à 55 %, en pointillé de 3 px, pour toutes les perforations. À ne pas confondre avec `--perforation`, la largeur de la souche.
 
 ### Named Rules
-**La règle du Citron.** Le jaune citron ne marque que ce qu'on touche (bouton d'action, Réponse choisie, champ actif) et le focus, plus le talon d'accès. Sur l'Écran de salle, le talon d'accès porte le seul aplat citron. Les commandes du lecteur gardent le contour de focus citron.
+**La règle du Citron.** Le jaune citron ne marque que ce qu'on touche (bouton d'action, Réponse choisie, champ actif) et le focus, plus le talon d'accès. Sur l'Écran de salle, le talon d'accès porte le seul aplat citron.
 
 **La règle des Aplats.** Un ticket est un aplat franc portant de l'encre brune : jamais de dégradé de couleur, jamais de texte clair sur une teinte de ticket.
 
@@ -318,7 +318,7 @@ L'Écran de salle a sa propre échelle, entièrement en largeur d'écran (base 1
 
 Trois mises en page pour un seul monde, sur une échelle d'espacement de 4 px (4, 8, 12, 16, 24, 32, 48).
 
-- **Écran de salle** : plein écran sans défilement, deux colonnes (contenu principal à gauche, colonne de 30vw à droite sur le brun comptoir). La zone du mode prend la hauteur qui reste entre l'en-tête et le pied et coupe ce qui dépasse ; le talon d'accès, figé en bas de la colonne, reste toujours entier. Le Karaoké met les paroles sur la gauche et le rouleau de la File d'attente à droite, ticket en cours détaché en tête, talon d'accès en bas. À l'appel d'un Passage (Karaoké et Freestyle), la zone principale écrit en grand « À toi, Léa ! » (« À vous, … » pour plusieurs Interprètes, noms dans la teinte du ticket), puis la Chanson ou l'Instrumentale, et le temps restant en second. Le Quiz met l'énoncé, les quatre Réponses en grille 2 × 2 et le minuteur à gauche, les souches des Joueurs qui ont répondu à droite. En Manche, la zone principale commence par le mode ; le titre de la Soirée, la pastille de connexion et l'état du son passent dans le pied. Hors Manche, quand ni Palmarès, ni classement, ni photo ne tient la scène, la colonne s'efface : le talon d'accès passe au centre (QR code à 30 % de la hauteur), à côté des arrivées, et un Buzz s'annonce en grand quelques secondes. La mise en route du son est un panneau posé au-dessus du pied, qui disparaît une fois le son activé. Toutes les mesures sont en vw.
+- **Écran de salle** : plein écran sans défilement, deux colonnes (contenu principal à gauche, colonne de 30vw à droite sur le brun comptoir). La zone du mode prend la hauteur qui reste entre l'en-tête et le pied et coupe ce qui dépasse ; le talon d'accès, figé en bas de la colonne, reste toujours entier. Le Karaoké met les paroles sur la gauche et le rouleau de la File d'attente à droite, ticket en cours détaché en tête, talon d'accès en bas. À l'appel d'un Passage (Karaoké et Freestyle), la zone principale écrit en grand « À toi, Léa ! » (« À vous, … » pour plusieurs Interprètes, noms dans la teinte du ticket), puis la Chanson ou l'Instrumentale, et le temps restant en second. Le Quiz met l'énoncé, les quatre Réponses en grille 2 × 2 et le minuteur à gauche, les souches des Joueurs qui ont répondu à droite. En Manche, la zone principale commence par le mode. Le titre de la Soirée et le crédit musical figurent dans le pied. Hors Manche, quand ni Palmarès, ni classement, ni photo ne tient la scène, la colonne s'efface : le talon d'accès passe au centre (QR code à 30 % de la hauteur), à côté des arrivées, et un Buzz s'annonce en grand quelques secondes. Le son s’autorise pendant l’installation de l’Écran. Son état et la source de musique se lisent dans « Écrans des Salles » sur la Console. Toutes les mesures sont en vw.
 - **Manette** : une colonne pleine hauteur (100svh), marges de 16 et 24 px, zone de sécurité du bas respectée. Un en-tête d'une ligne (mot-symbole, pseudo tronqué, pastille de connexion, bouton « Menu » qui range le titre de la Soirée, les Joueurs, le classement, la photo et la resynchronisation), puis le ticket du Joueur ; quand l'écran a une action unique, elle est pleine largeur et collée en bas, à portée du pouce. Les résultats de recherche sont des cartes entières (titre en gras, artiste, durée à droite), dix à la fois. Au Karaoké, « Vote du public » précède « En scène », puis viennent les Invitations reçues, les tickets personnels et la recherche. « Je suis prêt » est l’action citron du ticket appelé : à l’appel, la fiche ouverte se referme, la page remonte au ticket et le focus va à ce bouton. En son absence, « Envoyer ma note » est l’action citron du vote le plus récent auquel le Joueur peut répondre ; sans l’un ni l’autre, « Accepter » l’est sur la première Invitation. Les pseudos des Interprètes d’un ticket se tronquent chacun à 13 caractères environ, pour que les quatre restent visibles. L’inscription est l’action citron de la fiche de Chanson.
 - **Console d'animation** : barre de pilotage collée en haut, puis un plan en deux colonnes : à gauche (360 à 440 px) le mode, Passage courant et ses commandes en tête, puis la File ; à droite le programme, les Joueurs, le classement, les photos et le Catalogue replié. À 1200 px et moins, la colonne passe de 300 à 360 px et les marges se resserrent ; à 860 px et moins, une seule colonne.
 
@@ -411,7 +411,7 @@ Le seul aplat citron de l'Écran de salle : QR code sur carré blanc, phrase d'i
 - **Do** n'utiliser que des données de démonstration fictives et des ressources auto-hébergées.
 
 ### Don't:
-- **Don't** ajouter d’aplat citron hors du talon d’accès de l’Écran de salle. Les commandes du lecteur gardent leur contour de focus citron.
+- **Don't** ajouter d’aplat citron hors du talon d’accès de l’Écran de salle.
 - **Don't** composer du texte courant, une phrase ou un surtitre en Barlow Condensed.
 - **Don't** laisser une couleur porter seule une information.
 - **Don't** poser un dégradé de couleur sur un ticket.

@@ -774,6 +774,8 @@ a {
 }
 .etat-ecran :is(p, .salles__actions) { margin: 0; }
 .etat-ecran__statut, .etat-ecran__aide { font-size: 0.875rem; }
+.etat-ecran__aide { margin: 0; padding-inline-start: 1.25em; }
+[data-ecrans-par-cle] { margin-block-start: var(--espace-3); }
 .etat-ecran .salles__actions, .dialogue .salles__actions {
   display: flex;
   flex-wrap: wrap;

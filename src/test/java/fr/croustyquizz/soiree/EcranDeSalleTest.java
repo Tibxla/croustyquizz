@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import fr.croustyquizz.manche.RefusDeCommande;
 import fr.croustyquizz.soiree.EcranDeSalle.EtatLecteur;
+import fr.croustyquizz.soiree.EcranDeSalle.EtatDossier;
+import fr.croustyquizz.soiree.EcranDeSalle.IncidentManche;
 import fr.croustyquizz.soiree.EcranDeSalle.SourceMusique;
 
 class EcranDeSalleTest {
@@ -38,7 +40,8 @@ class EcranDeSalleTest {
 		ecran.preparer(CLE, DEBUT);
 		ecran.installer(CLE, JETON, DEBUT);
 		UUID ancienne = ecran.getInstallationId();
-		var lecteur = new EtatLecteur(false, SourceMusique.DOSSIER_DU_LIEU);
+		var lecteur = new EtatLecteur(false, SourceMusique.DOSSIER_DU_LIEU, EtatDossier.ATTENTE_ILLISIBLE,
+				IncidentManche.AUTRE_LECTEUR_INSTRUMENTALE, 3);
 		ecran.signaler(lecteur, DEBUT);
 
 		ecran.preparer(AUTRE_CLE, DEBUT);
