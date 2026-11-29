@@ -16,14 +16,18 @@ export function monterTransition(zone, { ecran, maintenantServeur, minuterie = g
 	function rendre() {
 		tic = null;
 		const maintenant = maintenantServeur();
-		const description = vue && decrireTransition(vue, maintenant);
+		const heureFin = Date.parse(vue?.soiree?.heureFin);
+		const avantFin = Number.isFinite(heureFin) ? heureFin - maintenant : Infinity;
+		const description = vue && avantFin > 0 && decrireTransition(vue, maintenant);
 		zone.hidden = !description;
 		if (!description) return;
 		const textes = libellesTransition(ecran, description);
 		if (annonce.textContent !== textes.annonce) annonce.textContent = textes.annonce;
 		delai.textContent = textes.delai;
 		const restant = Date.parse(vue.transitionManche.finPrevueLe) - maintenant;
-		if (restant > 0) tic = minuterie.setTimeout(rendre, (restant % 1000 || 1000) + MARGE_MS);
+		const prochainTic = restant > 0 ? (restant % 1000 || 1000) + MARGE_MS : Infinity;
+		const rappel = Math.min(prochainTic, avantFin);
+		if (Number.isFinite(rappel)) tic = minuterie.setTimeout(rendre, rappel);
 	}
 	function arreter() {
 		if (tic === null) return;

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.ReponsesDeCommande;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
+import fr.croustyquizz.tempsreel.GesteLibreService;
 
 @RestController
 class PilotageSoireeControleur {
@@ -23,6 +24,7 @@ class PilotageSoireeControleur {
 	}
 
 	@PostMapping("/api/soirees/{soireeId}/commandes")
+	@GesteLibreService
 	ResponseEntity<?> piloter(@PathVariable UUID soireeId, @RequestHeader("Idempotency-Key") UUID envoiId,
 			@Valid @RequestBody CommandeSoiree commande, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, null);

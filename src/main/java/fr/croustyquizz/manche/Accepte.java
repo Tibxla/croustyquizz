@@ -11,7 +11,7 @@ public record Accepte(Object accuse, Set<Destination> aRepublier, String typeEve
 			"lecture-chanson-modifiee", "calage-chanson-modifie", "morceau-en-preparation", "morceau-ouvert",
 			"proposition-jugee", "morceau-revele", "morceau-saute", "brouillon-depose", "verdict-renverse",
 			"photos-modifiees", "musique-attente-modifiee", "instrumentales-modifiees", "suggestions-chansons-modifiees", "favoris-chansons-modifies",
-			"autorisation-enregistrement-modifiee", "accord-enregistrement-modifie");
+			"autorisation-enregistrement-modifiee", "accord-enregistrement-modifie", "heure-fin-modifiee");
 	public Accepte(Object accuse, Set<Destination> aRepublier, String typeEvenement) {
 		this(accuse, aRepublier, typeEvenement, accuse == null ? 204 : 200);
 	}

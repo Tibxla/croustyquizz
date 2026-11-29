@@ -594,6 +594,7 @@
   font-weight: 700;
   overflow-wrap: anywhere;
 }
+.salle__avertissement-fin { font-size: 2vw; }
 
 .salle__hors-soiree {
   min-height: 100dvh;

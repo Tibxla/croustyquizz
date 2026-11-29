@@ -97,24 +97,30 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 			var libreService = new LinkedHashMap<String, Object>();
 			libreService.put("prochaineMancheId", programme.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE)
 					.map(ManchePersistante::getMancheId).findFirst().orElse(null));
+			libreService.put("peutAjouterManche", ProgrammeLibreService.peutAjouterManche(programme));
 			vue.put("libreService", libreService);
 		}
 		Map<Destination, Map<String, Object>> parties = new LinkedHashMap<>();
 		for (Destination destination : destinations) {
-			parties.put(destination, completer(soireeId, destination, vue, programme, active != null, soiree.accepteLesArrivees()));
+			parties.put(destination, completer(soiree, destination, vue, programme, active != null));
 		}
 		return new VuesCommunes(parties, soiree.getTermineeLe());
 	}
 
-	private Map<String, Object> completer(UUID soireeId, Destination destination, Map<String, Object> commun,
-			List<ManchePersistante> programme, boolean mancheActive, boolean accepteLesArrivees) {
+	private Map<String, Object> completer(Soiree soiree, Destination destination, Map<String, Object> commun,
+			List<ManchePersistante> programme, boolean mancheActive) {
+		UUID soireeId = soiree.getId();
 		Map<String, Object> vue = new LinkedHashMap<>(commun);
-		vue.put("photos", photos.projection(soireeId, destination, accepteLesArrivees, mancheActive));
+		vue.put("photos", photos.projection(soireeId, destination, soiree.accepteLesArrivees(), mancheActive));
 		if (destination.type() != Destination.Type.JOUEUR) {
 			vue.remove("libreService");
 		}
 		if (destination.type() == Destination.Type.CONSOLE) {
 			vue.put("programme", programme.stream().map(manche -> ProjectionManche.de(manche, json)).toList());
+			if (ProgrammeLibreService.estEnCours(soiree)) {
+				vue.put("manchesRetirables", programme.stream().filter(ProgrammeLibreService::estAjoutDeJoueurEnAttente)
+						.map(ManchePersistante::getMancheId).toList());
+			}
 		}
 		if (destination.type() == Destination.Type.JOUEUR) {
 			vue.put("joueurId", destination.joueurId());

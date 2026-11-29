@@ -342,6 +342,10 @@ $defs:
         - MANUEL
         - AUTOMATIQUE
         - LIBRE_SERVICE
+      heureFin:
+        description: Heure de fin facultative. Quand elle est renseignée, elle doit être dans le futur.
+        type: [string, 'null']
+        format: date-time
       salleId:
         oneOf:
         - type: string
@@ -362,6 +366,15 @@ $defs:
         maxLength: 150
     required:
     - titre
+  ModificationHeureDeFin:
+    type: object
+    additionalProperties: false
+    properties:
+      heureFin:
+        type: string
+        format: date-time
+    required:
+    - heureFin
   ChampsSoiree:
     type: object
     properties:
@@ -394,6 +407,10 @@ $defs:
         - type: string
           pattern: ^[A-Z0-9]{6}$
         - type: 'null'
+      heureFin:
+        description: Heure de fin programmée, absente si aucune n’a été fixée.
+        type: string
+        format: date-time
     required:
     - id
     - titre
@@ -1296,7 +1313,10 @@ $defs:
         format: uuid
       musiqueAttente:
         $ref: '#/$defs/EtatMusiqueDAttente'
-    required: [prochaineMancheId, musiqueAttente]
+      peutAjouterManche:
+        type: boolean
+        description: Vrai si moins de deux Manches ajoutées par des Joueurs sont encore en attente dans la Soirée.
+    required: [prochaineMancheId, musiqueAttente, peutAjouterManche]
   VueSalle:
     allOf:
     - $ref: '#/$defs/BlocsDeMode'
@@ -1467,6 +1487,13 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/Manche'
+      manchesRetirables:
+        description: En Libre-service pendant la Soirée, identifiants des Manches en attente ajoutées par des Joueurs.
+        type: array
+        uniqueItems: true
+        items:
+          type: string
+          format: uuid
       delegations:
         type: array
         items:
@@ -1684,6 +1711,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu
@@ -1744,6 +1772,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu
@@ -1808,6 +1837,7 @@ $defs:
         - question-corrigee
         - manche-terminee
         - classement-modifie
+        - heure-fin-modifiee
         - soiree-terminee
         - photos-modifiees
         - buzz-recu

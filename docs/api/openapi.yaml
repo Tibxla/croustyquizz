@@ -1035,7 +1035,8 @@ paths:
         Une Salle inconnue, retirée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE. Format
         SOLO ou EQUIPE, Pilotage MANUEL, AUTOMATIQUE ou LIBRE_SERVICE ; les deux sont enregistrés tels quels, le déroulement en Équipe
         (#26) et l’enchaînement automatique (#25) viennent ensuite. Un titre, un Format ou un Pilotage absent viole le
-        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long donne 422 DONNEES_INVALIDES.
+        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long, ou une heureFin renseignée
+        qui n’est pas dans le futur selon l’Horloge du serveur, donne 422 DONNEES_INVALIDES.
       tags:
       - Soirée
       security:
@@ -1416,6 +1417,10 @@ paths:
       summary: Ajouter une Manche de Quiz, de Blind test, de Karaoké ou de Freestyle
       description: 'PREPARATION ou OUVERTE, ou EN_COURS en Libre-service, sinon 409 ETAT_INCOMPATIBLE.
         En Libre-service, un Joueur présent indique seulement le Mode de jeu (KARAOKE ou BLIND_TEST) et fournit Idempotency-Key.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        La Soirée garde au plus deux Manches en attente ajoutées par des Joueurs, tous Joueurs confondus.
+        À la limite, un nouvel ajout par un Joueur donne 409 LIMITE_ATTEINTE sans modifier le programme.
+        La limite est vérifiée avant la préparation externe puis sous le verrou à l’enregistrement.
         L’Animateur peut aussi demander les réglages par défaut. Le serveur ajoute la Manche en fin de programme
         et publie programme-modifie sur la Console et, en Libre-service, sur les Manettes. KARAOKE résout la limite initiale
         configurée si elle est absente. BLIND_TEST tire les Morceaux dans la playlist ou le genre Deezer, hors
@@ -1493,10 +1498,12 @@ paths:
   /api/soirees/{soireeId}/manches/{mancheId}:
     delete:
       operationId: retirerManche
-      summary: Retirer une Manche avant lancement
-      description: PREPARATION ou OUVERTE uniquement, sinon 409 ETAT_INCOMPATIBLE. Une Manche absente ou étrangère
-        à la Soirée donne 404 RESSOURCE_INTROUVABLE. Le serveur réindexe les positions et publie programme-modifie
-        sur la Console.
+      summary: Retirer une Manche en attente depuis la Console
+      description: L’Animateur peut retirer une Manche en PREPARATION ou OUVERTE avant tout démarrage de Manche.
+        En Libre-service et EN_COURS, il peut retirer une Manche en attente ajoutée par un Joueur.
+        Dans les autres cas, 409 ETAT_INCOMPATIBLE. Une cible absente ou étrangère à la Soirée donne
+        404 RESSOURCE_INTROUVABLE quand le retrait est ouvert. Le serveur réindexe les positions et publie
+        programme-modifie sur la Console et, en Libre-service, sur les Manettes.
       tags:
       - Soirée
       security:
@@ -1970,23 +1977,93 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/soirees/{soireeId}/heure-fin:
+    put:
+      operationId: modifierHeureDeFin
+      summary: Fixer ou modifier l’Heure de fin de la Soirée
+      description: >
+        Réservé à l’Animateur du Lieu, avec sa session et son jeton CSRF. Un Joueur ou un Écran de salle
+        reçoit 403 ACCES_REFUSE. L’heureFin, exprimée avec un décalage UTC, doit être dans le futur
+        selon l’Horloge du serveur. Une Soirée terminée répond 409 ETAT_INCOMPATIBLE.
+        Un changement est enregistré et publie heure-fin-modifiee aux trois destinations.
+        À l’échéance, même après redémarrage, la Soirée se termine et clôt sa Manche active éventuelle,
+        y compris en pause. Une Soirée encore en préparation ou ouverte se termine aussi.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID de l’envoi. Un rejeu identique renvoie le reçu initial, un autre contenu donne 409 ENVOI_REUTILISE.
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans la session de l’Animateur.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ModificationHeureDeFin
+      responses:
+        '200':
+          description: Heure validée. La Vue synchronisée reste la référence pour l’affichage.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/commandes:
     post:
       operationId: piloterSoiree
       summary: Lancer, enchaîner ou terminer la Soirée
       description: 'En Libre-service, un Joueur présent peut lancer la Soirée et la Manche suivante en nommant
         la première Manche en attente (mancheId). Une cible changée donne 409 COMMANDE_PERIMEE. Un Joueur
-        reçoit 403 ACCES_REFUSE pour TERMINER ou hors Libre-service. En Libre-service, seule la commande
-        TERMINER de l’Animateur clôt la Soirée. LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
+        reçoit 403 ACCES_REFUSE pour TERMINER, hors Libre-service ou s’il est exclu de cette Soirée.
+        En Libre-service, la Soirée se clôt par la commande TERMINER de l’Animateur ou à son Heure de fin.
+        LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
         de Questions prêtes prévu, et les Manches de Blind test de source SELECTION dont la Sélection est vide ;
         les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
         MANCHE_SUIVANTE : en Soirée EN_COURS sans Manche active, démarre la première Manche EN_ATTENTE dans
         l’ordre enregistré, ou termine la Soirée si le programme est épuisé en Manuel ou Automatique. Une Manche active (en cours ou en pause),
         un état de Soirée incompatible ou un Mode de jeu sans service donne 409 ETAT_INCOMPATIBLE.
+        Dès l’Heure de fin, LANCER et MANCHE_SUIVANTE donnent 409 ETAT_INCOMPATIBLE pour toute nouvelle commande.
         TERMINER : en Soirée EN_COURS, clôt la Manche active éventuelle sans etapeId, puis passe la Soirée à TERMINEE.
         La fin de Soirée publie soiree-terminee à la Console, à l’Écran de salle et à toutes les Manettes, avec
-        mancheActive et modeEnCours à null ; ensuite, la présence des Manettes n’est plus suivie ni publiée
+        mancheActive, modeEnCours et transitionManche à null ; ensuite, la présence des Manettes n’est plus suivie ni publiée
         (README, « Vues par blocs »). En Manuel, la fin naturelle d’une Manche attend MANCHE_SUIVANTE. La correction
         d’une Question attend PASSER_ETAPE avant la prochaine Question ; le serveur déclenche la correction à l’échéance
         ou sur PASSER_ETAPE. Idempotence selon Idempotency-Key.'
@@ -2056,7 +2133,8 @@ paths:
       summary: Intervenir sur la Manche active
       description: 'Uniquement la Manche active en Soirée EN_COURS. L’Animateur du Lieu peut intervenir.
         En Libre-service, un Joueur présent peut mettre en pause, reprendre, terminer la Manche ou passer le Passage actif
-        du Karaoké ou du Freestyle. Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
+        du Karaoké ou du Freestyle. Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
         donnent 409 COMMANDE_PERIMEE en Libre-service. Hors Libre-service, un Joueur délégué avec le pouvoir FILE_ATTENTE
         peut uniquement passer le Passage actif du Karaoké. Les commandes hors de ces droits donnent 403 ACCES_REFUSE, sans reçu.
         Hors Libre-service, le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
@@ -2652,6 +2730,7 @@ paths:
         Animateur de la Soirée, Joueur présent en Libre-service ou Joueur délégué avec le pouvoir MUSIQUE_ATTENTE.
         L’autorisation est vérifiée sous le verrou de la Soirée. Les autres acteurs reçoivent 403 ACCES_REFUSE.
         En Libre-service, le Joueur indique etatAttendu et fournit Idempotency-Key. Un état changé donne 409 COMMANDE_PERIMEE.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
         Le choix est conservé après redémarrage, même hors Manche. Un changement publie musique-attente-modifiee sur la Console,
         l’Écran de salle et, en Libre-service, les Manettes, jusqu’à l’expiration du délai de conservation des vues
         (24 h par défaut après la fin de la Soirée). Les Manettes déléguées reçoivent aussi l’événement jusqu’au retrait

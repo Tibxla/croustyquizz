@@ -92,3 +92,14 @@ test('la Manette annonce la prochaine Manche ou la fin de la Soirée', () => {
 	banc.transition.afficher(vueTransition(null));
 	assert.equal(`${banc.annonce.textContent} ${banc.delai.textContent}`, 'Fin de la Soirée dans 12 s');
 });
+
+test('la transition disparaît à l’Heure de fin même si la vue finale tarde', () => {
+	const banc = installer('ecran');
+	const heureFin = new Date(Date.parse(finPrevueLe) - 11_500).toISOString();
+	banc.transition.afficher({ ...vueTransition(), soiree: { heureFin } });
+	banc.avancer(499);
+	assert.equal(banc.zone.hidden, false);
+	banc.avancer(1);
+	assert.equal(banc.zone.hidden, true);
+	assert.equal(banc.minuteries.size, 0);
+});

@@ -2,6 +2,7 @@ package fr.croustyquizz.soiree;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -84,8 +85,18 @@ public class ServiceSoiree {
 
 	@Transactional
 	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId) {
+		return creer(titre, format, pilotage, lieuId, salleId, null, horloge.instant());
+	}
+
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin,
+			Instant maintenant) {
 		Salle salle = lieuId == null ? null : salles.choisir(lieuId, salleId);
-		return depotDeSoirees.save(new Soiree(titre, format, pilotage, horloge.instant(), lieuId, salle));
+		Soiree soiree = new Soiree(titre, format, pilotage, maintenant, lieuId, salle);
+		if (heureFin != null) {
+			soiree.fixerHeureDeFin(heureFin, maintenant);
+		}
+		return depotDeSoirees.save(soiree);
 	}
 
 	/** @throws SoireeIntrouvable si aucune Soirée ne porte cet identifiant */
@@ -120,15 +131,13 @@ public class ServiceSoiree {
 	 * @throws SoireeDejaLancee  si la Soirée est en cours ou terminée
 	 */
 	public Soiree ouvrir(UUID soireeId) {
-		Ouverture ouverture = enregistrerOuverture(soireeId);
-		if (ouverture.nouvelle()) {
-			// L'ouverture est déjà validée. Capture la Console et la salle sous le verrou de la Soirée.
-			verrous.executer(soireeId, () -> {
+		return verrous.executer(soireeId, () -> {
+			Ouverture ouverture = enregistrerOuverture(soireeId);
+			if (ouverture.nouvelle()) {
 				vues.publier(soireeId, SOIREE_OUVERTE);
-				return null;
-			});
-		}
-		return ouverture.soiree();
+			}
+			return ouverture.soiree();
+		});
 	}
 
 	private Ouverture enregistrerOuverture(UUID soireeId) {

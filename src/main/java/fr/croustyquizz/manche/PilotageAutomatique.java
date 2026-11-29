@@ -73,7 +73,7 @@ public final class PilotageAutomatique implements ObservateurDeFinDeManche, Four
 	/** R4 : appelé par le socle dans la transaction de la fin de Manche ; un retour arrière efface la ligne. */
 	@Override
 	public void surFinDeManche(UUID soireeId, UUID mancheId, Instant maintenant) {
-		if (!pilotage.estAutomatique(soireeId) || !etatDeSoiree.estEnCours(soireeId)) {
+		if (!pilotage.estAutomatique(soireeId) || !etatDeSoiree.peutEnchainer(soireeId, maintenant)) {
 			return;
 		}
 		Instant finPrevueLe = maintenant.plus(dureeTransition).truncatedTo(MICROS);
@@ -197,7 +197,8 @@ public final class PilotageAutomatique implements ObservateurDeFinDeManche, Four
 				return null;
 			}
 			var manches = depot.deLaSoiree(soireeId);
-			if (manches.stream().anyMatch(PilotageAutomatique::estActive) || !etatDeSoiree.estEnCours(soireeId)) {
+			if (manches.stream().anyMatch(PilotageAutomatique::estActive)
+					|| !etatDeSoiree.peutEnchainer(soireeId, horloge.maintenant())) {
 				return null;
 			}
 			ModeDeJeu suivant = manches.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE)
@@ -217,7 +218,7 @@ public final class PilotageAutomatique implements ObservateurDeFinDeManche, Four
 			return null;
 		}
 		boolean libre = depot.deLaSoiree(soireeId).stream().noneMatch(PilotageAutomatique::estActive);
-		return libre && etatDeSoiree.estEnCours(soireeId) ? transition.getMancheTermineeId() : null;
+		return libre && etatDeSoiree.peutEnchainer(soireeId, horloge.maintenant()) ? transition.getMancheTermineeId() : null;
 	}
 
 	/** Supprime la ligne de cette échéance seulement : une fin de Manche plus récente l'a peut-être remplacée. */

@@ -1,8 +1,9 @@
 package fr.croustyquizz.manche;
 
 import java.time.Clock;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,7 +13,11 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(ProprietesManche.class)
 class ConfigurationManche {
 	@Bean(destroyMethod = "shutdown")
-	ScheduledExecutorService minuteursDeManche() { return Executors.newScheduledThreadPool(2); }
+	ScheduledExecutorService minuteursDeManche() {
+		var minuteurs = new ScheduledThreadPoolExecutor(2);
+		minuteurs.setRemoveOnCancelPolicy(true);
+		return minuteurs;
+	}
 	@Bean
 	Horloge horlogeDeManche(Clock horloge, ScheduledExecutorService minuteursDeManche) {
 		return new HorlogeSysteme(horloge, minuteursDeManche);

@@ -2,23 +2,32 @@ package fr.croustyquizz.soiree;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import fr.croustyquizz.animateur.AnimateurConnecte;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.manche.ReponsesDeCommande;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Routes de Soirée du contrat docs/api/openapi.yaml : listerSoirees, creerSoiree,
@@ -31,13 +40,17 @@ import fr.croustyquizz.tempsreel.AccesAuxVues;
  */
 @RestController
 class SoireeControleur {
+	private static final Pattern DATE_HEURE = Pattern.compile(
+			"\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:[Zz]|[+-]\\d{2}:\\d{2})");
 
 	private final ServiceSoiree service;
 	private final ServiceDesAcces acces;
+	private final EcheancesDeSoiree echeances;
 
-	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces) {
+	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces, EcheancesDeSoiree echeances) {
 		this.service = service;
 		this.acces = acces;
+		this.echeances = echeances;
 	}
 
 	/** Le Lieu vient de la session : une Soirée d'un autre Lieu ou sans Lieu n'y figure jamais. */
@@ -52,8 +65,9 @@ class SoireeControleur {
 		if (demande.titre() == null || demande.format() == null || demande.pilotage() == null) {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Le titre, le Format et le Pilotage sont obligatoires.").exception();
 		}
-		Soiree soiree = service.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
-				demande.salleId());
+		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
+		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
+				demande.salleId(), heureFin);
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
 				.body(DescriptionSoiree.de(soiree));
@@ -63,6 +77,14 @@ class SoireeControleur {
 	ResponseEntity<DescriptionSoiree> consulter(@PathVariable UUID soireeId, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
 		return ok(DescriptionSoiree.de(service.consulter(soireeId)));
+	}
+
+	@PutMapping("/api/soirees/{soireeId}/heure-fin")
+	ResponseEntity<?> modifierHeureDeFin(@PathVariable UUID soireeId, Acteur acteur,
+			@RequestHeader("Idempotency-Key") UUID envoiId, @Valid @RequestBody ModificationHeureDeFin demande) {
+		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+		String route = "/api/soirees/" + soireeId + "/heure-fin";
+		return ReponsesDeCommande.http(echeances.modifier(acteur, route, envoiId, lireHeureFin(demande.heureFin())), route);
 	}
 
 	@PostMapping("/api/soirees/{soireeId}/ouverture")
@@ -117,12 +139,31 @@ class SoireeControleur {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(corps);
 	}
 
+	private static Instant lireHeureFin(JsonNode valeur) {
+		var refus = new Refuse(400, "REQUETE_INVALIDE", "Indique une date et une heure de fin avec son décalage UTC.");
+		if (!valeur.isString() || !DATE_HEURE.matcher(valeur.asString()).matches()) {
+			throw refus.exception();
+		}
+		try {
+			return Instant.parse(valeur.asString());
+		} catch (DateTimeParseException erreur) {
+			throw refus.exception(erreur);
+		}
+	}
+
 	/** Réponse de listerSoirees ({@code ListeSoirees} dans schemas.yaml). */
 	record ListeSoirees(List<DescriptionSoiree> soirees) {
 	}
 
 	/** Corps de creerSoiree ({@code CreationSoiree} dans schemas.yaml). */
-	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId) {
+	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin) {
+	}
+
+	record ModificationHeureDeFin(@NotNull JsonNode heureFin) {
+		@JsonAnySetter
+		public void refuserChampInconnu(String nom, Object valeur) {
+			throw new IllegalArgumentException("Champ non prévu dans la modification de l’Heure de fin.");
+		}
 	}
 
 	/** Réponse de creerAccesEcran ({@code AccesEcran} dans schemas.yaml). */

@@ -21,6 +21,7 @@ import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
 import { monterInvitationConsole } from './invitation.mjs';
+import { monterAvertissementDeFin, monterHeureDeFinConsole } from './heure-de-fin.mjs';
 import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
 import { monterTransition } from './transition.mjs';
@@ -292,6 +293,10 @@ async function monterSoiree({ soireeId, installation }) {
 	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
 	const zoneAnnonce = element('annonce-pilotage');
 	const annonce = zoneAnnonce ? monterAnnoncePilotage(zoneAnnonce) : null;
+	const zoneAvertissement = element('avertissement-fin');
+	const avertissementFin = zoneAvertissement ? monterAvertissementDeFin(zoneAvertissement, contexte.maintenantServeur) : null;
+	const heureDeFin = consoleConnectee ? monterHeureDeFinConsole(element('heure-de-fin'), contexte) : null;
+
 	const zoneTransition = element('zone-transition');
 	const transition = zoneTransition
 		? monterTransition(zoneTransition, { ecran, maintenantServeur: contexte.maintenantServeur }) : null;
@@ -314,6 +319,8 @@ async function monterSoiree({ soireeId, installation }) {
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
+			avertissementFin?.afficher(vue);
+			heureDeFin?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -364,6 +371,8 @@ async function monterSoiree({ soireeId, installation }) {
 		transition?.demonter();
 		libreService?.demonter();
 		annonce?.demonter();
+		avertissementFin?.demonter();
+		heureDeFin?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		annoncerReconnexion?.('synchronisee');
 		catalogueInstrumentales?.demonter();

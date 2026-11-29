@@ -4,6 +4,7 @@ import { libellePilotage } from './vue-commune.mjs';
 import { appeler, appelerAvecCsrf, nouvelleCle } from './api.js';
 import { consulterSession, renvoyerVersConnexion } from './compte.mjs';
 import { monterMenuCompte } from './menu-compte.mjs';
+import { convertirHeureLocale } from './heure-de-fin.mjs';
 
 const FORMATS = { SOLO: 'Solo', EQUIPE: 'Équipe' };
 const ETATS = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours', TERMINEE: 'Terminée' };
@@ -117,6 +118,13 @@ export async function monterPreparation(document) {
 		const bouton = element('creer-soiree');
 		if (bouton.disabled) return;
 		const donnees = new FormData(evenement.target);
+		const champHeureFin = element('heure-fin');
+		const heureFin = convertirHeureLocale(donnees.get('heureFin'));
+		if (champHeureFin.validity.badInput || (champHeureFin.value && !heureFin)) {
+			signaler({ code: 'DONNEES_INVALIDES', detail: 'Choisis une date et une heure valides.' });
+			champHeureFin.focus();
+			return;
+		}
 		const salleId = donnees.get('salleId');
 		bouton.disabled = true;
 		erreur.hidden = true;
@@ -124,6 +132,7 @@ export async function monterPreparation(document) {
 			titre: element('titre').value,
 			format: donnees.get('format'),
 			pilotage: donnees.get('pilotage'),
+			...(heureFin ? { heureFin } : {}),
 			...(salleId ? { salleId } : {}),
 		} });
 		bouton.disabled = false;

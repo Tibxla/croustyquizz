@@ -165,6 +165,23 @@
             aria-describedby="ajout-manche-erreur">Ajouter une Manche</button>
         </form>
       </section>
+      <section class="console__heure-fin" aria-labelledby="titre-heure-fin" data-heure-de-fin hidden>
+        <h2 id="titre-heure-fin">Heure de fin</h2>
+        <p><time data-heure-fixee hidden></time><span data-heure-non-fixee>Non fixée</span></p>
+        <div class="console__commandes-heure" data-commandes-heure>
+          <button type="button" class="bouton" data-prolonger="15" hidden disabled>+15 min</button>
+          <button type="button" class="bouton" data-prolonger="30" hidden disabled>+30 min</button>
+          <button type="button" class="bouton" data-autre-heure aria-controls="choix-heure-fin" aria-expanded="false" disabled>Fixer l’heure de fin</button>
+        </div>
+        <form id="choix-heure-fin" class="console__saisir-heure" data-saisir-heure hidden>
+          <div class="champ">
+            <label for="heure-fin-console">Date et heure de fin</label>
+            <input id="heure-fin-console" type="datetime-local" required>
+          </div>
+          <button type="submit" class="bouton">Enregistrer</button>
+        </form>
+        <p class="envoi" role="status" data-statut-heure></p>
+      </section>
       <details class="replie" open><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
       <p data-buzz hidden></p>
       <details class="replie"><summary data-nombre-delegations>Délégations</summary><ul class="commun__liste" data-delegations></ul></details>

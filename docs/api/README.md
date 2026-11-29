@@ -12,6 +12,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [exemples/parcours-karaoke.yaml](exemples/parcours-karaoke.yaml) | Recherche, inscription, File d’attente, refus, reçus et reconnexion du Karaoké |
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
 | [exemples/parcours-pilotage-manuel.yaml](exemples/parcours-pilotage-manuel.yaml) | Lancement, enchaînement des Manches et fin de la Soirée sur les trois écrans |
+| [exemples/parcours-heure-de-fin.yaml](exemples/parcours-heure-de-fin.yaml) | Création, prolongation, refus au Joueur et fin à la nouvelle échéance |
 | [exemples/parcours-vote-karaoke.yaml](exemples/parcours-vote-karaoke.yaml) | Vote du public, pause, refus, rejeu et reconnexion de la Manette |
 | [exemples/parcours-invitations-karaoke.yaml](exemples/parcours-invitations-karaoke.yaml) | Passage à plusieurs, trois Joueurs : Invitations, limite de l’invité, acceptation, refus, départ d’un invité, confidentialité et expiration à l’appel |
 | [exemples/parcours-enregistrement-karaoke.yaml](exemples/parcours-enregistrement-karaoke.yaml) | Enregistrement d’un Passage : accord de l’Interprète, interdiction pour la Soirée, rejeu, refus et cas sans son |
@@ -36,9 +37,21 @@ L’Animateur choisit `LIBRE_SERVICE` à la création. Une fois la Soirée ouver
 
 La Manette ajoute `Idempotency-Key` aux quatre requêtes. Le même acteur et la même clé sur la même route retrouvent le reçu initial pour un corps identique. Un corps différent donne `409 ENVOI_REUTILISE`. Pour arbitrer des gestes concurrents, la cible est comparée sous le verrou de la Soirée, sans utiliser la révision STOMP. Deux envois distincts qui visent la même Manche suivante donnent un succès et un `409 COMMANDE_PERIMEE`. Un Passage dépassé, une Manche terminée, une pause ou une reprise déjà appliquée et un état musical changé donnent également `409 COMMANDE_PERIMEE` en Libre-service.
 
-L’ajout se fait en fin de programme, y compris pendant la Soirée. Le retrait et le réordonnancement restent accessibles à l’Animateur avant le lancement. Quand le programme est épuisé, la Soirée reste en cours. L’Animateur conserve la commande `TERMINER` de Soirée, l’Exclusion, l’Avertissement, les Délégations et les réglages du Lieu. Les Passages du Karaoké et du Freestyle et les Morceaux du Blind test s’enchaînent dans leur Manche. Le lancement de chaque Manche reste un geste explicite en Libre-service.
+Les quatre routes refusent un Joueur exclu de cette Soirée avec `403 ACCES_REFUSE`, y compris pour le rejeu d’un reçu.
 
-La vue privée d’une Manette porte `libreService` avec `prochaineMancheId` et `musiqueAttente` quand la Soirée est ouverte ou en cours en Libre-service. `programme-modifie` et `musique-attente-modifiee` mettent à jour ce bloc. Les événements de l’Écran de salle peuvent porter `annoncePilotage` avec le pseudo public du Joueur et le geste `LANCER_MANCHE` ou `PASSER_PASSAGE`. Les captures et les rejeux de commande ne réémettent pas l’annonce.
+L’ajout se fait en fin de programme, y compris pendant la Soirée. La Soirée accepte au plus deux Manches en attente ajoutées par des Joueurs, tous Joueurs confondus. Au-delà, un nouvel ajout par un Joueur donne `409 LIMITE_ATTEINTE` sans modifier le programme. Une place se libère au démarrage ou au retrait de l’une de ces Manches. Le retrait et le réordonnancement restent accessibles à l’Animateur avant le lancement. Pendant la Soirée, l’Animateur peut aussi retirer les Manches en attente ajoutées par des Joueurs.
+
+Quand le programme est épuisé, la Soirée reste en cours jusqu’à son Heure de fin éventuelle ou jusqu’à la commande `TERMINER` de l’Animateur. L’Animateur conserve l’Exclusion, l’Avertissement, les Délégations et les réglages du Lieu. Les Passages du Karaoké et du Freestyle et les Morceaux du Blind test s’enchaînent dans leur Manche. Le lancement de chaque Manche reste un geste explicite en Libre-service.
+
+La vue privée d’une Manette porte `libreService` avec `prochaineMancheId`, `musiqueAttente` et `peutAjouterManche` quand la Soirée est ouverte ou en cours en Libre-service. La Console reçoit `manchesRetirables` pendant une Soirée en cours en Libre-service. Les vues synchronisées actualisent le programme après chaque ajout, retrait ou démarrage de Manche. Les événements `programme-modifie` et `musique-attente-modifiee` mettent à jour le bloc `libreService`. Les événements de l’Écran de salle peuvent porter `annoncePilotage` avec le pseudo public du Joueur et le geste `LANCER_MANCHE` ou `PASSER_PASSAGE`. Les captures et les rejeux de commande ne réémettent pas l’annonce.
+
+## Heure de fin (#316)
+
+`POST /api/soirees` accepte `heureFin` facultative, au format RFC 3339. L’Animateur peut fixer ou modifier cette heure avec `PUT /api/soirees/{soireeId}/heure-fin` jusqu’à la fin de la Soirée, avec sa session, le CSRF et un `Idempotency-Key`. Un Joueur ou un Écran de salle reçoit `403 ACCES_REFUSE`, y compris en Libre-service. Une heure renseignée doit être dans le futur selon l’Horloge du serveur.
+
+L’heure enregistrée figure dans `soiree.heureFin` dans les captures et les événements des trois destinations. Une modification diffuse `heure-fin-modifiee`. L’Écran de salle et les Manettes affichent « Fin de la Soirée dans 5 minutes » pendant les cinq dernières minutes, en se calant sur l’heure du serveur fournie dans la capture.
+
+Le serveur relit les échéances au démarrage et termine les Soirées échues. À l’échéance, il clôt aussi la Manche active, même en pause, et diffuse `soiree-terminee` avec le Classement général final et sans Manche active, comme pour une fin demandée par l’Animateur. Si la Soirée se termine avant son ouverture, son code d’accès reste nul.
 
 ## Périmètre
 
@@ -135,9 +148,11 @@ La salle et la Console reçoivent le champ facultatif `palmaresKaraoke` hors du 
 
 En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (réglage `croustyquizz.manche.dureeTransitionSecondes`). La fin naturelle et `piloterManche` `TERMINER` l’ouvrent de la même façon. Au Karaoké, cela inclut la fin automatique quand le dernier Passage est clos, la File d’attente est vide et aucun vote n’est ouvert. La clôture d’une Manche par `piloterSoiree` `TERMINER` n’en ouvre aucune : la Soirée se termine aussitôt.
 
-Pendant la transition, les vues de la salle, de la Console et de chaque Manette portent `transitionManche`, avec `finPrevueLe`, l’échéance, et `modeSuivant`, le Mode de jeu de la première Manche encore prête dans l’ordre du programme. `modeSuivant` vaut `null` après la dernière Manche : la transition annonce alors la fin de la Soirée. Le champ vaut `null` dès qu’une Manche est en cours ou en pause, que la Soirée n’est plus `EN_COURS` ou qu’aucune transition n’est enregistrée. Chaque écran calcule le compte à rebours depuis `finPrevueLe` et l’heure du serveur, sans publication à chaque seconde.
+Pendant la transition, les vues de la salle, de la Console et de chaque Manette portent `transitionManche`, avec `finPrevueLe`, l’échéance, et `modeSuivant`, le Mode de jeu de la première Manche encore prête dans l’ordre du programme. `modeSuivant` vaut `null` après la dernière Manche : la transition annonce alors la fin de la Soirée. Le champ vaut `null` dès qu’une Manche est en cours ou en pause, que la Soirée n’est plus `EN_COURS`, que son Heure de fin est atteinte ou qu’aucune transition n’est enregistrée. Chaque écran calcule le compte à rebours depuis `finPrevueLe` et l’heure du serveur, sans publication à chaque seconde.
 
 À l’échéance, le serveur fait l’équivalent de `MANCHE_SUIVANTE` : il démarre la Manche suivante (`manche-demarree`), ou termine la Soirée si le programme est épuisé (`soiree-terminee`). Ces deux vues portent `transitionManche` nul. L’Animateur peut abréger la transition par `MANCHE_SUIVANTE`, qui l’efface au démarrage de la Manche, ou terminer la Soirée par `TERMINER` ; l’échéance ne fait alors plus rien. Aucune pause n’existe pendant la transition, faute de Manche active. Si l’enchaînement échoue, le serveur republie les trois vues par `manche-terminee`, `transitionManche` nul, et l’Animateur garde `MANCHE_SUIVANTE`. Si la base est indisponible à l’échéance, le serveur réessaie toutes les cinq secondes : d’ici là, les vues gardent la transition échue.
+
+À l’Heure de fin, la Soirée se clôt et une transition éventuelle disparaît. L’Heure de fin prime sur l’enchaînement, même si les deux échéances coïncident ou sont déjà passées au redémarrage. Toute nouvelle commande de lancement de la Soirée ou de passage à la Manche suivante peut alors recevoir `409 ETAT_INCOMPATIBLE`.
 
 Après un enchaînement réussi, si la suppression de la transition échoue, le serveur réessaie uniquement cette suppression toutes les cinq secondes, sans publier de nouvel événement.
 
