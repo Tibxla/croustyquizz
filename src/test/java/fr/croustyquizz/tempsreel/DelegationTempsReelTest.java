@@ -29,6 +29,8 @@ import org.apache.tomcat.websocket.WsWebSocketContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -386,6 +388,58 @@ class DelegationTempsReelTest {
 				routeManche(manche) + "/passages/" + passageBasile + "/placement", jeton(alize),
 				Map.of("numeroModification", 0, "tour", 1, "avant", Map.of("passageId", passageAlize, "numeroModification", 0)),
 				UUID.randomUUID()));
+	}
+
+	@Test void uneJoueuseDelegueePeutDeplacerUnPassageEnLeLaissantDevantLeSien() throws Exception {
+		var celia = rejoindre("Célia");
+		String manche = lancerKaraoke();
+		String passageBasile = inscrire(manche, basile, IdentifiantsChanson.encoder(1));
+		String passageCelia = inscrire(manche, celia, IdentifiantsChanson.encoder(2));
+		String passageAlize = inscrire(manche, alize, IdentifiantsChanson.encoder(3));
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), null,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+		var console = abonner(null, Canaux.console(UUID.fromString(soiree)), "console");
+		var avant = capturer(console);
+		String route = routeManche(manche) + "/passages/" + passageBasile + "/placement";
+		UUID cle = UUID.randomUUID();
+		var refus = verifier("deplacerPassage", 403, envoyer(HttpMethod.PUT, route, jeton(alize),
+				"{\"numeroModification\":0,\"tour\":1,\"avant\":null}", cle));
+		assertThat(refus.path("code").asString()).isEqualTo("ACCES_REFUSE");
+		var apresRefus = capturer(console);
+		assertThat(apresRefus.path("revision")).isEqualTo(avant.path("revision"));
+		assertThat(apresRefus.path("vue")).isEqualTo(avant.path("vue"));
+
+		verifier("deplacerPassage", 200, envoyer(HttpMethod.PUT, route, jeton(alize),
+				Map.of("numeroModification", 0, "tour", 1, "avant", Map.of("passageId", passageAlize, "numeroModification", 0)),
+				cle));
+		assertThat(evenement(console, "file-attente-modifiee").at("/karaoke/passagesEnAttente"))
+				.extracting(p -> p.path("passageId").asString()).containsExactly(passageCelia, passageBasile, passageAlize);
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = {false, true})
+	void uneJoueuseDelegueeNePeutPasPasserDevantUnAutrePassageEnRetirantSaPriorite(boolean remplacer) throws Exception {
+		var celia = rejoindre("Célia");
+		String manche = lancerKaraoke();
+		inscrire(manche, alize, IdentifiantsChanson.encoder(1));
+		String passageBasile = inscrire(manche, basile, IdentifiantsChanson.encoder(2));
+		String passageCelia = inscrire(manche, celia, IdentifiantsChanson.encoder(3));
+		String route = routeManche(manche) + "/file-attente/priorite";
+		verifier("definirPrioritePassage", 200, envoyer(HttpMethod.PUT, route, null,
+				Map.of("passage", Map.of("passageId", passageBasile, "numeroModification", 0), "prioritaire", true),
+				UUID.randomUUID()));
+		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), null,
+				Map.of("pouvoirs", List.of("FILE_ATTENTE")), null));
+		var console = abonner(null, Canaux.console(UUID.fromString(soiree)), "console");
+		var avant = capturer(console);
+		var cible = remplacer ? Map.of("passageId", passageCelia, "numeroModification", 0)
+				: Map.of("passageId", passageBasile, "numeroModification", 1);
+		var refus = verifier("definirPrioritePassage", 403, envoyer(HttpMethod.PUT, route, jeton(alize),
+				Map.of("passage", cible, "prioritaire", remplacer), UUID.randomUUID()));
+		assertThat(refus.path("code").asString()).isEqualTo("ACCES_REFUSE");
+		var apresRefus = capturer(console);
+		assertThat(apresRefus.path("revision")).isEqualTo(avant.path("revision"));
+		assertThat(apresRefus.path("vue")).isEqualTo(avant.path("vue"));
 	}
 
 	@Test void uneJoueuseDelegueeNePeutPasPrioriserSonPassage() throws Exception {
