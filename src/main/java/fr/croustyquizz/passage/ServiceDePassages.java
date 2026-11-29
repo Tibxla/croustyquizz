@@ -1,5 +1,7 @@
 package fr.croustyquizz.passage;
 
+import static java.time.temporal.ChronoUnit.MICROS;
+
 import fr.croustyquizz.manche.*;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import java.time.Instant;
@@ -25,6 +27,12 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
     }
 
     public abstract ResultatDeCommande inscrire(UUID mancheId, EnvoiDeCommande envoi, CorpsPassage.Inscription corps);
+
+    /** Répercute un départ de Soirée sur la File d’attente, sans envoi ni reçu. */
+    @Override public final void retirerJoueurParti(UUID soireeId, UUID mancheId, UUID joueurId) {
+        appliquer(soireeId, mancheId, d -> ((DeroulementDePassages) d).retirerJoueurParti(joueurId,
+                socle.horloge().maintenant().truncatedTo(MICROS)));
+    }
 
     @Override public ResultatDeCommande demarrer(UUID mancheId, EnvoiDeCommande envoi) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);

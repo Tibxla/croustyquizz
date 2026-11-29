@@ -174,7 +174,11 @@ public final class FileAttente {
         return new Refuse(422, "DONNEES_INVALIDES", "Tu ne peux pas t’inviter toi-même.");
     }
 
-    /** Applique le départ ou l’Exclusion du Joueur à tous ses Passages encore en attente et à ses invitations. */
+    /**
+     * Applique le départ ou l’Exclusion du Joueur à tous ses Passages encore en attente et à ses invitations. Les
+     * Invitations qu’il a reçues expirent, comme celles qu’il a émises et qui restent sans réponse : elles portaient son
+     * nom, et le Passage transmis à un autre Interprète n’en reçoit pas de nouvelles (#205).
+     */
     public ResultatFile retirerJoueurParti(UUID joueurId, Instant recueLe) {
         List<Passage> attentes = passages.stream().filter(p -> p.etat() == EtatPassage.EN_ATTENTE
                 && p.interpretes().contains(joueurId)).toList();

@@ -9,6 +9,7 @@ import static org.springframework.http.HttpMethod.PUT;
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.HorlogeFactice;
+import fr.croustyquizz.manche.RegistreServicesDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.tempsreel.Canaux;
 import fr.croustyquizz.tempsreel.RegistreAbonnements;
@@ -50,6 +51,7 @@ class FreestyleTempsReelTest {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired HorlogeFactice horloge;
+    @Autowired RegistreServicesDeManche modes;
     @Autowired SocleDeManche socle;
     @Autowired ServiceFreestyle service;
     @Autowired RegistreAbonnements abonnements;
@@ -62,8 +64,9 @@ class FreestyleTempsReelTest {
         String animateur = "demo:ANIMATEUR:" + id + ":" + UUID.randomUUID();
         String lecteur = appeler(POST, racine + "/acces-ecran", animateur, null, "creerAccesEcran", 200).path("cleEcran").asString();
         String code = appeler(POST, racine + "/ouverture", animateur, null, "ouvrirSoiree", 200).path("codeAcces").asString();
-        String lea = rejoindre(code, "Léa");
-        String tom = rejoindre(code, "Tom");
+        var accesLea = rejoindre(code, "Léa");
+        String lea = accesLea.path("jetonReconnexion").asString();
+        String tom = rejoindre(code, "Tom").path("jetonReconnexion").asString();
         String catalogue = racine + "/freestyle/instrumentales";
         UUID fiche = UUID.fromString("70000000-0000-4000-8000-000000000004");
         UUID trop = UUID.fromString("70000000-0000-4000-8000-000000000009");
@@ -134,6 +137,8 @@ class FreestyleTempsReelTest {
             assertThat(messages.poll(300, TimeUnit.MILLISECONDS)).isNull();
             assertThat(appeler(GET, capture, lecteur, null, "retrouverEtatSalle", 200).at("/vue/freestyle/lecteurDesigneId")
                     .asString()).isEqualTo(secondEcran.toString());
+            UUID leaId = UUID.fromString(accesLea.at("/joueur/id").asString());
+            verifierDepartDUnInterprete(id, leaId, lea, lecteur, fiche, routeManche, capture, messages);
             jouer(routeManche, manche, animateur, lea, tom, fiche, 2, messages);
             jouer(routeManche, manche, animateur, tom, lea, null, 5, messages);
             appeler(POST, routeManche + "/commandes", animateur, Map.of("action", "TERMINER"), "piloterManche", 200);
@@ -154,6 +159,19 @@ class FreestyleTempsReelTest {
             stomp.stop();
             executeur.close();
         }
+    }
+
+    private void verifierDepartDUnInterprete(String soiree, UUID joueur, String jeton, String lecteur, UUID fiche,
+            String routeManche, String capture, LinkedBlockingQueue<JsonNode> messages) throws Exception {
+        appeler(POST, routeManche + "/passages", jeton, Map.of("envoiId", UUID.randomUUID(), "instrumentaleId", fiche),
+                "inscrirePassage", 201);
+        assertThat(evenement(messages, "file-attente-modifiee").at("/donnees/freestyle/nombreEnAttente").asInt()).isEqualTo(1);
+
+        modes.retirerJoueurParti(UUID.fromString(soiree), joueur);
+
+        var depart = evenement(messages, "file-attente-modifiee");
+        assertThat(depart.at("/donnees/freestyle/nombreEnAttente").asInt()).isZero();
+        assertThat(appeler(GET, capture, lecteur, null, "retrouverEtatSalle", 200).path("vue")).isEqualTo(depart.path("donnees"));
     }
 
     private void jouer(String racine, String manche, String animateur, String interprete, String votant,
@@ -198,9 +216,8 @@ class FreestyleTempsReelTest {
         evenement(messages, "vote-clos");
     }
 
-    private String rejoindre(String code, String pseudo) throws Exception {
-        return appeler(POST, "/api/soirees/rejoindre", null, Map.of("codeAcces", code, "pseudo", pseudo), "rejoindreSoiree", 201)
-                .path("jetonReconnexion").asString();
+    private JsonNode rejoindre(String code, String pseudo) throws Exception {
+        return appeler(POST, "/api/soirees/rejoindre", null, Map.of("codeAcces", code, "pseudo", pseudo), "rejoindreSoiree", 201);
     }
 
     private JsonNode appeler(HttpMethod methode, String route, String secret, Object corps, String operation, int statut) throws Exception {

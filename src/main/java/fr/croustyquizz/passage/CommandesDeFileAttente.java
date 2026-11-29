@@ -2,6 +2,7 @@ package fr.croustyquizz.passage;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import java.time.Instant;
 import java.util.List;
@@ -43,6 +44,13 @@ public final class CommandesDeFileAttente {
     public ResultatDeCommande desinscrire(DesinscrirePassage commande) {
         return resultatPassage(file.desinscrire(commande.joueurId(), commande.cible(), commande.recueLe()),
                 commande.envoiId(), commande.recueLe(), commande.cible(), "DESINSCRIRE");
+    }
+
+    public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        if (file.retirerJoueurParti(joueurId, recueLe) instanceof ResultatFile.SansEffet) {
+            return new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Joueur n’a aucun Passage en attente ni Invitation en suspens.");
+        }
+        return new Accepte(null, ECRANS, FILE_MODIFIEE, 200);
     }
 
     public ResultatDeCommande retirer(RetirerPassage commande) {

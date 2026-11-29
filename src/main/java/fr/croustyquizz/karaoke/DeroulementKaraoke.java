@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.function.Supplier;
 
 /** Domaine du Karaoké, sans source externe ni publication. */
-public final class DeroulementKaraoke implements DeroulementDeManche {
+public final class DeroulementKaraoke implements DeroulementDePassages {
     static final Duration DUREE_VOTE_PAR_DEFAUT = Duration.ofSeconds(30);
     private static final Set<Destination> ECRANS = Set.of(
             Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
@@ -141,6 +141,12 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         // L'accord relève de la seule Manette de l'Interprète et ne déclenche aucun enchaînement.
         if (action instanceof DefinirAccordEnregistrement choix) { return definirAccord(choix); }
         return apres(appliquerAction(action), action == null ? null : action.recueLe());
+    }
+
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
     }
 
     private ResultatDeCommande appliquerAction(ActionJoueur action) {
