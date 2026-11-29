@@ -124,6 +124,13 @@ export function creerAccesManette(stockages = stockagesDuNavigateur(), { mainten
 			effacer(PREFIXE + soireeId);
 			if (derniereRangee().soireeId === soireeId) effacer(DERNIERE);
 		},
+		/**
+		 * Exclusion (#11) : la page ne reprend plus cette Soirée d'elle-même, mais le jeton reste gardé pour que le
+		 * serveur refuse une nouvelle arrivée sous un autre pseudo.
+		 */
+		oublierReprise(soireeId) {
+			if (derniereRangee().soireeId === soireeId) effacer(DERNIERE);
+		},
 	};
 }
 
@@ -131,8 +138,9 @@ export function creerAccesManette(stockages = stockagesDuNavigateur(), { mainten
  * Cherche l'accès gardé à reprendre : pour un code scanné, ceux de ce code ; sinon celui de la dernière Soirée.
  * consulter(soireeId, jeton) rend { statut, corps } de retrouverEtatManette, statut 0 sur une panne réseau.
  * Un jeton refusé (401, 404) ou une Soirée terminée est oublié ; une coupure ou un serveur indisponible le garde,
- * car rejoindre à nouveau créerait un second Joueur. Rend { resultat: 'reprise', soireeId }, 'aucune' ou 'coupure'.
- * L'Exclusion (#11) devra se distinguer d'un jeton inconnu : un Joueur exclu ne revient pas depuis sa Manette.
+ * car rejoindre à nouveau créerait un second Joueur. Le jeton d'un Joueur exclu (403 JOUEUR_EXCLU, #11) est gardé,
+ * sans reprise : il ne revient pas depuis sa Manette. Rend { resultat: 'reprise', soireeId }, { resultat: 'exclu',
+ * soireeId }, 'aucune' ou 'coupure'.
  * ancienStockage (sessionStorage) porte l'accès d'une Manette ouverte avant le stockage durable : il est d'abord
  * repris, puis rangé ici avec l'UUID du Joueur et le code lus dans la capture.
  */
@@ -145,6 +153,10 @@ export async function reprendreAcces(accesManette, { codeAcces, consulter, ancie
 		const { statut, corps } = await consulter(acces.soireeId, acces.jeton);
 		if (captureIllisible(statut, corps)) return { resultat: 'coupure' };
 		if (statut === 200 && corps.vue.soiree?.etat !== 'TERMINEE') return { resultat: 'reprise', soireeId: acces.soireeId };
+		if (estExclu(statut, corps)) {
+			accesManette.oublierReprise(acces.soireeId);
+			return { resultat: 'exclu', soireeId: acces.soireeId };
+		}
 		if (statut === 200 || statut === 401 || statut === 404) {
 			accesManette.oublier(acces.soireeId);
 			continue;
@@ -154,16 +166,26 @@ export async function reprendreAcces(accesManette, { codeAcces, consulter, ancie
 	return { resultat: 'aucune' };
 }
 
+/** Refus propre à l'Exclusion (#11), distinct d'un jeton inconnu (401) : le jeton est gardé. */
+export function estExclu(statut, corps) {
+	return statut === 403 && corps?.code === 'JOUEUR_EXCLU';
+}
+
 /**
  * Arrivée par le formulaire : un code tapé à la main reprend d'abord le Joueur gardé pour ce code, comme un QR
  * code rescanné, même après les 12 heures de la reprise sans code. rejoindre() n'est appelé (POST) que sans accès
- * valable ; une coupure ne l'appelle pas non plus, car le jeton gardé vaut peut-être encore.
- * Rend { resultat: 'reprise', soireeId }, { resultat: 'coupure' } ou { resultat: 'arrivee', arrivee }.
+ * valable ; une coupure ne l'appelle pas non plus, car le jeton gardé vaut peut-être encore. Un Joueur exclu de la
+ * Soirée de ce code n'arrive pas (#11). rejoindre(jetonGarde) reçoit le jeton qui était gardé pour ce code, ou null :
+ * la Manette l'envoie en Bearer, pour que le serveur refuse lui aussi le retour d'un Joueur exclu.
+ * Rend { resultat: 'reprise', soireeId }, { resultat: 'exclu', soireeId }, { resultat: 'coupure' } ou
+ * { resultat: 'arrivee', arrivee }.
  */
 export async function arriver(accesManette, { codeAcces, consulter, rejoindre }) {
+	// Lu avant la reprise, qui oublie un jeton refusé : un jeton inconnu du serveur y est simplement ignoré.
+	const jetonGarde = accesManette.parCode(codeAcces)[0]?.jeton ?? null;
 	const reprise = await reprendreAcces(accesManette, { codeAcces, consulter });
 	if (reprise.resultat !== 'aucune') return reprise;
-	return { resultat: 'arrivee', arrivee: await rejoindre() };
+	return { resultat: 'arrivee', arrivee: await rejoindre(jetonGarde) };
 }
 
 // Un 200 sans vue lisible vient d'un relais (page HTML d'un proxy, portail captif), pas du serveur : il ne dit
@@ -190,7 +212,7 @@ async function reprendreAncienAcces(accesManette, ancienStockage, consulter) {
 		effacer();
 		return { soireeId, codeAcces };
 	}
-	if (statut === 200 || statut === 401 || statut === 404) {
+	if (statut === 200 || statut === 401 || statut === 404 || estExclu(statut, corps)) {
 		effacer();
 		return null;
 	}
@@ -200,12 +222,14 @@ async function reprendreAncienAcces(accesManette, ancienStockage, consulter) {
 /**
  * Au démarrage de la Manette, vérifie que le serveur reconnaît encore le jeton : sinon la coquille tournerait en
  * reconnexion sans fin, refusée au CONNECT STOMP comme à la capture. envoyer est le transport authentifié.
- * Rend 'valide', 'refuse' (401, 404) ou 'indetermine' (panne réseau, serveur indisponible : le suivi s'en charge).
+ * Rend 'valide', 'refuse' (401, 404), 'exclu' (403 JOUEUR_EXCLU, #11) ou 'indetermine' (panne réseau, serveur
+ * indisponible : le suivi s'en charge).
  */
 export async function controlerJeton(envoyer, soireeId) {
 	try {
-		const { statut } = await envoyer('GET', `/api/soirees/${encodeURIComponent(soireeId)}/etat/manette`);
+		const { statut, corps } = await envoyer('GET', `/api/soirees/${encodeURIComponent(soireeId)}/etat/manette`);
 		if (statut === 200) return 'valide';
+		if (estExclu(statut, corps)) return 'exclu';
 		return statut === 401 || statut === 404 ? 'refuse' : 'indetermine';
 	} catch {
 		return 'indetermine';

@@ -91,7 +91,7 @@ export function creerTransport({ jeton, sessionAnimateur = false } = {}, adaptat
 			}
 			return { blob: await reponse.blob(), adresseManette };
 		},
-		// surTrameErreur reçoit le motif d'une trame ERROR du serveur ; surErreur, une panne sans motif.
+		// surTrameErreur reçoit le motif et le code d'une trame ERROR du serveur ; surErreur, une panne sans motif.
 		ouvrir({ surConnexion, surMessage, surDeconnexion, surErreur, surTrameErreur }) {
 			const url = new URL('/ws', adresse);
 			url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -107,7 +107,7 @@ export function creerTransport({ jeton, sessionAnimateur = false } = {}, adaptat
 				onWebSocketClose: (...args) => { connecte = false; surDeconnexion(...args); },
 				onStompError: trame => {
 					const message = trame.headers?.message;
-					surTrameErreur(connecte || message === undefined ? message : desechapper(message));
+					surTrameErreur(connecte || message === undefined ? message : desechapper(message), trame.headers?.code);
 				},
 				onWebSocketError: () => surErreur(),
 			});

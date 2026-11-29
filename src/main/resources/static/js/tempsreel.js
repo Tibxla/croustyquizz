@@ -6,7 +6,7 @@ export const motifRefusParDefaut = 'Le serveur a refusé la connexion en temps r
 
 // Module ES sans dépendance. Le client STOMP réel est chargé par la page.
 // Les pages ne manipulent que des vues complètes, jamais les Révisions.
-// surRefus(motif) : le serveur a refusé CONNECT (trame ERROR avant CONNECTED) ; aucune reconnexion
+// surRefus(motif, code) : le serveur a refusé CONNECT (trame ERROR avant CONNECTED) ; aucune reconnexion
 // automatique ne suit. Le rappel précède l'état « coupure » ; seule
 // resynchroniser({ explicite: true }) relance la connexion.
 export function suivreVue({ destination, routeEtat, surVue, surEtat = () => {}, surRefus = () => {} }, adaptations = {}) {
@@ -50,7 +50,7 @@ export function suivreVue({ destination, routeEtat, surVue, surEtat = () => {}, 
 
 	// Un refus du CONNECT ne change pas en se reconnectant : on affiche le motif au lieu de boucler.
 	// Après CONNECTED, une trame ERROR reste une coupure ordinaire.
-	function refuser(suivi, motif) {
+	function refuser(suivi, motif, code) {
 		if (!actif(suivi)) return;
 		if (suivi.connecte) {
 			recommencer(suivi);
@@ -58,7 +58,7 @@ export function suivreVue({ destination, routeEtat, surVue, surEtat = () => {}, 
 		}
 		connexionRefusee = true;
 		nettoyer();
-		surRefus(motif || motifRefusParDefaut);
+		surRefus(motif || motifRefusParDefaut, code);
 		surEtat('coupure');
 	}
 
@@ -138,7 +138,7 @@ export function suivreVue({ destination, routeEtat, surVue, surEtat = () => {}, 
 				surMessage: (message) => recevoir(suivi, message),
 				surDeconnexion: () => recommencer(suivi),
 				surErreur: () => recommencer(suivi),
-				surTrameErreur: (motif) => refuser(suivi, motif),
+				surTrameErreur: (motif, code) => refuser(suivi, motif, code),
 			});
 		} catch {
 			recommencer(suivi);

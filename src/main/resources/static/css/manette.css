@@ -301,3 +301,8 @@
   row-gap: var(--espace-2);
 }
 .delegation__passage strong { font-variant-numeric: tabular-nums; }
+
+/* Écran d'Exclusion (#11) : l'annonce remplace la Manette, sans reprise possible. */
+.manette__exclusion { display: grid; gap: var(--espace-3); margin-block: var(--espace-4); text-align: center; }
+.manette__exclusion h1 { margin: 0; }
+.manette__exclusion h1:focus { outline: none; }
