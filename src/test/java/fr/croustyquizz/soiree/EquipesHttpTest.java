@@ -88,25 +88,55 @@ class EquipesHttpTest {
 		String id = soiree.path("id").asString();
 		String lea = rejoindre(soiree, "Léa");
 		String nina = rejoindre(soiree, "Nina");
+		String tom = rejoindre(soiree, "Tom");
 		String croustillants = verifier("creerEquipe",
 				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea), 201).path("id").asString();
 		String fondants = verifier("creerEquipe",
 				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Fondants"), nina), 201).path("id").asString();
-		// Avant le lancement, Nina change d'avis librement ; elle quitte les Fondants, qui restent dans la liste.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), tom), 204);
+		// Avant le lancement, Nina change d'avis librement ; les Fondants restent, Tom en est encore membre.
 		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), nina), 204);
 		assertThat(console(id).path("equipes")).hasSize(2);
 
 		String sam = rejoindre(soiree, "Sam");
+		UUID buzzSansEquipe = UUID.randomUUID();
 		verifierRefus("envoyerBuzz", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/buzz",
-				Map.of("envoiId", UUID.randomUUID()), sam), 409, "EQUIPE_REQUISE");
+				Map.of("envoiId", buzzSansEquipe), sam), 409, "EQUIPE_REQUISE");
+		// Le refus est retenu : le même envoi, rejoué après l'adhésion, le rend encore ; un nouvel envoi buzze.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), sam), 204);
+		verifierRefus("envoyerBuzz", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/buzz",
+				Map.of("envoiId", buzzSansEquipe), sam), 409, "EQUIPE_REQUISE");
+		verifier("envoyerBuzz", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/buzz",
+				Map.of("envoiId", UUID.randomUUID()), sam), 200);
 
+		String zoe = rejoindre(soiree, "Zoé");
 		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", id);
 		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), nina), 409,
 				"ETAT_INCOMPATIBLE");
-		// Un retardataire sans Équipe en choisit une, puis la sienne est figée.
-		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), sam), 204);
-		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), sam), 409,
+		// Une retardataire sans Équipe en choisit une, puis la sienne est figée.
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", fondants), zoe), 204);
+		verifierRefus("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), zoe), 409,
 				"ETAT_INCOMPATIBLE");
+	}
+
+	@Test
+	void uneEquipeQuitteeParSonDernierMembreDisparaitEtLeNombreDEquipesEstPlafonne() throws Exception {
+		JsonNode soiree = soireeOuverte("EQUIPE");
+		String id = soiree.path("id").asString();
+		String lea = rejoindre(soiree, "Léa");
+		verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea), 201);
+		verifier("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Fondants"), lea), 201);
+		// Léa était seule : avant le lancement, l'Équipe qu'elle quitte disparaît au lieu de s'accumuler.
+		assertThat(console(id).path("equipes").valueStream().map(equipe -> equipe.path("nom").asString()))
+				.containsExactly("Les Fondants");
+
+		for (int i = 1; i < ServiceDesEquipes.EQUIPES_MAX; i++) {
+			jdbc.update("insert into equipe (id, soiree_id, nom, nom_normalise, creee_le) values (?, ?::uuid, ?, ?, now())",
+					UUID.randomUUID(), id, "Équipe " + i, "equipe " + i);
+		}
+		String tom = rejoindre(soiree, "Tom");
+		verifierRefus("creerEquipe", envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Une de trop"), tom), 409,
+				"LIMITE_ATTEINTE");
 	}
 
 	@Test
