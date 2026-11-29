@@ -40,6 +40,12 @@ export function formaterSecondes(ms) {
 	return `${Math.ceil(Math.max(0, ms) / 1000)} s`;
 }
 
+/** Tous les artistes d'une réponse ou d'une Révélation, l'artiste principal en premier (#326). */
+export function nommerArtistes(morceau) {
+	if (!morceau) return '';
+	return (morceau.artistes?.length ? morceau.artistes : [morceau.artiste]).join(', ');
+}
+
 export function libellePartie(partie) {
 	return PARTIES[partie] ?? partie;
 }
@@ -120,7 +126,7 @@ export function texteChampJuge(partie, champ) {
  * risque puisqu'il ignore tout numéro qui n'augmente pas.
  */
 export function creerEnvoiBrouillon({ envoyer, programmer, annuler, delaiMs = 500, surEchec = () => {} }) {
-	let numero = 0, minuterie, enVol = false, enAttente = null, detruit = false, echec = false;
+	let numero = 0, minuterie, enVol = false, enAttente = null, detruit = false, echec = false, suspendu = false;
 	function signaler(valeur) {
 		if (detruit || valeur === echec) return;
 		echec = valeur;
@@ -129,7 +135,7 @@ export function creerEnvoiBrouillon({ envoyer, programmer, annuler, delaiMs = 50
 	function partir() {
 		if (minuterie !== undefined) annuler(minuterie);
 		minuterie = undefined;
-		if (enVol || !enAttente || detruit) return;
+		if (enVol || !enAttente || detruit || suspendu) return;
 		const saisie = enAttente;
 		enAttente = null;
 		enVol = true;
@@ -139,7 +145,7 @@ export function creerEnvoiBrouillon({ envoyer, programmer, annuler, delaiMs = 50
 				erreur => { if (erreur?.name !== 'AbortError') signaler(true); })
 			.finally(() => {
 				enVol = false;
-				if (enAttente && minuterie === undefined && !detruit) partir();
+				if (enAttente && minuterie === undefined && !detruit && !suspendu) partir();
 			});
 	}
 	return {
@@ -149,12 +155,28 @@ export function creerEnvoiBrouillon({ envoyer, programmer, annuler, delaiMs = 50
 			if (detruit) return;
 			enAttente = saisie;
 			if (minuterie !== undefined) annuler(minuterie);
-			minuterie = programmer(partir, delaiMs);
+			minuterie = suspendu ? undefined : programmer(partir, delaiMs);
 		},
 		/** Geste du Joueur après un échec : la saisie courante part sans attendre le délai. */
 		renvoyer(saisie) {
 			if (detruit) return;
 			enAttente = saisie;
+			partir();
+		},
+		/**
+		 * Pendant une pause de la Manche, rien ne part : le délai lancé est annulé et la saisie gardée (#334). Rend vrai si
+		 * une saisie attendait ou si une requête était en vol, qui a pu arriver après la pause.
+		 */
+		suspendre() {
+			suspendu = true;
+			if (minuterie !== undefined) annuler(minuterie);
+			minuterie = undefined;
+			return Boolean(enAttente) || enVol;
+		},
+		/** À la reprise, la saisie gardée part aussitôt, sans attendre le délai : l'échéance reprend tout de suite. */
+		relancer() {
+			if (!suspendu) return;
+			suspendu = false;
 			partir();
 		},
 		get numero() { return numero; },

@@ -80,6 +80,137 @@ http:
     code: SOURCE_MUSICALE_INVALIDE
     detail: "Cette playlist n’a que 3 Morceaux jouables pour 10 demandés : demandes-en moins ou choisis une autre source."
     instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches
+- nom: "Préparer une Manche de Blind test sur une Sélection composée : ajoutée vide, sans appeler Deezer"
+  operationId: ajouterManche
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    mode: BLIND_TEST
+    reglages:
+      source:
+        type: SELECTION
+  statut: 201
+  reponse:
+    id: 17400000-0000-4000-8000-000000000003
+    ordre: 1
+    mode: BLIND_TEST
+    etat: EN_ATTENTE
+    reglages:
+      source:
+        type: SELECTION
+      nombreMorceaux: 0
+- nom: Chercher « daft punk » dans le catalogue, sans les Morceaux qui n’ont pas d’extrait
+  operationId: rechercherMorceaux
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+    recherche: daft punk
+    rechercheId: 17400000-0000-4000-8000-000000000030
+  statut: 200
+  reponse:
+    rechercheId: 17400000-0000-4000-8000-000000000030
+    morceaux:
+    - &getlucky
+      idDeezer: 67238735
+      titre: Get Lucky (feat. Pharrell Williams)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky.jpg
+    - &getluckyradio
+      idDeezer: 66609426
+      titre: Get Lucky (Radio Edit)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky-radio.jpg
+    - &onemoretime
+      idDeezer: 3135553
+      titre: One More Time
+      artiste: Daft Punk
+      pochette: null
+- nom: Composer la Sélection dans l’ordre choisi ; le serveur tient nombreMorceaux à jour
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: &selectioncomposee
+    version: 1
+    morceaux:
+    - *onemoretime
+    - *getlucky
+- nom: "Deux versions que la correction ne distingue pas : la Sélection reste inchangée"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 67238735
+    - 66609426
+  statut: 422
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 422
+    code: SELECTION_INVALIDE
+    detail: "« Get Lucky (Radio Edit) » de Daft Punk se confond avec « Get Lucky (feat. Pharrell Williams) » : garde l’un des deux."
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: Relire la Sélection après un rechargement de la Console
+  operationId: consulterSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Un second onglet parti de la version 0 : la Sélection reste celle du premier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 66609426
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: COMMANDE_PERIMEE
+    detail: La Sélection a changé depuis ta dernière lecture. Relis-la avant de la modifier.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: "Le même envoi rejoué rend la Sélection courante, sans la republier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Une Manche tirée d’une playlist n’a pas de Sélection à composer"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Seule une Manche de Blind test sur une Sélection composée se compose Morceau par Morceau.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/selection
 - nom: L’Écran de salle reçoit le lien d’extrait, sans titre ni identifiant Deezer
   operationId: retrouverEtatSalle
   acteur: ecran
@@ -264,7 +395,7 @@ http:
     recueLe: 2026-11-25T20:10:09.000Z
     titre: FAUX
     artiste: JUSTE
-    pointsGagnes: 30
+    pointsGagnes: 40
 - nom: Répéter le même envoi rend l’accusé initial
   operationId: validerProposition
   acteur: lea
@@ -294,7 +425,7 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 1
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
         - concurrentId: 17400000-0000-4000-8000-000000000004
@@ -326,7 +457,7 @@ http:
             valeur: Beyoncé
             joueurId: 17400000-0000-4000-8000-000000000003
             pseudo: Léa
-            points: 30
+            points: 40
         arbitrage: null
         revelation: null
         peutBuzzer: false
@@ -394,13 +525,13 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 70
+          points: 60
           bonnesReponses: 1
           tempsCumuleMs: 10200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a7
@@ -421,11 +552,13 @@ http:
             valeur: Halo
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
         arbitrage: null
         revelation: &a9
           titre: Halo
           artiste: Beyoncé
+          artistes:
+          - Beyoncé
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
         reponse: *a9
         joueursBloques:
@@ -436,13 +569,13 @@ http:
           pseudo: Léa
           titre: { saisie: "", verdict: FAUX, arbitre: false }
           artiste: { saisie: beyonce, verdict: JUSTE, arbitre: false }
-          points: 30
+          points: 40
         - propositionId: 17400000-0000-4000-8000-000000000082
           joueurId: 17400000-0000-4000-8000-000000000004
           pseudo: Sam
           titre: { saisie: halo, verdict: JUSTE, arbitre: false }
           artiste: { saisie: "", verdict: NON_DEMANDE, arbitre: false }
-          points: 70
+          points: 60
       karaoke: null
 - nom: "PASSER_ETAPE sans etapeId est refusé : il ne révélerait pas forcément le Morceau voulu"
   operationId: piloterManche
@@ -527,7 +660,7 @@ http:
     envoiId: 17400000-0000-4000-8000-000000000053
     recueLe: 2026-11-25T20:11:02.000Z
     soireeId: 17400000-0000-4000-8000-000000000001
-- nom: Pendant la pause, Sam garde la main et dépose encore son brouillon
+- nom: "Pendant la pause, Sam garde la main mais sa saisie est figée : son brouillon est refusé"
   operationId: deposerBrouillonProposition
   acteur: sam
   parametres:
@@ -536,7 +669,14 @@ http:
     numero: 1
     titre: get lucky
     artiste: daft punk
-  statut: 204
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: La Manche est en pause.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/morceaux/17400000-0000-4000-8000-000000000012/brouillon
 - nom: Pendant la pause, valider sa Proposition est refusé
   operationId: validerProposition
   acteur: sam
@@ -1093,13 +1233,13 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 170
+          points: 160
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1117,16 +1257,19 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
           - partie: ARTISTE
             valeur: Daft Punk
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 30
+            points: 40
         arbitrage: null
         revelation: 
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1148,13 +1291,13 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 140
+          points: 120
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1172,7 +1315,7 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
         arbitrage:
           partie: ARTISTE
           joueurId: 17400000-0000-4000-8000-000000000004
@@ -1181,6 +1324,9 @@ evenements:
         revelation:
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1226,7 +1372,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: *a9
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1251,16 +1397,18 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation:
       titre: Halo
       artiste: Beyoncé
+      artistes:
+      - Beyoncé
       pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
   valide: false
@@ -1325,7 +1473,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: null
     peutBuzzer: false
@@ -1358,7 +1506,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: null
     peutBuzzer: true
@@ -1372,19 +1520,19 @@ cases:
     chemin:
     - peutBuzzer
     valeur: false
-- nom: L’artiste rapporte 30 points, pas 70
+- nom: L’artiste rapporte 40 points, pas 60
   schema: PartieTrouvee
   valeur:
     partie: ARTISTE
     valeur: Beyoncé
     joueurId: 17400000-0000-4000-8000-000000000003
     pseudo: Léa
-    points: 70
+    points: 60
   valide: false
   correction:
     chemin:
     - points
-    valeur: 30
+    valeur: 40
 - nom: Une pause de la Manche gèle l’échéance de saisie
   schema: MainBlindTest
   valeur:
@@ -1427,7 +1575,7 @@ cases:
   correction:
     chemin:
     - pointsGagnes
-    valeur: 30
+    valeur: 40
 - nom: Un Morceau sans extrait est annoncé à la salle
   schema: EvenementSalle
   valeur:
@@ -1453,7 +1601,7 @@ cases:
       valeur: Get Lucky
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation: null
     lienExtrait: null
@@ -1481,12 +1629,12 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1628,3 +1776,96 @@ cases:
     chemin:
     - arbitrage
     valeur: null
+- nom: La Révélation nomme tous les artistes, l’artiste principal en premier
+  schema: RevelationMorceau
+  valeur:
+    titre: Get Lucky
+    artiste: Daft Punk
+    artistes: []
+    pochette: null
+  valide: false
+  correction:
+    chemin:
+    - artistes
+    valeur:
+    - Daft Punk
+    - Pharrell Williams
+- nom: Une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+  correction:
+    chemin:
+    - nombreMorceaux
+    valeur: 2
+- nom: Une Sélection composée ne nomme aucune playlist
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+- nom: Une Sélection vide est publiée avec zéro Morceau
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 0
+  valide: true
+- nom: Les réglages publiés disent toujours le nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+  valide: false
+- nom: À l’ajout, une Sélection composée ne fixe pas son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 3
+  valide: false
+- nom: À l’ajout, une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+  valide: false
+- nom: Un identifiant Deezer est un entier, jamais un nombre décimal
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135556.8
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135556
+- nom: La Sélection demandée porte la version relue
+  schema: SelectionDemandee
+  valeur:
+    idsDeezer:
+    - 3135553
+  valide: false
+- nom: La Sélection demandée ne répète aucun Morceau
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 3135553
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135553
+    - 67238735

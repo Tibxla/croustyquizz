@@ -938,7 +938,8 @@ test('Salle : deux bandeaux stables au-dessus du rouleau, avec compte des votes 
 	const rouleau = b.laterale.querySelector('.rouleau');
 	assert.ok(rouleau && rouleau.parentNode.children[0] === premier.parentNode);
 	assert.equal(premier.style.getPropertyValue('--teinte'), 'var(--rose)');
-	assert.match(b.principale.querySelector('.karaoke__invitation').textContent, /Prépare-toi/);
+	// À l'appel, la zone principale nomme l'Interprète appelé (#277) ; le vote reste dans la colonne.
+	assert.match(b.principale.querySelector('.passage-salle--appel').textContent, /À toi, Jo.*Prépare-toi/);
 	assert.match(premier.textContent, /15.*<Chanson>.*Lou.*Note ce Passage sur ta Manette.*1 vote.*18 s/);
 	assert.match(second.textContent, /Aucun vote/);
 	assert.equal(b.laterale.querySelectorAll('[role=status]').length, 0);
@@ -981,6 +982,15 @@ test('Salle : « Aucun vote » seul à la clôture, en Atkinson et sans aplat ci
 	const css = await readFile(new URL('../../src/main/resources/static/css/karaoke.css', import.meta.url), 'utf8');
 	assert.match(css, /\.bandeau-vote\s*\{[^}]*var\(--police-texte\)/s);
 	assert.doesNotMatch(css.match(/[^{}]*\.bandeau-vote[^{}]*\{[^}]*\}/g).join(''), /var\(--citron/);
+});
+
+test('salle : un Passage à plusieurs montre tous ses Interprètes et aucune Invitation (#138)', () => {
+	const b = creerBanc(ecran, 'ECRAN');
+	const groupe = { ...passage('groupe', 18), interpretes: [{ joueurId: 'j', pseudo: 'Jo' }, { joueurId: 'b', pseudo: 'Basile' }] };
+	b.module.afficher(vue({ prochainsPassages: [groupe], invitationsEnAttente: [{ passageId: 'groupe', invite: { joueurId: 'c', pseudo: 'Célia' } }] }), capture);
+	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo et Basile');
+	assert.doesNotMatch(b.principale.textContent + b.laterale.textContent, /Célia/);
+	b.module.demonter();
 });
 
 const AVEC_CHANSON = { version: 1, licences: { 'CC-BY-SA-4.0': { nom: 'CC BY-SA 4.0',

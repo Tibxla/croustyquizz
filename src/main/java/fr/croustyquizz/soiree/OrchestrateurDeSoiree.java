@@ -82,7 +82,11 @@ class OrchestrateurDeSoiree {
 			if (programme.stream().anyMatch(manche -> manche.getEtat() != EtatManche.PRETE)) {
 				throw incompatible("Une Manche du programme a déjà démarré.");
 			}
-			programme.forEach(manche -> modes.pourMode(manche.getMode()));
+			for (ManchePersistante manche : programme) {
+				modes.pourMode(manche.getMode()).incompletude(manche).ifPresent(manque -> {
+					throw new Refuse(409, "PROGRAMME_INCOMPLET", manque).exception();
+				});
+			}
 			if (soiree.getEtat() == EtatSoiree.OUVERTE) {
 				soiree.lancer(socle.horloge().maintenant().truncatedTo(MICROS), cle);
 			}
