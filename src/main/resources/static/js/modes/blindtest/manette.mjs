@@ -1,6 +1,7 @@
 import { creerUuid } from '../karaoke/commun.mjs';
 import { creerSocle, ecrire, rendreParties } from './commun.mjs';
-import { creerEnvoiBrouillon, formaterSecondes, nommerArtistes, tempsRestantMs, texteNumero, verdictPersonnel } from './logique.mjs';
+import { creerEnvoiBrouillon, formaterSecondes, libellesArtistes, nommerArtistes, tempsRestantMs, texteNumero,
+	verdictPersonnel } from './logique.mjs';
 
 const INCONNU = 'Confirmation à vérifier.';
 
@@ -31,7 +32,10 @@ export function monter(zones, contexte, dependances = {}) {
 	const formulaire = e('form', 'blindtest__proposition');
 	formulaire.setAttribute('novalidate', '');
 	const temps = e('p', 'blindtest__temps chiffres');
-	const champs = { TITRE: champ('Titre', 'blindtest-titre'), ARTISTE: champ('Artiste', 'blindtest-artiste') };
+	const champTitre = champ('Titre', 'blindtest-titre');
+	// Un champ par artiste encore à trouver, interchangeables (ADR 0009, point 6, #327).
+	const zoneArtistes = e('div', 'blindtest__artistes');
+	let champsArtistes = [];
 	const valider = e('button', 'bouton bouton--action bouton--grand', 'Valider');
 	valider.type = 'submit';
 	// Le serveur juge le dernier brouillon reçu à l'échéance : un échec se dit près des champs.
@@ -41,7 +45,7 @@ export function monter(zones, contexte, dependances = {}) {
 	const renvoyer = e('button', 'bouton', 'Enregistrer ma saisie');
 	renvoyer.type = 'button';
 	brouillon.append(brouillonTexte, renvoyer);
-	formulaire.append(temps, champs.TITRE.conteneur, champs.ARTISTE.conteneur, brouillon, valider);
+	formulaire.append(temps, champTitre.conteneur, zoneArtistes, brouillon, valider);
 
 	const statut = e('p', 'blindtest__statut');
 	statut.setAttribute('role', 'status');
@@ -65,16 +69,32 @@ export function monter(zones, contexte, dependances = {}) {
 		entree.setAttribute('spellcheck', 'false');
 		label.setAttribute('for', id);
 		conteneur.append(label, entree);
-		return { conteneur, entree };
+		return { conteneur, label, entree };
 	}
 
 	const racine = () => `/api/soirees/${encodeURIComponent(contexte.soireeId)}/manches/${encodeURIComponent(bloc.mancheId)}`
 		+ `/morceaux/${encodeURIComponent(bloc.etapeId)}`;
 	const demandes = () => bloc.champsDemandes;
 	const saisie = () => ({
-		titre: demandes().includes('TITRE') ? champs.TITRE.entree.value : '',
-		artiste: demandes().includes('ARTISTE') ? champs.ARTISTE.entree.value : '',
+		titre: demandes().includes('TITRE') ? champTitre.entree.value : '',
+		artistes: demandes().includes('ARTISTE') && champsArtistes.length
+			? champsArtistes.map(({ entree }) => entree.value) : [''],
 	});
+
+	/** Autant de champs Artiste que le formulaire en demande ; les valeurs déjà tapées restent à leur place. */
+	function ajusterArtistes(nombre) {
+		const libelles = libellesArtistes(nombre);
+		if (libelles.length === champsArtistes.length
+			&& libelles.every((libelle, i) => champsArtistes[i].label.textContent === libelle)) return;
+		const valeurs = champsArtistes.map(({ entree }) => entree.value);
+		champsArtistes = libelles.map((libelle, i) => {
+			const nouveau = champ(libelle, `blindtest-artiste-${i + 1}`);
+			nouveau.entree.value = valeurs[i] ?? '';
+			socle.ecouter(nouveau.entree, 'input', surSaisie);
+			return nouveau;
+		});
+		zoneArtistes.replaceChildren(...champsArtistes.map(({ conteneur }) => conteneur));
+	}
 	// Même règle que la coquille : un 503, ou un 5xx sans code du contrat, peut suivre une commande appliquée.
 	const inconnu = (code, corps) => code === 503 || (code >= 500 && !corps?.code);
 	// Un reçu arrivé après la vue suivante ne s'affiche plus : cette vue a déjà dit la suite.
@@ -98,12 +118,13 @@ export function monter(zones, contexte, dependances = {}) {
 		main = { cle, envoi, requetes, url, differe: false };
 		const retenu = bloc.monBrouillon;
 		envoi.reprendre(retenu?.numero);
-		champs.TITRE.entree.value = retenu?.titre ?? '';
-		champs.ARTISTE.entree.value = retenu?.artiste ?? '';
+		champTitre.entree.value = retenu?.titre ?? '';
+		ajusterArtistes(bloc.champsArtiste ?? 0);
+		champsArtistes.forEach(({ entree }, i) => { entree.value = retenu?.artistes?.[i] ?? ''; });
 		// Le Buzz vient d'être accepté : la saisie prend le focus ; une capture ne déplace rien.
 		if (origine?.source === 'evenement') {
 			queueMicrotask(() => {
-				if (main?.cle === cle) (demandes().includes('TITRE') ? champs.TITRE : champs.ARTISTE).entree.focus();
+				if (main?.cle === cle) (demandes().includes('TITRE') ? champTitre : champsArtistes[0])?.entree.focus();
 			});
 		}
 	}
@@ -255,7 +276,7 @@ export function monter(zones, contexte, dependances = {}) {
 		if (!bloc || detruit) return;
 		ecrire(numero, texteNumero(bloc));
 		ecrire(titre, texteTitre());
-		rendreParties(socle, parties, bloc.partiesTrouvees);
+		rendreParties(socle, parties, bloc.partiesTrouvees, bloc.artistesRestants);
 		const personnel = verdictPersonnel(bloc, vue.joueurId);
 		ecrire(verdict, personnel?.texte ?? '');
 		verdict.hidden = !personnel;
@@ -267,10 +288,10 @@ export function monter(zones, contexte, dependances = {}) {
 		masquer(formulaire, !main);
 		// Une Proposition envoyée fige la saisie : jugée, ou à confirmation inconnue, elle ne change plus.
 		const figee = Boolean(validation) || bloc.etat === 'EN_PAUSE';
-		for (const [partie, { conteneur, entree }] of Object.entries(champs)) {
-			conteneur.hidden = !main || !demandes().includes(partie);
-			entree.readOnly = figee;
-		}
+		if (main) ajusterArtistes(bloc.champsArtiste ?? 0);
+		champTitre.conteneur.hidden = !main || !demandes().includes('TITRE');
+		zoneArtistes.hidden = !main || !demandes().includes('ARTISTE');
+		for (const { entree } of [champTitre, ...champsArtistes]) entree.readOnly = figee;
 		valider.disabled = !main || !socle.synchronisee || bloc.etat !== 'EN_COURS'
 			|| Boolean(validation?.enVol || validation?.acceptee);
 		masquer(brouillon, !main?.envoi.echec || figee);
@@ -287,8 +308,7 @@ export function monter(zones, contexte, dependances = {}) {
 
 	socle.ecouter(buzz, 'click', buzzer);
 	socle.ecouter(formulaire, 'submit', proposer);
-	socle.ecouter(champs.TITRE.entree, 'input', surSaisie);
-	socle.ecouter(champs.ARTISTE.entree, 'input', surSaisie);
+	socle.ecouter(champTitre.entree, 'input', surSaisie);
 	socle.ecouter(renvoyer, 'click', renvoyerBrouillon);
 	socle.surConnexion = surConnexion;
 

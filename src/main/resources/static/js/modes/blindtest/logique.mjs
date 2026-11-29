@@ -46,6 +46,18 @@ export function nommerArtistes(morceau) {
 	return (morceau.artistes?.length ? morceau.artistes : [morceau.artiste]).join(', ');
 }
 
+/** Libellés des champs Artiste : « Artiste » seul, puis « Artiste 1 », « Artiste 2 »… (#327). */
+export function libellesArtistes(nombre) {
+	if (nombre <= 1) return nombre === 1 ? ['Artiste'] : [];
+	return Array.from({ length: nombre }, (_, i) => `Artiste ${i + 1}`);
+}
+
+/** « 1 artiste encore à trouver » ; vide tant que le serveur ne l'annonce pas, ou quand il n'en reste aucun. */
+export function texteArtistesRestants(restants) {
+	if (!restants) return '';
+	return `${restants} artiste${restants > 1 ? 's' : ''} encore à trouver`;
+}
+
 export function libellePartie(partie) {
 	return PARTIES[partie] ?? partie;
 }
@@ -66,10 +78,16 @@ export function extraitJouable(bloc) {
 
 const ARTICLES = { TITRE: 'le titre', ARTISTE: 'l’artiste' };
 
-/** Annonce de la salle après un arbitrage : « L’Animateur accorde l’artiste à Léa. » ; vide sans arbitrage. */
+/** Ce que vise un arbitrage : « le titre », ou l'artiste nommé (« Pharrell Williams ») depuis #327. */
+function viseArbitrage(arbitrage) {
+	return arbitrage.partie === 'ARTISTE' && arbitrage.artiste ? arbitrage.artiste
+		: ARTICLES[arbitrage.partie] ?? arbitrage.partie;
+}
+
+/** Annonce de la salle après un arbitrage : « L’Animateur accorde Beyoncé à Léa. » ; vide sans arbitrage. */
 export function texteArbitrage(arbitrage) {
 	if (!arbitrage) return '';
-	const partie = ARTICLES[arbitrage.partie] ?? arbitrage.partie;
+	const partie = viseArbitrage(arbitrage);
 	return arbitrage.verdict === 'JUSTE' ? `L’Animateur accorde ${partie} à ${arbitrage.pseudo}.`
 		: `L’Animateur refuse ${partie} de ${arbitrage.pseudo}.`;
 }
@@ -77,8 +95,9 @@ export function texteArbitrage(arbitrage) {
 /** Le même arbitrage, dit au Joueur concerné ; vide s'il ne le concerne pas. */
 function arbitragePersonnel(arbitrage, joueurId) {
 	if (!arbitrage || arbitrage.joueurId !== joueurId) return '';
-	return arbitrage.verdict === 'JUSTE' ? `L’Animateur t’accorde ${ARTICLES[arbitrage.partie]}.`
-		: `L’Animateur refuse ton ${arbitrage.partie === 'TITRE' ? 'titre' : 'artiste'}.`;
+	if (arbitrage.verdict === 'JUSTE') return `L’Animateur t’accorde ${viseArbitrage(arbitrage)}.`;
+	if (arbitrage.partie === 'TITRE') return 'L’Animateur refuse ton titre.';
+	return arbitrage.artiste ? `L’Animateur refuse ton artiste ${arbitrage.artiste}.` : 'L’Animateur refuse ton artiste.';
 }
 
 /**
@@ -88,8 +107,12 @@ function arbitragePersonnel(arbitrage, joueurId) {
 export function verdictPersonnel(bloc, joueurId) {
 	const trouvees = bloc.partiesTrouvees.filter(partie => partie.joueurId === joueurId);
 	const points = trouvees.reduce((total, partie) => total + partie.points, 0);
+	const titre = trouvees.some(partie => partie.partie === 'TITRE');
+	const artistes = trouvees.filter(partie => partie.partie === 'ARTISTE').length;
+	const noms = [titre ? libellePartie('TITRE') : '', artistes === 1 ? libellePartie('ARTISTE') : '',
+		artistes > 1 ? `${artistes} artistes` : ''].filter(Boolean);
 	const gain = trouvees.length
-		? `${trouvees.map(p => libellePartie(p.partie)).join(' et ')} trouvé${trouvees.length > 1 ? 's' : ''}, +${points} points.`
+		? `${noms.join(' et ')} trouvé${titre && artistes || artistes > 1 ? 's' : ''}, +${points} points.`
 		: '';
 	const arbitre = arbitragePersonnel(bloc.arbitrage, joueurId);
 	const prefixe = arbitre ? `${arbitre} ` : '';
@@ -109,6 +132,35 @@ export function actionArbitrage(champ) {
 	if (champ.verdict === 'JUSTE') return { verdict: 'FAUX', libelle: 'Refuser' };
 	if (champ.verdict === 'FAUX' && champ.saisie.trim()) return { verdict: 'JUSTE', libelle: 'Accorder' };
 	return null;
+}
+
+/**
+ * Gestes d'arbitrage par artiste attendu (ADR 0009, point 15, #327) : « Refuser » un artiste crédité à cette
+ * Proposition, « Accorder » un artiste que personne n'a trouvé, si la Proposition a un champ Artiste rempli. Un artiste
+ * trouvé par un autre Joueur n'a pas de geste. Le serveur reste seul juge.
+ */
+export function arbitragesArtistes(proposition, bloc) {
+	const juges = proposition.artistes;
+	if (juges.verdict === 'NON_DEMANDE') return [];
+	const rempli = juges.saisies.some(saisie => saisie.trim());
+	return (bloc.reponse?.artistes ?? []).map(artiste => {
+		const credit = juges.trouves.find(trouve => trouve.artiste === artiste);
+		if (credit) {
+			return { artiste, texte: `${artiste} : trouvé, +${credit.points} points${credit.arbitre ? ' (arbitré)' : ''}`,
+				action: { verdict: 'FAUX', libelle: 'Refuser' } };
+		}
+		const autre = bloc.partiesTrouvees.find(partie => partie.partie === 'ARTISTE' && partie.valeur === artiste);
+		if (autre) return { artiste, texte: `${artiste} : trouvé par ${autre.pseudo}`, action: null };
+		return { artiste, texte: `${artiste} : non trouvé`,
+			action: rempli ? { verdict: 'JUSTE', libelle: 'Accorder' } : null };
+	});
+}
+
+/** « Artiste : « daft punk », « pharel » » ; « déjà trouvé » quand aucun artiste n'était demandé. */
+export function texteSaisiesArtistes(juges) {
+	if (juges.verdict === 'NON_DEMANDE') return 'Artiste : déjà trouvé';
+	const remplies = juges.saisies.filter(saisie => saisie.trim()).map(saisie => `« ${saisie} »`);
+	return `Artiste : ${remplies.length ? remplies.join(', ') : 'vide'}, ${juges.verdict === 'JUSTE' ? 'juste' : 'faux'}`;
 }
 
 /** « Artiste : « Beyonse », faux » ; « (arbitré) » quand l'Animateur a renversé le verdict. */
@@ -140,7 +192,7 @@ export function creerEnvoiBrouillon({ envoyer, programmer, annuler, delaiMs = 50
 		enAttente = null;
 		enVol = true;
 		numero++;
-		Promise.resolve().then(() => envoyer({ numero, titre: saisie.titre, artiste: saisie.artiste }))
+		Promise.resolve().then(() => envoyer({ numero, titre: saisie.titre, artistes: saisie.artistes }))
 			.then(reponse => signaler(!(reponse?.statut >= 200 && reponse.statut < 300)),
 				erreur => { if (erreur?.name !== 'AbortError') signaler(true); })
 			.finally(() => {
