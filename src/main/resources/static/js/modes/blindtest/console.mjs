@@ -153,8 +153,12 @@ export function monter(zones, contexte, dependances = {}) {
 			}
 			return ligne;
 		}));
-		// Le geste qui vient de partir garde le focus quand sa ligne est reconstruite.
-		if (focus) listePropositions.querySelector(`[data-arbitrage="${focus}"]`)?.focus();
+		// Le geste qui vient de partir garde le focus quand sa ligne est reconstruite. La clé contient le nom de
+		// l'artiste : elle se compare, jamais dans un sélecteur CSS, où un guillemet lèverait une SyntaxError.
+		if (focus) {
+			[...listePropositions.querySelectorAll('[data-arbitrage]')]
+				.find(geste => geste.getAttribute('data-arbitrage') === focus)?.focus();
+		}
 	}
 
 	function texteAvancer() {

@@ -370,6 +370,39 @@ test('Console : en Pilotage Manuel, l’Animateur accorde un champ jugé faux, a
 	b.module.demonter();
 });
 
+test('Console : un guillemet dans le nom d’un artiste n’empêche ni l’arbitrage ni le retour du focus', async () => {
+	const b = bancConsole();
+	// Comme un navigateur : un sélecteur dont la valeur d'attribut casse ses guillemets lève une SyntaxError.
+	const prototype = Object.getPrototypeOf(b.principale);
+	const { querySelector } = prototype;
+	prototype.querySelector = function (selecteur) {
+		if (/="[^"\]]*"[^\]]/.test(selecteur)) throw new SyntaxError(`Sélecteur invalide : ${selecteur}`);
+		return querySelector.call(this, selecteur);
+	};
+	const artiste = 'Ty "Dolla" Sign';
+	try {
+	const vue = () => ({ ...vueConsole('EXTRAIT', { lecture: lectureEnCours(0), joueursBloques: ['lea'],
+		reponse: { titre: 'Halo', artiste: 'Beyoncé', artistes: ['Beyoncé', artiste], pochette: null },
+		propositions: [propositionLea] }), soiree: { pilotage: 'MANUEL' } });
+	b.module.afficher(vue(), capture);
+	b.connecter('synchronisee');
+	const accorder = [...b.principale.querySelectorAll('button')]
+		.find(geste => geste.getAttribute('data-arbitrage') === `p-lea/ARTISTE/${artiste}`);
+	accorder.focus();
+
+	accorder.click();
+	assert.equal(b.appels.length, 1, 'La commande part.');
+	assert.equal(b.appels[0].args[2].artiste, artiste);
+	b.appels[0].resolve({ statut: 200, corps: { modifie: true } });
+	await terminerMicrotaches();
+	b.module.afficher({ ...vue(), revision: 2 }, evenement('verdict-renverse'));
+	assert.equal(b.document.activeElement.getAttribute('data-arbitrage'), `p-lea/ARTISTE/${artiste}`);
+	} finally {
+		prototype.querySelector = querySelector;
+		b.module.demonter();
+	}
+});
+
 test('Console : en Pilotage Automatique, aucun geste d’arbitrage', () => {
 	const b = bancConsole();
 	b.connecter('synchronisee');
