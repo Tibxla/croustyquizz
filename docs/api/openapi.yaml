@@ -1531,12 +1531,14 @@ paths:
         envoi porte un numero croissant et remplace le brouillon retenu, sans reçu ; la vue est republiée à la
         seule Manette de l’auteur (brouillon-depose, monBrouillon), pour qu’un rechargement retrouve sa saisie.
         Aucun Idempotency-Key : un numero qui ne dépasse pas celui du brouillon retenu est ignoré, sans
-        publication, toujours en 204, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent. Le
-        dépôt reste permis pendant une pause de la Manche. À l’échéance comptée par le serveur, le dernier
+        publication, en 204 hors pause, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent.
+        Pendant une pause de la Manche, la saisie est figée (n° 334) : la pause est vérifiée avant le numero, donc
+        tout dépôt, même d’un numero déjà retenu, reçoit 409. À l’échéance comptée par le serveur, le dernier
         brouillon retenu est jugé comme une validation, puis proposition-jugee, ou morceau-revele quand ce
         jugement termine le Morceau. Ordre des refus : Morceau qui n’est plus le Morceau affiché, 409
         COMMANDE_PERIMEE ; Joueur déjà jugé sur ce Morceau ou échéance atteinte, même avant le jugement, 409
-        HORS_DELAI ; Joueur sans la main, 409 ETAT_INCOMPATIBLE.
+        HORS_DELAI ; Joueur sans la main, 409 ETAT_INCOMPATIBLE ; Manche en pause, 409 ETAT_INCOMPATIBLE, sans
+        changer le brouillon retenu.
         Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).'
       tags:
       - Blind test
