@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.Acteur;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -51,9 +52,14 @@ class BibliothequeDeBaseHttpTest {
         verifier("consulterChanson", fiche, 200);
         assertThat(json.readTree(fiche.getBody()).path("inscriptionPossible").asBoolean()).isTrue();
 
+        var invite = new Acteur(Acteur.Type.JOUEUR, joueursDe(soiree).get(1), soiree);
         var inscription = envoyer(HttpMethod.POST, racine + "/passages", joueur,
-                Map.of("envoiId", UUID.randomUUID(), "chansonId", chansonId), null);
+                Map.of("envoiId", UUID.randomUUID(), "chansonId", chansonId, "invitesIds", List.of(invite.identifiant())), null);
         verifier("inscrirePassage", inscription, 201);
+
+        var capture = envoyer(HttpMethod.GET, "/api/soirees/" + soiree + "/etat/manette", invite, null, null);
+        verifier("retrouverEtatManette", capture, 200);
+        assertThat(json.readTree(capture.getBody()).at("/vue/karaoke/invitationsRecues/0/chanson")).isEqualTo(lanterne);
     }
 
     @Test void lesFichiersSontServisAvecUnCacheLongEtLeCatalogueRevalide() {

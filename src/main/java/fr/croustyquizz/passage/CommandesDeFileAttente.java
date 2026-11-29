@@ -4,6 +4,7 @@ import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,10 +25,19 @@ public final class CommandesDeFileAttente {
     }
 
     public ResultatDeCommande inscrire(NouveauPassage nouveau, UUID envoiId) {
-        ResultatFile resultat = file.inscrire(nouveau);
+        return inscrire(nouveau, envoiId, List.of());
+    }
+
+    public ResultatDeCommande inscrire(NouveauPassage nouveau, UUID envoiId, List<UUID> invitesIds) {
+        ResultatFile resultat = file.inscrire(nouveau, invitesIds);
         if (resultat instanceof ResultatFile.Refus refus) { return refus.refus(); }
         return new Accepte(accusePassage(envoiId, nouveau.recueLe(), nouveau.id(), "INSCRIRE"),
                 ECRANS, FILE_MODIFIEE, 201);
+    }
+
+    public ResultatDeCommande repondreInvitation(RepondreInvitation commande) {
+        return resultatPassage(file.repondreInvitation(commande.joueurId(), commande.cible(), commande.accepte()),
+                commande.envoiId(), commande.recueLe(), commande.cible(), commande.action());
     }
 
     public ResultatDeCommande desinscrire(DesinscrirePassage commande) {

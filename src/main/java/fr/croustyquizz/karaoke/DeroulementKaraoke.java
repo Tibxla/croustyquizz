@@ -148,6 +148,9 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
         if (refus != null) { return refus; }
         if (action instanceof VoterPassage notation) { return vote.recevoir(notation, etat == EtatManche.EN_PAUSE); }
         if (action instanceof ConfirmerPresencePassage confirmation) { return confirmer(confirmation); }
+        if (action instanceof RepondreInvitation reponse) {
+            return commandesDeFile.repondreInvitation(reponse);
+        }
         if (action instanceof DesinscrirePassage desinscription) {
             return commandesDeFile.desinscrire(desinscription);
         }
@@ -166,10 +169,15 @@ public final class DeroulementKaraoke implements DeroulementDeManche {
                     || raison == MotifIndisponibilite.PAROLES_NON_SYNCHRONISEES || raison == MotifIndisponibilite.DUREE_INCONNUE;
             return new Refuse(indisponible ? 422 : 409, indisponible ? "CHANSON_INDISPONIBLE" : raison.name(), raison.name());
         }
+        // Les invités viennent après les gardes de la Chanson et de l’inscrivant (#66).
+        if (inscription.invitesIds().contains(inscription.joueurId())) {
+            return new Refuse(422, "DONNEES_INVALIDES", "Tu ne peux pas t’inviter toi-même.");
+        }
+        if (!inscription.invitesPresents()) { return new Refuse(404, "RESSOURCE_INTROUVABLE", "Un Joueur invité est introuvable."); }
         var nouveau = new NouveauPassage(inscription.faits().passageId(),
                 contexte.soireeId(), contexte.mancheId(), inscription.joueurId(), List.of(inscription.joueurId()),
                 inscription.chansonId(), Duration.ofMillis(chanson.dureeMs()), inscription.faits().numeroPropose(), inscription.recueLe());
-        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId());
+        var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId(), inscription.invitesIds());
         if (resultat instanceof Accepte) { contenus.put(nouveau.id(), inscription.contenu()); }
         return resultat;
     }

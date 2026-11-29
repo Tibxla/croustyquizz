@@ -2148,31 +2148,39 @@ paths:
     post:
       operationId: inscrirePassage
       summary: Inscrire son Passage
-      description: 'Karaoké ou Freestyle. Joueur présent, retardataire compris : eligiblePourMancheActive n’est jamais une
-        garde. Au Karaoké, chansonId de 1 à 128 caractères, sinon REQUETE_INVALIDE. Reçu consulté avant le métier,
+      description: >-
+        Karaoké ou Freestyle. Tout Joueur présent peut s’inscrire, retardataires compris et quelle que soit
+        la valeur de eligiblePourMancheActive. Le corps doit correspondre au Mode de la Manche, sinon
+        400 REQUETE_INVALIDE. Un doublon personnel en attente ou un quota EN_ATTENTE atteint donne
+        respectivement 409 PASSAGE_DEJA_INSCRIT ou 409 LIMITE_ATTEINTE.
+
+        Au Karaoké, chansonId de 1 à 128 caractères, sinon 400 REQUETE_INVALIDE. Reçu consulté avant le métier,
         source consultée hors verrou, revalidation sous verrou. Gardes dans l’ordre : sans voix, paroles
         non synchronisées (absentes et inconnues incluses), durée inconnue, doublon personnel en
-        attente, quota EN_ATTENTE. Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
+        attente et quota EN_ATTENTE de l’inscripteur seul, puis invités : invitesIds, facultatif, cite au
+        plus trois Joueurs distincts (sinon REQUETE_INVALIDE) ; 422 DONNEES_INVALIDES si l’inscripteur s’y
+        cite, 404 RESSOURCE_INTROUVABLE si un invité est absent ou exclu. Le Passage entre dans la File
+        avec son seul inscripteur et chaque invité reçoit une Invitation EN_ATTENTE.
+        Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
         sans consulter LRCLIB : elle reste inscriptible quand LRCLIB est indisponible (ADR 0011). Détail
         de la Chanson figé à l’inscription ; la même Chanson reste
         permise à deux Joueurs ; source audio et fichier local sans incidence. En Pilotage Automatique,
         si la Manche est EN_COURS et sans courant actif, le Passage en position 1 est appelé dans la
-        même mutation. Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) ; la vue publiée par
-        passage-appele décrit l’appel. Reçu et rejeu :
-        README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T,
-        S) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
-        RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE, 503
-        SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE. Propres à cette route : 409
-        PASSAGE_DEJA_INSCRIT (doublon personnel en attente), 409 LIMITE_ATTEINTE (quota EN_ATTENTE
-        atteint), 422 CHANSON_INDISPONIBLE (contenu inutilisable, detail motivé). Conditions de chaque
-        code : tableau des groupes de refus, README.md, section Karaoké, « Routes et codes de refus ».
+        même mutation. Les Invitations de ce Passage expirent dès son appel.
+        Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) et la vue publiée par
+        passage-appele décrit l’appel. Une Chanson inutilisable donne 422 CHANSON_INDISPONIBLE avec son
+        motif dans detail. Une source de paroles indisponible donne 503 SOURCE_PAROLES_INDISPONIBLE.
+        Voir « Commandes, compteurs et reçus » et « Routes et codes de refus » dans la section Karaoké du README.md.
+
         En Freestyle, instrumentaleId est obligatoire et null demande le hasard. Les fiches admissibles
         sont sélectionnées pour la Manche et disponibles dans la Soirée. Explicitement choisie, une
         Instrumentale non admissible à ce titre donne 422 INSTRUMENTALE_INDISPONIBLE ; sans fiche
-        disponible pour le tirage, même refus. Un doublon en attente ou un quota atteint donne 409
-        PASSAGE_DEJA_INSCRIT ou LIMITE_ATTEINTE. La fiche et la Grille sont figées à l’inscription ;
-        une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE. Le corps doit correspondre
-        au Mode de la Manche, sinon 400 REQUETE_INVALIDE.'
+        disponible pour le tirage, même refus. La fiche et la Grille sont figées à l’inscription.
+        Une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE.
+
+        Autres refus prévus dans les groupes N, V, X, D, T et S. La route peut renvoyer
+        401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE ou 503 SERVICE_INDISPONIBLE.
       tags:
       - Karaoké
       - Freestyle
@@ -2228,9 +2236,12 @@ paths:
     post:
       operationId: desinscrirePassage
       summary: Désinscrire son Passage en attente
-      description: 'Réservé au Joueur qui a inscrit le Passage ; l’attente d’un autre Joueur donne
-        RESSOURCE_INTROUVABLE. Garde du compteur de la cible ; cible sortie de l’attente :
-        COMMANDE_PERIMEE quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
+      description: 'Réservé aux Interprètes du Passage et à ses invités ; l’attente d’un autre Joueur donne
+        RESSOURCE_INTROUVABLE. L’inscripteur retire tout le Passage (RETIRE), et ses Invitations ouvertes
+        expirent ; un Interprète invité quitte seulement le Passage, qui reste EN_ATTENTE avec les autres,
+        reprend le Tour le plus tardif de ceux qui restent et peut avancer (#139). Garde du compteur de la
+        cible ; cible sortie de l’attente, ou invité qui n’est pas ou plus Interprète : COMMANDE_PERIMEE
+        quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
         Retirer la dernière attente ne termine pas la Manche. Reçu et rejeu : README.md, section
         Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P) : 400
         REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409
@@ -2267,6 +2278,79 @@ paths:
           application/json:
             schema:
               $ref: ./schemas.yaml#/$defs/DesinscriptionPassage
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccusePassage
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/invitation:
+    post:
+      operationId: repondreInvitation
+      summary: Accepter ou refuser son Invitation à un Passage en attente
+      description: 'Passages à plusieurs (#135, #138), README.md, section Karaoké, « Passages à plusieurs ».
+        Le Joueur authentifié répond à l’Invitation que l’inscripteur lui a adressée à l’inscription.
+        ACCEPTER l’ajoute à la fin des Interprètes, dans l’ordre d’acceptation, et lui applique le doublon
+        personnel, la limite de Passages en attente et la rotation : le Passage prend le Tour le plus tardif de
+        ses Interprètes et peut reculer. Les Tours sont recalculés dès l’acceptation, qui augmente une fois
+        le compteur du Passage accepté et celui de chaque autre attente dont le Tour change. Un refus de ces
+        gardes ne change rien et l’Invitation reste EN_ATTENTE. REFUSER clôt l’Invitation sans changer le compteur. Chaque succès publie
+        file-attente-modifiee sur les trois destinations, la salle sans aucune Invitation. Reçu et rejeu par
+        envoiId : README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus dans l’ordre (groupes N,
+        V, X, D, T, P) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
+        RESSOURCE_INTROUVABLE (Manche, portée, présence ou Joueur non invité à un Passage connu, sans reçu),
+        409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE (Manche terminée),
+        404 RESSOURCE_INTROUVABLE (Passage inconnu), 409 COMMANDE_PERIMEE (compteur, Passage sorti de l’attente,
+        Invitation déjà acceptée, refusée ou expirée), puis pour ACCEPTER 409 PASSAGE_DEJA_INSCRIT et 409
+        LIMITE_ATTEINTE. 503 SERVICE_INDISPONIBLE sans reçu.'
+      tags:
+      - Karaoké
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: passageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ReponseInvitation
       responses:
         '200':
           description: Reçu immuable. Ne remplace pas une vue plus récente.
@@ -2401,6 +2485,7 @@ paths:
         required: true
         schema: { type: string, format: uuid }
       requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
         required: true
         content:
           application/json:
@@ -2462,6 +2547,7 @@ paths:
         required: true
         schema: { type: string, format: uuid }
       requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
         required: true
         content:
           application/json:
