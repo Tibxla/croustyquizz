@@ -731,7 +731,9 @@ paths:
         du verrou de la Soirée, parmi ceux qui ont un extrait ; la sélection reste privée et n’apparaît jamais
         dans les réglages, publiés à toutes les destinations. Une source que Deezer ne connaît pas, ou qui n’a
         pas assez de Morceaux jouables, donne 422 SOURCE_MUSICALE_INVALIDE, avec un detail qui dit quoi
-        corriger. Deezer injoignable, en panne ou trop lent donne 503 SOURCE_MUSICALE_INDISPONIBLE. FREESTYLE reçoit
+        corriger. Deezer injoignable, en panne ou trop lent donne 503 SOURCE_MUSICALE_INDISPONIBLE. Une source
+        SELECTION, sans nombreMorceaux, n’appelle pas Deezer : la Manche est ajoutée avec une Sélection vide
+        (nombreMorceaux 0), composée ensuite par composerSelection. FREESTYLE reçoit
         les identifiants choisis dans les fiches déclarées par l’Écran de salle pour cette Soirée. Son réglage mesuresParCouplet (#74), 4 par défaut,
         doit diviser nombreMesures, sinon 422 DONNEES_INVALIDES. Une sélection qui
         ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Si la durée d’une
@@ -1012,6 +1014,192 @@ paths:
         schema:
           type: string
           format: uuid
+  /api/soirees/{soireeId}/manches/{mancheId}/catalogue:
+    get:
+      operationId: rechercherMorceaux
+      summary: Chercher des Morceaux dans le catalogue pour composer une Sélection
+      description: 'Animateur du Lieu, sur une Manche de Blind test de source SELECTION encore prête, Soirée en
+        PREPARATION ou OUVERTE (ADR 0009, point 1, #295). Saisie brute de 1 à 120 points de code ; NFC, espaces
+        regroupées et extrémités supprimées ; vide ou sans lettre ni chiffre : 400 REQUETE_INVALIDE. Rend au plus
+        20 Morceaux qui ont un extrait, dans l’ordre de pertinence du catalogue ; les Morceaux sans extrait sont
+        retirés, puisqu’ils seraient sautés en jeu. rechercheId client renvoyé tel quel, sans reçu, pour ignorer les
+        réponses tardives. Aucun résultat : 200 morceaux:[]. Aucune publication. Refus : 400 REQUETE_INVALIDE, 401
+        AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAT_INCOMPATIBLE (autre mode,
+        autre source, Soirée lancée), 503 SOURCE_MUSICALE_INDISPONIBLE.'
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: recherche
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description: Saisie brute, bornée en points de code avant nettoyage.
+      - name: rechercheId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: UUID client renvoyé tel quel ; aucun reçu.
+      responses:
+        '200':
+          description: Résultats de recherche corrélés par rechercheId.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ResultatsCatalogueMusical
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/selection:
+    put:
+      operationId: composerSelection
+      summary: Remplacer la Sélection d’une Manche de Blind test
+      description: 'Animateur du Lieu, sur une Manche de Blind test de source SELECTION encore prête, Soirée en
+        PREPARATION ou OUVERTE (ADR 0009, point 1, #295). Remplacement atomique et ordonné, de 0 à 50 Morceaux,
+        joués dans cet ordre. Le serveur redemande au catalogue, hors du verrou de la Soirée, chaque Morceau qui
+        n’est pas déjà dans la Sélection, au lieu de croire la Console. Il tient reglages.nombreMorceaux égal à
+        la taille de la Sélection et publie programme-modifie sur la Console ; une Sélection vide bloque le
+        lancement (409 PROGRAMME_INCOMPLET). Le même envoi répété rend le même résultat, sans Idempotency-Key.
+        Refus, Sélection inchangée : 400 REQUETE_INVALIDE (hors schéma, identifiant répété), 401, 403, 404, 409
+        ETAT_INCOMPATIBLE (autre mode, autre source, Soirée lancée), 422 SELECTION_INVALIDE (Morceau inconnu ou
+        sans extrait, ou deux Morceaux que la correction ne distingue pas, avec un detail qui les nomme), 503
+        SOURCE_MUSICALE_INDISPONIBLE.'
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SelectionDemandee
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SelectionComposee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    get:
+      operationId: consulterSelection
+      summary: Relire la Sélection d’une Manche de Blind test
+      description: Vue privée réservée à un Animateur du Lieu, pour une Manche de Blind test de source SELECTION,
+        à tout moment. Aucune de ces structures n’est diffusée à la salle ni aux Joueurs. Refus 400, 401, 403, 404,
+        409 ETAT_INCOMPATIBLE (autre mode, autre source).
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SelectionComposee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
   /api/soirees/{soireeId}/ouverture:
     post:
       operationId: ouvrirSoiree
@@ -1081,7 +1269,8 @@ paths:
       summary: Lancer, enchaîner ou terminer la Soirée
       description: 'LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
-        de Questions prêtes prévu ; les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
+        de Questions prêtes prévu, et les Manches de Blind test de source SELECTION dont la Sélection est vide ;
+        les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
         MANCHE_SUIVANTE : en Soirée EN_COURS sans Manche active, démarre la première Manche EN_ATTENTE dans
         l’ordre enregistré, ou termine la Soirée si le programme est épuisé. Une Manche active (en cours ou en pause),
         un état de Soirée incompatible ou un Mode de jeu sans service donne 409 ETAT_INCOMPATIBLE.

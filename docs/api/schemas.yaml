@@ -1699,6 +1699,7 @@ $defs:
         - SOURCE_PAROLES_INDISPONIBLE
         - SOURCE_MUSICALE_INDISPONIBLE
         - SOURCE_MUSICALE_INVALIDE
+        - SELECTION_INVALIDE
         - LECTEUR_NON_DESIGNE
         - VOTE_INTERDIT
         - VOTE_DEJA_ENREGISTRE
@@ -1723,35 +1724,130 @@ $defs:
     type: object
     additionalProperties: false
     description: Réglages publics d’une Manche de Blind test, publiés tels quels à toutes les destinations par
-      mancheActive.reglages. La sélection des Morceaux tirés n’y figure jamais (ADR 0009, point 1).
+      mancheActive.reglages. Les Morceaux de la Sélection n’y figurent jamais (ADR 0009, point 1). Pour une
+      source SELECTION, nombreMorceaux est absent de la demande d’ajout (400 REQUETE_INVALIDE s’il est fourni) ;
+      le serveur le tient égal à la taille de la Sélection composée, de 0 à 50, et le rend toujours. Pour une
+      playlist ou un genre, il est demandé, de 1 à 50.
     properties:
       source:
         $ref: '#/$defs/SourceDeMorceaux'
       nombreMorceaux:
         type: integer
-        minimum: 1
+        minimum: 0
         maximum: 50
     required:
     - source
-    - nombreMorceaux
+    if:
+      properties:
+        source:
+          properties:
+            type:
+              const: SELECTION
+    then: {}
+    else:
+      required:
+      - nombreMorceaux
+      properties:
+        nombreMorceaux:
+          minimum: 1
   SourceDeMorceaux:
+    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
+      extrait ; ou SELECTION, composée par l’Animateur depuis le catalogue (#295). Visible comme un thème annoncé ;
+      ni la Sélection ni l’ordre.
+    oneOf:
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - PLAYLIST
+          - GENRE
+        idDeezer:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+      - type
+      - idDeezer
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          const: SELECTION
+      required:
+      - type
+  MorceauDuCatalogue:
     type: object
     additionalProperties: false
-    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
-      extrait. Visible comme un thème annoncé ; ni la sélection ni l’ordre.
+    description: Morceau du catalogue qui a un extrait, tel que la Console le montre pour composer une Sélection.
+      Privé à l’Animateur du Lieu ; jamais dans une vue ni un événement.
     properties:
-      type:
-        type: string
-        enum:
-        - PLAYLIST
-        - GENRE
       idDeezer:
         type: integer
         minimum: 0
         maximum: 9007199254740991
+      titre:
+        type: string
+        minLength: 1
+      artiste:
+        type: string
+        minLength: 1
+      pochette:
+        oneOf:
+        - type: string
+          format: uri
+        - type: 'null'
     required:
-    - type
     - idDeezer
+    - titre
+    - artiste
+    - pochette
+  ResultatsCatalogueMusical:
+    type: object
+    additionalProperties: false
+    description: Au plus 20 Morceaux qui ont un extrait, dans l’ordre de pertinence du catalogue.
+    properties:
+      rechercheId:
+        type: string
+        format: uuid
+      morceaux:
+        type: array
+        maxItems: 20
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - rechercheId
+    - morceaux
+  SelectionDemandee:
+    type: object
+    additionalProperties: false
+    description: Sélection voulue, dans l’ordre où les Morceaux seront joués. Remplace la précédente d’un bloc.
+    properties:
+      idsDeezer:
+        type: array
+        maxItems: 50
+        uniqueItems: true
+        items:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+    required:
+    - idsDeezer
+  SelectionComposee:
+    type: object
+    additionalProperties: false
+    description: Sélection d’une Manche de Blind test, dans l’ordre joué, avec ses réponses. Privée à l’Animateur
+      du Lieu ; jamais dans une vue ni un événement.
+    properties:
+      morceaux:
+        type: array
+        maxItems: 50
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - morceaux
   BrouillonProposition:
     type: object
     additionalProperties: false
