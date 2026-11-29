@@ -43,15 +43,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Limite de requêtes du Buzz, des Réponses, de l'accès à une Soirée et du compte de l'Animateur (#4, #238) : un
- * seau à jetons par seuil et par clé, en mémoire, car l'application tourne sur une seule instance. Au-delà, la
- * requête reçoit {@code 429 TROP_DE_REQUETES} au format Probleme, avec
+ * Limite de requêtes du Buzz, des Réponses, de l'accès à une Soirée, du compte de l'Animateur et de
+ * l'inscription comme Contact du Lieu (#4, #238, #32). Chaque seuil a un seau à jetons par clé, en mémoire,
+ * car l'application tourne sur une seule instance. Au-delà, la requête reçoit {@code 429 TROP_DE_REQUETES}
+ * au format Probleme, avec
  * {@code Retry-After} (docs/api/README.md, « Limite de requêtes »).
  *
  * <p>Clés. Le Buzz, les Réponses et le QR code comptent par jeton : une empreinte de l'en-tête Authorization,
- * jamais le secret lui-même, et sans consulter la base avant la limite. Sans jeton, pour l'arrivée par code qui
- * n'a pas encore d'identité, pour l'accès de l'Écran et pour les mutations du compte, la clé est l'adresse IP de
- * {@link HttpServletRequest#getRemoteAddr()} : derrière
+ * jamais le secret lui-même, et sans consulter la base avant la limite. L'arrivée par code, l'accès de
+ * l'Écran, les mutations du compte et l'inscription comme Contact comptent par adresse IP, comme les requêtes
+ * sans jeton sur une route limitée par jeton. La clé vient de {@link HttpServletRequest#getRemoteAddr()} : derrière
  * Render ou Tailscale Funnel, Tomcat y place déjà l'adresse du client tirée de X-Forwarded-For, mais seulement
  * quand la connexion vient d'un relais de confiance ({@code server.forward-headers-strategy: native}, relais
  * d'adresse privée ou locale). Ce filtre ne lit donc jamais X-Forwarded-For lui-même : un client ne peut pas
@@ -117,7 +118,8 @@ public final class LimiteDeRequetes extends OncePerRequestFilter {
 				new Regle("connexion-adresse", POST, ANIMATEURS + "/session", Cle.ADRESSE, false, reglages.connexionAdresse()),
 				new Regle("inscription-adresse", POST, ANIMATEURS, Cle.ADRESSE, false, reglages.inscriptionAdresse()),
 				new Regle("acces-ecran", POST, soiree + "/acces-ecran", Cle.ADRESSE, false, reglages.accesEcran()),
-				new Regle("qr-code", "GET", soiree + "/qrcode", Cle.JETON, false, reglages.qrCode()));
+				new Regle("qr-code", "GET", soiree + "/qrcode", Cle.JETON, false, reglages.qrCode()),
+				new Regle("inscription-contact", POST, soiree + "/contact", Cle.ADRESSE, false, reglages.inscriptionContact()));
 		this.connexionEmail = new TableDeSeaux("connexion-email", reglages.connexionEmail(), false);
 		this.tables = Stream.concat(regles.stream().map(Regle::table), Stream.of(connexionEmail)).toList();
 	}
