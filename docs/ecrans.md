@@ -8,7 +8,7 @@ Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les
 
 ## Recette de bout en bout avant une livraison
 
-Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et deux téléphones. Compter de 30 à 45 minutes.
+Ce parcours se joue sur `develop` déployée (recette Render) après chaque vague de fusions, et en entier avant toute fusion vers `main`. Il ne remplace pas les recettes de chaque fonctionnalité : il vérifie que tout tient ensemble, et que chaque écran se comprend sans explication. Prévoir un ordinateur pour la Console, un deuxième écran ou une télé pour l'Écran de salle, et trois Manettes sur téléphone. Compter de 30 à 45 minutes.
 
 ### Le parcours
 
@@ -16,7 +16,7 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et l'Écran de salle, avec le nombre de Joueurs en ligne.
 3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
 4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
-5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Sur un téléphone, chercher et inscrire une Chanson de la Bibliothèque de base, en duo avec l'autre Joueur. L'appeler depuis la Console, confirmer « Je suis prêt » : la musique joue, les paroles défilent en mesure, le crédit reste affiché. Noter le Passage depuis le second téléphone, puis terminer la Manche : le Palmarès s'affiche.
+5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
 7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
@@ -135,7 +135,7 @@ Le test constate le décodage, la progression et la fin du WAV dans Chromium. L�
 
 ### Énumération des Interprètes (#237)
 
-Les trois écrans énumèrent les Interprètes d’un Passage à la française, par `enumererInterpretes` de `vue-commune.mjs` : « Alizé », « Alizé et Basile », « Alizé, Basile et Chloé ». Le serveur ne crée pas encore de Passage à plusieurs Interprètes : pour la recette, ajouter à un Passage de `tools/ecrans/karaoke-recette-navigateur.mjs` un puis deux Interprètes après le premier, dans son champ `interpretes`, avec un `joueurId` qui n’est celui d’aucune Manette (par exemple `{ joueurId: 'invite-1', pseudo: 'Basile' }`) : le script garde ainsi ses propres vérifications. Lancer ensuite la recette du Passage (#112).
+Les trois écrans énumèrent les Interprètes d’un Passage à la française, comme dans « Alizé et Basile » ou « Alizé, Basile et Chloé ». Les tickets conservent la troncature de chaque pseudo et un nom accessible complet. Reprendre la recette du Passage (#112) et inviter depuis la Manette un puis deux Joueurs qui acceptent leur Invitation.
 
 1. Sur l’Écran de salle, vérifier l’énumération sur le Passage en cours, le prochain ticket, les tickets de « Ensuite » et le bandeau du Vote du public.
 2. Sur la Console, vérifier la ligne du Passage courant (« N° 12 · Jo, Basile et Chloé · … » par exemple) et les tickets de la File d’attente.
@@ -222,6 +222,22 @@ deux Manettes de la même Soirée de démonstration.
 6. Terminer la Soirée juste après une Manche de Karaoké notée. Vérifier que la salle
    affiche le « Podium final » sans le Palmarès, et que la Console affiche toujours
    le Palmarès du Karaoké.
+
+### Recette des Passages à plusieurs (#66)
+
+Spécification #135, tickets #138 et #139. Reprendre la Soirée de démonstration du ticket #114 avec la Console, l’Écran de salle et les Manettes des Joueurs 1, 2 et 3, une Manche de Karaoké démarrée en Pilotage Manuel avec `limitePassagesEnAttente` à 1.
+
+1. Sur la Manette du Joueur 1, ouvrir la fiche d’une Chanson. Vérifier que « Chanter avec (trois au plus) » liste les autres Joueurs présents, sans le Joueur 1, et qu’une quatrième case se désactive quand trois sont cochées. Cocher les Joueurs 2 et 3, puis « M’inscrire ».
+2. Vérifier que le Passage entre dans la File avec le seul Joueur 1 sur les trois écrans. La Console ajoute « Invités sans réponse : Joueur 2 et Joueur 3 » sous le ticket ; l’Écran de salle ne montre aucune Invitation. Le Joueur 1 voit sous son ticket « Joueur 2 : pas encore répondu » et « Joueur 3 : pas encore répondu ».
+3. Sur la Manette du Joueur 2, vérifier la section « Invitations » : ticket du Passage, « Joueur 1 t’invite à chanter. », « Accepter » et « Refuser ». Inscrire d’abord un Passage seul avec le Joueur 2, puis cliquer sur « Accepter » : le refus « Ta limite de Passages en attente est atteinte. » s’affiche et l’Invitation reste ouverte. Désinscrire ce Passage seul, puis accepter.
+4. Vérifier que le Joueur 2 rejoint le ticket sur les trois écrans (« Joueur 1, Joueur 2 »), que le Passage apparaît dans « Tes Passages » du Joueur 2 avec « Quitter ce Passage », et que le Joueur 1 lit « Joueur 2 : a accepté ».
+5. Refuser l’Invitation sur la Manette du Joueur 3 : elle disparaît, le Joueur 1 lit « Joueur 3 : a refusé » et la Console ne nomme plus d’invité sans réponse.
+6. Sur la Manette du Joueur 1, cliquer sur « Me désinscrire » : la confirmation nomme « Joueur 2 perd aussi ce Passage. ». Annuler. Sur la Manette du Joueur 2, cliquer sur « Quitter ce Passage » : la confirmation dit que le Passage reste pour le Joueur 1. Confirmer et vérifier que le Passage reste dans la File avec le seul Joueur 1.
+7. Inscrire un nouveau Passage du Joueur 1 avec les Joueurs 2 et 3 (désinscrire le précédent d’abord), faire accepter le Joueur 2, laisser le Joueur 3 sans réponse, puis « Appeler le suivant » sur la Console. Vérifier que l’Invitation du Joueur 3 disparaît de sa Manette sans message d’erreur, que l’appel montre « Joueur 1, Joueur 2 », que la Manette du Joueur 2 propose « Je suis prêt » et qu’une seconde confirmation depuis le Joueur 1 est refusée.
+8. Après la fin du Passage, vérifier que le Vote du public est proposé au Joueur 3 seulement : les Manettes des Joueurs 1 et 2 affichent « Le public vote pour ton Passage. ».
+9. À 390 × 844, dans une Soirée enregistrée où quatre Joueurs ont rejoint par `rejoindre.html` avec des pseudos longs, former un Passage de quatre Interprètes : les pseudos tiennent sur deux lignes au plus dans le ticket de la Manette, de la Console et de l’Écran de salle, sans déborder, et le lecteur d’écran annonce la liste complète.
+
+Recette exécutée le 25/11/2026 sur l'application réelle (PostgreSQL), dans Chromium sans interface : Écran à 1920 × 1080, Console à 1440 px et trois Manettes de démonstration à 390 × 844. La fiche ne propose que les Joueurs 2, 3 et 4. Le Joueur 2 reçoit « Joueur de démonstration 1 t'invite à chanter » et accepte, le Joueur 3 refuse. L'inscripteur lit « a accepté » et « a refusé ». La Console et l'Écran affichent « Joueur de démonstration 1, Joueur de démonstration 2 », et la salle ne montre aucune Invitation. Après l'appel, l'invitée confirme « Je suis prêt » et le Passage démarre. Aucun écran ne déborde.
 
 ### Recette du Palmarès au-delà de trois Passages (#236)
 

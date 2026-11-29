@@ -12,6 +12,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
 | [exemples/parcours-pilotage-manuel.yaml](exemples/parcours-pilotage-manuel.yaml) | Lancement, enchaînement des Manches et fin de la Soirée sur les trois écrans |
 | [exemples/parcours-vote-karaoke.yaml](exemples/parcours-vote-karaoke.yaml) | Vote du public, pause, refus, rejeu et reconnexion de la Manette |
+| [exemples/parcours-invitations-karaoke.yaml](exemples/parcours-invitations-karaoke.yaml) | Passage à plusieurs, trois Joueurs : Invitations, limite de l’invité, acceptation, refus, départ d’un invité, confidentialité et expiration à l’appel |
 | [exemples/parcours-enregistrement-karaoke.yaml](exemples/parcours-enregistrement-karaoke.yaml) | Enregistrement d’un Passage : accord de l’Interprète, interdiction pour la Soirée, rejeu, refus et cas sans son |
 | [exemples/parcours-pilotage-automatique.yaml](exemples/parcours-pilotage-automatique.yaml) | Capture et reconnexion de la Console, appel et saut de Passages, fin de Manche sur File vide après un appel expiré ou le dernier vote, transitions entre Manches et vers la fin de la Soirée (#121, #122, #123) |
 | [exemples/parcours-blindtest.yaml](exemples/parcours-blindtest.yaml) | Blind test : extrait, Buzz, brouillon et Proposition de titre, partie trouvée, blocage, Révélation, refus, confidentialité et reconnexion de la salle |
@@ -204,7 +205,7 @@ Les règles sont celles de l’[ADR 0009](../adr/0009-deroulement-du-blind-test.
 
 ## Karaoké
 
-Le contrat fixe la recherche de Chansons, l’inscription personnelle, la gestion de la File d’attente (#82) puis le cycle du Passage : appel, « Je suis prêt », lecture, calage et fin (#98, voir « Passage : appel, lecture et calage »). Le mécanisme commun (File d’attente, appel, « Je suis prêt », fin du Passage, Vote du public) vit dans `passage` ; la Chanson, ses paroles, la lecture et le calage vivent dans `karaoke` (ADR 0006). Un seul Interprète par Passage ici ; les tableaux acceptent déjà un à quatre Interprètes pour #66. Aucun Point n’est attribué au Karaoké, même en Format Équipe. Les sections suivantes décrivent aussi l’appel en Pilotage Automatique (#120) et le résultat du Vote du public (#116). Le port `LecteurDeChanson` de l’Écran de salle couvre charger, lire, pause, reprise, position, fin, volume et erreur (ADR 0007).
+Le contrat fixe la recherche de Chansons, l’inscription personnelle, la gestion de la File d’attente (#82) puis le cycle du Passage : appel, « Je suis prêt », lecture, calage et fin (#98, voir « Passage : appel, lecture et calage »). Le mécanisme commun (File d’attente, appel, « Je suis prêt », fin du Passage, Vote du public) vit dans `passage` ; la Chanson, ses paroles, la lecture et le calage vivent dans `karaoke` (ADR 0006). Un Passage réunit jusqu’à quatre Interprètes, les invités après leur accord (#66, voir « Passages à plusieurs »). Aucun Point n’est attribué au Karaoké, même en Format Équipe. Les sections suivantes décrivent aussi l’appel en Pilotage Automatique (#120) et le résultat du Vote du public (#116). Le port `LecteurDeChanson` de l’Écran de salle couvre charger, lire, pause, reprise, position, fin, volume et erreur (ADR 0007).
 
 ### Rotation et cycle
 
@@ -228,13 +229,25 @@ Le classement normalise par NFKD, retire les diacritiques, passe en minuscules s
 
 L’inscription suit accès, reçu et état, consulte la source hors verrou, puis revalide sous verrou. Ordre des gardes : instrumentale (`SANS_VOIX`), paroles non synchronisées (absentes et inconnues incluses), durée inconnue, doublon personnel en attente, puis quota `EN_ATTENTE`. La fiche Joueur expose le premier motif dans cet ordre, ou `null` si l’inscription est possible. Pour l’Animateur, elle donne toujours `false/ANIMATEUR`. La fiche est indicative : le serveur revalide à l’inscription. Un contenu inutilisable donne `422 CHANSON_INDISPONIBLE`, avec un `detail` motivé. Un 404 externe de fiche ou d’inscription donne `RESSOURCE_INTROUVABLE` ; les autres échecs externes (délai, taille, protocole, HTTP) donnent `503 SOURCE_PAROLES_INDISPONIBLE`.
 
+### Passages à plusieurs (#66)
+
+Spécification : #135. Un Passage réunit d’un à quatre Interprètes. Sur la fiche de Chanson, l’inscripteur invite jusqu’à trois autres Joueurs présents, distincts et différents de lui (`invitesIds`, facultatif) ; il n’invite personne après coup. Le Passage entre dans la File d’attente avec son seul inscripteur, et la limite de Passages en attente ne vise que lui à l’inscription. Chaque invité reçoit une Invitation `EN_ATTENTE`. Des Joueurs d’Équipes différentes peuvent chanter ensemble.
+
+L’invité n’est jamais Interprète sans son accord. Il répond par `repondreInvitation`, avec `envoiId` et le compteur de la cible comme les autres mutations Joueur, pendant la pause comme hors pause. `ACCEPTER` l’ajoute aux Interprètes, dans l’ordre d’acceptation, sous réserve de son doublon personnel et de sa propre limite ; sinon `409 PASSAGE_DEJA_INSCRIT` ou `409 LIMITE_ATTEINTE`, sans mutation, et l’Invitation reste `EN_ATTENTE`. `REFUSER` la clôt (`REFUSEE`) sans changer le compteur. À l’appel du Passage, à son retrait et à la fin de la Manche, les Invitations restées en suspens expirent sans erreur (`EXPIREE`) : un invité sans réponse ne fait pas partie du Passage.
+
+Rotation : un Passage à plusieurs compte pour chacun de ses Interprètes dans la limite et dans les Tours consommés, et son Tour est le plus tardif de ceux de ses Interprètes. Si le Tour du Passage précède le premier Tour que l’invité peut réserver après ses attentes, le Passage rejoint la File derrière les attentes de ses Interprètes. Les Tours sont recalculés dès l’acceptation. Le `numeroModification` du Passage accepté augmente une fois, et celui d’une autre attente augmente si son Tour change. Le Passage prioritaire compte pour le Tour de chacun de ses Interprètes.
+
+Désinscription (#139) : un Interprète invité qui se désinscrit quitte le Passage, qui reste dans la File, reprend le Tour le plus tardif de ceux qui restent et peut avancer ; son Invitation passe à `REFUSEE`. L’inscripteur qui se désinscrit retire tout le Passage, et les Invitations ouvertes expirent. Un Interprète exclu ou parti avant l’appel quitte le Passage. Si c’était l’inscripteur, ses Invitations en suspens expirent. Le premier Interprète accepté devient alors inscripteur s’il en reste un, sinon le Passage est retiré. L’inscripteur reste ainsi toujours le premier Interprète. N’importe quel Interprète du Passage appelé peut confirmer « Je suis prêt » : la première confirmation le démarre, les suivantes reçoivent `409 COMMANDE_PERIMEE`. Le Vote du public est refusé à chacun (`VOTE_INTERDIT`, #115).
+
+Visibilité : la Manette de l’invité porte ses Invitations en suspens (`invitationsRecues`, avec la Chanson et l’inscripteur) ; celle de l’inscripteur porte l’état de ses Invitations (`invitationsEmises`) avec le numéro du Passage ; la Console porte les Invitations en suspens (`invitationsEnAttente`). Une Invitation en suspens expire aussi quand l’invité quitte la Soirée. L’inscripteur voit « sans réponse » pour les Invitations expirées, y compris quand le Passage a quitté la File. La salle et les autres Manettes ne voient que les Interprètes acceptés, jamais une Invitation. Chaque réponse publie `file-attente-modifiee` sur les trois destinations, comme toute mutation de la File : une capture de même Révision rend ainsi la même vue partout. Les tickets de la File et de la salle affichent les pseudos de tous les Interprètes, tronqués sans déborder d’un ticket à 390 px de large ; le nom complet reste dans `aria-label`.
+
 ### Commandes, compteurs et reçus
 
-Le Bearer Joueur, la session Animateur ou la clé de l’Écran de salle établissent l’identité et la portée. Une Soirée ou un Lieu hors portée donne 404. L’Écran de salle lit la capture salle et commande son lecteur (« Passage : appel, lecture et calage »). Les commandes n’acceptent ni acteur, ni pseudo, URL, paroles, date client ou Révision. L’Animateur envoie sa session et `X-CSRF-TOKEN` pour les mutations. Le Joueur transmet l’UUID dans le champ JSON `envoiId` pour l’inscription, la désinscription, la confirmation de présence et le vote. Les commandes de pilotage, y compris celles qui sont déléguées, de lecture et d’Enregistrement transmettent l’UUID dans l’en-tête `Idempotency-Key`. Les réponses de succès sont en `application/json` et les refus `Probleme` en `application/problem+json`. Toutes portent `Cache-Control: no-store`, sans en-tête `Location`.
+Le Bearer Joueur, la session Animateur ou la clé de l’Écran de salle établissent l’identité et la portée. Une Soirée ou un Lieu hors portée donne 404. L’Écran de salle lit la capture salle et commande son lecteur (« Passage : appel, lecture et calage »). Les commandes n’acceptent ni acteur, ni pseudo, URL, paroles, date client ou Révision. L’Animateur envoie sa session et `X-CSRF-TOKEN` pour les mutations. Le Joueur transmet l’UUID dans le champ JSON `envoiId` pour l’inscription, la désinscription, la réponse à une Invitation, la confirmation de présence et le vote. Les commandes de pilotage, y compris celles qui sont déléguées, de lecture et d’Enregistrement transmettent l’UUID dans l’en-tête `Idempotency-Key`. Les réponses de succès sont en `application/json` et les refus `Probleme` en `application/problem+json`. Toutes portent `Cache-Control: no-store`, sans en-tête `Location`.
 
 Pour les nouvelles mutations, la clé est acteur(type/id) + route concrète + `envoiId` ; l’empreinte est méthode + JSON canonique. Après validation du schéma et de l’accès, consulter le reçu avant le métier : même contenu, statut et corps initiaux, même après retrait ou fin ; contenu différent, `ENVOI_REUTILISE`. Succès et refus définitifs sont conservés jusqu’à expiration de l’accès, au minimum jusqu’à la fin de la Soirée ; expiration inconnue : conserver. **Accès refusé, 503 et 409 `ETAPE_INACTIVE` sont sans reçu**, car cette dernière est transitoire : la Manche peut redevenir active. Réessayer avec la même clé et le même contenu. Un reçu retrouvé reste distinct de la vue courante.
 
-`numeroModification` est un compteur persistant par Passage, initialement 0. Il augmente sur état, Tour, placement explicite ou priorité ; jamais sur position calculée, estimation, pseudo ou inscription étrangère. Pour le Passage courant, il change à l’appel, à la confirmation et à la clôture, jamais à la pause, à la lecture ou au calage. La reprise ne le change que si elle clôt le Passage. En Pilotage Manuel, l’échéance de l’appel ne le change pas. En Pilotage Automatique, elle clôt le Passage `SAUTE`, à l’échéance ou à la reprise, et c’est cette clôture qui change le compteur. La garde est propre à chaque objet. Cible/ancre connue sortie de l’attente ou compteur différent : `COMMANDE_PERIMEE` ; inconnue ou hors portée : 404. Une cible retirée, désinscrite ou appelée donne `COMMANDE_PERIMEE` quel que soit son compteur. Le geste déjà satisfait (accepté sans incrément ni événement) concerne seulement la priorité ou le placement d’une cible encore en attente.
+`numeroModification` est un compteur persistant par Passage, initialement 0. Il augmente sur état, Tour, Interprètes, placement explicite ou priorité ; jamais sur refus d’une Invitation ; jamais sur position calculée, estimation, pseudo ou inscription étrangère. Pour le Passage courant, il change à l’appel, à la confirmation et à la clôture, jamais à la pause, à la lecture ou au calage. La reprise ne le change que si elle clôt le Passage. En Pilotage Manuel, l’échéance de l’appel ne le change pas. En Pilotage Automatique, elle clôt le Passage `SAUTE`, à l’échéance ou à la reprise, et c’est cette clôture qui change le compteur. La garde est propre à chaque objet. Cible/ancre connue sortie de l’attente ou compteur différent : `COMMANDE_PERIMEE` ; inconnue ou hors portée : 404. Une cible retirée, désinscrite ou appelée donne `COMMANDE_PERIMEE` quel que soit son compteur. Le geste déjà satisfait (accepté sans incrément ni événement) concerne seulement la priorité ou le placement d’une cible encore en attente.
 
 Pour le placement, `avant:null` signifie fin du Tour ; ancre égale à la cible : `DONNEES_INVALIDES` ; changement de Tour ou cible/ancre prioritaire : `ROTATION_PROTEGEE` ; ancre sortie du Tour depuis l’affichage : `COMMANDE_PERIMEE`. La limite se règle par valeur, sans compteur attendu ; concurrence dans l’ordre serveur, dernière valeur retenue, valeur courante sans effet. `KaraokeCommun` expose la limite courante ; `Manche.reglages` conserve la limite initiale résolue immuable.
 
@@ -242,7 +255,7 @@ Une transaction unique enregistre la mutation. Après validation de cette transa
 
 ### Routes et codes de refus
 
-`M` désigne `/api/soirees/{soireeId}/manches/{mancheId}`. UUID de chemin requis. A = Animateur du Lieu, J = Joueur présent de la Soirée (inscripteur pour la désinscription), Dél. = Joueur délégué avec le pouvoir `FILE_ATTENTE`. Les codes de chaque groupe ci-dessous font partie de chaque ligne qui le cite ; OpenAPI conserve les réponses partagées `Erreur4xx` et `Erreur503`. Chaque opération OpenAPI nomme ses propres codes et renvoie à ce tableau pour leurs conditions.
+`M` désigne `/api/soirees/{soireeId}/manches/{mancheId}`. UUID de chemin requis. A = Animateur du Lieu, J = Joueur présent de la Soirée, Dél. = Joueur délégué avec le pouvoir `FILE_ATTENTE`. Les codes de chaque groupe ci-dessous font partie de chaque ligne qui le cite ; OpenAPI conserve les réponses partagées `Erreur4xx` et `Erreur503`. Chaque opération OpenAPI nomme ses propres codes et renvoie à ce tableau pour leurs conditions.
 
 | Groupe | Statut, code et condition |
 |---|---|
@@ -260,8 +273,9 @@ Une transaction unique enregistre la mutation. Après validation de cette transa
 | POST `/api/soirees/{soireeId}/manches` | `ajouterManche` | A, `CreationManche` accepte KARAOKE | 201 `Manche` | Inchangés ; limite hors 1..20 : 400 `REQUETE_INVALIDE` ; aucun Idempotency-Key ajouté |
 | GET `M/chansons` | `rechercherChansons` | A/J, query `recherche` et `rechercheId` requis | 200 `ResultatsChansons` | N,V,T,S ; aucun 422 |
 | GET `M/chansons/{chansonId}` | `consulterChanson` | A/J, `chansonId` opaque de 1 à 128 caractères, sans corps | 200 `FicheChanson` | N,V,T,S ; aucun 422 |
-| POST `M/passages` | `inscrirePassage` | J, `InscriptionPassage` | 201 `AccusePassage` | N,V,X,D,T,S ; 409 `PASSAGE_DEJA_INSCRIT`/`LIMITE_ATTEINTE` ; 422 `CHANSON_INDISPONIBLE` |
-| POST `M/passages/{passageId}/desinscription` | `desinscrirePassage` | J, `DesinscriptionPassage` | 200 `AccusePassage` | N,V,X,D,T,P |
+| POST `M/passages` | `inscrirePassage` | J, `InscriptionPassage`, `invitesIds` facultatif | 201 `AccusePassage` | N,V,X,D,T,S ; 409 `PASSAGE_DEJA_INSCRIT`/`LIMITE_ATTEINTE` ; 422 `CHANSON_INDISPONIBLE`, `DONNEES_INVALIDES` (auto-invitation) |
+| POST `M/passages/{passageId}/desinscription` | `desinscrirePassage` | J Interprète ou invité, `DesinscriptionPassage` | 200 `AccusePassage` | N,V,X,D,T,P ; pour un invité en dehors des Interprètes, rejeu du reçu existant ou `409 COMMANDE_PERIMEE` |
+| POST `M/passages/{passageId}/invitation` | `repondreInvitation` | J invité, `ReponseInvitation` | 200 `AccusePassage` | N,V,X,D,T,P ; 404 sans Invitation ; 409 `COMMANDE_PERIMEE` (Invitation close), `PASSAGE_DEJA_INSCRIT`/`LIMITE_ATTEINTE` (acceptation) |
 | POST `M/passages/{passageId}/retrait` | `retirerPassage` | A, `RetraitPassage` | 200 `AccusePassage` | N,V,X,D,T,P,C |
 | PUT `M/passages/{passageId}/placement` | `deplacerPassage` | A ou Dél., `PlacementPassage` | 200 `AccusePassage` | N,V,X,D,T,P,C ; 409 `ROTATION_PROTEGEE` ; 422 `DONNEES_INVALIDES` |
 | PUT `M/file-attente/priorite` | `definirPrioritePassage` | A ou Dél., `PrioritePassage` | 200 `AccuseFileAttente` | N,V,X,D,T,P,C |
@@ -279,7 +293,7 @@ La salle montre le courant séparé et jusqu’à trois prochains Passages, plus
 
 L’attente vaut `max(0, prochainAppelPrevuLe - maintenant)` (0 sans courant actif), plus les durées et 30 secondes pour chaque attente précédente ; `maintenant` est l’instant de la mutation projetée. Pendant l’appel, `prochainAppelPrevuLe` vaut l’échéance plus la durée d’inscription du courant ; pendant le Passage, sa fin prévue. En pause : `SUSPENDUE/null`. Prévision du courant actif manquante (délai d’appel épuisé) : `INCONNUE/null`. `ESTIMEE` porte une durée non nulle ; les autres états portent null. Afficher « environ » ; aucun événement par seconde.
 
-Les canaux existants salle, Console et Joueur portent respectivement `BlocKaraokeSalle`, `BlocKaraokeConsole`, `BlocKaraokeManette` dans la vue complète. Les causes de la File d’attente sont `file-attente-modifiee` (inscription, désinscription, retrait, placement, priorité) et `limite-passages-modifiee` (changement utile de limite), sur les trois destinations, dont toutes les Manettes de la Soirée ; l’appel, qui retire le Passage de la File, publie `passage-appele`. Les causes du Passage sont décrites dans « Passage : appel, lecture et calage » ; pause, reprise et fin de Manche gardent les causes existantes. Recherche sans publication ; les paroles ne vont qu’à la salle et le fichier local qu’à la Console ; aucun secret dans les blocs ; aucun nouveau canal ou `SEND` métier. Révisions et reconnexion suivent l’ADR 0004.
+Les canaux existants salle, Console et Joueur portent respectivement `BlocKaraokeSalle`, `BlocKaraokeConsole`, `BlocKaraokeManette` dans la vue complète. Les causes de la File d’attente sont `file-attente-modifiee` (inscription, désinscription, réponse à une Invitation, retrait, placement, priorité) et `limite-passages-modifiee` (changement utile de limite), sur les trois destinations, dont toutes les Manettes de la Soirée ; l’appel, qui retire le Passage de la File, publie `passage-appele`. Les causes du Passage sont décrites dans « Passage : appel, lecture et calage » ; pause, reprise et fin de Manche gardent les causes existantes. Recherche sans publication ; les paroles ne vont qu’à la salle et le fichier local qu’à la Console ; aucun secret dans les blocs ; aucun nouveau canal ou `SEND` métier. Révisions et reconnexion suivent l’ADR 0004.
 
 La Manette propose recherche, fiche, inscription/retrait personnels et tickets ; vide, panne et envoi incertain restent distincts. Le succès apparaît après réponse (`.ticket`, `.envoi--en-cours|accepte|refuse`, `.coupure` dans DESIGN.md). La Console propose catalogue, file complète, courant séparé, retrait/placement/priorité/limite (`.rouleau`, boutons) et affiche le `detail`. La salle n’envoie aucune action de jeu (`.ticket`, `.talon`) : prochain Interprète ou invitation si vide, coquille seule après fin ; seul son lecteur envoie ses commandes, dont l’interface relève de la tranche 4 de #22. Les textes sont indicatifs et tutoient sur la Manette et la salle.
 
@@ -336,7 +350,7 @@ Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE
 | POST `P/calage/debut` | `marquerDebutParoles` | A, `MarqueDebutParoles` | `AccuseCalage` | `ETAT_INCOMPATIBLE` : Manche en pause ; `COMMANDE_PERIMEE` ; `ETAT_INCOMPATIBLE` : Passage non `EN_COURS` ou lecture non `DEMARREE` |
 | POST `P/calage/correction` | `corrigerCalage` | A, `CorrectionCalage` | `AccuseCalage` | Comme le geste, `numeroModificationCalage` compris dans `COMMANDE_PERIMEE` |
 | POST `P/calage/position` | `releverPositionLecture` | Écran lecteur de la lecture, `RelevePositionLecture` | `AccuseLectureChanson` | Comme la fin |
-| POST `M/commandes` existant | `piloterManche` | A ou Dél. pour `PASSER_ETAPE`, `CommandeManche` | `AccuseCommande` | `ETAPE_INACTIVE` si `etapeId` est absent ou différent avec un courant actif, ou présent sans courant actif, et pour `PASSER_ETAPE` sans courant actif, `etapeId` omis ou non, même si le courant affiché est `TERMINE` ou `SAUTE` ; `ETAT_INCOMPATIBLE` pour `REPRENDRE` pendant une lecture `EN_ERREUR` |
+| POST `M/commandes` existant | `piloterManche` | A, ou Dél. pour `PASSER_ETAPE` en Karaoké, `CommandeManche` | `AccuseCommande` | `ETAPE_INACTIVE` si `etapeId` est absent ou différent avec un courant actif, ou présent sans courant actif, et pour `PASSER_ETAPE` sans courant actif, `etapeId` omis ou non, même si le courant affiché est `TERMINE` ou `SAUTE` ; `ETAT_INCOMPATIBLE` pour `REPRENDRE` pendant une lecture `EN_ERREUR` |
 
 | Cause | Mutation | Destinations |
 |---|---|---|
@@ -347,7 +361,7 @@ Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE
 | `lecture-chanson-modifiee` | erreur, reprise en paroles seules | salle, Console, toutes les Manettes |
 | `calage-chanson-modifie` | demande, relevé, correction, geste | salle, Console, Manettes déléguées |
 
-Chaque événement transporte une vue complète après validation. Les comptes à rebours avancent à l’écran entre deux événements. Refus, rejeu et succès sans effet ne publient rien.
+Chaque publication transmet une vue complète après validation. Les comptes à rebours avancent à l’écran entre les événements, sans publication par seconde. Les refus, rejeux et succès sans effet ne déclenchent aucune publication.
 
 ### Vote du public
 
@@ -393,8 +407,9 @@ après sa fin ou son saut. Un Passage simplement appelé ne le change pas.
 ### Enregistrement d’un Passage (#71)
 
 Le son d’un Enregistrement reste sur le téléphone de l’Interprète (ADR 0005). Les deux commandes
-d’Enregistrement transmettent en `application/json` l’autorisation de la Soirée ou l’accord de
-l’Interprète. Le vérificateur contrôle l’absence de dépôt audio dans tout le contrat HTTP.
+d’Enregistrement transmettent l’autorisation de la Soirée ou l’accord de l’Interprète en
+`application/json` ou dans un type `application/` à suffixe `+json`. Le vérificateur contrôle
+l’absence de dépôt audio dans tout le contrat HTTP.
 
 L’Animateur règle l’autorisation par `PUT M/autorisation-enregistrement` avec
 `AutorisationEnregistrement` (`{ "autorise": false }` pour interdire). Le réglage vaut pour toute
@@ -439,11 +454,11 @@ Les trois réglages navigateur et la durée de l’appel (`delaiAppelMs`, tirée
 
 ## Freestyle (#70)
 
-La première tranche (#197) livre le contrat, le déroulement et les projections du Freestyle. Les échanges ci-dessous décrivent la cible. La seconde tranche raccorde la fabrique au service de Manche, ajoute la persistance JPA et sa migration Flyway, le fournisseur de blocs, les routes HTTP et STOMP, le Palmarès et les écrans.
+La première tranche (#197) livre le contrat, le déroulement et les projections du Freestyle. La seconde raccorde la fabrique au service de Manche et ajoute la persistance JPA avec sa migration Flyway, le fournisseur de blocs, les routes HTTP et STOMP, le Palmarès et les écrans.
 
 L’Écran de salle déclare les fiches de la Soirée avec `declarerInstrumentales`. L’Animateur les consulte avec `consulterInstrumentales` pour remplir `instrumentaleIds` lors de `ajouterManche`. Le thème choisi reprend les listes de #69 (`SOIREE`, `VILLE`, `SPORT`). Le dictionnaire propose d’abord les rimes du thème et complète avec le lexique général. Une nouvelle déclaration remplace la liste. Utiliser un identifiant opaque stable tant que le fichier et les valeurs de sa fiche restent les mêmes. L’[ADR 0010](../adr/0010-source-des-instrumentales-du-freestyle.md) fixe la source locale. Les échanges transportent uniquement les fiches, avec le titre, le tempo entier (1 à 1000 BPM) et le départ du beat en millisecondes, compté depuis le début du fichier.
 
-`inscrirePassage` reçoit `instrumentaleId` (UUID choisi ou `null` pour le hasard). Le choix et le tirage utilisent l’intersection de la sélection de la Manche et des fiches disponibles. Le tirage écarte les Instrumentales déjà en attente pour ce Joueur. La File reprend la limite initiale configurée pour les Passages en attente par Interprète, modifiable avec `reglerLimitePassages`. Le serveur fige la fiche et la Grille à l’inscription. Les mêmes commandes de File d’attente, d’appel, de présence, de pilotage et de vote qu’au Karaoké s’appliquent. Si une Instrumentale inscrite vient à manquer, l’Animateur peut sauter le Passage.
+`inscrirePassage` reçoit `instrumentaleId` (UUID choisi ou `null` pour le hasard). Le choix et le tirage utilisent l’intersection de la sélection de la Manche et des fiches disponibles. Le tirage écarte les Instrumentales déjà en attente pour ce Joueur. La File reprend la limite initiale configurée pour les Passages en attente par Interprète, modifiable avec `reglerLimitePassages`. Le serveur fige la fiche et la Grille à l’inscription. Ce premier parcours Freestyle prévoit un seul Interprète par Passage. Il réutilise les commandes de désinscription, de retrait, de placement, de priorité, d’appel, de présence, de pilotage et de vote. Si une Instrumentale inscrite vient à manquer, l’Animateur peut sauter le Passage.
 
 Une mesure compte quatre temps. Le mot de chaque mesure tombe sur le troisième temps, avec le motif AABB, ABAB ou AAAA répété par groupes de quatre mesures. Pour la mesure numérotée `m`, sa position en millisecondes vaut `departBeatMs + arrondi((4 × (m − 1) + 2) × 60000 / tempoBpm)`. La durée du Passage court de « Je suis prêt » à `departBeatMs + arrondi(4 × nombreMesures × 60000 / tempoBpm)` millisecondes plus tard, hors pauses. Le serveur clôt ce délai avec l’`Horloge`. L’Écran de salle utilise la position réelle du lecteur pour la balle et les mots, y compris après une reconnexion.
 
@@ -464,7 +479,7 @@ npm test --prefix tools/api
 
 Le job `contrats-api` de GitHub Actions exécute les mêmes commandes. Les versions des validateurs et leurs dépendances sont verrouillées dans `tools/api/package-lock.json`. Les vérifications portent sur la structure OpenAPI/AsyncAPI, les références locales, la compilation de tous les schémas, les requêtes et réponses des parcours, les événements, les cas de refus de données sensibles et leur raccordement entre capture et tampon via le vrai `suivreVue`. Chaque YAML paramètre `destination`, `routeEtat` et `typeEvenementFinal`, avec ses captures, événements couverts et doublon final. Projections, chronologies et reçus sont isolés par parcours. La couverture des `operationId` porte sur leur union. Les reçus 200/201 sont comparés par acteur, route concrète et envoiId, statut et corps compris. Les cas couvrent les trois blocs Karaoké, la confidentialité du Quiz, les motifs, limites de recherche et de configuration, bornes de la limite de Passages et de `chansonId`, commandes fermées, fin et réessais transitoires, ainsi que le cycle du Passage, avec ses états, la lecture, les paroles et le fichier par destination, le calage et le rejeu.
 
-Le vérificateur interdit `LectureDeChanson`, `ParolesDuPassage` et `FichierAudioLocal` dans les vues et événements de la Manette, `FichierAudioLocal` dans ceux de la salle et `ParolesDuPassage` dans ceux de la Console. Il interdit aussi l’accord d’Enregistrement et son reçu dans les vues de la salle et de la Console ainsi que les corps de requête autres que le JSON ou le JPEG. Il contrôle dans toutes les vues des exemples que l’échéance d’appel est nulle exactement en pause et qu’un Passage `EN_PAUSE` n’apparaît que dans une Manche en pause. Les exemples utilisent des UUID, secrets et adresses fictifs.
+Le vérificateur réserve `PropositionJugee` à la Console. Dans les captures et événements Karaoké, il exclut `FichierAudioLocal` et les trois schémas d’Invitation de la salle, `ParolesDuPassage` et les Invitations émises et reçues de la Console, ainsi que `LectureDeChanson`, `ParolesDuPassage`, `FichierAudioLocal` et `InvitationEnAttente` de la Manette. L’accord d’Enregistrement et son reçu sont exclus de la salle, de la Console et du bloc de Délégation. Le contrat HTTP limite les corps de requête au JSON et au JPEG. Dans les exemples, le vérificateur contrôle aussi que les Invitations d’une Manette concernent son Joueur, que l’échéance d’appel est nulle exactement en pause et qu’un Passage `EN_PAUSE` apparaît uniquement dans une Manche en pause. Les exemples utilisent des UUID, secrets et adresses fictifs.
 
 Ces contrôles **ne prouvent pas la conformité d’un serveur non implémenté**. Les futures tâches #5, #6, #7, #8, #10, #12 et #14 devront vérifier les mêmes échanges contre Spring Boot : isolement entre Lieux et Joueurs, abonnements non autorisés, CSRF, autorité temporelle, pause/reprise, perte de confirmation, répétition après clôture, modification refusée et événement survenant pendant la reconnexion. Les tests utiliseront PostgreSQL via Testcontainers, une Horloge factice, des commandes HTTP et des clients STOMP ; la charge de soixante Joueurs reste à mesurer sur ce parcours réel.
 
@@ -581,13 +596,12 @@ Voir [le parcours complet](exemples/parcours-photos.yaml).
 
 ## Délégation (#67)
 
-Pendant une Soirée ouverte ou en cours, l’Animateur confie à un Joueur présent une Délégation : un ensemble
+Pendant une Soirée enregistrée `OUVERTE` ou `EN_COURS`, l’Animateur confie à un Joueur présent une Délégation : un ensemble
 de pouvoirs pris dans une liste fermée (`Pouvoir`). `attribuerDelegation` remplace cet ensemble,
 `retirerDelegation` l’efface. Il y a au plus une Délégation par Joueur et plusieurs Joueurs peuvent en avoir
 une. Elle ne crée aucun compte. Elle est conservée en base avec la Soirée et effacée à sa fin. Un Joueur
 exclu perd son jeton, donc sa Délégation. Les deux routes sont réglées par valeur, sans `Idempotency-Key` :
-un ensemble déjà en vigueur réussit sans publication. Seules les Soirées enregistrées acceptent une
-Délégation, car seul un vrai Joueur la reçoit. En préparation ou après la fin de la Soirée,
+un ensemble déjà en vigueur réussit sans publication. En préparation ou après la fin de la Soirée,
 l’attribution renvoie `409 ETAT_INCOMPATIBLE`.
 
 | Pouvoir | Opérations ouvertes au Joueur délégué |
@@ -619,6 +633,7 @@ La Manette d’un Joueur délégué porte `delegation` : ses pouvoirs, puis seul
 demandent. `fileAttente` (File d’attente complète, courant et son `etapeId`, droits `peutAppeler` et
 `peutPasser`) n’existe qu’avec `FILE_ATTENTE`, et vaut `null` hors Manche de Karaoké. Ses Chansons ont le
 même `ResumeChanson` que dans la Console, avec l’origine et les données publiques de la Bibliothèque de base.
+Les Invitations en suspens de la Console ne figurent pas dans cette File d’attente.
 La Manette reçoit `photos` (photos en attente, sans JPEG) avec `PHOTOS` et `musiqueAttente` avec
 `MUSIQUE_ATTENTE`. Aucune réponse de Quiz
 ou de Blind test, aucune clé d’Écran, aucun jeton, ni lecture, paroles ou fichier local. Les autres Manettes
@@ -626,10 +641,11 @@ reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations
 cours des Joueurs présents.
 
 L’attribution, la modification et le retrait publient `delegation-modifiee` sur la Console et la seule
-Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Hors changement de
-Délégation ou de présence, une publication vers la Console atteint aussi les Manettes des Joueurs encore délégués, avec la
-même cause. Cela inclut les événements Freestyle, même quand leur sélection d’Instrumentales ne change
-pas. Chaque Joueur reçoit sa propre vue sur le canal de sa Manette. Pour les accords personnels,
-voir « Enregistrement d’un Passage ».
+Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Hors changement de présence, les autres
+publications vers la Console atteignent aussi les Manettes des Joueurs encore délégués, avec la même
+cause. Cela inclut les événements Freestyle, même quand la sélection d’Instrumentales du Joueur reste
+identique. Chaque Joueur reçoit sa propre vue sur le canal de sa Manette. Le champ `delegation` ne
+contient que les données liées à ses pouvoirs. Pour les accords personnels, voir « Enregistrement
+d’un Passage ».
 
 Voir [le parcours complet](exemples/parcours-delegation.yaml).

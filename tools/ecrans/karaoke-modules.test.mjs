@@ -983,6 +983,15 @@ test('Salle : « Aucun vote » seul à la clôture, en Atkinson et sans aplat ci
 	assert.doesNotMatch(css.match(/[^{}]*\.bandeau-vote[^{}]*\{[^}]*\}/g).join(''), /var\(--citron/);
 });
 
+test('salle : un Passage à plusieurs montre tous ses Interprètes et aucune Invitation (#138)', () => {
+	const b = creerBanc(ecran, 'ECRAN');
+	const groupe = { ...passage('groupe', 18), interpretes: [{ joueurId: 'j', pseudo: 'Jo' }, { joueurId: 'b', pseudo: 'Basile' }] };
+	b.module.afficher(vue({ prochainsPassages: [groupe], invitationsEnAttente: [{ passageId: 'groupe', invite: { joueurId: 'c', pseudo: 'Célia' } }] }), capture);
+	assert.equal(b.principale.querySelector('.karaoke__interpretes').textContent, 'Jo et Basile');
+	assert.doesNotMatch(b.principale.textContent + b.laterale.textContent, /Célia/);
+	b.module.demonter();
+});
+
 const AVEC_CHANSON = { version: 1, licences: { 'CC-BY-SA-4.0': { nom: 'CC BY-SA 4.0',
 	url: 'https://creativecommons.org/licenses/by-sa/4.0/deed.fr' } }, entrees: [{ type: 'chanson', numero: 1, titre: 'La lanterne',
 	artiste: 'Les Lucioles', dureeMs: 4000, licence: 'CC-BY-SA-4.0', source: 'https://example.org/la-lanterne',

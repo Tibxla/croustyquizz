@@ -30,9 +30,10 @@ channels:
       Soirée. joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
       musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
       délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
-      y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription, retrait,
-      placement ou priorité ; limite-passages-modifiee après changement utile de limite ;
-      passage-appele, passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
+      y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription,
+      réponse à une Invitation, retrait, placement ou priorité ; limite-passages-modifiee après
+      changement utile de limite ; passage-appele,
+      passage-demarre, passage-termine et passage-saute pour le cycle du Passage.
       En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
       fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE, une clôture
       de vote ou une reprise appelle le suivant ; la vue montre le nouveau courant APPELE à la
@@ -42,12 +43,13 @@ channels:
       manche-reprise, sauf si elle appelle le suivant ou termine la Manche.
       En Pilotage Automatique, manche-terminee est l’unique cause quand la fin de lecture,
       la fin prévue, l’échéance de l’appel, PASSER_ETAPE, la clôture du dernier vote ou la reprise
-      termine la Manche. La vue porte alors karaoke à null ;
-      vote-enregistre actualise le nombre de votes de la salle, vote-clos apporte la moyenne à la clôture ;
+      termine la Manche. La vue porte alors karaoke à null.
+      vote-enregistre actualise le nombre de votes de la salle ; vote-clos apporte la moyenne
+      quand la clôture du vote ne déclenche ni appel ni fin de Manche ;
       lecture-chanson-modifiee après désignation, déclaration, erreur ou reprise en paroles seules ;
       calage-chanson-modifie après geste, demande, relevé ou correction. Vue complète avec bloc karaoke
       (BlocKaraokeSalle : courant, trois prochains Passages, nombre des autres, lecteur désigné, lecture
-      et paroles du Passage démarré, votes), sans fichier local ni secret ; pause, reprise et fin de Manche par
+      et paroles du Passage démarré, votes), sans invitation, fichier local ni secret ; pause, reprise et fin de Manche par
       les causes existantes. Recherche, refus, rejeu, geste sans effet et rollback sans publication.
       Aucun événement par seconde. Blind test : morceau-en-preparation, morceau-ouvert, buzz-recu, proposition-jugee, morceau-revele, morceau-saute et verdict-renverse (arbitrage de l’Animateur, annoncé par blindtest.arbitrage) ; bloc blindtest (BlocBlindTestSalle : lien d’extrait signé et état de lecture), sans identifiant Deezer ni réponse avant la Révélation ; aucun brouillon ni texte de Proposition publié.
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
@@ -72,7 +74,8 @@ channels:
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
       ou un Joueur délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
       par l’Écran de salle, y compris hors Manche. Karaoké :
-      file-attente-modifiee après inscription, désinscription, retrait, placement ou priorité ;
+      file-attente-modifiee après inscription, désinscription, réponse à une Invitation, retrait,
+      placement ou priorité ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute pour le cycle du Passage.
       En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une fin
@@ -84,12 +87,13 @@ channels:
       manche-reprise, sauf si elle appelle le suivant ou termine la Manche.
       En Pilotage Automatique, manche-terminee est l’unique cause quand la fin de lecture,
       la fin prévue, l’échéance de l’appel, PASSER_ETAPE, la clôture du dernier vote ou la reprise
-      termine la Manche. La vue porte alors karaoke à null ;
-      vote-enregistre actualise le nombre de votes sur la Console et la salle, vote-clos apporte la moyenne
-      à la clôture ; lecture-chanson-modifiee après
+      termine la Manche. La vue porte alors karaoke à null.
+      vote-enregistre actualise le nombre de votes sur la Console et la salle ; vote-clos apporte la moyenne
+      quand la clôture du vote ne déclenche ni appel ni fin de Manche ; lecture-chanson-modifiee après
       désignation, déclaration, erreur ou reprise en paroles seules ; calage-chanson-modifie après
       geste, demande, relevé ou correction. Vue complète avec bloc karaoke (BlocKaraokeConsole : toute
-      la File d’attente, courant, lecture, fichier local, votes et droits de pilotage), sans paroles ni secret.
+      la File d’attente, invitations en suspens, courant, lecture, fichier local, votes et droits de pilotage),
+      sans paroles ni secret.
       autorisation-enregistrement-modifiee actualise le réglage de Soirée, sans les accords individuels.
       Pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle ; bloc blindtest (BlocBlindTestConsole : réponse attendue et Joueurs bloqués), sans lien d’extrait.
@@ -119,7 +123,7 @@ channels:
       propre à cette destination et à cette Soirée. joueurs-modifies à l’arrivée d’un Joueur.
       La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
       une capture rend la dernière vue publiée. Karaoké : file-attente-modifiee après
-      inscription, désinscription, retrait, placement ou priorité ; limite-passages-modifiee après
+      inscription, désinscription, réponse à une Invitation, retrait, placement ou priorité ; limite-passages-modifiee après
       changement utile de limite ; passage-appele, passage-demarre, passage-termine et passage-saute
       pour le cycle du Passage. En Pilotage Automatique, passage-appele est aussi l’unique cause si
       une inscription, une fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE,
@@ -131,14 +135,17 @@ channels:
       En Pilotage Automatique, manche-terminee est l’unique cause quand la fin de lecture,
       la fin prévue, l’échéance de l’appel, PASSER_ETAPE, la clôture du dernier vote ou la reprise
       termine la Manche. La vue porte alors karaoke à null.
-      Toutes les Manettes reçoivent lecture-chanson-modifiee après une erreur ou une reprise en paroles
-      seules, même si le changement ne concerne pas leurs Passages. Les causes liées à la désignation,
-      à la déclaration et au calage suivent la règle de diffusion de la Console aux Manettes déléguées.
-      vote-clos apporte la moyenne à la salle, à la Console et à toutes les Manettes.
+      lecture-chanson-modifiee après erreur ou reprise en paroles seules vers toutes les Manettes.
+      La désignation, la déclaration et calage-chanson-modifie atteignent les Manettes déléguées
+      par la règle de Délégation ci-dessous. Pour les causes communes à toutes les Manettes, chaque
+      Joueur reçoit sa propre vue, même si le changement ne concerne pas ses Passages.
+      vote-clos apporte la moyenne à la salle, à la Console et à toutes les Manettes quand la clôture
+      du vote ne déclenche ni appel ni fin de Manche.
       vote-enregistre atteint la salle, la Console, la Manette du votant et les Manettes déléguées.
       Vue complète avec bloc karaoke
-      (BlocKaraokeManette : courant, trois prochains Passages, ses Passages en attente, « Je suis prêt »
-      et ses votes), sans lecture, paroles, fichier local ni secret.
+      (BlocKaraokeManette : courant, trois prochains Passages, ses Passages en attente, « Je suis prêt »,
+      ses votes, ses Invitations reçues en suspens, l’état de ses Invitations émises et ses accords
+      d’Enregistrement), sans lecture, paroles, fichier local, Invitation ou accord d’autrui ni secret.
       autorisation-enregistrement-modifiee actualise le réglage de Soirée sur toutes les Manettes.
       accord-enregistrement-modifie actualise uniquement la Manette de l’Interprète qui a choisi,
       y compris pour un retrait pendant l’interdiction, la vue gardant les accords suspendus.
@@ -156,9 +163,8 @@ channels:
       ses Passages et ses votes personnels. Une déclaration modifiant les fiches de sa sélection publie
       instrumentales-modifiees.
       Délégation (#67) : delegation-modifiee cible la Manette du Joueur concerné par l’attribution,
-      la modification ou le retrait, y compris quand delegation devient null. Pour les autres causes,
-      hors changement de présence, une publication vers la Console atteint aussi les Manettes des
-      Joueurs encore délégués avec la même cause. Cela inclut
+      la modification ou le retrait, y compris quand delegation devient null. Hors changement de présence, les autres publications de la
+      Console atteignent aussi les Manettes des Joueurs encore délégués avec la même cause, y compris
       musique-attente-modifiee, photos-modifiees à l’arrivée ou à la modération et instrumentales-modifiees.
       Chaque Joueur reçoit sa propre vue. Le champ delegation contient ses pouvoirs et les seules données
       nécessaires à leur exercice. Il vaut null sur les Manettes sans Délégation. Les accords

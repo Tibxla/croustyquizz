@@ -233,6 +233,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: true
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement:
         - 98000000-0000-4000-8000-000000000041
 - nom: autorisation-enregistrement-modifiee sur joueur (3)
@@ -364,6 +366,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement:
         - 98000000-0000-4000-8000-000000000041
 - nom: accord-enregistrement-modifie sur joueur (4)
@@ -495,6 +499,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
 - nom: autorisation-enregistrement-modifiee sur joueur (2)
   canal: joueur
@@ -623,6 +629,8 @@ evenements:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: false
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
 - nom: autorisation-enregistrement-modifiee sur console (2)
   canal: console
@@ -781,6 +789,7 @@ evenements:
         peutReprendreEnParolesSeules: false
         lecture: null
         fichierLocal: null
+        invitationsEnAttente: []
         enregistrementAutorise: false
 cases:
 - nom: Accord sans audio
@@ -1015,6 +1024,7 @@ cases:
     peutReprendreEnParolesSeules: false
     lecture: null
     fichierLocal: null
+    invitationsEnAttente: []
     enregistrementAutorise: false
     mesAccordsEnregistrement:
     - 98000000-0000-4000-8000-000000000041
@@ -1149,6 +1159,8 @@ resynchronisation:
         motifInscriptionRefusee: LIMITE_ATTEINTE
         peutConfirmerPresence: false
         enregistrementAutorise: true
+        invitationsEmises: []
+        invitationsRecues: []
         mesAccordsEnregistrement: []
   tampon:
   - *id020

@@ -648,9 +648,7 @@ class KaraokeHttpTest {
                     new Cas(HttpMethod.POST, "/passages/" + UUID.randomUUID() + "/retrait", "retirerPassage", "{\"numeroModification\":\"0\"}"),
                     new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/placement", "deplacerPassage", "{\"numeroModification\":0,\"tour\":1}"),
                     new Cas(HttpMethod.PUT, "/file-attente/priorite", "definirPrioritePassage", "{\"passage\":null,\"prioritaire\":false}"),
-                    new Cas(HttpMethod.PUT, "/file-attente/limite", "reglerLimitePassages", "{\"limitePassagesEnAttente\":1.0}")));
-            // L'Enregistrement n'accepte que application/json (README, « Enregistrement d'un Passage »).
-            if (MediaType.APPLICATION_JSON_VALUE.equals(typeContenu)) { cas.addAll(List.of(
+                    new Cas(HttpMethod.PUT, "/file-attente/limite", "reglerLimitePassages", "{\"limitePassagesEnAttente\":1.0}"),
                     new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement", "{}"),
                     new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement",
                             "{\"accord\":true}"),
@@ -663,7 +661,7 @@ class KaraokeHttpTest {
                     new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement", "{}"),
                     new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement", "{\"autorise\":null}"),
                     new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement",
-                            "{\"autorise\":true,\"lieuId\":\"x\"}"))); }
+                            "{\"autorise\":true,\"lieuId\":\"x\"}")));
             for (var c : cas) {
                 var resultat = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(c.methode(), racine + c.route())
                         .header("Idempotency-Key", UUID.randomUUID()).contentType(typeContenu).content(c.corps())).andReturn();
