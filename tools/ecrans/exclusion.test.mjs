@@ -43,6 +43,18 @@ function banc() {
 		boutons, changerEtat, captures: () => captures };
 }
 
+test('Console : en Format Équipe, les Joueurs se groupent sous leur Équipe, puis « Sans Équipe »', () => {
+	const b = banc();
+	b.changerEtat('synchronisee');
+	b.module.afficher({ soiree: { etat: 'OUVERTE' }, equipes: [{ id: 'e-1', nom: 'Les Croustillants' }],
+		joueurs: [{ ...LEA, equipeId: 'e-1' }, { ...TOM, equipeId: null }, { ...NINA, equipeId: 'e-1' }] });
+
+	assert.deepEqual(b.liste.querySelectorAll('li').map(ligne => ligne.querySelector('span')?.textContent ?? ligne.textContent),
+		['Les Croustillants (2)', 'Léa · connecté', 'Nina · connecté', 'Sans Équipe (1)', 'Tom · déconnecté']);
+	assert.equal(b.boutons().length, 3, 'un bouton Exclure par Joueur, aucun sur les titres');
+	b.module.demonter();
+});
+
 test('Console : chaque Joueur a son bouton Exclure, avec une confirmation avant l’envoi', async () => {
 	const b = banc();
 	b.changerEtat('synchronisee');

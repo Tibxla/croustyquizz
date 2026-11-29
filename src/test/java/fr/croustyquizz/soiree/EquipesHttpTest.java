@@ -129,6 +129,10 @@ class EquipesHttpTest {
 		// Léa était seule : avant le lancement, l'Équipe qu'elle quitte disparaît au lieu de s'accumuler.
 		assertThat(console(id).path("equipes").valueStream().map(equipe -> equipe.path("nom").asString()))
 				.containsExactly("Les Fondants");
+		// Exclue avant le lancement, Léa quitte son Équipe, qui disparaît avec elle (#11).
+		String idLea = console(id).path("joueurs").get(0).path("id").asString();
+		verifier("exclureJoueur", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/exclusions/" + idLea, null, null), 204);
+		assertThat(console(id).path("equipes")).isEmpty();
 
 		for (int i = 1; i < ServiceDesEquipes.EQUIPES_MAX; i++) {
 			jdbc.update("insert into equipe (id, soiree_id, nom, nom_normalise, creee_le) values (?, ?::uuid, ?, ?, now())",

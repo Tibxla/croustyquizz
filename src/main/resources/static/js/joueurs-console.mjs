@@ -52,8 +52,17 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 		const rangDuFocus = avant.findIndex(id => lignes.get(id).bouton === focus);
 		const presents = new Set(vue.joueurs.map(joueur => joueur.id));
 		for (const id of avant) if (!presents.has(id)) lignes.delete(id);
-		const affichees = vue.joueurs.map(ligneDe);
-		liste.replaceChildren(...(affichees.length ? affichees.map(ligne => ligne.li) : [vide]));
+		const blocs = groupes();
+		const affichees = blocs.flatMap(bloc => bloc.joueurs).map(ligneDe);
+		const enfants = blocs.flatMap(bloc => {
+			const lignesDuBloc = bloc.joueurs.map(joueur => lignes.get(joueur.id).li);
+			if (bloc.titre === null) return lignesDuBloc;
+			const titreDuBloc = document.createElement('li');
+			titreDuBloc.className = 'joueurs-console__equipe';
+			titreDuBloc.textContent = `${bloc.titre} (${bloc.joueurs.length})`;
+			return [titreDuBloc, ...lignesDuBloc];
+		});
+		liste.replaceChildren(...(vue.joueurs.length || blocs.some(bloc => bloc.titre !== null) ? enfants : [vide]));
 		// replaceChildren détache puis rattache les lignes gardées : leur bouton retrouve le focus qu'il avait.
 		if (rangDuFocus >= 0 && focus.isConnected && document.activeElement !== focus) focus.focus();
 		// Le Joueur qui avait le focus vient d'être exclu : le focus passe au suivant, sinon au titre de la liste.
@@ -62,6 +71,21 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 			(suivante && !suivante.bouton.hidden ? suivante.bouton : repli)?.focus();
 		}
 		if (dialogue.open && (!cible || !presents.has(cible.id) || !exclusionOuverte())) dialogue.close();
+	}
+
+	/**
+	 * En Format Équipe (#342, ADR 0015), les Joueurs se groupent sous le nom de leur Équipe, dans l'ordre de création,
+	 * puis « Sans Équipe » ; en Solo, un seul bloc sans titre.
+	 */
+	function groupes() {
+		if (!Array.isArray(vue.equipes)) return [{ titre: null, joueurs: vue.joueurs }];
+		const connues = new Set(vue.equipes.map(equipe => equipe.id));
+		const blocs = vue.equipes.map(equipe => ({
+			titre: equipe.nom, joueurs: vue.joueurs.filter(joueur => joueur.equipeId === equipe.id),
+		}));
+		const sans = vue.joueurs.filter(joueur => !connues.has(joueur.equipeId));
+		if (sans.length) blocs.push({ titre: 'Sans Équipe', joueurs: sans });
+		return blocs;
 	}
 
 	function actualiserBoutons() {

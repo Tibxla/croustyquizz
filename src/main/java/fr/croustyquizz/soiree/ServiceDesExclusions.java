@@ -34,9 +34,12 @@ public class ServiceDesExclusions {
 	private final ApplicationEventPublisher evenements;
 	private final RegistreServicesDeManche manches;
 	private final TransactionTemplate transaction;
+	private final DepotDEquipes equipes;
 
 	ServiceDesExclusions(DepotDeSoirees soirees, DepotDeJoueurs joueurs, VerrousSoiree verrous, PublicationDeVues vues,
-			ApplicationEventPublisher evenements, RegistreServicesDeManche manches, PlatformTransactionManager transactions) {
+			ApplicationEventPublisher evenements, RegistreServicesDeManche manches, PlatformTransactionManager transactions,
+			DepotDEquipes equipes) {
+		this.equipes = equipes;
 		this.soirees = soirees;
 		this.joueurs = joueurs;
 		this.verrous = verrous;
@@ -65,8 +68,16 @@ public class ServiceDesExclusions {
 					throw new Refuse(409, "ETAT_INCOMPATIBLE",
 							"Seule une Soirée ouverte ou en cours permet d’exclure un Joueur.").exception();
 				}
+				UUID quittee = joueur.getEquipeId();
 				if (joueur.exclure()) {
 					joueurs.saveAndFlush(joueur);
+					// Avant le lancement, l'Équipe qu'il laisse sans membre disparaît, comme à un changement d'Équipe ;
+					// après, elle reste, avec ses Points (ADR 0015).
+					if (quittee != null && soiree.getEtat() == EtatSoiree.OUVERTE
+							&& !joueurs.existsByEquipeIdAndExcluFalse(quittee)) {
+						equipes.deleteById(quittee);
+						equipes.flush();
+					}
 					evenements.publishEvent(new ExclusionDeJoueur(soireeId, joueurId));
 					vues.publier(soireeId, JOUEURS_MODIFIES);
 				}

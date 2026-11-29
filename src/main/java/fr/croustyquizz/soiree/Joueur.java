@@ -123,15 +123,17 @@ public class Joueur {
 
 	/**
 	 * Exclusion décidée par l'Animateur (#11) : définitive pour la Soirée. Le pseudo reste pris, pour que personne
-	 * ne se fasse passer pour le Joueur exclu.
+	 * ne se fasse passer pour le Joueur exclu. Le Joueur quitte son Équipe, qui garde ses Points (ADR 0015).
 	 *
 	 * @return {@code true} si le Joueur vient d'être exclu, {@code false} s'il l'était déjà
 	 */
+	@SuppressWarnings("PMD.NullAssignment") // Sans Équipe s'écrit equipe_id nul, comme avant tout choix.
 	boolean exclure() {
 		if (exclu) {
 			return false;
 		}
 		exclu = true;
+		equipeId = null;
 		return true;
 	}
 

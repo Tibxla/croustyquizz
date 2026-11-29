@@ -430,4 +430,7 @@
 /* Liste des Joueurs avec l'Exclusion (#11) : le bouton reste discret, à droite de chaque pseudo. */
 .joueurs-console__ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-2); }
 .joueurs-console__ligne + .joueurs-console__ligne { margin-top: var(--espace-1); }
+/* Format Équipe (#342) : le nom de l'Équipe et son effectif au-dessus de ses membres. */
+.joueurs-console__equipe { font-weight: 700; }
+.joueurs-console__equipe:not(:first-child) { margin-top: var(--espace-3); }
 .joueurs-console__exclure { flex: none; }

@@ -43,6 +43,16 @@ class JoueurTest {
 	}
 
 	@Test
+	void unJoueurExcluQuitteSonEquipe() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		joueur.rejoindre(UUID.randomUUID());
+
+		joueur.exclure();
+
+		assertThat(joueur.getEquipeId()).isNull();
+	}
+
+	@Test
 	void unJoueurRejointUneEquipePuisEnChangeSansDoublonDeChangement() {
 		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
 		UUID croustillants = UUID.randomUUID();
