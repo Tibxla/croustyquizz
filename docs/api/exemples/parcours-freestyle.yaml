@@ -10,13 +10,15 @@ http:
   acteur: ecran
   parametres:
     Idempotency-Key: &declaration 70000000-0000-4000-8000-000000000010
-  requete: &declarationInstrumentales
+  requete:
+    lecteurId: &lecteurId 70000000-0000-4000-8000-000000000030
     instrumentales: &instrumentales
     - &instrumentale
       instrumentaleId: &instrumentaleId 70000000-0000-4000-8000-000000000004
       titre: À la lueur
       tempoBpm: 120
       departBeatMs: 250
+      dureeMs: 95000
   statut: 200
   reponse:
     envoiId: *declaration
@@ -26,7 +28,8 @@ http:
   operationId: consulterInstrumentales
   acteur: animateur
   statut: 200
-  reponse: *declarationInstrumentales
+  reponse:
+    instrumentales: *instrumentales
 - nom: Préparer une Manche de huit mesures
   operationId: ajouterManche
   acteur: animateur
@@ -156,7 +159,8 @@ http:
           numeroModification: 2
           numero: 1
           instrumentale: *instrumentale
-          interprete: &interprete
+          interpretes: &interpretes
+          - &interprete0
             joueurId: *interpreteId
             pseudo: Inès
           etapeId: *etapeId
@@ -166,6 +170,9 @@ http:
           finPrevueLe: &fin '2026-11-24T20:00:21.250Z'
           positionChronologiqueMs: 0
           calculeLe: *depart
+          couplets: null
+        lecteurDesigneId: *lecteurId
+        configurationInterface: &configurationVote { dureeAffichageMoyenneMs: 10000 }
         votes: []
         grille: &masquee
           nombreMesures: 8
@@ -239,9 +246,12 @@ evenements:
           - { mesure: 6, temps: 3, positionMs: 11250, famille: B, mot: fuit }
           - { mesure: 7, temps: 3, positionMs: 13250, famille: A, mot: poussière }
           - { mesure: 8, temps: 3, positionMs: 15250, famille: B, mot: luit }
+        peutGererFile: true
         peutAppeler: false
         peutPasser: true
         instrumentales: *instrumentales
+        invitationsEnAttente: []
+        configurationInterface: *configurationVote
         votes: []
 - nom: La Manette reçoit la même Grille que la salle
   canal: joueur
@@ -274,8 +284,11 @@ evenements:
         grille: *masquee
         instrumentales: *instrumentales
         mesPassagesEnAttente: []
+        invitationsEmises: []
+        invitationsRecues: []
         peutInscrire: true
         peutConfirmerPresence: false
+        monCoupletAnnonce: false
         votes: []
 - nom: L’Horloge clôt le Passage et la salle retire la Grille
   canal: salle
@@ -306,7 +319,7 @@ evenements:
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etapeId: *etapeId
           etat: TERMINE
           delaiAppelRestantMs: null
@@ -314,18 +327,25 @@ evenements:
           finPrevueLe: null
           positionChronologiqueMs: null
           calculeLe: *fin
+          couplets: null
         grille: null
+        lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes:
         - passageId: *passageId
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etat: OUVERT
           delaiRestantMs: 30000
           calculeLe: *fin
           clotureLe: null
+          scrutin: NOTE
           nombreVotes: 0
+          voix: null
+          suivantDemarre: false
+          moyenneDixiemes: null
 - nom: Le votant reçoit sa note personnelle
   canal: joueur
   message:
@@ -357,20 +377,49 @@ evenements:
         grille: null
         instrumentales: *instrumentales
         mesPassagesEnAttente: []
+        invitationsEmises: []
+        invitationsRecues: []
         peutInscrire: true
         peutConfirmerPresence: false
+        monCoupletAnnonce: false
         votes:
         - passageId: *passageId
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etat: OUVERT
           delaiRestantMs: 29250
           calculeLe: *noteLe
           clotureLe: null
+          scrutin: NOTE
           maNote: 4
+          monChoix: null
           peutVoter: false
+- nom: La Salle reçoit le Palmarès quand la Manche se termine
+  canal: salle
+  message:
+    type: manche-terminee
+    soireeId: *soireeId
+    revision: 6
+    emisLe: '2026-11-24T20:01:05Z'
+    donnees:
+      soiree: *soiree
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: null
+      modeEnCours: null
+      joueurs: *joueurs
+      dernierBuzz: null
+      classement: *classement
+      freestyle: null
+      palmaresFreestyle:
+      - passageId: *passageId
+        numero: 1
+        rang: 1
+        instrumentale: *instrumentale
+        interprete: *interprete0
+        nombreVotes: 1
+        moyenneDixiemes: 40
 cases:
 - nom: Inscription avec un choix explicite
   schema: InscriptionSelonMode
@@ -386,7 +435,29 @@ cases:
     titre: À la lueur
     tempoBpm: 120
     departBeatMs: 250
+    dureeMs: 95000
     chemin: Instrumentales/À la lueur.mp3
+- nom: Une fiche sans durée exploitable est refusée
+  schema: Instrumentale
+  valide: false
+  valeur:
+    instrumentaleId: *instrumentaleId
+    titre: À la lueur
+    tempoBpm: 120
+    departBeatMs: 250
+    dureeMs: 0
+  correction:
+    chemin: [dureeMs]
+    valeur: 95000
+- nom: Une déclaration désigne la fenêtre qui l’envoie par son UUID
+  schema: DeclarationInstrumentales
+  valide: false
+  valeur:
+    lecteurId: Écran du bar
+    instrumentales: *instrumentales
+  correction:
+    chemin: [lecteurId]
+    valeur: *lecteurId
 - nom: Configuration Freestyle refusée avec neuf mesures
   schema: CreationManche
   valide: false
@@ -415,10 +486,41 @@ cases:
     passagesEnAttente: []
     courant: *courant
     grille: *complete
+    lecteurDesigneId: null
+    configurationInterface: *configurationVote
     votes: []
   correction:
     chemin: [difficulte]
     valeur: TOUS
+- nom: Le Vote public Freestyle donne sa moyenne à la clôture
+  schema: VoteFreestylePublic
+  valide: true
+  valeur: &voteClos
+    passageId: *passageId
+    numeroModification: 3
+    numero: 1
+    instrumentale: *instrumentale
+    interpretes: *interpretes
+    etat: CLOS
+    delaiRestantMs: 0
+    calculeLe: '2026-11-24T20:00:51.250Z'
+    clotureLe: '2026-11-24T20:00:51.250Z'
+    scrutin: NOTE
+    nombreVotes: 1
+    voix: null
+    suivantDemarre: false
+    moyenneDixiemes: 40
+- nom: Le Vote public Freestyle masque la moyenne tant que le Vote est ouvert
+  schema: VoteFreestylePublic
+  valide: false
+  valeur:
+    <<: *voteClos
+    etat: OUVERT
+    clotureLe: null
+    delaiRestantMs: 500
+  correction:
+    chemin: [moyenneDixiemes]
+    valeur: null
 resynchronisation:
   destination: /topic/soirees/70000000-0000-4000-8000-000000000001/salle
   routeEtat: /api/soirees/70000000-0000-4000-8000-000000000001/etat/salle

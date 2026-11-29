@@ -44,9 +44,28 @@ test('un Passage sans vote conserve sa souche et affiche « Aucun vote » sans r
 	assert.equal(ligne.querySelector('.visuellement-cache')?.textContent, 'n° 9 · Le phare · Alizé · Aucun vote');
 });
 
+test('le Palmarès du Freestyle dit les victoires des Interprètes avant les Passages notés (#74)', () => {
+	const { palmares } = decrireVue({ soiree: {}, joueurs: [], classement: [], palmaresFreestyle: [
+		{ rang: 1, interprete: { joueurId: 'z', pseudo: 'Zoé' }, nombreVictoires: 2, nombrePassages: 2 },
+		{ rang: null, interprete: { joueurId: 'i', pseudo: 'Inès' }, nombreVictoires: 0, nombrePassages: 1 },
+		{ passageId: 'p', numero: 3, rang: 1, instrumentale: { titre: 'Pavés mouillés' }, interprete: { pseudo: 'Lou' },
+			nombreVotes: 2, moyenneDixiemes: 45 },
+	] });
+	assert.deepEqual(palmares.map(ligne => ligne.texte), [
+		'1. Zoé · 2 victoires · 2 Passages à plusieurs',
+		'Inès · Aucune victoire · 1 Passage à plusieurs',
+		'1. n° 3 · Pavés mouillés · Lou · 4,5 sur 5 (2 votes)',
+	]);
+	const ligne = creerLignePalmaresSalle(creerDocument(), palmares[0]);
+	assert.equal(Boolean(ligne.querySelector('.palmares__numero')), false);
+	assert.equal(ligne.querySelector('.palmares__chanson')?.textContent, '2 victoires');
+});
+
 const cssSalle = () => readFile(new URL('../../src/main/resources/static/css/ecran-de-salle.css', import.meta.url), 'utf8');
 const reglesPalmares = css => [...css.matchAll(/([^{}]*\.palmares__[^{}]*)\{([^}]*)\}/g)]
 	.map(([, selecteurs, corps]) => ({ selecteurs: selecteurs.trim().split(/\s*,\s*/), corps }));
+const reglePalmares = (css, classe) => reglesPalmares(css)
+	.find(regle => regle.selecteurs.includes(`.salle--coquille .palmares .${classe}`))?.corps ?? '';
 
 test('les règles des lignes du Palmarès sont limitées à la coquille de salle', async () => {
 	const regles = reglesPalmares(await cssSalle());
@@ -58,23 +77,46 @@ test('les règles des lignes du Palmarès sont limitées à la coquille de salle
 
 test('aucune colonne fixe ne coupe le rang, le numéro ou la note, et les colonnes restent alignées d’une ligne à l’autre', async () => {
 	const css = await cssSalle();
-	const corpsDe = selecteur => css.match(new RegExp(`(?:^|[}/])\\s*${selecteur.replace(/[.*]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
+	const corpsDe = selecteur => css.match(new RegExp(`(?:^|[}/])\\s*${selecteur.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
 	assert.match(corpsDe('.salle--coquille .palmares ul'), /grid-template-columns:\s*max-content minmax\(0, 1fr\) max-content;/);
 	for (const selecteur of ['.salle--coquille .palmares li', '.salle--coquille .palmares .palmares__ligne']) {
 		assert.match(corpsDe(selecteur), /grid-template-columns:\s*subgrid;/, selecteur);
 	}
 	assert.doesNotMatch(css, /grid-template-columns:\s*[\d.]+vw minmax\(0, 1fr\) [\d.]+vw/);
 	const tronques = reglesPalmares(css).filter(regle => /text-overflow:\s*ellipsis/.test(regle.corps)).flatMap(regle => regle.selecteurs);
-	assert.deepEqual(tronques.sort(), ['.salle--coquille .palmares .palmares__chanson', '.salle--coquille .palmares .palmares__interpretes']);
+	assert.deepEqual(tronques, ['.salle--coquille .palmares .palmares__chanson']);
 });
 
-test('les Interprètes tiennent sur une seule ligne, sans retour à la ligne', async () => {
-	const regles = reglesPalmares(await cssSalle());
-	const corps = regles.filter(regle => regle.selecteurs.includes('.salle--coquille .palmares .palmares__interpretes'))
-		.map(regle => regle.corps).join('\n');
-	assert.match(corps, /white-space:\s*nowrap;/);
-	assert.match(corps, /overflow:\s*hidden;/);
-	assert.doesNotMatch(corps, /overflow-wrap/);
+test('les Interprètes passent sur deux lignes au plus, même sans prise en charge du clamp', async () => {
+	const css = await cssSalle();
+	const solo = reglePalmares(css, 'palmares__interpretes');
+	const groupe = reglePalmares(css, 'palmares__interpretes--plusieurs');
+	assert.match(solo, /display:\s*-webkit-box;/);
+	assert.match(solo, /-webkit-box-orient:\s*vertical;/);
+	assert.match(solo, /-webkit-line-clamp:\s*1;/);
+	assert.match(solo, /max-block-size:\s*1lh;/);
+	assert.match(solo, /overflow:\s*hidden;/);
+	assert.match(solo, /overflow-wrap:\s*anywhere;/);
+	assert.match(groupe, /-webkit-line-clamp:\s*2;/);
+	assert.match(groupe, /max-block-size:\s*2lh;/);
+});
+
+test('la cellule des Interprètes laisse de la place aux accents et aux jambages', async () => {
+	const corps = reglePalmares(await cssSalle(), 'palmares__interpretes');
+	assert.match(corps, /line-height:\s*1\.3;/);
+});
+
+test('la taille réduite est réservée aux Passages à plusieurs Interprètes', async () => {
+	const solo = [{ pseudo: 'Élodie Ângström' }];
+	const duo = [...solo, { pseudo: 'Basile' }];
+	const passage = { numero: 4, rang: 1, chanson: { titre: 'Le phare' }, nombreVotes: 3, moyenneDixiemes: 40 };
+	const variante = 'palmares__interpretes--plusieurs';
+	assert.equal(rendreLigne({ ...passage, interpretes: solo }).querySelector(`.${variante}`), null);
+	assert.equal(rendreLigne({ ...passage, interpretes: duo }).querySelector(`.${variante}`)?.textContent, 'Élodie Ângström et Basile');
+
+	const css = await cssSalle();
+	const taille = corps => Number(corps.match(/font-size:\s*([\d.]+)vw;/)?.[1]);
+	assert.ok(taille(reglePalmares(css, variante)) < taille(reglePalmares(css, 'palmares__interpretes')));
 });
 
 test('un trio de pseudos longs reste lu en entier par les lecteurs d’écran', () => {
@@ -126,9 +168,44 @@ test('les Passages sans vote restent hors de la salle mais comptent parmi les au
 
 function zonesPalmares() {
 	const document = creerDocument();
-	const zones = { liste: document.createElement('ul'), suite: document.createElement('p'), vide: document.createElement('p') };
-	return { document, zones };
+	const principal = document.createElement('section');
+	const zones = { zone: document.createElement('section'), liste: document.createElement('ul'),
+		suite: document.createElement('p'), vide: document.createElement('p') };
+	principal.append(zones.zone);
+	zones.zone.append(zones.liste, zones.suite, zones.vide);
+	return { document, principal, zones };
 }
+
+test('la salle montre les trois Interprètes par victoires et les trois Passages notés du Freestyle', () => {
+	const { document, zones } = zonesPalmares();
+	const victoires = ['Zoé', 'Inès', 'Maël'].map((pseudo, i) => ({
+		rang: i + 1, interprete: { pseudo }, nombreVictoires: 3 - i, nombrePassages: 3,
+	}));
+	const passages = ['Lou', 'Noé', 'Camille'].map((pseudo, i) => ({
+		numero: i + 4, rang: i + 1, instrumentale: { titre: 'Pavés mouillés' },
+		interprete: { pseudo }, nombreVotes: 2, moyenneDixiemes: 50 - i,
+	}));
+	const { palmares } = decrireVue({ soiree: {}, joueurs: [], classement: [], palmaresFreestyle: [...victoires, ...passages] });
+
+	afficherPalmaresDeSalle(document, zones, palmares, 'freestyle');
+
+	assert.deepEqual(zones.liste.children.map(ligne => ligne.querySelector('.palmares__interpretes')?.textContent),
+		['Zoé', 'Inès', 'Maël', 'Lou', 'Noé', 'Camille']);
+	assert.equal(zones.suite.hidden, true);
+});
+
+test('la colonne principale adopte la disposition du Palmarès même vide, puis la quitte quand il disparaît', () => {
+	const { document, principal, zones } = zonesPalmares();
+	const disposition = 'salle__principal--palmares';
+
+	afficherPalmaresDeSalle(document, zones, []);
+	assert.equal(principal.classList.contains(disposition), true);
+	assert.equal(zones.zone.hidden, false);
+
+	afficherPalmaresDeSalle(document, zones, null);
+	assert.equal(principal.classList.contains(disposition), false);
+	assert.equal(zones.zone.hidden, true);
+});
 
 test('l’Écran de salle remplit la liste, la ligne « et N autres Passages » et le texte du Palmarès vide', () => {
 	const { document, zones } = zonesPalmares();

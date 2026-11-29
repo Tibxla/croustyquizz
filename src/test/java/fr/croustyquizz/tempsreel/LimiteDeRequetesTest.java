@@ -104,6 +104,19 @@ class LimiteDeRequetesTest {
 	}
 
 	@Test
+	void laNoteEtLaDesignationPartagentLaLimiteDesVotes() throws Exception {
+		String passage = SOIREE + "/manches/" + UUID.randomUUID() + "/passages/" + UUID.randomUUID();
+		String note = passage + "/vote";
+		String designation = passage + "/meilleur-interprete";
+
+		assertThat(envoyer("POST", note, "jeton-lea", null).getStatus()).isEqualTo(200);
+		assertThat(envoyer("POST", designation, "jeton-lea", null).getStatus()).isEqualTo(200);
+		assertThat(envoyer("POST", designation, "jeton-lea", null).getStatus()).isEqualTo(429);
+		assertThat(envoyer("POST", note, "jeton-lea", null).getStatus()).isEqualTo(429);
+		assertThat(envoyer("POST", designation, "jeton-tom", null).getStatus()).isEqualTo(200);
+	}
+
+	@Test
 	void lesAutresRoutesNeSontJamaisLimitees() throws Exception {
 		for (int i = 0; i < 20; i++) {
 			assertThat(envoyer("GET", SOIREE + "/etat/manette", "jeton-lea", null).getStatus()).isEqualTo(200);

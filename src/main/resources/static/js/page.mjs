@@ -10,12 +10,14 @@ import { monterAudioSalle } from './audio-salle.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
+import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
 import { monterInvitationConsole } from './invitation.mjs';
+import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
 import { monterTransition } from './transition.mjs';
 
@@ -50,16 +52,17 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares) {
+function afficherPalmares(palmares, mode) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
-	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
 	if (ecran === 'ecran') {
-		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		zone.dataset.mode = mode;
+		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares, mode);
 		return;
 	}
+	zone.hidden = palmares === null;
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
 		const li = document.createElement('li');
@@ -72,7 +75,9 @@ function afficherCommun(vue, origine) {
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
+	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
+	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', ecran === 'manette' ? `Joueurs (${vue.joueurs.length})` : description.titreJoueurs);
 	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
@@ -183,8 +188,11 @@ async function monterSoiree({ soireeId, installation }) {
 			envoi.textContent = detail;
 		},
 	});
+	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte,
+		element('etat-instrumentales'), element('redeclarer-instrumentales')) : null;
 	if (audioSalle) Object.assign(contexte, {
-		audioSalle, ecranInstalle: Boolean(installation), signalerSonDeManche: audioSalle.signalerSonDeManche,
+		audioSalle, catalogueInstrumentales, ecranInstalle: Boolean(installation),
+		signalerSonDeManche: audioSalle.signalerSonDeManche,
 		crediterSonDeManche: audioSalle.crediterSonDeManche,
 	});
 	const boutonMusique = element('musique-attente');
@@ -208,6 +216,10 @@ async function monterSoiree({ soireeId, installation }) {
 		{ refuge: element('titre') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
+	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
+	const zoneEnregistrements = element('enregistrements');
+	const enregistrements = zoneEnregistrements
+		? monterEnregistrements(zoneEnregistrements, { repli: () => element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
 	const zoneTransition = element('zone-transition');
 	const transition = zoneTransition
@@ -261,8 +273,11 @@ async function monterSoiree({ soireeId, installation }) {
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		delegation?.demonter();
-		pilotage?.demonter(); transition?.demonter();
+		enregistrements?.demonter();
+		pilotage?.demonter();
+		transition?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
+		catalogueInstrumentales?.demonter();
 		if (installation) {
 			audioSalle.reglerMusiqueDAttente(false);
 		} else {

@@ -297,3 +297,51 @@
 .programme__commandes .bouton {
   padding-inline: var(--espace-2);
 }
+
+.programme__instrumentales {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--espace-2);
+  border: 1px solid var(--fond-4);
+  border-radius: var(--rayon);
+}
+
+.programme__instrumentales label {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-2);
+  min-height: 44px;
+}
+
+.programme__instrumentales input { accent-color: var(--citron); }
+
+/* Composer la Sélection d'un Blind test (#295) : recherche, résultats, puis la Sélection dans l'ordre de jeu. */
+.selection {
+  width: min(48rem, calc(100% - 32px));
+}
+.selection__recherche {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--espace-3);
+}
+.selection__recherche .champ {
+  flex: 1 1 16rem;
+}
+.selection__liste {
+  max-height: 40svh;
+  overflow-y: auto;
+}
+.selection__ligne {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espace-2) var(--espace-4);
+  padding-block: var(--espace-2);
+  border-bottom: 1px solid var(--fond-3);
+}
+.selection__statut:empty {
+  display: none;
+}

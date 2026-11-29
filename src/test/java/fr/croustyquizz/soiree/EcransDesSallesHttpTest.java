@@ -6,10 +6,12 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
+import static org.springframework.http.HttpMethod.PUT;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -40,6 +42,7 @@ class EcransDesSallesHttpTest {
 
 	private static final String SALLES = "/api/salles";
 	private static final String SOIREES = "/api/soirees";
+	private static final String INSTRUMENTALES = "/freestyle/instrumentales";
 
 	@LocalServerPort
 	private int port;
@@ -72,6 +75,7 @@ class EcransDesSallesHttpTest {
 		assertThat(suivre(bearer, 200).path("soireeId").asString()).isEqualTo(soiree);
 		envoyer(GET, SOIREES + "/" + soiree + "/etat/salle", null, bearer, "retrouverEtatSalle", 200);
 		envoyer(GET, SOIREES + "/" + soiree + "/etat/console", null, bearer, "retrouverEtatConsole", 403);
+		declarerInstrumentales(soiree, bearer, 200);
 		envoyer(POST, SOIREES + "/" + soiree + "/commandes", Map.of("action", "LANCER"), bearer,
 				"piloterSoiree", 403);
 
@@ -116,6 +120,7 @@ class EcransDesSallesHttpTest {
 		var bearer = new HttpHeaders();
 		bearer.setBearerAuth(jeton);
 		envoyer(GET, SOIREES + "/" + autreSoiree + "/etat/salle", null, bearer, "retrouverEtatSalle", 404);
+		declarerInstrumentales(autreSoiree, bearer, 404);
 		try (var client = HttpClient.newHttpClient()) {
 			var reception = new TramesStomp();
 			var socket = connecter(client, jeton, reception);
@@ -168,6 +173,17 @@ class EcransDesSallesHttpTest {
 		return envoyer(HttpMethod.PUT, "/api/ecrans-de-salle/suivi",
 				Map.of("sonAutorise", true, "sourceMusique", "BIBLIOTHEQUE_DE_BASE"), bearer,
 				"suivreSalleInstallee", statut);
+	}
+
+	private void declarerInstrumentales(String soireeId, HttpHeaders bearer, int statut) throws Exception {
+		var entetes = new HttpHeaders();
+		entetes.addAll(bearer);
+		entetes.set("Idempotency-Key", UUID.randomUUID().toString());
+		var fiche = Map.of("instrumentaleId", UUID.randomUUID().toString(), "titre", "Premières lueurs",
+				"tempoBpm", 120, "departBeatMs", 0, "dureeMs", 120000);
+		envoyer(PUT, SOIREES + "/" + soireeId + INSTRUMENTALES,
+				Map.of("lecteurId", UUID.randomUUID().toString(), "instrumentales", List.of(fiche)),
+				entetes, "declarerInstrumentales", statut);
 	}
 
 	private String ouvrirSoiree(String salleId) throws Exception {
