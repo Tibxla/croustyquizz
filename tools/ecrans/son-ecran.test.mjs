@@ -45,7 +45,7 @@ test('la barre et le menu Plus préviennent l’Animateur quand le son de l’É
 	const afficher = vue => sonEcran.afficherAlerteSonEcran({ barre, menu }, vue);
 	afficher({ sonEcran: 'COUPE' });
 	assert.equal(barre.textContent, 'Son de l’Écran coupé');
-	assert.equal(menu.textContent, 'Le son de l’Écran est coupé. Touche « Activer le son » sur la télé.');
+	assert.equal(menu.textContent, 'Le son de l’Écran est coupé. Autorise la lecture automatique du son dans le navigateur de la Salle.');
 	for (const vue of [{ sonEcran: 'ACTIVE' }, { sonEcran: 'ABSENT' }, {}]) {
 		afficher({ sonEcran: 'COUPE' });
 		afficher(vue);

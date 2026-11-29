@@ -1,6 +1,6 @@
 import { appelerSuivant, piloter, prochainPassage } from '../passage/pilotage.mjs';
+import { installerSuggestionsConsole } from './suggestions.mjs';
 import { creerInterface, creerTicket, creerCatalogue, texteEnvoi } from './commun.mjs';
-import { joindrePseudos } from './invitations.mjs';
 import { preparerPlacement } from './placement.mjs';
 import { enumererInterpretes, formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
 import { delaiAppelRestant, tempsAvantFinPrevue } from './paroles.mjs';
@@ -181,8 +181,9 @@ function installerPassage(ui, commande) {
 	};
 }
 
-const estCommandePassage = envoi => Boolean(envoi.commande.type);
-const estCommandeFile = envoi => !estCommandePassage(envoi);
+const estCommandePassage = envoi => Boolean(envoi.commande.type)
+	&& !['RETIRER_SUGGESTION_CHANSON', 'DEFINIR_FAVORI_CHANSON'].includes(envoi.commande.type);
+const estCommandeFile = envoi => !envoi.commande.type;
 
 export function monter(zones, contexte) {
 	const ui = creerInterface(zones, contexte), { e, bouton, ecouter } = ui;
@@ -200,9 +201,20 @@ export function monter(zones, contexte) {
 	limite.append(label, champ, appliquer, erreur, valeurSoumise);
 	const file = e('ol', 'rouleau a-venir'), vide = e('p', '', 'Aucun Passage en attente.');
 	const commandes = e('div', 'karaoke__commandes'), message = e('p'); message.setAttribute('role', 'status');
+	const autorisation = e('div', 'karaoke__autorisation-enregistrement');
+	const enregistrementsPermis = () => ui.bloc.enregistrementAutorise !== false;
+	const envoiAutorisation = () => ui.dernierEnvoi(e => e.commande.type === 'AUTORISATION_ENREGISTREMENT');
+	const regler = bouton('', () => ui.commande(commande('PUT', '/autorisation-enregistrement',
+		{ autorise: !enregistrementsPermis() }, { type: 'AUTORISATION_ENREGISTREMENT' })));
+	const reessayerAutorisation = bouton('Réessayer le réglage des Enregistrements',
+		() => ui.reessayer(envoiAutorisation()?.cle));
+	const statutAutorisation = e('p');
+	statutAutorisation.setAttribute('role', 'status');
+	autorisation.append(regler, reessayerAutorisation, statutAutorisation);
 	// La File suit le Passage courant ; la limite, réglée une fois pour la Manche, passe après (#282).
-	ui.principale.append(titre, file, vide, commandes, message, limite);
+	ui.principale.append(titre, file, vide, commandes, message, limite, autorisation);
 	const catalogue = creerCatalogue(ui, ui.laterale, { replie: true });
+	const suggestions = installerSuggestionsConsole(ui);
 	let selection = null;
 	ui.messageInvalidation = () => { message.textContent = 'Le Passage a changé, vérifie avant de recommencer.'; };
 	const passages = () => ui.bloc.passagesEnAttente;
@@ -240,6 +252,13 @@ export function monter(zones, contexte) {
 	ui.surRendu = () => {
 		if (!ui.bloc) return;
 		passage.rendre(automatique);
+		const envoi = envoiAutorisation();
+		const rejouable = ui.reessaiPossible(envoi);
+		regler.textContent = enregistrementsPermis() ? 'Interdire les Enregistrements' : 'Autoriser les Enregistrements';
+		regler.disabled = !ui.mutationsPermises || envoi?.etat === 'en-cours' || rejouable;
+		reessayerAutorisation.hidden = !rejouable;
+		const statut = texteEnvoi(envoi);
+		if (statutAutorisation.textContent !== statut) statutAutorisation.textContent = statut;
 		if (!passages().some(p => p.passageId === selection)) selection = null;
 		const envoiLimite = [...ui.envois.values()].filter(e => e.commande.chemin.endsWith('/limite')).at(-1);
 		if (ui.document.activeElement !== champ && envoiLimite?.etat !== 'en-cours') champ.value = String(ui.bloc.limitePassagesEnAttente);
@@ -249,9 +268,9 @@ export function monter(zones, contexte) {
 			const li = e('li');
 			const ticket = creerTicket(ui, p, { estimation: true, details: true, selectionner: id => { selection = id; message.textContent = ''; ui.rendre(); } });
 			// Les Invitations en suspens ne sont pas encore des Interprètes : la Console les nomme à part (#135).
-			const enSuspens = (ui.bloc.invitationsEnAttente ?? []).filter(i => i.passageId === p.passageId).map(i => i.invite.pseudo);
+			const enSuspens = (ui.bloc.invitationsEnAttente ?? []).filter(i => i.passageId === p.passageId).map(i => i.invite);
 			if (enSuspens.length) {
-				const texte = `Invités sans réponse : ${joindrePseudos(enSuspens)}`;
+				const texte = `Invités sans réponse : ${enumererInterpretes(enSuspens)}`;
 				ticket.querySelector('.ticket__corps').append(e('p', 'karaoke__attente', texte));
 				// L'aria-label du ticket masque son contenu : il nomme aussi les invités en suspens.
 				ticket.setAttribute('aria-label', `${ticket.getAttribute('aria-label')} · ${texte}`);
@@ -290,6 +309,7 @@ export function monter(zones, contexte) {
 			(equivalente ?? Array.from(file.querySelectorAll('button')).find(b => b.getAttribute('aria-pressed') === 'true') ?? titre).focus();
 		}
 		catalogue.rendre();
+		suggestions.rendre();
 	};
 	ui.surManche = () => { selection = null; catalogue.reinitialiser(); message.textContent = ''; };
 	ui.surDestruction = () => { passage.detruire(); catalogue.detruire(); };

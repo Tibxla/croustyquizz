@@ -117,6 +117,24 @@ même de démarrer (migration modifiée après sa fusion, base abîmée), conser
 (`docker compose -f compose.prod.yaml logs app`) et faire corriger la migration avant
 de poursuivre.
 
+## Installer l’Écran de salle
+
+Sur l’ordinateur de la Salle, utilise un profil Chromium dédié et autorise la
+lecture automatique. Pour un lancement en plein écran, remplace l’adresse entre
+guillemets par celle de l’Écran ouverte depuis la préparation de la Soirée.
+
+```bash
+chromium --kiosk --user-data-dir="$HOME/.croustyquizz-salle" \
+  --autoplay-policy=no-user-gesture-required 'ADRESSE_DE_L’ÉCRAN'
+```
+
+La Bibliothèque de base est disponible au lancement. Pour utiliser les fichiers
+du Lieu, ajoute `&installation=1` à l’adresse, avant le fragment `#cle=…` s’il
+est encore présent. Choisis le dossier sur l’ordinateur de la Salle, puis clique
+sur « Afficher la Soirée ». Le dossier est utilisable jusqu’au rechargement ou à
+la fermeture de la page. Pendant la Soirée, la Console affiche « Son de l’Écran
+coupé » si le navigateur bloque la lecture.
+
 ## Exposer en HTTPS le temps d'une démo
 
 L'adresse publique s'ouvre seulement pendant une démo, et seulement quand ces

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aligner, creerEnvoiBrouillon, extraitJouable, extraitRestantMs, formaterSecondes, positionCibleMs,
-	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge }
+	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge, nommerArtistes }
 	from '../../src/main/resources/static/js/modes/blindtest/logique.mjs';
 import { creerLecteurExtrait, VERROU_EXTRAIT } from '../../src/main/resources/static/js/modes/blindtest/lecteur-extrait.mjs';
 import { terminerMicrotaches } from './karaoke-dom-factice.mjs';
@@ -44,11 +44,11 @@ test('le compte à rebours vient de l’échéance du serveur, ou du reste gelé
 
 test('textes : partie trouvée et verdict lu dans la vue', () => {
 	assert.equal(textePartieTrouvee({ partie: 'ARTISTE', pseudo: 'Léa', valeur: 'Beyoncé' }), 'Artiste trouvé par Léa : Beyoncé');
-	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 };
-	const titre = { partie: 'TITRE', valeur: 'Halo', joueurId: 'lea', pseudo: 'Léa', points: 70 };
+	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 };
+	const titre = { partie: 'TITRE', valeur: 'Halo', joueurId: 'lea', pseudo: 'Léa', points: 60 };
 	assert.equal(verdictPersonnel({ partiesTrouvees: [], bloque: false }, 'lea'), null);
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: true }, 'lea'),
-		{ ton: 'refuse', texte: 'Artiste trouvé, +30 points. Le reste est faux : tu es bloqué sur ce Morceau.' });
+		{ ton: 'refuse', texte: 'Artiste trouvé, +40 points. Le reste est faux : tu es bloqué sur ce Morceau.' });
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: false }, 'sam'), null);
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [], bloque: true }, 'sam'),
 		{ ton: 'refuse', texte: 'Proposition fausse : tu es bloqué sur ce Morceau.' });
@@ -122,6 +122,30 @@ test('un brouillon en échec est signalé sans être renvoyé tout seul, et la n
 	temps.declencher();
 	await terminerMicrotaches();
 	assert.equal(envois.length, 3, 'Un envoi détruit ne part plus.');
+});
+
+test('suspendu, l’envoi garde la saisie sans partir, puis la renvoie à la relance (#334)', async () => {
+	const temps = minuteries(), envois = [];
+	const envoi = creerEnvoiBrouillon({ ...temps,
+		envoyer: corps => new Promise((resolve, reject) => envois.push({ corps, resolve, reject })) });
+	envoi.saisir({ titre: 'Hal', artiste: '' });
+	assert.equal(envoi.suspendre(), true, 'Un délai lancé juste avant la pause est en suspens.');
+	assert.equal(temps.nombre, 0, 'Le délai déjà lancé est annulé.');
+	envoi.saisir({ titre: 'Halo', artiste: '' });
+	envoi.renvoyer({ titre: 'Halo', artiste: '' });
+	temps.declencher();
+	await terminerMicrotaches();
+	assert.equal(envois.length, 0, 'Rien ne part pendant la suspension.');
+
+	envoi.relancer();
+	await terminerMicrotaches();
+	assert.deepEqual(envois.map(e => e.corps), [{ numero: 1, titre: 'Halo', artiste: '' }], 'La saisie gardée part aussitôt.');
+	assert.equal(envoi.suspendre(), true, 'Une requête en vol à la pause compte comme en suspens.');
+	envois[0].resolve({ statut: 409 });
+	await terminerMicrotaches();
+	envoi.relancer();
+	assert.equal(envois.length, 1, 'La relance seule ne renvoie rien : la Manette lui donne la saisie courante.');
+	assert.equal(envoi.suspendre(), false, 'Rien en attente ni en vol.');
 });
 
 const bloc = (phase, lecture, lienExtrait = 'https://cdnt-preview.dzcdn.net/a.mp3') => ({
@@ -249,7 +273,7 @@ test('une fenêtre démontée en attente abandonne sa demande de verrou', async 
 	assert.equal(b.journal.includes('lire'), false);
 });
 
-test('seul un refus du navigateur demande un geste ; un lien illisible le dit, une lecture interrompue ne dit rien', async () => {
+test('le lecteur distingue le son bloqué, un lien illisible et une lecture interrompue', async () => {
 	const extrait = bloc('EXTRAIT', enLecture(0));
 	const bloquee = fenetre(verrousPartages());
 	bloquee.echouer('NotAllowedError');
@@ -257,9 +281,9 @@ test('seul un refus du navigateur demande un geste ; un lien illisible le dit, u
 	await terminerMicrotaches();
 	assert.deepEqual(bloquee.incidents, ['bloqué']);
 	bloquee.echouer(null);
-	await bloquee.lecteur.lancerParGeste();
+	await bloquee.lecteur.relancer();
 	await terminerMicrotaches();
-	assert.equal(bloquee.journal.filter(ligne => ligne === 'lire').length, 3, 'Le geste joue, puis le suivi réaligne.');
+	assert.equal(bloquee.journal.filter(ligne => ligne === 'lire').length, 2);
 	assert.equal(bloquee.incidents.at(-1), 'lecture');
 
 	const expiree = fenetre(verrousPartages());
@@ -339,9 +363,9 @@ test('arbitrage : annonce de la salle, verdict personnel et gestes proposés à 
 	assert.equal(texteArbitrage(accorde), 'L’Animateur accorde l’artiste à Léa.');
 	assert.equal(texteArbitrage(refuse), 'L’Animateur refuse le titre de Léa.');
 
-	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 30 };
+	const artiste = { partie: 'ARTISTE', valeur: 'Beyoncé', joueurId: 'lea', pseudo: 'Léa', points: 40 };
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [artiste], bloque: false, arbitrage: accorde }, 'lea'),
-		{ ton: 'accepte', texte: 'L’Animateur t’accorde l’artiste. Artiste trouvé, +30 points.' });
+		{ ton: 'accepte', texte: 'L’Animateur t’accorde l’artiste. Artiste trouvé, +40 points.' });
 	assert.deepEqual(verdictPersonnel({ partiesTrouvees: [], bloque: true, arbitrage: refuse }, 'lea'),
 		{ ton: 'refuse', texte: 'L’Animateur refuse ton titre. Proposition fausse : tu es bloqué sur ce Morceau.' });
 	assert.equal(verdictPersonnel({ partiesTrouvees: [], bloque: false, arbitrage: accorde }, 'sam'), null,
@@ -356,4 +380,11 @@ test('arbitrage : annonce de la salle, verdict personnel et gestes proposés à 
 		'Artiste : « Beyonse », juste (arbitré)');
 	assert.equal(texteChampJuge('TITRE', { saisie: '', verdict: 'FAUX', arbitre: false }), 'Titre : vide, faux');
 	assert.equal(texteChampJuge('TITRE', { saisie: 'halo', verdict: 'NON_DEMANDE', arbitre: false }), 'Titre : déjà trouvé');
+});
+
+test('nomme tous les artistes, l’artiste principal en premier, ou le seul artiste d’une vue ancienne', () => {
+	assert.equal(nommerArtistes({ artiste: 'Daft Punk', artistes: ['Daft Punk', 'Pharrell Williams'] }),
+		'Daft Punk, Pharrell Williams');
+	assert.equal(nommerArtistes({ artiste: 'Beyoncé' }), 'Beyoncé');
+	assert.equal(nommerArtistes(null), '');
 });

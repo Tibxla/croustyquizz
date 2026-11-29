@@ -17,7 +17,15 @@ async function fichiers(dossier) {
 	return liste;
 }
 // Texte affiché : le contenu des balises HTML et les chaînes des modules, sans les commentaires.
-const sansCommentaires = source => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
+function sansCommentaires(source) {
+	let texte = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+	// Répéter jusqu'à stabilité : un commentaire HTML imbriqué ne doit pas en laisser un autre derrière lui.
+	for (let avant = ''; avant !== texte;) {
+		avant = texte;
+		texte = texte.replace(/<!--[\s\S]*?-->/g, '');
+	}
+	return texte;
+}
 
 test('les trois écrans ne parlent plus le jargon du code (#279)', async () => {
 	const jargon = [/Vue synchronisée/, /Envoi accepté par le serveur/, /Non classé/, /Écran lecteur/,
@@ -115,7 +123,7 @@ test('Manette : aucun texte sous 16 px (#280, M1)', async () => {
 	assert.match(regle[2], /font-size:\s*1rem/);
 });
 
-test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le titre, le son et la connexion (#281)', async () => {
+test('Écran de salle : l’accueil invite à jouer au centre et le pied est réservé à la Soirée et aux crédits (#281, #289)', async () => {
 	const html = await lire('ecran.html');
 	const principal = bloc(html, 'class="salle__principal"');
 	const accueil = bloc(principal, 'data-accueil');
@@ -126,9 +134,9 @@ test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le 
 	assert.match(talon, /Scanne pour jouer/);
 	assert.doesNotMatch(talon, /Code d’accès de la Soirée/);
 	const pied = bloc(html, 'class="salle__pied"');
-	for (const attribut of ['data-titre-pied', 'data-connexion', 'data-audio-salle', 'data-son-etat']) assert.match(pied, new RegExp(attribut), attribut);
-	// Les commandes de mise en route quittent la scène pour le pied.
-	assert.doesNotMatch(principal.replace(pied, ''), /data-choisir-dossier|data-activer-son/);
+	for (const attribut of ['data-titre-pied', 'data-audio-salle', 'data-credit-salle']) assert.match(pied, new RegExp(attribut), attribut);
+	const projection = html.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g, '');
+	assert.doesNotMatch(projection, /<(?:button|input|a)\b|data-(?:son-etat|aide-son|connexion|envoi|etat-instrumentales)/);
 });
 
 test('Écran de salle : en Manche, la scène commence par le mode ; à l’accueil, la colonne s’efface (#281, #283)', async () => {

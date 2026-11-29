@@ -2,8 +2,8 @@ package fr.croustyquizz.blindtest;
 
 /** Partie à trouver d'un Morceau, avec son barème (ADR 0009, point 8). */
 public enum PartieDuMorceau {
-	TITRE(70),
-	ARTISTE(30);
+	TITRE(60),
+	ARTISTE(40);
 
 	private final int bareme;
 

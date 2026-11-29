@@ -1,8 +1,8 @@
 import { creerInterface, creerTicket, texteAutresPassages } from '../karaoke/commun.mjs';
-import { formaterNombreVotes } from '../../vue-commune.mjs';
 import { positionDansGrille } from './grille.mjs';
 import { pseudos, texteAnnonce, texteCouplet, texteOrdre } from './couplets.mjs';
 import { creerAppelSalle, creerVoteSalle, voteAuCentre } from '../passage/salle.mjs';
+import { installerVotesPublics } from './votes-publics.mjs';
 
 // Écart toléré entre le lecteur et la position estimée par le serveur avant de recaler la lecture.
 const ECART_DE_RECALAGE_MS = 300;
@@ -33,8 +33,6 @@ export function monter(zones, contexte) {
 		return { point, balle, numero };
 	});
 	rythme.append(mesure, temps, mot, suivant);
-	const etatLecture = e('p', 'freestyle__phase');
-	etatLecture.setAttribute('role', 'status');
 	// Passage à plusieurs (#74) : ordre tiré par le serveur, Couplet courant et annonce du suivant.
 	const ordreCouplets = e('p', 'freestyle__ordre');
 	const coupletCourant = e('p', 'freestyle__couplet');
@@ -44,7 +42,7 @@ export function monter(zones, contexte) {
 	// À l'appel (#277), la salle nomme les Interprètes en grand, avec l'Instrumentale et le temps restant.
 	// Pendant le vote (#278), sans Passage en scène, la salle montre le vote au centre.
 	const appelSalle = creerAppelSalle(ui), voteSalle = creerVoteSalle(ui);
-	ui.principale.append(appelSalle.element, voteSalle.element, interprete, phase, annonceSuivant, rythme, etatLecture);
+	ui.principale.append(appelSalle.element, voteSalle.element, interprete, phase, annonceSuivant, rythme);
 	let decompte, voteCentre = null;
 	function decompter() {
 		const bloc = ui.bloc;
@@ -57,11 +55,13 @@ export function monter(zones, contexte) {
 		if (actif && decompte === undefined) decompte = setInterval(decompter, 250);
 		if (!actif && decompte !== undefined) { clearInterval(decompte); decompte = undefined; }
 	}
-	const titresVotes = e('h2', '', 'Vote du public');
+	const zoneVotes = e('section', 'karaoke__votes');
 	const votes = e('ul', 'karaoke__liste-votes');
+	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur, () => voteCentre);
 	const file = e('ol', 'rouleau a-venir');
 	const autres = e('p');
-	ui.laterale.append(ordreCouplets, coupletCourant, titresVotes, votes, e('h2', '', 'À venir'), file, autres);
+	ui.laterale.append(ordreCouplets, coupletCourant, zoneVotes, e('h2', '', 'À venir'), file, autres);
 
 	let source, image, positionConnue = null, derniersTemps, dernierMot, dernierPassage, recaler = false;
 	let sonDeManche = false, autorisation = Promise.resolve(false);
@@ -146,16 +146,12 @@ export function monter(zones, contexte) {
 			attente.resolve(contexte.signalerSonDeManche?.(true) ?? false);
 		} else void contexte.signalerSonDeManche?.(false);
 	}
-	function afficherEtat(texte) {
-		if (etatLecture.textContent !== texte) etatLecture.textContent = texte;
-	}
-	function echec(cible, message) {
+	function echec(cible) {
 		if (!cible || source !== cible) return;
 		figer();
 		cible.echec = true;
 		lecteur.detruire();
 		signalerSon(false);
-		afficherEtat(message);
 	}
 	// Le serveur seul termine le Passage : le son de Manche reste réservé jusqu’à passage-termine.
 	function terminerFichier(cible) {
@@ -194,11 +190,11 @@ export function monter(zones, contexte) {
 			}
 			recaler = false;
 			cible.joue = true;
-			afficherEtat('');
 			animer();
-		} catch {
+		} catch (erreur) {
 			if (peutLire(cible) && interruption === cible.interruption) {
-				echec(cible, 'Lecture impossible. Vérifie le fichier ou passe ce Passage depuis la Console.');
+				echec(cible);
+				if (erreur?.name === 'NotAllowedError') audio.signalerSonBloque?.();
 			}
 		} finally {
 			cible.demarrage = false;
@@ -206,8 +202,6 @@ export function monter(zones, contexte) {
 		}
 	}
 	function suivreSansLecteur() {
-		afficherEtat(ui.bloc.lecteurDesigneId ? 'Un autre Écran de salle joue l’Instrumentale.'
-			: 'Choisis le dossier de musique sur l’Écran de salle qui jouera l’Instrumentale.');
 		positionConnue = positionServeur();
 		afficherPosition(positionConnue);
 		if (enCours()) animer();
@@ -217,7 +211,7 @@ export function monter(zones, contexte) {
 		const etapeId = actif();
 		if (source && (source.etapeId !== etapeId || !estLecteur())) arreter();
 		signalerSon(Boolean(etapeId) && !source?.echec);
-		if (!etapeId) { arreterAnimation(); afficherEtat(''); return; }
+		if (!etapeId) { arreterAnimation(); return; }
 		if (!estLecteur()) { suivreSansLecteur(); return; }
 		if (ui.bloc.etat === 'EN_PAUSE') {
 			figer();
@@ -229,8 +223,7 @@ export function monter(zones, contexte) {
 		if (!ui.synchronisee) return;
 		if (!source) {
 			const fichier = catalogue?.fichier(ui.bloc.courant.instrumentale.instrumentaleId);
-			if (!fichier) { afficherEtat('Instrumentale introuvable dans le dossier de musique.'); return; }
-			if (!audio.etat().sonDebloque) { afficherEtat('Active le son pour lire l’Instrumentale.'); return; }
+			if (!fichier || !audio.etat().sonDebloque) return;
 			source = { etapeId, fichier, charge: false, joue: false, interruption: 0 };
 		}
 		if (!source.demarrage && !source.joue) void demarrer(source);
@@ -243,7 +236,7 @@ export function monter(zones, contexte) {
 	const quitterCatalogue = catalogue?.surChangement(synchroniser);
 	const quitterAudio = audio?.surChangement(synchroniser);
 	const quitterFin = lecteur?.surFin(() => terminerFichier(source));
-	const quitterErreur = lecteur?.surErreur(() => echec(source, 'Le fichier de l’Instrumentale est illisible.'));
+	const quitterErreur = lecteur?.surErreur(() => echec(source));
 	ui.surRendu = origine => {
 		const bloc = ui.bloc;
 		if (!bloc) return;
@@ -274,9 +267,7 @@ export function monter(zones, contexte) {
 		phase.hidden = Boolean(appele || voteCentre);
 		rythme.hidden = !grille;
 		if (grille) afficherPosition(positionConnue);
-		votes.replaceChildren(...bloc.votes.filter(vote => vote.etat === 'OUVERT' && vote !== voteCentre).map(vote =>
-			e('li', '', `${pseudos(vote.interpretes)} · ${formaterNombreVotes(vote.nombreVotes)}`)));
-		titresVotes.hidden = !votes.childElementCount;
+		votePublic.afficher();
 		file.replaceChildren(...bloc.passagesEnAttente.map(passage => {
 			const ligne = e('li');
 			ligne.append(creerTicket(ui, passage));
@@ -289,6 +280,7 @@ export function monter(zones, contexte) {
 	};
 	ui.surDestruction = () => {
 		suivreDecompte(false);
+		votePublic.demonter();
 		arreter();
 		sonDeManche = false;
 		void contexte.signalerSonDeManche?.(false);

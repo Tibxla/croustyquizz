@@ -34,9 +34,6 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	const titre = e('h2', '', 'Ensuite'), file = e('ol', 'rouleau'), autres = e('p');
 	ui.laterale.append(listeVotes, courantAffiche, titre, file, autres);
 
-	const autreLecteur = e('p', '', 'Un autre Écran de salle est désigné pour lire les Chansons.');
-	autreLecteur.hidden = true;
-	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
 	let votesChronometres = false, voteCentre = null;
 	const reprendreDesignation = () => { if (ui.synchronisee) void cycle.debloquer(); };
@@ -58,6 +55,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		const signal = requetes.signal;
 		cycle = creerCycleLecture({
 			lecteur, lecteurId,
+			surSonBloque: audio.signalerSonBloque,
 			attendreDisparitionLecteur: audio.attendreDisparitionLecteur,
 			peutDesigner: () => ui.synchronisee,
 			envoyer(methode, chemin, corps) {
@@ -67,7 +65,6 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			},
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
-				autreLecteur.hidden = !etat.autreLecteur;
 				proposerActivationSon(etat);
 			},
 		});
@@ -240,7 +237,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			contenu: chansonVote ? [chansonVote.titre, chansonVote.artiste].filter(Boolean).join(' · ') : '' });
 		if (voteCentre) invitation.textContent = '';
 		else if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
-		else if (enErreur) invitation.textContent = "La musique ne se lance pas. L'Animateur choisit la suite.";
+		else if (enErreur) invitation.textContent = 'Le Passage est en attente.';
 		else if (appel) invitation.textContent = '';
 		else invitation.textContent = pause ? 'Pause' : '';
 		invitation.hidden = !invitation.textContent;

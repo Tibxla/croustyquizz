@@ -118,6 +118,99 @@ $defs:
     required:
     - animateur
     - lieu
+  CreationInvitationAnimateur:
+    type: object
+    additionalProperties: false
+    properties:
+      email:
+        $ref: '#/$defs/InscriptionAnimateur/properties/email'
+    required:
+    - email
+  InvitationAnimateurCreee:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+      expireLe:
+        type: string
+        format: date-time
+    required:
+    - cle
+    - expireLe
+  ConsultationInvitationAnimateur:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        description: Clé opaque. Une valeur inconnue ou invalide est traitée comme une invitation introuvable.
+    required:
+    - cle
+  InvitationAnimateur:
+    type: object
+    additionalProperties: false
+    properties:
+      nomLieu:
+        $ref: '#/$defs/InscriptionAnimateur/properties/lieu/properties/nom'
+      ville:
+        $ref: '#/$defs/InscriptionAnimateur/properties/lieu/properties/ville'
+      email:
+        $ref: '#/$defs/InscriptionAnimateur/properties/email'
+    required:
+    - nomLieu
+    - ville
+    - email
+  AcceptationInvitationAnimateur:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        $ref: '#/$defs/ConsultationInvitationAnimateur/properties/cle'
+      nom:
+        $ref: '#/$defs/InscriptionAnimateur/properties/nom'
+      motDePasse:
+        $ref: '#/$defs/InscriptionAnimateur/properties/motDePasse'
+    required:
+    - cle
+    - nom
+    - motDePasse
+  NomDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 120
+    required:
+    - nom
+  Salle:
+    type: object
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        format: uuid
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 120
+    required:
+    - id
+    - nom
+  ListeSalles:
+    type: object
+    additionalProperties: false
+    properties:
+      salles:
+        type: array
+        minItems: 1
+        items:
+          $ref: '#/$defs/Salle'
+    required:
+    - salles
   CreationSoiree:
     type: object
     additionalProperties: false
@@ -136,6 +229,12 @@ $defs:
         enum:
         - MANUEL
         - AUTOMATIQUE
+      salleId:
+        oneOf:
+        - type: string
+          format: uuid
+        - type: 'null'
+        description: Salle du Lieu. Si le champ est absent ou null, le serveur choisit la Salle par défaut.
     required:
     - titre
     - format
@@ -150,9 +249,8 @@ $defs:
         maxLength: 150
     required:
     - titre
-  Soiree:
+  ChampsSoiree:
     type: object
-    additionalProperties: false
     properties:
       id:
         type: string
@@ -189,6 +287,21 @@ $defs:
     - pilotage
     - etat
     - codeAcces
+  Soiree:
+    $ref: '#/$defs/ChampsSoiree'
+    unevaluatedProperties: false
+  DescriptionSoiree:
+    $ref: '#/$defs/ChampsSoiree'
+    type: object
+    unevaluatedProperties: false
+    properties:
+      salle:
+        oneOf:
+        - $ref: '#/$defs/Salle'
+        - type: 'null'
+        description: Salle de la Soirée, même si elle a été retirée. Null pour les anciennes Soirées sans Lieu.
+    required:
+    - salle
   ListeSoirees:
     type: object
     additionalProperties: false
@@ -196,7 +309,7 @@ $defs:
       soirees:
         type: array
         items:
-          $ref: '#/$defs/Soiree'
+          $ref: '#/$defs/DescriptionSoiree'
     required:
     - soirees
   Rejoindre:
@@ -225,6 +338,10 @@ $defs:
         minLength: 1
       connecte:
         type: boolean
+        description: Vrai dès l’arrivée, même avant toute connexion STOMP. Passe à faux à la fermeture de la dernière
+          connexion STOMP de la Manette, jusqu’à son retour sur une connexion encore ouverte. Chaque changement
+          est diffusé à la salle et à la Console. La Manette le lit dans sa prochaine vue publiée pour une autre cause.
+          Le suivi cesse à la fin de la Soirée (README, « Vues par blocs »).
     required:
     - id
     - pseudo
@@ -308,7 +425,7 @@ $defs:
       reglages:
         oneOf:
         - $ref: '#/$defs/ReglagesQuiz'
-        - $ref: '#/$defs/ReglagesBlindTest'
+        - $ref: '#/$defs/ReglagesBlindTestDemandes'
         - $ref: '#/$defs/ReglagesKaraoke'
         - $ref: '#/$defs/ReglagesFreestyle'
     required:
@@ -330,7 +447,7 @@ $defs:
       then:
         properties:
           reglages:
-            $ref: '#/$defs/ReglagesBlindTest'
+            $ref: '#/$defs/ReglagesBlindTestDemandes'
     - if:
         properties:
           mode:
@@ -1500,6 +1617,7 @@ $defs:
         - verdict-renverse
         - file-attente-modifiee
         - limite-passages-modifiee
+        - autorisation-enregistrement-modifiee
         - passage-appele
         - passage-demarre
         - couplet-annonce
@@ -1510,6 +1628,8 @@ $defs:
         - passage-saute
         - lecture-chanson-modifiee
         - calage-chanson-modifie
+        - suggestions-chansons-modifiees
+        - favoris-chansons-modifies
         - instrumentales-modifiees
         - musique-attente-modifiee
         - son-ecran-modifie
@@ -1565,6 +1685,8 @@ $defs:
         - resultat-personnel
         - file-attente-modifiee
         - limite-passages-modifiee
+        - autorisation-enregistrement-modifiee
+        - accord-enregistrement-modifie
         - passage-appele
         - passage-demarre
         - couplet-annonce
@@ -1627,6 +1749,9 @@ $defs:
         - RESSOURCE_INTROUVABLE
         - CODE_ACCES_INVALIDE
         - SOIREE_NON_OUVERTE
+        - SALLE_OCCUPEE
+        - DERNIERE_SALLE
+        - SALLE_RETIREE
         - PSEUDO_REFUSE
         - PSEUDO_DEJA_PRIS
         - ETAT_INCOMPATIBLE
@@ -1640,6 +1765,7 @@ $defs:
         - BUZZ_NON_AUTORISE
         - DONNEES_INVALIDES
         - EMAIL_DEJA_UTILISE
+        - INVITATION_INVALIDE
         - SERVICE_INDISPONIBLE
         - TROP_DE_REQUETES
         - PASSAGE_DEJA_INSCRIT
@@ -1653,10 +1779,12 @@ $defs:
         - SOURCE_PAROLES_INDISPONIBLE
         - SOURCE_MUSICALE_INDISPONIBLE
         - SOURCE_MUSICALE_INVALIDE
+        - SELECTION_INVALIDE
         - LECTEUR_NON_DESIGNE
         - VOTE_INTERDIT
         - VOTE_DEJA_ENREGISTRE
         - VOTE_CLOS
+        - ENREGISTREMENT_INTERDIT
       detail:
         type: string
         minLength: 1
@@ -1672,11 +1800,12 @@ $defs:
     - instance
     description: Erreur JSON Problem Details. Ne contient ni secret, ni solution de Question, ni
       information sur un autre Lieu.
-  ReglagesBlindTest:
+  ReglagesBlindTestDemandes:
     type: object
     additionalProperties: false
-    description: Réglages publics d’une Manche de Blind test, publiés tels quels à toutes les destinations par
-      mancheActive.reglages. La sélection des Morceaux tirés n’y figure jamais (ADR 0009, point 1).
+    description: 'Réglages d’une Manche de Blind test demandés à l’ajout. Pour une source SELECTION, nombreMorceaux
+      est absent (400 REQUETE_INVALIDE s’il est fourni) : le serveur le tient égal à la taille de la Sélection
+      composée. Pour une playlist ou un genre, il est demandé, de 1 à 50.'
     properties:
       source:
         $ref: '#/$defs/SourceDeMorceaux'
@@ -1686,25 +1815,158 @@ $defs:
         maximum: 50
     required:
     - source
-    - nombreMorceaux
-  SourceDeMorceaux:
+    if:
+      properties:
+        source:
+          properties:
+            type:
+              const: SELECTION
+    then:
+      not:
+        required:
+        - nombreMorceaux
+    else:
+      required:
+      - nombreMorceaux
+  ReglagesBlindTest:
     type: object
     additionalProperties: false
-    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
-      extrait. Visible comme un thème annoncé ; ni la sélection ni l’ordre.
+    description: 'Réglages publics d’une Manche de Blind test, publiés tels quels à toutes les destinations par
+      mancheActive.reglages. Les Morceaux de la Sélection n’y figurent jamais (ADR 0009, point 1). nombreMorceaux
+      est toujours rendu : pour une source SELECTION, le serveur le tient égal à la taille de la Sélection
+      composée, de 0 à 50 ; pour une playlist ou un genre, de 1 à 50.'
     properties:
-      type:
-        type: string
-        enum:
-        - PLAYLIST
-        - GENRE
+      source:
+        $ref: '#/$defs/SourceDeMorceaux'
+      nombreMorceaux:
+        type: integer
+        minimum: 0
+        maximum: 50
+    required:
+    - source
+    - nombreMorceaux
+    if:
+      properties:
+        source:
+          properties:
+            type:
+              const: SELECTION
+    then: {}
+    else:
+      properties:
+        nombreMorceaux:
+          minimum: 1
+  SourceDeMorceaux:
+    description: Playlist Deezer, ou genre Deezer (son classement), où le serveur tire les Morceaux qui ont un
+      extrait ; ou SELECTION, composée par l’Animateur depuis le catalogue (#295). Visible comme un thème annoncé ;
+      ni la Sélection ni l’ordre.
+    oneOf:
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+          - PLAYLIST
+          - GENRE
+        idDeezer:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+      required:
+      - type
+      - idDeezer
+    - type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          const: SELECTION
+      required:
+      - type
+  MorceauDuCatalogue:
+    type: object
+    additionalProperties: false
+    description: Morceau du catalogue qui a un extrait, tel que la Console le montre pour composer une Sélection.
+      Privé à l’Animateur du Lieu ; jamais dans une vue ni un événement.
+    properties:
       idDeezer:
         type: integer
         minimum: 0
         maximum: 9007199254740991
+      titre:
+        type: string
+        minLength: 1
+      artiste:
+        type: string
+        minLength: 1
+      pochette:
+        oneOf:
+        - type: string
+          format: uri
+        - type: 'null'
     required:
-    - type
     - idDeezer
+    - titre
+    - artiste
+    - pochette
+  ResultatsCatalogueMusical:
+    type: object
+    additionalProperties: false
+    description: Au plus 20 Morceaux qui ont un extrait, dans l’ordre de pertinence du catalogue.
+    properties:
+      rechercheId:
+        type: string
+        format: uuid
+      morceaux:
+        type: array
+        maxItems: 20
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - rechercheId
+    - morceaux
+  SelectionDemandee:
+    type: object
+    additionalProperties: false
+    description: Sélection voulue, dans l’ordre où les Morceaux seront joués. Remplace la précédente d’un bloc.
+    properties:
+      version:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+        description: Version de la Sélection relue par la Console, sur laquelle l’Animateur a décidé.
+      idsDeezer:
+        type: array
+        maxItems: 50
+        uniqueItems: true
+        items:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+    required:
+    - version
+    - idsDeezer
+  SelectionComposee:
+    type: object
+    additionalProperties: false
+    description: Sélection d’une Manche de Blind test, dans l’ordre joué, avec ses réponses. Privée à l’Animateur
+      du Lieu ; jamais dans une vue ni un événement.
+    properties:
+      version:
+        type: integer
+        minimum: 0
+        maximum: 9007199254740991
+        description: Version de la Sélection, à renvoyer avec le prochain remplacement ; elle augmente
+          à chaque changement.
+      morceaux:
+        type: array
+        maxItems: 50
+        items:
+          $ref: '#/$defs/MorceauDuCatalogue'
+    required:
+    - version
+    - morceaux
   BrouillonProposition:
     type: object
     additionalProperties: false
@@ -1778,8 +2040,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - envoiId
@@ -1935,8 +2197,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - propositionId
@@ -2034,8 +2296,8 @@ $defs:
       points:
         type: integer
         enum:
-        - 30
-        - 70
+        - 40
+        - 60
     required:
     - partie
     - valeur
@@ -2050,11 +2312,11 @@ $defs:
       then:
         properties:
           points:
-            const: 70
+            const: 60
       else:
         properties:
           points:
-            const: 30
+            const: 40
   RevelationMorceau:
     type: object
     additionalProperties: false
@@ -2065,6 +2327,17 @@ $defs:
       artiste:
         type: string
         minLength: 1
+        description: Artiste principal, toujours le premier d’artistes.
+      artistes:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        description: Tous les artistes du Morceau (rôles Main et Featured de Deezer), l’artiste principal en premier
+          (ADR 0009, point 6, n° 326). Lus à la préparation du Morceau ; avant, ou pour un Morceau préparé avant n° 326,
+          l’artiste principal seul.
+        items:
+          type: string
+          minLength: 1
       pochette:
         oneOf:
         - type: string
@@ -2073,6 +2346,7 @@ $defs:
     required:
     - titre
     - artiste
+    - artistes
     - pochette
   BlindTestCommun:
     type: object
@@ -2493,6 +2767,50 @@ $defs:
         maximum: 20
     required:
     - limitePassagesEnAttente
+  ChampSuggestionChanson:
+    type: string
+    minLength: 1
+    maxLength: 120
+    pattern: '[^\s]'
+  SuggestionChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      titre:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      artiste:
+        $ref: '#/$defs/ChampSuggestionChanson'
+    required: [titre, artiste]
+  RetraitSuggestionChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      nombreJoueurs:
+        type: integer
+        minimum: 1
+        maximum: 9007199254740991
+    required: [nombreJoueurs]
+  SuggestionChansonConsole:
+    type: object
+    additionalProperties: false
+    properties:
+      suggestionId:
+        type: string
+        format: uuid
+      titre:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      artiste:
+        $ref: '#/$defs/ChampSuggestionChanson'
+      nombreJoueurs:
+        $ref: '#/$defs/RetraitSuggestionChanson/properties/nombreJoueurs'
+    required: [suggestionId, titre, artiste, nombreJoueurs]
+  ChoixFavoriChanson:
+    type: object
+    additionalProperties: false
+    properties:
+      favorite:
+        type: boolean
+    required: [favorite]
   ResumeChanson:
     type: object
     additionalProperties: false
@@ -2599,10 +2917,17 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/ResumeChanson'
+      ordrePertinence:
+        description: Identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris.
+        type: array
+        uniqueItems: true
+        items:
+          $ref: '#/$defs/ResumeChanson/properties/chansonId'
     required:
     - rechercheId
     - recherche
     - chansons
+    - ordrePertinence
   MotifIndisponibilite:
     type: string
     enum:
@@ -3621,6 +3946,7 @@ $defs:
     additionalProperties: false
     description: Dernier état d’une Invitation suivie par l’inscripteur. REFUSEE couvre aussi l’invité qui a quitté
       le Passage après avoir accepté. Au Karaoké, EXPIREE reste visible si le Passage sort de la File ou si l’invité part.
+      Si l’inscripteur part et que le Passage reste en attente, son successeur voit les Invitations sans réponse à l’état EXPIREE.
       Le pseudo d’un invité absent de la Soirée est remplacé par « Joueur parti ».
     properties:
       passageId:
@@ -3678,6 +4004,26 @@ $defs:
     - $ref: '#/$defs/KaraokeCommun'
     - type: object
       properties:
+        suggestions:
+          description: >-
+            Groupes de suggestions de la Soirée, sans identité de Joueur. La Soirée compte au plus
+            50 groupes ouverts.
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/$defs/SuggestionChansonConsole'
+        chansonsFavorites:
+          description: Identifiants des Chansons favorites de la Soirée.
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        enregistrementAutorise:
+          type: boolean
+          default: true
+          description: Autorisation valable pour la Soirée en attendant le Lieu (#180).
         votes:
           type: array
           items:
@@ -3740,6 +4086,8 @@ $defs:
       - peutReprendreEnParolesSeules
       - lecture
       - fichierLocal
+      - suggestions
+      - chansonsFavorites
     - if:
         required:
         - lecture
@@ -3765,6 +4113,18 @@ $defs:
     - $ref: '#/$defs/KaraokeCommun'
     - type: object
       properties:
+        enregistrementAutorise:
+          type: boolean
+          default: true
+          description: Autorisation valable pour la Soirée en attendant le Lieu (#180).
+        mesAccordsEnregistrement:
+          type: array
+          uniqueItems: true
+          default: []
+          items:
+            type: string
+            format: uuid
+          description: Identifiants des Passages en attente ou actifs pour lesquels ce Joueur a donné son accord. Pendant une interdiction, la liste garde ces accords suspendus, sans effet tant que enregistrementAutorise vaut false.
         votes:
           type: array
           items:
@@ -3836,6 +4196,39 @@ $defs:
           motifInscriptionRefusee:
             const: LIMITE_ATTEINTE
     unevaluatedProperties: false
+  AccordEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [accord, numeroModification]
+    properties:
+      accord: { type: boolean }
+      numeroModification: { type: integer, minimum: 0, maximum: 9007199254740991 }
+  AutorisationEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [autorise]
+    properties:
+      autorise: { type: boolean }
+  AccuseAccordEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [envoiId, soireeId, mancheId, passageId, accord, recueLe]
+    properties:
+      envoiId: { type: string, format: uuid }
+      soireeId: { type: string, format: uuid }
+      mancheId: { type: string, format: uuid }
+      passageId: { type: string, format: uuid }
+      accord: { type: boolean }
+      recueLe: { type: string, format: date-time }
+  AccuseAutorisationEnregistrement:
+    type: object
+    additionalProperties: false
+    required: [envoiId, soireeId, autorise, recueLe]
+    properties:
+      envoiId: { type: string, format: uuid }
+      soireeId: { type: string, format: uuid }
+      autorise: { type: boolean }
+      recueLe: { type: string, format: date-time }
   AppelPassage:
     type: object
     additionalProperties: false
@@ -4756,7 +5149,25 @@ $defs:
             plusieurs ; null sinon.
           items:
             $ref: '#/$defs/VoixInterpreteFreestyle'
-      required: [scrutin, nombreVotes, voix]
+        suivantDemarre:
+          type: boolean
+          description: Devient vrai dès qu’un Passage suivant démarre et le reste.
+        moyenneDixiemes:
+          type: [integer, 'null']
+          minimum: 10
+          maximum: 50
+      required: [scrutin, nombreVotes, voix, suivantDemarre, moyenneDixiemes]
+      if:
+        properties:
+          scrutin: { const: NOTE }
+          etat: { const: CLOS }
+          nombreVotes: { minimum: 1 }
+      then:
+        properties:
+          moyenneDixiemes: { type: integer }
+      else:
+        properties:
+          moyenneDixiemes: { type: 'null' }
     unevaluatedProperties: false
   VoteFreestyleManette:
     allOf:
@@ -4883,9 +5294,27 @@ $defs:
                 items:
                   properties:
                     mot: { type: string }
+  VotesPublicsFreestyle:
+    type: object
+    properties:
+      votes:
+        type: array
+        items:
+          $ref: '#/$defs/VoteFreestylePublic'
+      configurationInterface:
+        type: object
+        additionalProperties: false
+        properties:
+          dureeAffichageMoyenneMs:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        required: [dureeAffichageMoyenneMs]
+    required: [votes, configurationInterface]
   BlocFreestyleSalle:
     allOf:
     - $ref: '#/$defs/GrilleFreestylePublique'
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     - type: object
       properties:
         lecteurDesigneId:
@@ -4894,15 +5323,12 @@ $defs:
             format: uuid
           - type: 'null'
           description: Fenêtre d’Écran de salle qui a déclaré la dernière les Instrumentales de la Soirée, sinon null. Seule elle joue l’Instrumentale ; les autres affichent la Grille.
-        votes:
-          type: array
-          items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [lecteurDesigneId, votes]
+      required: [lecteurDesigneId]
     unevaluatedProperties: false
   BlocFreestyleConsole:
     allOf:
     - $ref: '#/$defs/FreestyleCommun'
+    - $ref: '#/$defs/VotesPublicsFreestyle'
     - type: object
       properties:
         grille:
@@ -4927,11 +5353,7 @@ $defs:
           type: array
           items:
             $ref: '#/$defs/InvitationEnAttente'
-        votes:
-          type: array
-          items:
-            $ref: '#/$defs/VoteFreestylePublic'
-      required: [instrumentales, peutGererFile, peutAppeler, peutPasser, invitationsEnAttente, votes]
+      required: [instrumentales, peutGererFile, peutAppeler, peutPasser, invitationsEnAttente]
     unevaluatedProperties: false
   BlocFreestyleManette:
     allOf:
@@ -4949,6 +5371,7 @@ $defs:
             $ref: '#/$defs/PassageFreestyleEnAttente'
         invitationsEmises:
           type: array
+          description: Invitations des Passages en attente dont ce Joueur est l’inscripteur et dont l’invité est présent.
           items:
             $ref: '#/$defs/InvitationEmise'
         invitationsRecues:
@@ -5098,7 +5521,7 @@ $defs:
           description: Même règle que BlocKaraokeConsole.peutPasser ; courant.etapeId est celui à citer.
       required: [passagesEnAttente, peutGererFile, peutAppeler, peutPasser]
     unevaluatedProperties: false
-    description: File d’attente complète du pouvoir FILE_ATTENTE, sans lecture, fichier, paroles ni votes.
+    description: File d’attente complète du pouvoir FILE_ATTENTE, sans invitations en suspens, lecture, fichier, paroles ni votes.
   PhotosDeleguees:
     type: object
     additionalProperties: false

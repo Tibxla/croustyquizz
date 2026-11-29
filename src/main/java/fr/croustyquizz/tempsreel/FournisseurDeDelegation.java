@@ -42,10 +42,29 @@ class FournisseurDeDelegation implements FournisseurDeChampCommun {
 
 	@Override
 	public Object fournir(UUID soireeId, Destination destination, Map<String, Object> partieCommune) {
-		if (!concerne(destination) || soireeTerminee(partieCommune)) {
-			return null;
-		}
-		Set<Pouvoir> pouvoirs = delegations.enregistres(soireeId, destination.joueurId());
+		return preparer(soireeId).fournir(destination, partieCommune);
+	}
+
+	@Override
+	public ChampPrepare preparer(UUID soireeId) {
+		return new ChampPrepare() {
+			private final Map<Pouvoir, Object> projections = new EnumMap<>(Pouvoir.class);
+			private Map<UUID, Set<Pouvoir>> parJoueur;
+
+			@Override
+			public Object fournir(Destination destination, Map<String, Object> partieCommune) {
+				if (!concerne(destination) || soireeTerminee(partieCommune)) {
+					return null;
+				}
+				if (parJoueur == null) {
+					parJoueur = delegations.deLaSoiree(soireeId);
+				}
+				return composer(soireeId, parJoueur.getOrDefault(destination.joueurId(), Set.of()), projections);
+			}
+		};
+	}
+
+	private Object composer(UUID soireeId, Set<Pouvoir> pouvoirs, Map<Pouvoir, Object> projections) {
 		if (pouvoirs.isEmpty()) {
 			return null;
 		}
@@ -56,7 +75,11 @@ class FournisseurDeDelegation implements FournisseurDeChampCommun {
 			if (fournisseur == null) {
 				throw new IllegalStateException("Aucune donnée pour le pouvoir " + pouvoir + ".");
 			}
-			delegation.put(fournisseur.champ(), fournisseur.fournir(soireeId));
+			// Hors Manche de Karaoké, la projection de la File d'attente vaut null.
+			if (!projections.containsKey(pouvoir)) {
+				projections.put(pouvoir, fournisseur.fournir(soireeId));
+			}
+			delegation.put(fournisseur.champ(), projections.get(pouvoir));
 		}
 		return delegation;
 	}

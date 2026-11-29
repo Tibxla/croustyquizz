@@ -77,6 +77,7 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		signale = true;
 		const autorise = await signalerSonDeManche(true);
 		if (t !== tour || detruit) return;
+		if (!sonActive()) { arreter(); return; }
 		if (bloc.phase === 'REVELATION') { await prolonger(t); return; }
 		if (!extraitJouable(bloc)) { arreter(); return; }
 		candidater();
@@ -97,15 +98,6 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		suivre,
 		/** Le son vient d'être activé dans la coquille : la fenêtre peut se porter candidate. */
 		relancer: () => suivre(bloc),
-		/**
-		 * Clic sur « Lancer l'extrait » : play() part pendant le geste, sur l'élément même de l'extrait, ce qui le
-		 * débloque aussi sur les navigateurs qui débloquent élément par élément (Safari). Le suivi réaligne ensuite.
-		 */
-		lancerParGeste() {
-			if (detruit || !elue || !lienCharge) return Promise.resolve();
-			audio.lire().catch(() => {});
-			return suivre(bloc);
-		},
 		get elue() { return elue; },
 		detruire() {
 			if (detruit) return;

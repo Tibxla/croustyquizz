@@ -23,6 +23,8 @@ import fr.croustyquizz.manche.Destination;
 public final class PublicationDeVues {
 	static final String SON_ECRAN_MODIFIE = "son-ecran-modifie";
 	private static final String SOIREE_TERMINEE = "soiree-terminee";
+	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT, SON_ECRAN_MODIFIE,
+			"suggestions-chansons-modifiees", "favoris-chansons-modifies", "joueurs-modifies");
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PublicationDeVues.class);
 	private final AssembleurDeVues assembleur;
 	private final FournisseurPartieCommune commun;
@@ -64,8 +66,9 @@ public final class PublicationDeVues {
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
 		}
-		// Les Manettes déléguées suivent les publications de la Console (#67), sauf l'alerte sonore de l'Écran.
-		if (destinations.contains(Destination.CONSOLE) && !SON_ECRAN_MODIFIE.equals(typeEvenement)) {
+		// Le son de l’Écran et le catalogue ciblent la Console. Les changements de Délégation et de présence
+		// gardent leurs destinataires explicites (#67, #8).
+		if (destinations.contains(Destination.CONSOLE) && !DIFFUSION_CIBLEE.contains(typeEvenement)) {
 			var deleguees = delegues.apply(soireeId);
 			if (!deleguees.isEmpty()) {
 				var presents = Set.copyOf(commun.joueurs(soireeId));

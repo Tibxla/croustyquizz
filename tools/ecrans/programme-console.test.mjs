@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { creerContexte } from '../../src/main/resources/static/js/contexte.mjs';
-import { monterProgramme } from '../../src/main/resources/static/js/programme-console.mjs';
+import { monterProgramme, REGLAGES_DES_MODES } from '../../src/main/resources/static/js/programme-console.mjs';
+import { creerTransport } from '../../src/main/resources/static/js/transport.mjs';
 import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 
-function banc(avecFreestyle = false) {
+function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 	const document = creerDocument();
 	const panneau = document.createElement('section');
 	document.body.append(panneau);
@@ -44,28 +46,26 @@ function banc(avecFreestyle = false) {
 	const liste = creer('programme', 'ol');
 	const programmeFige = creer('programme-fige', 'p');
 	creer('programme-vide', 'p');
-	const zone = avecFreestyle ? creer('reglages-freestyle', 'fieldset') : null;
+	const zone = avecFreestyle ? creer('reglages-freestyle', 'fieldset', formulaire) : null;
 	if (zone) {
 		for (const [nom, balise, valeur] of [
 			['instrumentales', 'div', ''], ['catalogue-etat', 'p', ''], ['catalogue-actualiser', 'button', ''],
 			['theme-rimes', 'select', 'VILLE'], ['schema-rimes', 'select', 'ABAB'],
 			['difficulte-rimes', 'select', 'PREMIER'], ['nombre-mesures', 'select', '16'], ['mesures-couplet', 'select', '2'],
 		]) {
-			const element = creer(nom, balise);
+			const element = creer(nom, balise, zone);
 			element.value = valeur;
-			zone.append(element);
 		}
 	}
 	const appels = [];
 	const annonces = [];
 	let captures = 0;
-	const contexteCree = creerContexte({
+	const { contexte, changerEtat } = creerContexte({
 		soireeId: 's',
-		envoyer: (...args) => new Promise((resoudre, rejeter) => appels.push({ args, resoudre, rejeter })),
+		envoyer: envoyer ?? ((...args) => new Promise((resoudre, rejeter) => appels.push({ args, resoudre, rejeter }))),
 		resynchroniser: () => captures++,
-		surEnvoi: etat => annonces.push(etat),
+		surEnvoi: surEnvoi ?? (etat => annonces.push(etat)),
 	});
-	const { contexte, changerEtat } = contexteCree;
 	const programme = monterProgramme(panneau, contexte);
 	return {
 		ailleurs, ajout, annonces, appels, communs, contexte, document, erreurAjout, erreurs, formulaire, liste, mode, nombre,
@@ -238,6 +238,39 @@ test('le Blind test envoie sa source Deezer et son nombre de Morceaux, puis les 
 	b.programme.demonter();
 });
 
+test('une Sélection composée part sans identifiant ni nombre, puis se compose depuis sa ligne du programme', async () => {
+	const b = banc();
+	b.afficher([]);
+	b.connecter('synchronisee');
+	b.mode.value = 'BLIND_TEST';
+	b.mode.dispatchEvent({ type: 'change' });
+	b.source.value = 'SELECTION';
+	b.source.dispatchEvent({ type: 'change' });
+	assert.equal(b.idDeezer.hidden, true);
+	assert.equal(b.nombreMorceaux.hidden, true);
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	assert.deepEqual(b.appels[0].args.slice(0, 3), ['POST', '/api/soirees/s/manches',
+		{ mode: 'BLIND_TEST', reglages: { source: { type: 'SELECTION' } } }]);
+	b.appels[0].resoudre({ statut: 201 });
+	await terminerMicrotaches();
+
+	const composee = nombreMorceaux => ({ ...manche('c', 0, 'BLIND_TEST'),
+		reglages: { source: { type: 'SELECTION' }, nombreMorceaux } });
+	b.afficher([composee(0)]);
+	assert.match(b.liste.textContent, /Sélection à composer/);
+	b.afficher([composee(7)]);
+	assert.match(b.liste.textContent, /7 Morceaux · Sélection composée/);
+	b.liste.querySelector('[data-action-programme="composer"]').click();
+	assert.equal(b.document.body.querySelector('[data-dialogue-selection]').open, true);
+	assert.deepEqual(b.appels.at(-1).args.slice(0, 2), ['GET', '/api/soirees/s/manches/c/selection']);
+
+	b.source.value = 'PLAYLIST';
+	b.source.dispatchEvent({ type: 'change' });
+	assert.equal(b.idDeezer.hidden, false);
+	b.programme.demonter();
+	assert.equal(b.document.body.querySelector('[data-dialogue-selection]'), null);
+});
+
 test('une source Deezer refusée en 422 s’affiche sous le formulaire, pas dans le bandeau', async () => {
 	const b = banc();
 	b.afficher([]);
@@ -305,6 +338,24 @@ test('le Karaoké envoie un objet de réglages vide et le démontage annule l’
 	assert.equal(b.captures(), 0);
 });
 
+test('un mode proposé sans réglages dans la Console se signale au lieu d’un bouton inerte', () => {
+	const b = banc();
+	b.afficher([]);
+	b.connecter('synchronisee');
+	b.mode.value = 'NOUVEAU_MODE';
+	b.mode.dispatchEvent({ type: 'change' });
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	assert.equal(b.appels.length, 0);
+	assert.equal(b.erreurAjout.hidden, false);
+	assert.match(b.erreurAjout.textContent, /pas encore ses réglages dans la Console/);
+
+	b.mode.value = 'KARAOKE';
+	b.mode.dispatchEvent({ type: 'change' });
+	assert.equal(b.erreurAjout.hidden, true);
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	assert.equal(b.appels.length, 1);
+});
+
 test('déplace avec une permutation complète, retire avec DELETE et affiche le programme figé', async () => {
 	const b = banc();
 	b.connecter('synchronisee');
@@ -330,29 +381,129 @@ test('déplace avec une permutation complète, retire avec DELETE et affiche le 
 	assert.equal(b.liste.querySelectorAll('button').length, 0);
 });
 
-test('le programme ajoute une Manche de Freestyle avec les fiches cochées après synchronisation', async () => {
-	const b = banc(true);
+test('les trois mutations de la Console passent par le transport de la session et son CSRF', async () => {
+	const requetes = [];
+	const etats = [];
+	const reponses = [
+		{ status: 201, texte: '{"id":"b"}' },
+		{ status: 200, texte: '{"vue":{"programme":[]}}' },
+		{ status: 204, texte: '' },
+	];
+	const transport = creerTransport({ sessionAnimateur: true }, {
+		adresse: 'https://exemple.test/console.html?soiree=s',
+		requete: async (url, options) => {
+			const headers = new Headers({ 'Content-Type': 'application/json' });
+			if (url.pathname === '/api/csrf') {
+				return { status: 200, headers, text: async () => '{"token":"csrf-session"}' };
+			}
+			requetes.push({
+				chemin: url.pathname, methode: options.method, credentials: options.credentials,
+				csrf: options.headers['X-CSRF-TOKEN'], autorisation: options.headers.Authorization,
+				corps: options.body === undefined ? undefined : JSON.parse(options.body),
+			});
+			const { status, texte } = reponses.shift();
+			return { status, headers, text: async () => texte };
+		},
+	});
+	const b = banc({ envoyer: transport.envoyer, surEnvoi: etat => etats.push(etat) });
+	const quiz = manche('a', 0);
+	const karaoke = manche('b', 1, 'KARAOKE');
+
+	b.connecter('synchronisee');
+	b.afficher([quiz]);
+	b.mode.value = 'KARAOKE';
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	await terminerMicrotaches();
+
+	b.afficher([quiz, karaoke]);
+	b.liste.querySelectorAll('[data-action-programme="monter"]')[1].click();
+	await terminerMicrotaches();
+
+	b.afficher([{ ...karaoke, ordre: 0 }, { ...quiz, ordre: 1 }]);
+	b.liste.querySelector('[data-action-programme="retirer"]').click();
+	await terminerMicrotaches();
+
+	assert.deepEqual(requetes.map(({ methode, chemin, corps }) => [methode, chemin, corps]), [
+		['POST', '/api/soirees/s/manches', { mode: 'KARAOKE', reglages: {} }],
+		['PUT', '/api/soirees/s/ordre-des-manches', { mancheIds: ['b', 'a'] }],
+		['DELETE', '/api/soirees/s/manches/b', undefined],
+	]);
+	for (const requete of requetes) {
+		assert.equal(requete.credentials, 'same-origin');
+		assert.equal(requete.csrf, 'csrf-session');
+		assert.equal(requete.autorisation, undefined);
+	}
+	assert.deepEqual(etats, ['en-cours', null, 'en-cours', null, 'en-cours', null]);
+	assert.equal(b.captures(), 3);
+});
+
+test('chaque Mode de jeu proposé par la Console remplit son emplacement de réglages', () => {
+	const page = readFileSync(new URL('../../src/main/resources/static/console.html', import.meta.url), 'utf8');
+	const selecteur = page.match(/<select id="mode-manche"[\s\S]*?<\/select>/)[0];
+	const modes = [...selecteur.matchAll(/<option value="([A-Z_]+)"/g)].map(([, mode]) => mode);
+	assert.deepEqual(modes, ['QUIZ', 'BLIND_TEST', 'KARAOKE', 'FREESTYLE']);
+	assert.deepEqual(Object.keys(REGLAGES_DES_MODES).sort(), [...modes].sort());
+	for (const { zone } of Object.values(REGLAGES_DES_MODES)) {
+		if (zone) assert.match(page, new RegExp(`<fieldset[^>]* data-${zone}[ >]`));
+	}
+	assert.equal(REGLAGES_DES_MODES.QUIZ.decrire({ nombreEtapes: 1, tempsParEtapeSecondes: 20 }), '1 étape · 20 s par étape');
+	assert.equal(REGLAGES_DES_MODES.KARAOKE.decrire({ limitePassagesEnAttente: 2 }), '2 Passages en attente au plus par Joueur');
+	assert.equal(REGLAGES_DES_MODES.QUIZ.decrire({}), '');
+});
+
+test('le programme ajoute et décrit une Manche de Freestyle avec les Instrumentales cochées après synchronisation', async () => {
+	const b = banc({ avecFreestyle: true });
 	b.afficher([]);
 	b.mode.value = 'FREESTYLE';
 	b.mode.dispatchEvent({ type: 'change' });
 	assert.equal(b.appels.length, 0);
 	b.connecter('synchronisee');
-	assert.equal(b.appels[0].args[1], '/api/soirees/s/freestyle/instrumentales');
+	assert.deepEqual(b.appels[0].args.slice(0, 2), ['GET', '/api/soirees/s/freestyle/instrumentales']);
+	assert.equal(b.zone.hidden, false);
+	assert.equal(b.communs.hidden, true);
 	assert.equal(b.ajout.disabled, true);
 	b.appels[0].resoudre({ statut: 200, corps: { instrumentales: [{ instrumentaleId: 'i', titre: 'À la lueur', tempoBpm: 120 }] } });
 	await terminerMicrotaches();
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	assert.equal(b.appels.length, 1);
 	const choix = b.zone.querySelector('input');
 	choix.checked = true;
 	b.zone.querySelector('[data-instrumentales]').dispatchEvent({ type: 'change' });
 	assert.equal(b.ajout.disabled, false);
 	b.formulaire.dispatchEvent({ type: 'submit' });
-	assert.deepEqual(b.appels[1].args.slice(0, 3), [
-		'POST', '/api/soirees/s/manches', {
-			mode: 'FREESTYLE',
-			reglages: { theme: 'VILLE', schemaDeRimes: 'ABAB', difficulte: 'PREMIER', nombreMesures: 16, mesuresParCouplet: 2,
-				instrumentaleIds: ['i'] },
-		},
-	]);
+	const reglages = { theme: 'VILLE', schemaDeRimes: 'ABAB', difficulte: 'PREMIER', nombreMesures: 16, mesuresParCouplet: 2, instrumentaleIds: ['i'] };
+	assert.deepEqual(b.appels[1].args.slice(0, 3), ['POST', '/api/soirees/s/manches', { mode: 'FREESTYLE', reglages }]);
+	b.appels[1].resoudre({ statut: 201 });
+	await terminerMicrotaches();
+	assert.equal(b.liste.childElementCount, 0);
+	b.afficher([{ ...manche('f', 0, 'FREESTYLE'), reglages }]);
+	assert.match(b.liste.textContent, /16 mesures · ABAB/);
+	b.mode.value = 'QUIZ';
+	b.mode.dispatchEvent({ type: 'change' });
+	assert.equal(b.zone.hidden, true);
+	assert.equal(b.zone.disabled, true);
+	assert.equal(b.ajout.disabled, false);
+	b.programme.demonter();
+});
+
+test('un refus tardif de Freestyle passe par le bandeau si le nombre de mesures a changé', async () => {
+	const b = banc({ avecFreestyle: true });
+	b.connecter('synchronisee');
+	b.mode.value = 'FREESTYLE';
+	b.mode.dispatchEvent({ type: 'change' });
+	assert.equal(b.appels.length, 0);
+	b.afficher([]);
+	b.appels[0].resoudre({ statut: 200, corps: { instrumentales: [{ instrumentaleId: 'i', titre: 'À la lueur', tempoBpm: 120 }] } });
+	await terminerMicrotaches();
+	b.zone.querySelector('input').checked = true;
+	b.zone.querySelector('[data-instrumentales]').dispatchEvent({ type: 'change' });
+	b.formulaire.dispatchEvent({ type: 'submit' });
+
+	b.zone.querySelector('[data-nombre-mesures]').value = '32';
+	b.appels[1].resoudre({ statut: 422, corps: { code: 'INSTRUMENTALE_TROP_COURTE', detail: 'L’Instrumentale est trop courte.' } });
+	await terminerMicrotaches();
+	assert.equal(b.erreurAjout.hidden, true);
+	assert.deepEqual(b.annonces, ['en-cours', 'refuse']);
 	b.programme.demonter();
 });
 

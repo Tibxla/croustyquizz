@@ -1,7 +1,7 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerUuid } from '../karaoke/commun.mjs';
 import { creerSocle, ecrire, rendreParties, textePhase } from './commun.mjs';
-import { actionArbitrage, extraitRestantMs, formaterSecondes, tempsRestantMs, texteChampJuge, texteNumero }
+import { actionArbitrage, extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs, texteChampJuge, texteNumero }
 	from './logique.mjs';
 
 const PARTIES = ['TITRE', 'ARTISTE'];
@@ -194,7 +194,7 @@ export function monter(zones, contexte, dependances = {}) {
 		ecrire(numero, texteNumero(bloc));
 		ecrire(phase, textePhase(bloc));
 		ecrire(reponseTitre, bloc.reponse.titre);
-		ecrire(reponseArtiste, bloc.reponse.artiste);
+		ecrire(reponseArtiste, nommerArtistes(bloc.reponse));
 		main.hidden = temps.hidden = !bloc.main;
 		ecrire(main, bloc.main ? `${bloc.main.pseudo} a la main` : '');
 		rafraichirTemps();

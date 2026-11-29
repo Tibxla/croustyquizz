@@ -8,10 +8,12 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 	let selection, catalogue, synchronisee, annulation, generation = 0, envoi, confirmation;
 
 	function rendre() {
+		if (!redeclarer) return;
 		// Un refus 4xx est définitif : seul un nouveau choix de dossier renvoie une déclaration.
 		redeclarer.hidden = !envoi?.reessayable || envoi.cle === confirmation;
 		redeclarer.disabled = !synchronisee || Boolean(annulation);
 	}
+	function annoncer(texte) { if (statut) statut.textContent = texte; }
 
 	async function declarer() {
 		if (!synchronisee || annulation || !envoi || envoi.cle === confirmation) return;
@@ -19,7 +21,7 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 		courant.tente = true;
 		courant.reessayable = false;
 		const controle = annulation = new AbortController();
-		statut.textContent = 'Déclaration des Instrumentales…';
+		annoncer('Déclaration des Instrumentales…');
 		rendre();
 		try {
 			const { statut: code, corps } = await contexte.envoyer('PUT', route,
@@ -29,15 +31,15 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 			if (code === 200) {
 				confirmation = courant.cle;
 				const n = courant.fiches.length;
-				statut.textContent = n ? `${n} Instrumentale${n > 1 ? 's déclarées' : ' déclarée'}.` : 'Aucune Instrumentale déclarée.';
+				annoncer(n ? `${n} Instrumentale${n > 1 ? 's déclarées' : ' déclarée'}.` : 'Aucune Instrumentale déclarée.');
 			} else {
 				courant.reessayable = code >= 500;
-				statut.textContent = corps?.detail ?? 'La déclaration des Instrumentales a échoué.';
+				annoncer(corps?.detail ?? 'La déclaration des Instrumentales a échoué.');
 			}
 		} catch {
 			if (!controle.signal.aborted) {
 				courant.reessayable = true;
-				statut.textContent = 'Confirmation de la déclaration indisponible.';
+				annoncer('Confirmation de la déclaration indisponible.');
 			}
 		} finally {
 			if (!controle.signal.aborted) { annulation = undefined; rendre(); }
@@ -53,7 +55,7 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 		annulation = envoi = undefined;
 		rendre();
 		if (!selection) return;
-		statut.textContent = 'Lecture des fiches d’Instrumentales…';
+		annoncer('Lecture des fiches d’Instrumentales…');
 		try {
 			const fiches = await lireInstrumentales(selection, { mesurer: audio.mesurerDuree });
 			if (lecture !== generation) return;
@@ -62,11 +64,11 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 			for (const rappel of abonnes) rappel();
 			if (synchronisee) void declarer();
 			else {
-				statut.textContent = 'Déclaration en attente de synchronisation.';
+				annoncer('Déclaration en attente de synchronisation.');
 				rendre();
 			}
 		} catch {
-			if (lecture === generation) statut.textContent = 'Impossible de lire instrumentales.json. Vérifie le fichier puis choisis à nouveau le dossier.';
+			if (lecture === generation) annoncer('Impossible de lire instrumentales.json. Vérifie le fichier puis choisis à nouveau le dossier.');
 		}
 	}
 
@@ -80,7 +82,7 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 		rendre();
 		if (synchronisee && envoi && !envoi.tente) void declarer();
 	});
-	redeclarer.addEventListener('click', reessayer);
+	redeclarer?.addEventListener('click', reessayer);
 	void detecter();
 	return {
 		fichier: id => catalogue?.get(id),
@@ -90,7 +92,7 @@ export function monterCatalogueInstrumentales(audio, contexte, statut, redeclare
 			annulation?.abort();
 			quitterAudio();
 			quitterConnexion();
-			redeclarer.removeEventListener('click', reessayer);
+			redeclarer?.removeEventListener('click', reessayer);
 			abonnes.clear();
 		},
 	};

@@ -17,9 +17,9 @@ import { creerAudioSalle } from '/js/audio-salle.mjs';
 const scenario = JSON.parse(new URLSearchParams(location.search).get('s'));
 const $ = s => document.querySelector(s);
 const ecrire = (s, t) => { $(s).textContent = t; };
-ecrire('[data-titre]', 'Grande Soirée Karaoké du Jeudi'); ecrire('[data-resume]', 'En cours · Solo · Pilotage manuel');
-ecrire('[data-manche]', scenario.manche); ecrire('[data-connexion]', 'En direct');
-$('[data-attente]').hidden = true; $('[data-audio-salle]').hidden = false;
+ecrire('[data-titre]', 'Grande Soirée Karaoké du Jeudi');
+ecrire('[data-manche]', scenario.manche);
+$('[data-attente]').hidden = true;
 const joueurs = ['Léa', 'Bartholoméo Croustillant-Dupré', 'Max', 'Inès'];
 ecrire('[data-nombre-joueurs]', 'Joueurs (4)');
 $('[data-joueurs]').replaceChildren(...joueurs.map(j => Object.assign(document.createElement('li'), { textContent: j + ' · connecté' })));
@@ -119,7 +119,7 @@ document.body.dataset.pret = '1';`;
 						}
 						return r.height > 0 && r.top >= -0.5 && r.bottom <= vh + 0.5 && bas - haut >= r.height - 1;
 					};
-					const coupes = [attendu, '[data-talon]', '[data-qr]', '[data-code]', '[data-adresse]', '.salle__pied', '[data-choisir-dossier]']
+					const coupes = [attendu, '[data-talon]', '[data-qr]', '[data-code]', '[data-adresse]', '.salle__pied']
 						.filter(selecteur => { const element = document.querySelector(selecteur); return !element || !entier(element); });
 					// La colonne du mode ne doit rien couper non plus : rouleau et bandeaux de vote entiers.
 					const laterale = document.querySelector('[data-laterale]');

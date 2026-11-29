@@ -29,7 +29,7 @@ Le premier lancement télécharge Maven, les dépendances et l'image PostgreSQL 
 
 ### Soirées de démonstration et accès temps réel
 
-En `dev` et `recette`, seules les Soirées de démonstration, dont l'UUID est absent de la base, autorisent un abonnement STOMP anonyme au canal de salle. Pour une Soirée enregistrée, l'Écran de salle transmet sa clé dans l'en-tête `Authorization` de `CONNECT`, et le Joueur transmet son jeton de reconnexion. La Console utilise la session de l'Animateur de son Lieu. Le détail est dans les [contrats HTTP et STOMP](api/README.md), et la marche à suivre pour jouer une Soirée de démonstration dans [`ecrans.md`](ecrans.md).
+En `dev` et `recette`, seules les Soirées de démonstration, dont l'UUID est absent de la base, autorisent un abonnement STOMP anonyme au canal de salle. Le jeton d'Animateur de démonstration est réservé à ces mêmes Soirées. Pour une Soirée enregistrée, l'Écran de salle transmet sa clé dans l'en-tête `Authorization` de `CONNECT`, et le Joueur transmet son jeton de reconnexion. La Console utilise la session de l'Animateur. À chaque abonnement de l'Animateur, le serveur vérifie que la Soirée appartient à son Lieu. Voir les [contrats HTTP et STOMP](api/README.md) et la [recette d'une Soirée de démonstration](ecrans.md).
 
 ## Tests
 

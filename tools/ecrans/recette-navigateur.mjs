@@ -62,7 +62,11 @@ async page => {
 		// Pour ces deux rôles, l'UUID est choisi par le formulaire ; utiliser celui réellement déposé.
 		await page.locator('button[type=submit]').click();
 		await page.waitForURL(`**/${ecran}.html?**`);
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		if (ecran !== 'ecran') {
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		} else {
+			await page.locator('[data-principale]').getByText(/Mode factice/).waitFor();
+		}
 		verifier(await page.locator('[data-principale]').innerText().then(t => t.includes('Mode factice')), 'Module factice monté');
 		for (const [width, height] of tailles) {
 			await page.setViewportSize({ width, height });
@@ -76,9 +80,16 @@ async page => {
 		publier({ ...vue, mancheActive: { ...manche, etat: 'EN_PAUSE' },
 			quiz: { phase: 'EN_PAUSE', question, tempsRestantMs: 10000 } }, 'manche-en-pause');
 		await page.waitForFunction(() => document.querySelector('[data-principale]').textContent.includes('EN_PAUSE'));
-		connexion.close();
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent.includes('Connexion perdue'));
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		if (ecran === 'ecran') {
+			const recapture = page.waitForResponse(reponse => new URL(reponse.url()).pathname.endsWith('/etat/salle')
+				&& new URL(reponse.url()).searchParams.has('abonnementId'));
+			connexion.close();
+			await (await recapture).finished();
+		} else {
+			connexion.close();
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent.includes('Connexion perdue'));
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		}
 		publier({ ...vue, modeEnCours: null, mancheActive: null, quiz: null }, 'manche-terminee');
 		await page.waitForFunction(() => document.querySelector('[data-principale]').childElementCount === 0);
 		verifier(await page.locator('[data-titre]').innerText() === 'Soirée de démonstration', 'Partie commune conservée');

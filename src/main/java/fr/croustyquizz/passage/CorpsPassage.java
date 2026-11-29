@@ -38,6 +38,18 @@ public class CorpsPassage {
         public CiblePassage cible() { return new CiblePassage(passageId, numeroModification); }
         @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
     }
+    public record ReponseInvitation(UUID envoiId, Long numeroModification, String reponse) {
+        public ReponseInvitation {
+            obligatoire(envoiId); entier(numeroModification, true);
+            if (!"ACCEPTER".equals(reponse) && !"REFUSER".equals(reponse)) { invalide(); }
+        }
+        public boolean accepte() { return "ACCEPTER".equals(reponse); }
+        @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
+    }
+    public record AccordEnregistrement(Boolean accord, Long numeroModification) {
+        public AccordEnregistrement { obligatoire(accord); entier(numeroModification, true); }
+        @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
+    }
     public record DesinscriptionPassage(UUID envoiId, Long numeroModification) {
         public DesinscriptionPassage { obligatoire(envoiId); entier(numeroModification, true); }
         @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
@@ -79,20 +91,10 @@ public class CorpsPassage {
         if (invitesIds != null && (invitesIds.size() > NOMBRE_INVITES_MAX || invitesIds.stream().anyMatch(Objects::isNull)
                 || new HashSet<>(invitesIds).size() != invitesIds.size())) { invalide(); }
     }
-    /** Acceptation ou refus de son Invitation par le Joueur invité (#138). */
-    public record ReponseInvitation(UUID envoiId, Long numeroModification, String reponse) {
-        public ReponseInvitation {
-            obligatoire(envoiId); entier(numeroModification, true);
-            if (!"ACCEPTER".equals(reponse) && !"REFUSER".equals(reponse)) { invalide(); }
-        }
-        public boolean accepte() { return "ACCEPTER".equals(reponse); }
-        @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
-    }
 
     public record AppelPassage(Long numeroModification) { }
     public record ConfirmationPresencePassage(UUID envoiId, UUID etapeId, Long numeroModification) { }
-    /** La liaison garantit que seul le champ du Mode choisi apparaît dans le JSON. */
-    /** Sans invité, l’empreinte reste celle d’avant #66. */
+    /** La liaison valide le corps du Mode choisi et l’empreinte omet les invités absents. */
     public record Inscription(UUID envoiId, String chansonId, UUID instrumentaleId,
             @JsonInclude(JsonInclude.Include.NON_NULL) List<UUID> invitesIds) {
         public Inscription {

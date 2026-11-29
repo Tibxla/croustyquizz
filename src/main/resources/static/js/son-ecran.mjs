@@ -37,7 +37,7 @@ export function monterSignalSonEcran(audio, contexte) {
 export function afficherAlerteSonEcran({ barre, menu }, vue) {
 	const coupe = vue.sonEcran === 'COUPE';
 	const libelle = coupe ? 'Son de l’Écran coupé' : '';
-	const aide = coupe ? 'Le son de l’Écran est coupé. Touche « Activer le son » sur la télé.' : '';
+	const aide = coupe ? 'Le son de l’Écran est coupé. Autorise la lecture automatique du son dans le navigateur de la Salle.' : '';
 	if (barre.textContent !== libelle) barre.textContent = libelle;
 	if (menu.textContent !== aide) menu.textContent = aide;
 }

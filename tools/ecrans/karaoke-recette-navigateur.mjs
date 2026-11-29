@@ -229,8 +229,10 @@ async page => {
 				return play.call(this);
 			};
 		});
-		await onglet.goto(`${base}/${ecran}.html?soiree=${soireeId}`);
-		await onglet.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		await onglet.goto(`${base}/${ecran}.html?soiree=${soireeId}${type === 'ECRAN' ? '&installation=1' : ''}`);
+		if (type !== 'ECRAN') {
+			await onglet.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		}
 		await onglet.locator('.karaoke').first().waitFor(); return c;
 	}
 	const consoleClient = await installer(page, 'ANIMATEUR', ids[0], 'console');
@@ -319,10 +321,11 @@ async page => {
 	const confirmerPresence = joueur => action(joueur, 'Je suis prêt').click();
 
 	await ongletSalle.evaluate(() => { window.recetteAudio.refuserTemoin = true; });
+	const premiereDesignation = ongletSalle.waitForResponse(reponse => reponse.url().endsWith('/lecteur') && reponse.ok());
 	await choisirDossier(ongletSalle, dossiers.unique);
+	await premiereDesignation;
 	await attendreTexte(ongletSalle, '1 morceau');
 	await attendreTexte(ongletSalle, 'Son coupé');
-	await attendreTexte(salle2.onglet, 'Un autre Écran de salle est désigné pour lire les Chansons.');
 	const lecteurInitial = lecteurDesigneId;
 	await ongletSalle.emulateMedia({ reducedMotion: 'reduce' });
 	const premier = await appeler();
@@ -413,12 +416,13 @@ async page => {
 
 	const appelsSalle2 = commandes.filter(e => e.c === salle2).length;
 	await salle2.onglet.reload();
-	await attendreTexte(salle2.onglet, 'Un autre Écran de salle est désigné pour lire les Chansons.');
+	await salle2.onglet.locator('.karaoke').first().waitFor();
 	verifier(await salle2.onglet.evaluate(() => window.recetteAudio.fichiers.length === 0), 'Capture d’une fenêtre rouverte sans son');
 	verifier(await salle2.onglet.locator('.ticket--immobile').count() === 1, 'Capture immobile');
 	verifier(commandes.filter(e => e.c === salle2).length === appelsSalle2, 'Aucun signal de la fenêtre rouverte');
+	const relais = salle2.onglet.waitForResponse(reponse => reponse.url().endsWith('/lecteur') && reponse.ok());
 	await choisirDossier(salle2.onglet, dossiers.absent);
-	await attendreTexte(ongletSalle, 'Un autre Écran de salle est désigné pour lire les Chansons.');
+	await relais;
 	verifier(lecteurDesigneId !== lecteurInitial && await salle2.onglet.evaluate(() => window.recetteAudio.fichiers.length === 0),
 		'La nouvelle désignation ne joue pas le Passage déjà engagé');
 	try {
@@ -450,7 +454,7 @@ async page => {
 	await attendreTexte(page, 'Musique : ton dossier');
 	await salle2.onglet.evaluate(() => { window.recetteAudio.refuserFichier = true; });
 	await confirmerPresence(dernier);
-	await attendreTexte(salle2.onglet, "La musique ne se lance pas. L'Animateur choisit la suite.");
+	await attendreTexte(salle2.onglet, 'Le Passage est en attente.');
 	await attendreTexte(page, 'Erreur de lecture : reprends en paroles seules ou passe le Passage.');
 	verifier(await action(page, 'Reprendre').isDisabled(), 'Reprise musicale désactivée après une erreur');
 	await action(page, 'Paroles seules').click();

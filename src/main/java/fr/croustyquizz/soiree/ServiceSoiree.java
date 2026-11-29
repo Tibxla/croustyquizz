@@ -49,11 +49,12 @@ public class ServiceSoiree {
 	private final TransactionTemplate nouvelleTransaction;
 	private final VerrousSoiree verrous;
 	private final PublicationDeVues vues;
+	private final ServiceSalles salles;
 	private final SecureRandom hasard = new SecureRandom();
 
 	ServiceSoiree(DepotDeSoirees depotDeSoirees, DepotDeJoueurs depotDeJoueurs, Clock horloge, TirageDeCode tirage,
 			FiltreDePseudos filtre, PlatformTransactionManager transactions, VerrousSoiree verrous,
-			PublicationDeVues vues) {
+			PublicationDeVues vues, ServiceSalles salles) {
 		this.depotDeSoirees = depotDeSoirees;
 		this.depotDeJoueurs = depotDeJoueurs;
 		this.horloge = horloge;
@@ -61,6 +62,7 @@ public class ServiceSoiree {
 		this.filtre = filtre;
 		this.verrous = verrous;
 		this.vues = vues;
+		this.salles = salles;
 		this.nouvelleTransaction = new TransactionTemplate(transactions);
 		this.nouvelleTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
@@ -72,13 +74,30 @@ public class ServiceSoiree {
 	 */
 	@Transactional
 	public Soiree creer(String titre, Format format, Pilotage pilotage) {
-		return depotDeSoirees.save(new Soiree(titre, format, pilotage, horloge.instant()));
+		return creer(titre, format, pilotage, null);
+	}
+
+	@Transactional
+	public Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId) {
+		return creer(titre, format, pilotage, lieuId, null);
+	}
+
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId) {
+		Salle salle = lieuId == null ? null : salles.choisir(lieuId, salleId);
+		return depotDeSoirees.save(new Soiree(titre, format, pilotage, horloge.instant(), lieuId, salle));
 	}
 
 	/** @throws SoireeIntrouvable si aucune Soirée ne porte cet identifiant */
 	@Transactional(readOnly = true)
 	public Soiree consulter(UUID soireeId) {
 		return depotDeSoirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
+	}
+
+	/** Soirées du Lieu, passées et à venir, de la plus récemment créée à la plus ancienne. */
+	@Transactional(readOnly = true)
+	public List<Soiree> duLieu(UUID lieuId) {
+		return depotDeSoirees.findByLieuIdOrderByCreeeLeDescIdDesc(lieuId);
 	}
 
 	/** Distingue une Soirée enregistrée d'une Soirée fictive de démonstration. */
@@ -129,6 +148,9 @@ public class ServiceSoiree {
 		// Le verrou sérialise les ouvertures d'une même Soirée : la seconde la trouve ouverte et garde son code.
 		Soiree soiree = depotDeSoirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
 		if (soiree.getEtat() == EtatSoiree.PREPARATION) {
+			if (soiree.getSalle() != null) {
+				salles.verifierPourOuverture(soiree.getLieuId(), soiree.getSalle());
+			}
 			soiree.ouvrir(tirage.tirer(), horloge.instant());
 			// Écrit maintenant, pour qu'une collision lève ici une exception traduite par Spring.
 			depotDeSoirees.flush();

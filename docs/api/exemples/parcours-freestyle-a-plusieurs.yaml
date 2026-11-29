@@ -295,6 +295,7 @@ http:
             suivant: &couplet2 { numero: 2, interprete: *ines, premiereMesure: 3, derniereMesure: 4 }
             suivantAnnonce: false
         lecteurDesigneId: *lecteurId
+        configurationInterface: &configurationVote { dureeAffichageMoyenneMs: 10000 }
         votes: []
         grille: &grille
           nombreMesures: 8
@@ -421,6 +422,7 @@ evenements:
             suivant: *couplet2
             suivantAnnonce: true
         lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes: []
         grille: *grille
 - nom: Seule la Manette d’Inès porte l’annonce et vibre
@@ -542,6 +544,7 @@ evenements:
             suivant: { numero: 3, interprete: *mael, premiereMesure: 5, derniereMesure: 6 }
             suivantAnnonce: false
         lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes: []
         grille: *grille
 - nom: La fin prévue ouvre le vote du meilleur Interprète
@@ -590,6 +593,7 @@ evenements:
             suivantAnnonce: false
         grille: null
         lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes:
         - passageId: *passageId
           numeroModification: 5
@@ -602,6 +606,8 @@ evenements:
           clotureLe: null
           scrutin: MEILLEUR_INTERPRETE
           nombreVotes: 0
+          suivantDemarre: false
+          moyenneDixiemes: null
           voix: null
 - nom: Noé retrouve son choix sur sa Manette
   canal: joueur
@@ -680,6 +686,7 @@ evenements:
         courant: *courantClos
         grille: null
         lecteurDesigneId: *lecteurId
+        configurationInterface: *configurationVote
         votes:
         - passageId: *passageId
           numeroModification: 5
@@ -692,6 +699,8 @@ evenements:
           clotureLe: *closLe
           scrutin: MEILLEUR_INTERPRETE
           nombreVotes: 1
+          suivantDemarre: false
+          moyenneDixiemes: null
           voix:
           - { interprete: *ines, nombreVoix: 0 }
           - { interprete: *mael, nombreVoix: 0 }

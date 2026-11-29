@@ -17,6 +17,7 @@ const grille = { nombreMesures: 8, mots: ['lumière', null, 'pierre', null, 'riv
 	.map((mot, index) => ({ mesure: index + 1, temps: 3, positionMs: 1250 + 2000 * index, famille: index % 2 ? 'B' : 'A', mot })) };
 const vue = (bloc = {}) => ({ soiree: { pilotage: 'MANUEL' }, freestyle: { mancheId: 'm', etat: 'EN_COURS',
 	instrumentales: [instrumentale], passagesEnAttente: [], mesPassagesEnAttente: [], votes: [], nombreEnAttente: 0,
+	configurationInterface: { dureeAffichageMoyenneMs: 10_000 },
 	...bloc } });
 const bouton = (banc, libelle) => banc.principale.querySelectorAll('button').find(b => b.textContent === libelle);
 
@@ -51,6 +52,38 @@ test('la Console appelle le premier Passage et attend le reçu', async () => {
 		assert.doesNotMatch(banc.principale.textContent, /Envoi en cours|serveur/);
 	} finally { banc.module.demonter(); }
 	assert.equal(banc.abonnee(), false);
+});
+
+test('la salle et la Console montrent la moyenne à la clôture et la retirent à échéance pendant la pause', ({ mock }) => {
+	mock.timers.enable({ apis: ['setTimeout'] });
+	const cloture = Date.parse('2026-11-24T20:00:30Z');
+	let maintenant = cloture;
+	for (const [monter, acteur] of [[monterSalle, 'ECRAN'], [monterConsole, 'ANIMATEUR']]) {
+		const banc = creerBanc((zones, contexte) => {
+			contexte.maintenantServeur = () => maintenant;
+			return monter(zones, contexte);
+		}, acteur);
+		const zone = acteur === 'ECRAN' ? banc.laterale : banc.principale;
+		const vote = { ...passage, nombreVotes: 2, etat: 'OUVERT', moyenneDixiemes: null, suivantDemarre: false };
+		try {
+			maintenant = cloture;
+			banc.module.afficher(vue({ courant: passage, votes: [vote] }), capture);
+			assert.match(zone.textContent, /Jo · 2 votes/);
+			assert.doesNotMatch(zone.textContent, /sur 5/);
+
+			const clos = { ...vote, etat: 'CLOS', clotureLe: new Date(cloture).toISOString(), moyenneDixiemes: 45 };
+			maintenant = cloture + 11_000;
+			banc.module.afficher(vue({ votes: [clos] }), capture);
+			assert.match(zone.textContent, /4,5 sur 5/);
+
+			maintenant = cloture + 8_000;
+			banc.module.afficher(vue({ etat: 'EN_PAUSE', votes: [{ ...clos, suivantDemarre: true }] }), capture);
+			assert.match(zone.textContent, /4,5 sur 5/);
+			maintenant = cloture + 10_000;
+			mock.timers.tick(2_000);
+			assert.doesNotMatch(zone.textContent, /4,5 sur 5/);
+		} finally { banc.module.demonter(); }
+	}
 });
 
 test('la Manette peut laisser le hasard choisir, confirmer sa présence et envoyer une note', async () => {
@@ -246,8 +279,7 @@ test('la fin du fichier garde le son de Manche et la dernière mesure jusqu’à
 		banc.module.afficher(vueEnCours);
 		await terminerMicrotaches();
 		assert.deepEqual(appels.slice(avantFin), []);
-		const etatLecture = banc.principale.querySelector('[role="status"].freestyle__phase');
-		assert.equal(etatLecture.textContent, '');
+		assert.equal(banc.principale.querySelector('[role="status"].freestyle__phase'), null);
 		banc.module.afficher(vue({ courant: { ...salle.courant(), etat: 'TERMINE', positionChronologiqueMs: null }, grille: null,
 			lecteurDesigneId: 'l' }), { source: 'evenement', type: 'passage-termine' });
 		assert.deepEqual(appels.slice(avantFin), ['arrêter', false]);
@@ -264,7 +296,7 @@ test('un Écran de salle non désigné affiche la Grille sans jouer et cède la 
 		assert.deepEqual(appels, [true]);
 		assert.equal(salle.texte('freestyle__mot'), 'lumière');
 		assert.equal(salle.motActif(), true);
-		assert.match(banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
+		assert.doesNotMatch(banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
 		// Après la Grille, la dernière mesure reste affichée, sans mot actif ni annonce.
 		salle.avancer(16000);
 		banc.module.afficher(vue({ courant: salle.courant(1250), grille, lecteurDesigneId: 'l' }));
@@ -598,7 +630,7 @@ test('un Passage à plusieurs garde le lecteur désigné et continue de jouer pe
 		autre.banc.module.afficher(vue({ courant: enSceneSur(autre, 1250), grille, lecteurDesigneId: 'l' }), capture);
 		await terminerMicrotaches();
 		assert.deepEqual(autre.appels, [true]);
-		assert.match(autre.banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
+		assert.doesNotMatch(autre.banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
 		assert.equal(autre.texte('freestyle__interprete'), 'Zoé');
 	} finally { autre.banc.module.demonter(); }
 });

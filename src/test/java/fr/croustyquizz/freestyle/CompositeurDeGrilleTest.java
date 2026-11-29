@@ -19,9 +19,9 @@ class CompositeurDeGrilleTest {
 
     @Test
     void placeLesRimesAbabSurLeTroisiemeTempsSansCumulerLesArrondis() {
-        var grille = compositeur(70)
+        var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
                 .composer(reglages(SchemaDeRimes.ABAB, 8), new Instrumentale(INSTRUMENTALE_ID, "À la lueur", 92, 250, 60_000),
-                        DictionnaireDeRimesFactice.MOTS_DE_VILLE)
+                        DictionnaireDeRimesFactice.MOTS_DE_VILLE, new Random(70))
                 .orElseThrow();
 
         var mots = grille.mots().stream().map(GrilleDeRimes.Mot::mot).toList();
@@ -30,6 +30,10 @@ class CompositeurDeGrilleTest {
         assertThat(mots).doesNotHaveDuplicates();
         assertThat(List.of(familleA, familleB)).anySatisfy(famille -> assertThat(RIMES_EN_IERE).containsAll(famille))
                 .anySatisfy(famille -> assertThat(RIMES_EN_UIT).containsAll(famille));
+        assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::famille)
+                .containsExactly(SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B, SchemaDeRimes.Famille.A,
+                        SchemaDeRimes.Famille.B, SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B,
+                        SchemaDeRimes.Famille.A, SchemaDeRimes.Famille.B);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::mesure).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::temps).containsOnly(3);
         assertThat(grille.mots()).extracting(GrilleDeRimes.Mot::positionMs)
@@ -40,14 +44,15 @@ class CompositeurDeGrilleTest {
     void melangeLesDepartsEtLesRimesAChaqueGrilleDeFaconReproductible() {
         var reglages = reglages(SchemaDeRimes.ABAB, 8);
         var instrumentale = new Instrumentale(INSTRUMENTALE_ID, "À la lueur", 120, 0, 60_000);
-        var compositeur = compositeur(70);
+        var compositeur = new CompositeurDeGrille(new DictionnaireDeRimesFactice());
+        var hasard = new Random(70);
 
-        var premiere = compositeur.composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE).orElseThrow();
-        var seconde = compositeur.composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE).orElseThrow();
+        var premiere = compositeur.composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE, hasard).orElseThrow();
+        var seconde = compositeur.composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE, hasard).orElseThrow();
 
         assertThat(seconde.mots()).extracting(GrilleDeRimes.Mot::mot)
                 .isNotEqualTo(premiere.mots().stream().map(GrilleDeRimes.Mot::mot).toList());
-        assertThat(compositeur(70).composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE))
+        assertThat(compositeur.composer(reglages, instrumentale, DictionnaireDeRimesFactice.MOTS_DE_VILLE, new Random(70)))
                 .contains(premiere);
     }
 
@@ -55,9 +60,9 @@ class CompositeurDeGrilleTest {
     @CsvSource({"TOUS, 1-2-3-4-5-6-7-8", "PREMIER, 1-3", "DERNIER, 6-8", "AUCUN, aucun"})
     void masqueSelonLaPremiereOuDerniereOccurrenceDeChaqueFamilleSurTouteLaGrille(
             DifficulteFreestyle difficulte, String mesuresVisibles) {
-        var grille = compositeur(70)
+        var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
                 .composer(reglages(SchemaDeRimes.AABB, 8), new Instrumentale(INSTRUMENTALE_ID, "À la lueur", 120, 0, 60_000),
-                        DictionnaireDeRimesFactice.MOTS_DE_VILLE)
+                        DictionnaireDeRimesFactice.MOTS_DE_VILLE, new Random(70))
                 .orElseThrow();
 
         GrilleDeRimes projection = difficulte.appliquer(grille);
@@ -79,8 +84,9 @@ class CompositeurDeGrilleTest {
     void composeUneSeuleFamilleSansRepeterDeMotPourLesGrillesLongues(int nombreMesures, long dernierePosition) {
         var reglages = new ReglagesFreestyle(ThemeDeRimes.SOIREE, SchemaDeRimes.AAAA, DifficulteFreestyle.DERNIER,
                 nombreMesures, List.of(INSTRUMENTALE_ID));
-        var grille = compositeur(70)
-                .composer(reglages, new Instrumentale(INSTRUMENTALE_ID, "Départ", 125, 0, 90_000), List.of("voyage")).orElseThrow();
+        var grille = new CompositeurDeGrille(new DictionnaireDeRimesFactice())
+                .composer(reglages, new Instrumentale(INSTRUMENTALE_ID, "Départ", 125, 0, 90_000), List.of("voyage"), new Random(70))
+                .orElseThrow();
 
         assertThat(grille.mots()).hasSize(nombreMesures).extracting(GrilleDeRimes.Mot::mot).doesNotHaveDuplicates();
         assertThat(grille.mots().getLast().positionMs()).isEqualTo(dernierePosition);
@@ -95,12 +101,8 @@ class CompositeurDeGrilleTest {
         var instrumentale = new Instrumentale(INSTRUMENTALE_ID, "Départ", 125, 0, 90_000);
         var dictionnaire = new DictionnaireDeRimesFactice();
 
-        assertThat(new CompositeurDeGrille(dictionnaire, new Random(70))
-                .composer(reglages, instrumentale, dictionnaire.amorces(ThemeDeRimes.SPORT))).isEmpty();
-    }
-
-    private static CompositeurDeGrille compositeur(long graine) {
-        return new CompositeurDeGrille(new DictionnaireDeRimesFactice(), new Random(graine));
+        assertThat(new CompositeurDeGrille(dictionnaire)
+                .composer(reglages, instrumentale, dictionnaire.amorces(ThemeDeRimes.SPORT), new Random(70))).isEmpty();
     }
 
     private static ReglagesFreestyle reglages(SchemaDeRimes schema, int nombreMesures) {
