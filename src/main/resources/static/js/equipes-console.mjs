@@ -1,3 +1,4 @@
+import { nouvelleCle } from './api.js';
 import { ouvrirDialogue } from './dialogue.mjs';
 
 // Équipes de la Console, en Format Équipe (#343, ADR 0015) : le réglage « qui crée les Équipes », la création par
@@ -24,19 +25,22 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 	let synchronisee = false;
 	let envoi;
 	let aSupprimer;
+	// Préparation dédupliquée par Idempotency-Key : la même clé repart tant que le même nom n'a pas abouti.
+	let preparation;
 	zone.hidden = true;
 
 	const enEquipe = () => vue?.soiree?.format === 'EQUIPE' && Array.isArray(vue.equipes) && visible(vue);
 	const gerable = () => enEquipe() && vue.soiree.etat !== 'TERMINEE';
 	const peutEnvoyer = () => synchronisee && !envoi && gerable();
 
-	async function envoyer(methode, chemin, corps, recu) {
+	async function envoyer(methode, chemin, corps, recu, entetes) {
 		if (!peutEnvoyer()) return null;
 		const annulation = new AbortController();
 		envoi = annulation;
 		actualiser();
 		try {
-			const reponse = await contexte.envoyer(methode, chemin, corps, { signal: annulation.signal, recu });
+			const reponse = await contexte.envoyer(methode, chemin, corps,
+				{ signal: annulation.signal, recu, ...(entetes ? { entetes } : {}) });
 			if (!annulation.signal.aborted && reponse.statut >= 400) contexte.resynchroniser();
 			return reponse;
 		} catch {
@@ -79,7 +83,7 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 			abandonner.textContent = 'Annuler';
 			edition.append(champ, enregistrer, abandonner);
 			li.append(texte, renommer, supprimer, edition);
-			ligne = { li, texte, renommer, supprimer, edition, champ };
+			ligne = { id: equipe.id, li, texte, renommer, supprimer, edition, champ };
 			const fermerEdition = () => {
 				edition.hidden = true;
 				renommer.hidden = false;
@@ -114,6 +118,8 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 			lignes.set(equipe.id, ligne);
 		}
 		const membres = vue.joueurs.filter(joueur => joueur.equipeId === equipe.id).length;
+		// Renommée pendant la confirmation : celle-ci ne vaut plus, elle se redemande.
+		if (dialogue.open && aSupprimer?.id === equipe.id && aSupprimer.nom !== equipe.nom) dialogue.close();
 		ligne.nom = equipe.nom;
 		ligne.texte.textContent = `${equipe.nom} (${membres})`;
 		ligne.renommer.setAttribute('aria-label', `Renommer ${equipe.nom}`);
@@ -139,7 +145,10 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 			return;
 		}
 		if (reglage && reglage.value !== vue.soiree.creationEquipes) reglage.value = vue.soiree.creationEquipes ?? 'JOUEURS';
-		formulaire.hidden = !gerable();
+		// Préparer une Équipe n'a de sens qu'avec le réglage ANIMATEUR : sinon, les Joueurs créent les leurs (#343).
+		formulaire.hidden = !gerable() || vue.soiree.creationEquipes !== 'ANIMATEUR';
+		// Sur sa Manette, un délégué EQUIPES ne supprime pas sa propre Équipe : l'Animateur en décide.
+		const maPropreEquipe = vue.joueurId ? vue.joueurs.find(joueur => joueur.id === vue.joueurId)?.equipeId : undefined;
 		const focus = document.activeElement;
 		const presentes = new Set(vue.equipes.map(equipe => equipe.id));
 		const avant = [...lignes.keys()];
@@ -148,7 +157,7 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 		const affichees = vue.equipes.map(ligneDe);
 		for (const ligne of affichees) {
 			ligne.renommer.hidden = !gerable() || !ligne.edition.hidden;
-			ligne.supprimer.hidden = !gerable();
+			ligne.supprimer.hidden = !gerable() || (maPropreEquipe !== undefined && ligne.id === maPropreEquipe);
 		}
 		if (affichees.length) {
 			liste.replaceChildren(...affichees.map(ligne => ligne.li));
@@ -181,7 +190,11 @@ export function monterEquipesConsole(zone, dialogue, contexte, { visible = () =>
 			nom.focus();
 			return;
 		}
-		const reponse = await envoyer('POST', `${route}/equipes`, { nom: saisi }, `Équipe ${saisi} créée.`);
+		if (preparation?.nom !== saisi) preparation = { nom: saisi, cle: nouvelleCle() };
+		const reponse = await envoyer('POST', `${route}/equipes/preparees`, { nom: saisi }, `Équipe ${saisi} préparée.`,
+			{ 'Idempotency-Key': preparation.cle });
+		// Une issue inconnue garde la clé pour un nouvel essai ; une réponse, même un refus, la libère.
+		if (reponse) preparation = undefined;
 		if (reponse && reponse.statut < 300) nom.value = '';
 	}, { signal });
 

@@ -56,8 +56,9 @@ export function monterEquipeManette(zone, contexte) {
 		const moi = vue.joueurs.find(joueur => joueur.id === vue.joueurId);
 		const actuelle = vue.equipes.find(equipe => equipe.id === moi?.equipeId);
 		const figee = Boolean(actuelle) && vue.soiree.etat === 'EN_COURS';
-		// Réglage ANIMATEUR (#343) : le Joueur ne fait que rejoindre, sauf s'il est délégué EQUIPES.
-		const peutCreer = vue.soiree.creationEquipes !== 'ANIMATEUR' || Boolean(vue.delegation?.pouvoirs?.includes('EQUIPES'));
+		// Réglage ANIMATEUR (#343) : le Joueur ne fait que rejoindre ; un délégué EQUIPES prépare les Équipes depuis
+		// le panneau de gestion, sans en devenir membre.
+		const peutCreer = vue.soiree.creationEquipes !== 'ANIMATEUR';
 		if (actuelle) statut.textContent = `Tu joues avec ${actuelle.nom}.`;
 		else if (!peutCreer && !vue.equipes.length) statut.textContent = 'L’Animateur prépare les Équipes. Patiente un instant.';
 		else statut.textContent = 'Choisis ton Équipe pour jouer.';

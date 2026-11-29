@@ -44,9 +44,9 @@ function banc({ avecReglage = true, visible } = {}) {
 	const outils = contexteDeTest();
 	const module = monterEquipesConsole(zone, dialogue, outils.contexte, visible ? { visible } : undefined);
 	const afficher = ({ etat = 'OUVERTE', format = 'EQUIPE', creationEquipes = 'JOUEURS', equipes = [GOURMANDS, FONDANTS],
-		joueurs = [LEA], delegation = null } = {}) =>
+		joueurs = [LEA], delegation = null, joueurId } = {}) =>
 		module.afficher({ soiree: { etat, format, creationEquipes }, equipes: format === 'EQUIPE' ? equipes : undefined,
-			joueurs, delegation });
+			joueurs, delegation, ...(joueurId ? { joueurId } : {}) });
 	const boutons = libelle => liste.querySelectorAll('button').filter(bouton => bouton.textContent === libelle);
 	return { ...outils, document, zone, reglage, liste, formulaire, nom, dialogue, titre, confirmer, module, afficher,
 		boutons };
@@ -72,19 +72,30 @@ test('Console : le réglage de création se change en préparation ou Soirée ou
 	b.module.demonter();
 });
 
-test('Console : l’Animateur crée, renomme et supprime une Équipe, la suppression après confirmation', async () => {
+test('Console : l’Animateur prépare, renomme et supprime une Équipe, la suppression après confirmation', async () => {
 	const b = banc();
 	b.changerEtat('synchronisee');
 	b.afficher();
+	assert.equal(b.formulaire.hidden, true, 'avec le réglage JOUEURS, les Joueurs créent leurs Équipes');
+	b.afficher({ creationEquipes: 'ANIMATEUR' });
+	assert.equal(b.formulaire.hidden, false);
 	assert.deepEqual(b.liste.querySelectorAll('span').map(texte => texte.textContent),
 		['Les Gourmands (1)', 'Les Fondants (0)']);
 
 	b.nom.value = ' Les Gourmets ';
 	b.formulaire.dispatchEvent({ type: 'submit' });
-	assert.deepEqual(b.appels[0].args.slice(0, 3), ['POST', '/api/soirees/s-1/equipes', { nom: 'Les Gourmets' }]);
-	b.appels[0].resoudre({ statut: 201, corps: { id: 'e-3', nom: 'Les Gourmets' } });
+	assert.deepEqual(b.appels[0].args.slice(0, 3), ['POST', '/api/soirees/s-1/equipes/preparees', { nom: 'Les Gourmets' }]);
+	const cle = b.appels[0].args[3].entetes['Idempotency-Key'];
+	assert.match(cle, /^[0-9a-f-]{36}$/i);
+	// Issue inconnue : le nouvel essai du même nom garde la même clé.
+	b.appels[0].rejeter(new TypeError('réseau'));
+	await terminerMicrotaches();
+	b.formulaire.dispatchEvent({ type: 'submit' });
+	assert.equal(b.appels[1].args[3].entetes['Idempotency-Key'], cle);
+	b.appels[1].resoudre({ statut: 201, corps: { id: 'e-3', nom: 'Les Gourmets' } });
 	await terminerMicrotaches();
 	assert.equal(b.nom.value, '');
+	b.appels.length = 0;
 
 	const [renommerGourmands] = b.boutons('Renommer');
 	renommerGourmands.click();
@@ -94,8 +105,8 @@ test('Console : l’Animateur crée, renomme et supprime une Équipe, la suppres
 	assert.equal(champ.value, 'Les Gourmands');
 	champ.value = 'Les Gloutons';
 	edition.dispatchEvent({ type: 'submit' });
-	assert.deepEqual(b.appels[1].args.slice(0, 3), ['PUT', '/api/soirees/s-1/equipes/e-1', { nom: 'Les Gloutons' }]);
-	b.appels[1].resoudre({ statut: 200, corps: { id: 'e-1', nom: 'Les Gloutons' } });
+	assert.deepEqual(b.appels[0].args.slice(0, 3), ['PUT', '/api/soirees/s-1/equipes/e-1', { nom: 'Les Gloutons' }]);
+	b.appels[0].resoudre({ statut: 200, corps: { id: 'e-1', nom: 'Les Gloutons' } });
 	await terminerMicrotaches();
 	assert.equal(edition.hidden, true);
 
@@ -103,9 +114,22 @@ test('Console : l’Animateur crée, renomme et supprime une Équipe, la suppres
 	supprimerFondants.click();
 	assert.equal(b.dialogue.open, true);
 	assert.equal(b.titre.textContent, 'Supprimer Les Fondants ?');
-	assert.equal(b.appels.length, 2, 'rien ne part avant la confirmation');
+	assert.equal(b.appels.length, 1, 'rien ne part avant la confirmation');
 	b.confirmer.click();
-	assert.deepEqual(b.appels[2].args.slice(0, 2), ['DELETE', '/api/soirees/s-1/equipes/e-2']);
+	assert.deepEqual(b.appels[1].args.slice(0, 2), ['DELETE', '/api/soirees/s-1/equipes/e-2']);
+	b.module.demonter();
+});
+
+test('Console : une Équipe renommée pendant la confirmation de sa suppression ferme le dialogue', () => {
+	const b = banc();
+	b.changerEtat('synchronisee');
+	b.afficher();
+	b.boutons('Supprimer')[1].click();
+	assert.equal(b.dialogue.open, true);
+
+	b.afficher({ equipes: [GOURMANDS, { ...FONDANTS, nom: 'Les Fondus' }] });
+
+	assert.equal(b.dialogue.open, false, 'la confirmation visait l’ancien nom');
 	b.module.demonter();
 });
 
@@ -131,13 +155,15 @@ test('Manette déléguée EQUIPES : le même panneau, sans réglage, pour le seu
 	b.afficher();
 	assert.equal(b.zone.hidden, true, 'sans Délégation EQUIPES');
 
-	b.afficher({ delegation: { pouvoirs: ['EQUIPES'] } });
+	b.afficher({ delegation: { pouvoirs: ['EQUIPES'] }, joueurId: 'j-lea' });
 	assert.equal(b.zone.hidden, false);
 	assert.equal(b.boutons('Renommer').length, 2);
+	// Léa est des Gourmands : elle ne supprime pas sa propre Équipe, l'Animateur en décide.
+	assert.deepEqual(b.boutons('Supprimer').map(bouton => bouton.hidden), [true, false]);
 	b.module.demonter();
 });
 
-test('Manette : avec le réglage ANIMATEUR, le Joueur ne fait que rejoindre, sauf délégué EQUIPES', () => {
+test('Manette : avec le réglage ANIMATEUR, le Joueur ne fait que rejoindre, même délégué EQUIPES', () => {
 	const document = creerDocument();
 	const zone = document.createElement('section');
 	document.body.append(zone);
@@ -156,7 +182,8 @@ test('Manette : avec le réglage ANIMATEUR, le Joueur ne fait que rejoindre, sau
 	assert.equal(zone.querySelector('p').textContent, 'Choisis ton Équipe pour jouer.');
 	assert.equal(zone.querySelector('form').hidden, true);
 
+	// Le délégué prépare les Équipes depuis son panneau de gestion, sans en devenir membre.
 	afficher([GOURMANDS], { pouvoirs: ['EQUIPES'] });
-	assert.equal(zone.querySelector('form').hidden, false);
+	assert.equal(zone.querySelector('form').hidden, true);
 	module.demonter();
 });
