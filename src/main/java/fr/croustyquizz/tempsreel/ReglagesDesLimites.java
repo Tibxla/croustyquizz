@@ -30,10 +30,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param connexionAdresse par adresse IP : borne le nombre de vérifications BCrypt, même avec des e-mails différents
  * @param connexionEmail par couple e-mail normalisé et adresse IP : seuls les échecs d'identification comptent
  * @param inscriptionAdresse par adresse IP : la rafale accueille plusieurs Animateurs sur un même réseau
+ * @param inscriptionContact par adresse IP, toutes Soirées confondues : les Joueurs d'une salle peuvent s'inscrire en même temps
  */
 @ConfigurationProperties("croustyquizz.limites")
 public record ReglagesDesLimites(boolean actif, int plafondCles, Seuil buzz, Seuil reponses, Seuil codesInconnus,
-		Seuil arrivees, Seuil accesEcran, Seuil qrCode, Seuil connexionAdresse, Seuil connexionEmail, Seuil inscriptionAdresse) {
+		Seuil arrivees, Seuil accesEcran, Seuil qrCode, Seuil connexionAdresse, Seuil connexionEmail,
+		Seuil inscriptionAdresse, Seuil inscriptionContact) {
 
 	public ReglagesDesLimites {
 		if (plafondCles <= 0) {
@@ -48,6 +50,7 @@ public record ReglagesDesLimites(boolean actif, int plafondCles, Seuil buzz, Seu
 		Objects.requireNonNull(connexionAdresse, "croustyquizz.limites.connexion-adresse manquant");
 		Objects.requireNonNull(connexionEmail, "croustyquizz.limites.connexion-email manquant");
 		Objects.requireNonNull(inscriptionAdresse, "croustyquizz.limites.inscription-adresse manquant");
+		Objects.requireNonNull(inscriptionContact, "croustyquizz.limites.inscription-contact manquant");
 	}
 
 	/** Rafale acceptée d'un coup, puis un jeton regagné à chaque intervalle. */

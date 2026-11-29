@@ -1838,6 +1838,10 @@ $defs:
         - TEXTE_SMS_INVALIDE
         - AUCUN_CONTACT_ELIGIBLE
         - CLE_IDEMPOTENCE_REUTILISEE
+        - CONSENTEMENT_REQUIS
+        - MENTION_MODIFIEE
+        - NUMERO_INVALIDE
+        - LIEN_INVALIDE
       detail:
         type: string
         minLength: 1
@@ -5595,6 +5599,56 @@ $defs:
         statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
         motif: { type: string, minLength: 1 }
         identifiantPrestataire: { type: 'null' }
+
+  InformationContact:
+    type: object
+    additionalProperties: false
+    required: [mention, declaration]
+    properties:
+      mention: { type: string, minLength: 1, maxLength: 600 }
+      declaration: { type: string, minLength: 1, maxLength: 120 }
+  InscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, mention, declaration]
+    properties:
+      prenom: { type: string, maxLength: 120 }
+      nom: { type: string, maxLength: 120 }
+      numero: { type: string, maxLength: 40 }
+      mention: { type: string, maxLength: 600 }
+      declaration: { type: string, maxLength: 120 }
+      consentement: { type: boolean, default: false }
+  RecuInscriptionContact:
+    type: object
+    const: { recu: true }
+  DesinscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [cle]
+    properties:
+      cle: { type: string, maxLength: 80 }
+  ContactDuLieu:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, consentiLe, mention]
+    properties:
+      prenom: { type: string, minLength: 1, maxLength: 120 }
+      nom: { type: string, minLength: 1, maxLength: 120 }
+      numero: { type: string, pattern: '^\+33[67][0-9]{8}$' }
+      consentiLe: { type: string, format: date-time }
+      mention: { type: string, minLength: 1, maxLength: 600 }
+  ListeContacts:
+    type: object
+    additionalProperties: false
+    required: [contacts]
+    properties:
+      contacts:
+        type: array
+        items: { $ref: '#/$defs/ContactDuLieu' }
+  ExportContactsCsv:
+    type: string
+    pattern: '^\uFEFF"Prénom","Nom","Téléphone","Consentement donné le","Mention acceptée"'
+
   Pouvoir:
     type: string
     enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]

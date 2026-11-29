@@ -77,7 +77,9 @@ const interditsParVue = {
 };
 const secretsCommuns = ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
   'AppairageEcranDeSalle', 'AccesEcranDeSalle',
-  'InscriptionAnimateur', 'MorceauDuCatalogue', 'ResultatsCatalogueMusical', 'SelectionComposee', 'SelectionDemandee'];
+  'InscriptionAnimateur', 'MorceauDuCatalogue', 'ResultatsCatalogueMusical', 'SelectionComposee', 'SelectionDemandee',
+  'ContactDuLieu', 'ListeContacts', 'RecuInscriptionContact', 'InscriptionContact', 'DesinscriptionContact',
+  'ExportContactsCsv'];
 // Seule la Délégation (#67) apporte à une Manette les photos en attente, sans leur JPEG : le reste de la vue
 // garde la règle commune, et la Délégation n’emprunte aucun bloc ni secret de la Console.
 const delegationManette = 'DelegationManette';
@@ -161,7 +163,7 @@ assert.ok(Object.values(asynchrone.operations).every((operation) => operation.ac
 
 const nomsParcours = ['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke',
   'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'freestyle', 'freestyle-a-plusieurs', 'delegation',
-  'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms'];
+  'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms', 'contacts'];
 const parcours = await Promise.all(nomsParcours.map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));

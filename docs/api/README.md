@@ -188,7 +188,9 @@ La pause gèle le temps restant ; la reprise crée une nouvelle échéance serve
 
 ## Limite de requêtes
 
-Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, ainsi que la connexion et l’inscription de l’Animateur (#238). Au-delà, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. La requête ne change rien : ni reçu ni mutation. Une Manette affiche le `detail` comme tout refus ; rien ne réessaie automatiquement. Chaque seuil a un compteur par clé, si bien qu’une Manette qui martèle ne gêne pas sa voisine. Les seuils par défaut sont réglables (`docs/deploiement.md`, « Limite de requêtes ») :
+Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, la connexion et l’inscription de l’Animateur (#238) et l’inscription comme Contact du Lieu (#32). Au-delà du seuil, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. Le refus ne crée aucun reçu ni mutation. La Manette affiche le `detail` et attend une nouvelle action du Joueur.
+
+Chaque seuil a un compteur par clé. Les routes limitées par jeton donnent à chaque Manette son propre compteur. Sur les routes limitées par adresse IP, les appareils qui partagent une adresse utilisent la même rafale. Le tableau donne les seuils par défaut, réglables comme décrit dans [le guide de déploiement](../deploiement.md#limite-de-requêtes).
 
 | Routes | Clé | Rafale, puis rythme |
 |---|---|---|
@@ -202,6 +204,7 @@ Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, 
 | `connecterAnimateur` | adresse IP | 20, puis 1 toutes les 3 s |
 | `connecterAnimateur`, échecs d’identification (`401 IDENTIFIANTS_INVALIDES`) | couple e-mail normalisé et adresse IP | 5, puis 1 toutes les 30 s |
 | `inscrireAnimateur` | adresse IP | 20, puis 1 toutes les 30 s |
+| `inscrireContact` | adresse IP, toutes Soirées confondues | 60, puis 1 toutes les 6 s |
 
 Le seuil par adresse IP borne les vérifications BCrypt, y compris quand les e-mails diffèrent. Après validation de la saisie, un couple e-mail et adresse IP qui a épuisé ses essais reçoit `429` avant la vérification du mot de passe. Sur le même réseau, les variantes de casse d’un e-mail partagent ce seau, même si le compte est inconnu. Une autre adresse IP a son propre seau pour le même e-mail. Seul un échec d’identification crée ou débite un seau pour ce couple. La rafale de 20 inscriptions permet à plusieurs Animateurs de créer leur compte en même temps derrière un NAT commun.
 
@@ -676,7 +679,7 @@ dans six segments au plus. Le texte vide ou trop long donne 422 `TEXTE_SMS_INVAL
 Le champ obligatoire `modeEnvoi` indique le mode actif dans l’aperçu et la liste des Campagnes.
 Il vaut `SIMULE` pour les envois simulés, `TWILIO` pour l’envoi du texte composé par Twilio
 et `TWILIO_ESSAI` pour l’envoi d’un message type de Twilio aux numéros vérifiés. En mode d’essai,
-le texte de la Campagne et son lien STOP restent visibles dans l’aperçu. L’API Twilio reçoit le
+le texte de la Campagne et le lien STOP d’exemple restent visibles dans l’aperçu. L’API Twilio reçoit le
 nom du modèle à envoyer. Le compteur de segments et le coût estimé portent dans les trois modes
 sur le texte composé par CroustyQuizz, lien STOP compris.
 
@@ -692,8 +695,7 @@ Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
 Une erreur d’exécution de la Campagne déclenche une reprise après 30, 60, puis 120 secondes
 au maximum, dans un créneau autorisé. Dès qu’un Contact est traité, le compteur des erreurs
 d’exécution revient à zéro. Après cinq erreurs d’exécution consécutives, la Campagne figure dans
-la liste en état `ECHOUEE`, avec les résultats déjà enregistrés. Les Contacts encore en attente
-n’ont pas de résultat d’envoi.
+la liste en état `ECHOUEE`, avec les résultats déjà enregistrés.
 
 La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
 au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
@@ -709,6 +711,51 @@ indique une réponse interrompue, un délai de lecture dépassé ou une tentativ
 à la reprise. Le Contact peut avoir reçu le SMS. Cette tentative compte uniquement dans
 `confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et `CONFIRMATION_INCONNUE`,
 le motif ne contient aucune donnée de Contact.
+
+## Contacts du Lieu (#32)
+
+Une Manette authentifiée lit la mention d’information du Lieu de sa Soirée. Elle
+l’affiche avant la case de Consentement, décochée au départ. Elle renvoie
+la mention et le libellé exact de la case avec le formulaire. Si le texte a changé, elle affiche la
+nouvelle version et redemande le Consentement. Les Joueurs peuvent encore s’inscrire
+comme Contact après la fin de leur Soirée. Le POST suit le seuil d’`inscrireContact`
+décrit dans [Limite de requêtes](#limite-de-requêtes).
+
+Les numéros mobiles de France métropolitaine sont acceptés en format national
+(06 ou 07) et international (+33 ou 0033), avec ou sans séparateurs usuels.
+En format international, le zéro initial du numéro national est facultatif.
+Le serveur les conserve au format international compact. Chaque Lieu enregistre
+une seule fiche par numéro, avec l’heure et le texte exact du
+Consentement. La preuve réunit la mention d’information et le libellé de la case. Les coordonnées expirent trois ans après ce Consentement et sont
+purgées toutes les heures. L’expiration les exclut immédiatement des listes,
+exports et Campagnes.
+
+Après validation du formulaire, le POST répond toujours `200` avec `{"recu":true}` et
+un délai comparable, que le numéro soit nouveau, actif ou désinscrit. Une saisie
+laisse la fiche active intacte, y compris sa preuve de Consentement et sa date
+d’expiration. Un numéro désinscrit ne donne lieu à aucun enregistrement.
+Chaque SMS composé par CroustyQuizz contient le lien personnel de désinscription.
+En mode `TWILIO_ESSAI`, le destinataire reçoit le message type de Twilio. Le fragment de la page
+publique est retiré après lecture. La clé voyage seulement dans le corps JSON du POST de
+désinscription. La désinscription efface les coordonnées et le Consentement.
+Une empreinte protégée du numéro par Lieu et l’identifiant technique du lien
+suffisent à bloquer une nouvelle inscription et à confirmer un rejeu de la
+désinscription. Ces données d’opposition sont gardées tant que le Lieu existe.
+
+Seule la session d’un Animateur permet de lister et d’exporter les Contacts
+actifs de son Lieu. Le fichier CSV commence par un BOM UTF-8 pour qu’Excel lise les accents. Les cellules qui
+pourraient être lues comme des formules, dont les numéros commençant par « + »,
+commencent par une apostrophe. Aucun numéro, Consentement ni lien de Contact
+ne figure dans les Vues synchronisées ni dans les événements.
+
+Voir [le parcours complet](exemples/parcours-contacts.yaml).
+
+L’adresse absolue utilisée dans les SMS vient de
+`CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` si elle est configurée, puis de
+`RENDER_EXTERNAL_URL` sur Render. En développement, elle utilise l’adresse
+locale et le port de l’application. Sur un autre hébergement, définir l’adresse
+HTTPS publique, chemin de contexte compris s’il y en a un. Une adresse de boucle locale
+est acceptée uniquement avec le profil `dev`.
 
 ## Délégation (#67)
 

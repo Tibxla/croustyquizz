@@ -67,6 +67,11 @@ Dans `.env`, renseigner `POSTGRES_PASSWORD` avec un mot de passe long et unique.
 Conserver `POSTGRES_DB` et `POSTGRES_USER`, ou choisir leurs valeurs avant le
 premier démarrage. Inscrire la version choisie, sans `v`, dans
 `CROUSTYQUIZZ_VERSION`, par exemple `0.1.0` une fois cette livraison disponible.
+Renseigner `CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` avec l’adresse HTTPS publique
+de CroustyQuizz (Tailscale Funnel ou proxy, chemin de contexte compris). Les liens
+de désinscription inclus dans les SMS utilisent cette adresse. Sur Render,
+`RENDER_EXTERNAL_URL` fournit la valeur par défaut. Hors du profil `dev`, une
+adresse de boucle locale comme `localhost`, `127.0.0.1` ou `[::1]` bloque le démarrage.
 Le fichier `.env` reste sur le serveur et n'est jamais ajouté à Git.
 Changer ces variables après l'initialisation ne change pas les identifiants de
 la base déjà stockée dans le volume.
@@ -173,9 +178,9 @@ Vérifié le 10/11 sur une installation d'essai : écriture refusée dans `/app`
 ## Limite de requêtes
 
 `LimiteDeRequetes` (package `tempsreel`) protège le Buzz, les Réponses, l'accès à une
-Soirée (#4), ainsi que la connexion et l'inscription de l'Animateur (#238). Chaque
-seuil a un seau à jetons par clé, en mémoire : une seule instance tourne,
-la mémoire locale suffit. Un seau accepte une rafale, puis regagne un jeton à chaque
+Soirée (#4), la connexion et l'inscription de l'Animateur (#238) et l'inscription
+comme Contact du Lieu (#32). Chaque seuil a un seau à jetons par clé dans la mémoire
+de l'instance. Un seau accepte une rafale, puis regagne un jeton à chaque
 intervalle. Au-delà, le serveur répond `429 TROP_DE_REQUETES` avec `Retry-After`, sans
 reçu ni mutation métier. La Manette affiche le message sans réessayer automatiquement.
 
@@ -190,6 +195,7 @@ reçu ni mutation métier. La Manette affiche le message sans réessayer automat
 | Connexion de l'Animateur | adresse IP | 20 | 1 toutes les 3 s | Borne les calculs BCrypt depuis un réseau, même si les e-mails changent à chaque essai. |
 | Connexion de l'Animateur, échecs d'identification | couple e-mail normalisé et adresse IP | 5 | 1 toutes les 30 s | Les échecs depuis un réseau laissent les essais des autres réseaux disponibles. |
 | Inscription de l'Animateur | adresse IP | 20 | 1 toutes les 30 s | Accueille plusieurs Animateurs derrière le même NAT et freine la création en série de comptes. |
+| Inscription comme Contact du Lieu | adresse IP, toutes Soirées confondues | 60 | 1 toutes les 6 s | Permet aux Joueurs d'une salle de s'inscrire en même temps sur le même réseau. |
 
 Le seuil des codes est plus large que 10 par minute : dans un lieu, tous les téléphones
 sur le Wi-Fi sortent par la même adresse IP, et une salle de 60 se trompe de code plus

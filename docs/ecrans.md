@@ -118,7 +118,7 @@ Le test `SoireesDuLieuHttpTest` vérifie la route sur PostgreSQL contre le contr
 
 ## Recette des pages de l’Animateur hors Console (#282)
 
-L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu, les Campagnes SMS et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation, les Salles du Lieu et les Campagnes SMS, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
+L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu, les Contacts du Lieu, les Campagnes SMS et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation, les Salles du Lieu, les Contacts du Lieu et les Campagnes SMS, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
 
 1. Déconnecté, ouvrir `/` : la page suit la charte (brun tabac, tutoiement) et propose deux tickets, « J’anime une Soirée » (vers `/soirees.html`, donc la connexion) et « Je rejoins une Soirée » (vers `/rejoindre.html`), plus « Crée-le » pour un Lieu sans compte.
 2. Sur la connexion et l’inscription, le mot-symbole ramène à l’accueil et « Rejoindre une Soirée » oriente un Joueur égaré. Après l’inscription, les Soirées du Lieu affichent « Ton Lieu est créé. » en vert d’eau.
@@ -745,9 +745,8 @@ téléphone et la lecture à 5 m.
 2. Sans Contacts, vérifie le message sur le Consentement donné depuis la Manette. Rédige un SMS
    puis clique sur **Prévisualiser**. Les compteurs évoluent pendant la saisie. L’aperçu affiche
    la mention STOP avec un lien fictif, zéro destinataire et un coût de 0,00 €. L’envoi reste désactivé.
-3. Pour essayer l’envoi simulé, démarre localement avec le profil `dev` et la propriété
-   `croustyquizz.campagnes.contacts-demonstration=true`. Ouvre à nouveau la page et rédige un SMS.
-   L’aperçu compte trois Contacts fictifs. **Envoyer** ou **Programmer** ouvre une confirmation qui rappelle
+3. Pour essayer l’envoi simulé, inscris un Contact depuis la Manette selon la recette ci-dessous.
+   Ouvre à nouveau la page et rédige un SMS. L’aperçu compte un Contact. **Envoyer** ou **Programmer** ouvre une confirmation qui rappelle
    le coût, les destinataires et le créneau en heure de Paris. Annule une première fois, puis confirme.
    L’historique affiche la Campagne et ses compteurs. Une Campagne programmée garde ce statut jusqu’au créneau prévu.
 4. Sur téléphone, tablette et ordinateur, vérifie que le texte long et le lien STOP passent à la ligne,
@@ -757,8 +756,7 @@ téléphone et la lecture à 5 m.
    Clique sur **Remplacer les caractères spéciaux** : l’apostrophe droite ramène le brouillon à un
    segment. Prévisualise à nouveau pour obtenir le nombre de segments calculé par le serveur.
 
-Le prestataire factice simule les envois sans connexion réseau. Les Contacts de démonstration sont
-réservés au développement et désactivés par défaut.
+Le prestataire factice simule les envois sans connexion réseau.
 
 ### Recette avec Twilio
 
@@ -766,6 +764,28 @@ réservés au développement et désactivés par défaut.
 2. Vérifie le numéro de Tibxla dans Twilio au format `+33 6…` (sans le `0` après `+33`), puis inscris-le comme unique Contact consentant du Lieu de test (#32).
 3. Dans **Campagnes SMS**, vérifie le bandeau **Compte d’essai Twilio**. Prévisualise un texte court, vérifie que l’aperçu compte un destinataire et confirme pendant un créneau d’envoi.
 4. Dans l’historique, vérifie que la Campagne se termine avec un envoi accepté. Sur le téléphone de Tibxla, constate la réception du message type et la mention d’essai.
+
+## Contacts du Lieu (#32)
+
+1. Crée un Lieu fictif depuis `/inscription.html`, puis prépare et ouvre une Soirée aux Joueurs.
+   Dans un autre profil de navigateur, rejoins la Soirée par son code et choisis un pseudo.
+2. Sur la Manette, ouvre **Recevoir les offres du Lieu par SMS**, sous la zone de jeu.
+   Vérifie que la mention nomme le Lieu, explique l’usage des coordonnées, les trois ans de
+   conservation et le retrait par le lien personnel inclus dans chaque SMS. Vérifie que la case est décochée et
+   que le formulaire se ferme avec Échap ou le bouton de fermeture. En fin de Soirée,
+   l’invitation apparaît et le formulaire reste fermé.
+3. Saisis un prénom et un nom de fiction et le numéro fictif `06 39 98 00 32`.
+   Tente l’inscription sans cocher la case, puis coche-la et valide. La Manette affiche
+   « C'est noté. Chaque SMS du Lieu contient ton lien pour te désinscrire. »
+4. Dans le menu du compte du gérant, ouvre **Contacts du Lieu**. Vérifie le numéro
+   normalisé, la date et **Texte accepté**. Exporte le CSV et ouvre ensuite **Campagnes SMS**.
+   Prévisualise un message et vérifie que l’aperçu compte un destinataire. Avec la session
+   d’un autre Lieu, la liste et le CSV sont vides.
+5. Dans un SMS composé par CroustyQuizz, ouvre le lien de la mention STOP et confirme avec
+   **Me désinscrire**. Recharge la liste du gérant.
+   Le Contact a disparu de la liste et du CSV et le prochain aperçu compte zéro destinataire.
+   Rouvre le même lien et confirme à nouveau. La désinscription est toujours confirmée.
+   `ContactsHttpTest` vérifie ce parcours avec un SMS simulé.
 
 ## Délégation (#67)
 
