@@ -39,7 +39,9 @@ public record MorceauEnCours(int numero, UUID etapeId, PhaseBlindTest phase, URI
 		bloques = List.copyOf(bloques);
 		ontPropose = List.copyOf(ontPropose);
 		partiesTrouvees = List.copyOf(partiesTrouvees);
-		propositions = propositions == null ? List.of() : List.copyOf(propositions);
+		List<PartieTrouvee> trouvees = partiesTrouvees;
+		propositions = propositions == null ? List.of()
+				: propositions.stream().map(proposition -> proposition.avecArtisteRetrouve(trouvees)).toList();
 	}
 
 	static MorceauEnCours enPreparation(int numero, UUID etapeId) {

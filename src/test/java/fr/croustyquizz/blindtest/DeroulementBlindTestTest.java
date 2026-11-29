@@ -28,6 +28,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 
@@ -869,6 +872,42 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::partie).containsExactly(PartieDuMorceau.TITRE);
 		assertThat(courant().bloques()).containsExactly(LEA);
 		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 0));
+	}
+
+	@Test
+	void uneMancheEnregistreeAvantLesArtistesSeRestaureAvecSesPointsEtResteArbitrable() {
+		demarrer();
+		horloge.avancer(Duration.ofSeconds(3));
+		buzz(LEA);
+		valider(LEA, "Halo", "Queen B");
+		arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.JUSTE);
+		buzz(SAM);
+		valider(SAM, "", "");
+		InstantaneBlindTest avant = blindTest.instantane();
+
+		// Avant #327, une Proposition jugée portait un seul champ « artiste » (ChampJuge) au lieu de « artistes ».
+		JsonMapper json = JsonMapper.builder().build();
+		ObjectNode etat = json.valueToTree(avant.etat());
+		for (JsonNode proposition : etat.path("courant").path("propositions")) {
+			ObjectNode ancienne = (ObjectNode) proposition;
+			JsonNode artistes = ancienne.remove("artistes");
+			boolean juste = !artistes.path("trouves").isEmpty();
+			ancienne.putObject("artiste")
+					.put("saisie", artistes.path("saisies").get(0).asString())
+					.put("verdict", juste ? "JUSTE" : "FAUX")
+					.put("arbitre", juste && artistes.path("trouves").get(0).path("arbitre").asBoolean());
+		}
+		DeroulementBlindTest restaure = fabrique().restaurer(
+				new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++), REGLAGES,
+				json.treeToValue(etat, EtatBlindTestPersiste.class), avant.etatManche());
+
+		assertThat(restaure.instantane()).isEqualTo(avant);
+		assertThat(restaure.points()).containsExactly(
+				new AttributionDePoints(LEA, 100, "Titre et artiste trouvés", true, 3000));
+		// Refuser l'artiste accordé avant le redéploiement retire ses 40 points, au même temps de Buzz.
+		blindTest = restaure;
+		assertThat(arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.FAUX)).isInstanceOf(Accepte.class);
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 3000));
 	}
 
 	@Test
