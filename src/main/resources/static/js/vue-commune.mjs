@@ -75,9 +75,10 @@ export function decrireConnexion(etat) {
 /**
  * Lignes de la liste des Joueurs. En Format Équipe (vue.equipes présent, ADR 0015), une ligne par Équipe dans
  * l'ordre de création, « Les Croustillants (3) : Léa, Tom, Nina », puis « Sans Équipe » s'il en reste ; la Console
- * signale les Joueurs déconnectés. En Solo, une ligne par Joueur, comme avant.
+ * signale les Joueurs déconnectés. En Solo, une ligne par Joueur, comme avant. sansEquipeEnTete place « Sans
+ * Équipe » d'abord : l'Écran de salle n'a que quatre lignes, et ce groupe est celui qu'il faut encore inviter.
  */
-export function decrireJoueurs(vue, { animateur = false } = {}) {
+export function decrireJoueurs(vue, { animateur = false, sansEquipeEnTete = false } = {}) {
 	const nommer = j => (animateur && !j.connecte ? `${j.pseudo} (déconnecté)` : j.pseudo);
 	if (!Array.isArray(vue.equipes)) {
 		return vue.joueurs.map(j => (animateur ? `${j.pseudo} · ${j.connecte ? 'connecté' : 'déconnecté'}` : j.pseudo));
@@ -86,8 +87,15 @@ export function decrireJoueurs(vue, { animateur = false } = {}) {
 	const lignes = vue.equipes.map(equipe => groupe(equipe.nom, vue.joueurs.filter(j => j.equipeId === equipe.id)));
 	const connues = new Set(vue.equipes.map(equipe => equipe.id));
 	const sans = vue.joueurs.filter(j => !connues.has(j.equipeId));
-	if (sans.length) lignes.push(groupe('Sans Équipe', sans));
+	if (sans.length) lignes[sansEquipeEnTete ? 'unshift' : 'push'](groupe('Sans Équipe', sans));
 	return lignes;
+}
+
+/** Joueurs de l'accueil de la salle (« Déjà là ») : en Format Équipe, chacun avec son Équipe. */
+export function joueursAvecEquipe(vue) {
+	if (!Array.isArray(vue.equipes)) return vue.joueurs;
+	const noms = new Map(vue.equipes.map(equipe => [equipe.id, equipe.nom]));
+	return vue.joueurs.map(j => (noms.has(j.equipeId) ? { ...j, pseudo: `${j.pseudo} · ${noms.get(j.equipeId)}` } : j));
 }
 
 // Aucune règle de jeu ici : l'éligibilité du retardataire vient du serveur (eligiblePourMancheActive).
@@ -107,7 +115,7 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 		attente: !terminee && vue.modeEnCours === null && palmares === null && !vue.transitionManche
 			? 'La prochaine Manche s’affichera ici.' : '',
 		titreJoueurs: animateur ? `${titreJoueurs} · ${vue.joueurs.filter(j => j.connecte).length} en ligne` : titreJoueurs,
-		joueurs: decrireJoueurs(vue, { animateur }),
+		joueurs: decrireJoueurs(vue, { animateur, sansEquipeEnTete: ecran === 'ecran' }),
 		classement: vue.classement.map(decrireLigne),
 		palmares,
 		// Le Buzz ne sert qu'entre deux Manches : pendant une Manche, il se tait (#281).

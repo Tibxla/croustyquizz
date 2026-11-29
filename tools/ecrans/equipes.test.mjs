@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { creerContexte } from '../../src/main/resources/static/js/contexte.mjs';
 import { monterEquipeManette } from '../../src/main/resources/static/js/equipe-manette.mjs';
-import { decrireJoueurs } from '../../src/main/resources/static/js/vue-commune.mjs';
+import { decrireJoueurs, joueursAvecEquipe } from '../../src/main/resources/static/js/vue-commune.mjs';
 import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 
 const CROUSTILLANTS = { id: 'e-1', nom: 'Les Croustillants' };
@@ -98,5 +98,28 @@ test('Manette : rien en Solo, rien avant la synchronisation, et un refus redeman
 	await terminerMicrotaches();
 	assert.equal(b.captures(), 1);
 	assert.equal(b.zone.querySelector('input').value, 'Les Croustillants', 'la saisie reste pour la corriger');
+	b.module.demonter();
+});
+
+test('Écran de salle : « Sans Équipe » en tête des quatre lignes, et l’Équipe de chaque arrivée à l’accueil', () => {
+	const vue = { equipes: [CROUSTILLANTS, FONDANTS], joueurs: [lea(), tom, sam] };
+	assert.deepEqual(decrireJoueurs(vue, { sansEquipeEnTete: true }),
+		['Sans Équipe (1) : Sam', 'Les Croustillants (2) : Léa, Tom', 'Les Fondants (0)']);
+	assert.deepEqual(joueursAvecEquipe(vue).map(joueur => joueur.pseudo),
+		['Léa · Les Croustillants', 'Tom · Les Croustillants', 'Sam']);
+	assert.equal(joueursAvecEquipe({ joueurs: [tom] })[0].pseudo, 'Tom', 'en Solo, le pseudo seul');
+});
+
+test('Manette : quand l’Équipe d’une retardataire se fige, le focus passe au statut, jamais à la page', () => {
+	const b = banc();
+	b.changerEtat('synchronisee');
+	b.afficher({ etat: 'EN_COURS', joueurs: [lea(null), tom] });
+	const [rejoindreCroustillants] = rejoindre(b);
+	rejoindreCroustillants.focus();
+
+	b.afficher({ etat: 'EN_COURS', joueurs: [lea(), tom] });
+
+	assert.equal(b.zone.querySelector('form').hidden, true);
+	assert.equal(b.document.activeElement, b.zone.querySelector('p'));
 	b.module.demonter();
 });

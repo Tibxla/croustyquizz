@@ -5,7 +5,7 @@ import { creerContexte } from './contexte.mjs';
 import { lireAcces } from './identite.mjs';
 import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces-manette.mjs';
 import { afficherExclusion } from './exclusion-manette.mjs';
-import { afficherClassementDeSalle, decrireBarre, decrireConnexion, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
+import { afficherClassementDeSalle, decrireBarre, joueursAvecEquipe, decrireConnexion, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
 import { monterMenu } from './menu.mjs';
 import { creerAnnonceBuzz, creerArrivees, estAccueil, placesArrivees } from './salle-accueil.mjs';
 import { creerAnnonceDeReconnexion, monterEcranInstalle, monterEcranParCle } from './ecran-installe.mjs';
@@ -237,7 +237,7 @@ async function monterSoiree({ soireeId, installation }) {
 		if (zoneTalon.parentNode !== place) place.append(zoneTalon);
 		element('arrivees-vide').hidden = vue.joueurs.length > 0;
 		texte('arrivees-titre', vue.joueurs.length ? `Déjà là · ${vue.joueurs.length}` : 'Déjà là');
-		afficherArrivees(vue.joueurs, origine);
+		afficherArrivees(joueursAvecEquipe(vue), origine);
 		if (enAccueil) texte('attente', '');
 		annonceBuzz.afficher(vue, origine);
 	}
@@ -283,7 +283,7 @@ async function monterSoiree({ soireeId, installation }) {
 	let derniereVue;
 	// La place des arrivées change avec la fenêtre et avec les messages ou les crédits du pied de salle.
 	const suivrePlaceArrivees = listeArrivees ? new ResizeObserver(() => {
-		if (derniereVue && !accueil.hidden) afficherArrivees(derniereVue.joueurs, null);
+		if (derniereVue && !accueil.hidden) afficherArrivees(joueursAvecEquipe(derniereVue), null);
 	}) : null;
 	suivrePlaceArrivees?.observe(listeArrivees.parentNode);
 	// Une photo de la salle s'affiche une fois décodée, après la vue : l'accueil se réévalue à ce moment-là.

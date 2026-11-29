@@ -11,6 +11,8 @@ export function monterEquipeManette(zone, contexte) {
 	titre.textContent = 'Ton Équipe';
 	const statut = document.createElement('p');
 	statut.className = 'equipe__statut';
+	// Reçoit le focus quand les choix disparaissent sous lui : l'Équipe vient d'être figée.
+	statut.tabIndex = -1;
 	const liste = document.createElement('ul');
 	liste.className = 'equipe__liste';
 	const formulaire = document.createElement('form');
@@ -58,6 +60,7 @@ export function monterEquipeManette(zone, contexte) {
 		liste.hidden = figee;
 		formulaire.hidden = figee;
 		const focus = document.activeElement;
+		const focusDansZone = focus !== zone && zone.contains(focus);
 		const autres = figee ? [] : vue.equipes.filter(equipe => equipe !== actuelle);
 		for (const id of [...boutons.keys()]) if (!autres.some(equipe => equipe.id === id)) boutons.delete(id);
 		liste.replaceChildren(...autres.map(equipe => {
@@ -75,9 +78,14 @@ export function monterEquipeManette(zone, contexte) {
 			li.append(bouton);
 			return li;
 		}));
-		// Une ligne gardée garde son focus ; celle qui disparaît le rend au champ du nom.
-		if (focus && [...boutons.values()].includes(focus) && document.activeElement !== focus) focus.focus();
-		else if (focus && !focus.isConnected && !formulaire.hidden) nom.focus();
+		// Une ligne gardée garde son focus ; celle qui disparaît le rend au champ du nom, ou au statut si les choix
+		// se masquent (Équipe figée) : il ne tombe jamais sur la page.
+		const perdu = focusDansZone && (!focus.isConnected || formulaire.hidden);
+		if (focus && focus.isConnected && [...boutons.values()].includes(focus) && document.activeElement !== focus) {
+			focus.focus();
+		} else if (perdu) {
+			(formulaire.hidden ? statut : nom).focus();
+		}
 		actualiserBoutons();
 	}
 
