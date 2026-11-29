@@ -606,3 +606,24 @@ test('Manette : un reçu arrivé après la vue suivante ne s’affiche pas', asy
 	assert.equal(b.principale.querySelector('[role=status]').textContent, '');
 	b.module.demonter();
 });
+
+test('Manette : pendant la pause, la saisie est figée puis rendue à la reprise, sans rien envoyer', async () => {
+	const b = bancManette();
+	b.connecter('synchronisee');
+	const proposition = etat => vueManette('PROPOSITION', { etat, lecture: lectureEnPause(5000), aLaMain: true,
+		main: etat === 'EN_PAUSE' ? { joueurId: 'lea', pseudo: 'Léa', echeanceLe: null, tempsRestantMs: 12000 } : mainDe('lea', 'Léa'),
+		monBrouillon: { numero: 1, titre: 'Hal', artiste: '' } });
+	b.module.afficher(proposition('EN_PAUSE'), capture);
+	const [titre] = b.principale.querySelectorAll('input');
+	assert.equal(titre.readOnly, true);
+	assert.match(texte(b.principale), /Pause/);
+	titre.value = 'Halo';
+	titre.dispatchEvent({ type: 'input' });
+	b.declencherDelais();
+	await terminerMicrotaches();
+	assert.equal(b.appels.length, 0, 'Aucun brouillon ne part pendant la pause.');
+
+	b.module.afficher(proposition('EN_COURS'), evenement('manche-reprise'));
+	assert.equal(titre.readOnly, false);
+	b.module.demonter();
+});

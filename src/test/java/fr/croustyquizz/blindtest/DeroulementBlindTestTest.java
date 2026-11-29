@@ -578,6 +578,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		horloge.avancer(Duration.ofSeconds(1));
 		buzz(LEA);
 		horloge.avancer(Duration.ofSeconds(5));
+		assertThat(deposer(LEA, "Halo", "Beyoncé")).isInstanceOf(Accepte.class);
 
 		blindTest.mettreEnPause(pilotage());
 		Object enPause = blindTest.instantane();
@@ -587,7 +588,9 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant().main().saisie()).isEqualTo(new Delai(null, 15_000L));
 		refusAttendu(buzz(SAM), "BUZZ_NON_AUTORISE");
 		refusAttendu(valider(LEA, "Halo", "Beyoncé"), "ETAT_INCOMPATIBLE");
-		assertThat(deposer(LEA, "Halo", "Beyoncé")).isInstanceOf(Accepte.class);
+		// La saisie est figée pendant la pause (#334) : le brouillon retenu avant elle sera jugé.
+		refusAttendu(deposer(LEA, "Hello", "Adele"), "ETAT_INCOMPATIBLE");
+		assertThat(blindTest.instantane()).isEqualTo(enPause);
 
 		blindTest.reprendre(pilotage());
 		assertThat(courant().main().saisie()).isEqualTo(new Delai(horloge.maintenant().plusSeconds(15), null));

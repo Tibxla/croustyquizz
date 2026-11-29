@@ -571,6 +571,27 @@ class BlindTestHttpTest {
 	}
 
 	@Test
+	void pendantLaPauseLaSaisieDuJoueurQuiALaMainEstFigee() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL");
+		Joueur lea = rejoindre(soiree, "Léa");
+		String mancheId = ajouterBlindTest(soiree);
+		lancer(soiree);
+		String etape = attendrePhase(soiree, "EXTRAIT", 1).path("etapeId").asString();
+		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
+		String brouillon = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape + "/brouillon";
+		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
+				Map.of("numero", 1, "titre", "avant", "artiste", ""), null), 204);
+
+		verifier("piloterManche", piloter(soiree, mancheId, "METTRE_EN_PAUSE", etape), 200);
+		verifierRefus("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
+				Map.of("numero", 2, "titre", "pendant", "artiste", ""), null), 409, "ETAT_INCOMPATIBLE");
+
+		// Le brouillon retenu avant la pause reste celui qui sera jugé.
+		assertThat(capture(soiree, "manette", lea.jeton()).path("vue").path("blindtest").path("monBrouillon")
+				.path("titre").asString()).isEqualTo("avant");
+	}
+
+	@Test
 	void uneCommandePendantLAttenteDUnEssaiNeDevancePasLHorloge() throws Exception {
 		Soiree soiree = ouvrirSoiree("MANUEL");
 		rejoindre(soiree, "Léa");

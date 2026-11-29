@@ -109,7 +109,8 @@ export function monter(zones, contexte, dependances = {}) {
 	}
 
 	function surSaisie() {
-		if (!main || validation) return;
+		// Pendant la pause, la saisie est figée : le serveur refuserait le brouillon (#334).
+		if (!main || validation || bloc.etat === 'EN_PAUSE') return;
 		// Pendant une coupure, rien ne part : la saisie courante partira au retour de la synchronisation.
 		if (!socle.synchronisee) { main.differe = true; return; }
 		main.envoi.saisir(saisie());
@@ -241,7 +242,7 @@ export function monter(zones, contexte, dependances = {}) {
 
 		masquer(formulaire, !main);
 		// Une Proposition envoyée fige la saisie : jugée, ou à confirmation inconnue, elle ne change plus.
-		const figee = Boolean(validation);
+		const figee = Boolean(validation) || bloc.etat === 'EN_PAUSE';
 		for (const [partie, { conteneur, entree }] of Object.entries(champs)) {
 			conteneur.hidden = !main || !demandes().includes(partie);
 			entree.readOnly = figee;
