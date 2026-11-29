@@ -176,6 +176,41 @@ $defs:
     - cle
     - nom
     - motDePasse
+  NomDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 120
+    required:
+    - nom
+  Salle:
+    type: object
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        format: uuid
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 120
+    required:
+    - id
+    - nom
+  ListeSalles:
+    type: object
+    additionalProperties: false
+    properties:
+      salles:
+        type: array
+        minItems: 1
+        items:
+          $ref: '#/$defs/Salle'
+    required:
+    - salles
   CreationSoiree:
     type: object
     additionalProperties: false
@@ -194,6 +229,12 @@ $defs:
         enum:
         - MANUEL
         - AUTOMATIQUE
+      salleId:
+        oneOf:
+        - type: string
+          format: uuid
+        - type: 'null'
+        description: Salle du Lieu. Si le champ est absent ou null, le serveur choisit la Salle par défaut.
     required:
     - titre
     - format
@@ -208,9 +249,8 @@ $defs:
         maxLength: 150
     required:
     - titre
-  Soiree:
+  ChampsSoiree:
     type: object
-    additionalProperties: false
     properties:
       id:
         type: string
@@ -247,6 +287,21 @@ $defs:
     - pilotage
     - etat
     - codeAcces
+  Soiree:
+    $ref: '#/$defs/ChampsSoiree'
+    unevaluatedProperties: false
+  DescriptionSoiree:
+    $ref: '#/$defs/ChampsSoiree'
+    type: object
+    unevaluatedProperties: false
+    properties:
+      salle:
+        oneOf:
+        - $ref: '#/$defs/Salle'
+        - type: 'null'
+        description: Salle de la Soirée, même si elle a été retirée. Null pour les anciennes Soirées sans Lieu.
+    required:
+    - salle
   ListeSoirees:
     type: object
     additionalProperties: false
@@ -254,7 +309,7 @@ $defs:
       soirees:
         type: array
         items:
-          $ref: '#/$defs/Soiree'
+          $ref: '#/$defs/DescriptionSoiree'
     required:
     - soirees
   Rejoindre:
@@ -1672,6 +1727,9 @@ $defs:
         - RESSOURCE_INTROUVABLE
         - CODE_ACCES_INVALIDE
         - SOIREE_NON_OUVERTE
+        - SALLE_OCCUPEE
+        - DERNIERE_SALLE
+        - SALLE_RETIREE
         - PSEUDO_REFUSE
         - PSEUDO_DEJA_PRIS
         - ETAT_INCOMPATIBLE

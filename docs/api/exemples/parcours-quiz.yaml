@@ -116,6 +116,40 @@ http:
     code: INVITATION_INVALIDE
     detail: Ce lien d’invitation est invalide, expiré ou déjà utilisé.
     instance: /api/animateurs/invitations/consultation
+- nom: Retrouver la Salle par défaut
+  operationId: listerSalles
+  acteur: animateur
+  statut: 200
+  reponse:
+    salles:
+    - id: 00000009-0000-4000-8000-000000000000
+      nom: Salle commune
+- nom: Déclarer une Salle
+  operationId: declarerSalle
+  acteur: animateur
+  statut: 201
+  requete:
+    nom: Box 1
+  reponse:
+    id: 00000010-0000-4000-8000-000000000000
+    nom: Box 1
+- nom: Renommer la Salle
+  operationId: renommerSalle
+  acteur: animateur
+  statut: 200
+  parametres:
+    salleId: 00000010-0000-4000-8000-000000000000
+  requete:
+    nom: Box du fond
+  reponse:
+    id: 00000010-0000-4000-8000-000000000000
+    nom: Box du fond
+- nom: Retirer la Salle
+  operationId: retirerSalle
+  acteur: animateur
+  statut: 204
+  parametres:
+    salleId: 00000010-0000-4000-8000-000000000000
 - nom: Créer la Soirée
   operationId: creerSoiree
   acteur: animateur
@@ -131,6 +165,9 @@ http:
     pilotage: MANUEL
     etat: PREPARATION
     codeAcces: null
+    salle:
+      id: 00000009-0000-4000-8000-000000000000
+      nom: Salle commune
 - nom: Retrouver ses Soirées
   operationId: listerSoirees
   acteur: animateur
@@ -143,6 +180,9 @@ http:
       pilotage: MANUEL
       etat: PREPARATION
       codeAcces: null
+      salle:
+        id: 00000009-0000-4000-8000-000000000000
+        nom: Salle commune
 - nom: Consulter la Soirée
   operationId: consulterSoiree
   acteur: animateur
@@ -154,6 +194,9 @@ http:
     pilotage: MANUEL
     etat: PREPARATION
     codeAcces: null
+    salle:
+      id: 00000009-0000-4000-8000-000000000000
+      nom: Salle commune
 - nom: Modifier son titre avant lancement
   operationId: modifierSoiree
   acteur: animateur
@@ -167,6 +210,9 @@ http:
     pilotage: MANUEL
     etat: PREPARATION
     codeAcces: null
+    salle:
+      id: 00000009-0000-4000-8000-000000000000
+      nom: Salle commune
 - nom: Ajouter une Manche de trois Questions
   operationId: ajouterManche
   acteur: animateur
@@ -407,6 +453,9 @@ http:
     pilotage: MANUEL
     etat: OUVERTE
     codeAcces: QUIZ42
+    salle:
+      id: 00000009-0000-4000-8000-000000000000
+      nom: Salle commune
   parametres:
     Idempotency-Key: 00000334-0000-4000-8000-000000000000
 - nom: Obtenir un accès de lecture pour l’Écran de salle

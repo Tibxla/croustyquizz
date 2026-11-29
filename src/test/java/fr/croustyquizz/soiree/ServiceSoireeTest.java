@@ -43,7 +43,7 @@ import fr.croustyquizz.tempsreel.VerrousSoiree;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({ TestcontainersConfiguration.class, ServiceSoiree.class, ServiceSoireeTest.Reglages.class,
+@Import({ TestcontainersConfiguration.class, ServiceSoiree.class, ServiceSalles.class, ServiceSoireeTest.Reglages.class,
 		VerrousSoiree.class, FiltreParListe.class })
 class ServiceSoireeTest {
 

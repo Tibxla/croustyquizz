@@ -22,6 +22,7 @@
 				<p class="preparation__statut" id="soiree-statut" hidden><span id="etat" class="etiquette"></span><span id="resume"></span></p>
 			</div>
 			<p id="erreur" class="champ--erreur" role="alert" hidden></p>
+			<p id="chargement-salles" class="envoi" role="status" hidden>Chargement des Salles…</p>
 
 			<form id="creation" class="compte__formulaire" novalidate hidden>
 				<div class="champ">
@@ -30,6 +31,7 @@
 						aria-describedby="titre-aide">
 					<p id="titre-aide" class="champ__aide">Il s’affiche sur l’Écran de salle, la Console et les Manettes.</p>
 				</div>
+				<fieldset id="choix-salles" class="choix-groupe" hidden><legend>Salle</legend></fieldset>
 				<fieldset class="choix-groupe">
 					<legend>Format</legend>
 					<label class="choix"><input type="radio" name="format" value="SOLO" checked><span class="choix__texte"><span class="choix__nom">Solo</span><span class="choix__aide">Chaque Joueur marque ses propres points.</span></span></label>
@@ -40,7 +42,7 @@
 					<label class="choix"><input type="radio" name="pilotage" value="MANUEL" checked><span class="choix__texte"><span class="choix__nom">Manuel</span><span class="choix__aide">Tu lances chaque Manche toi-même.</span></span></label>
 					<label class="choix"><input type="radio" name="pilotage" value="AUTOMATIQUE"><span class="choix__texte"><span class="choix__nom">Automatique</span><span class="choix__aide">Les Manches s’enchaînent seules ; tu peux toujours reprendre la main.</span></span></label>
 				</fieldset>
-				<button class="bouton bouton--action">Créer la Soirée</button>
+				<button id="creer-soiree" class="bouton bouton--action">Créer la Soirée</button>
 			</form>
 
 			<ol id="soiree" class="etapes" hidden>

@@ -386,13 +386,180 @@ paths:
             application/json:
               schema:
                 $ref: ./schemas.yaml#/$defs/Heure
+  /api/salles:
+    get:
+      operationId: listerSalles
+      summary: Lister les Salles de son Lieu
+      description: La première Salle est celle par défaut. Les Salles actives suivent leur ordre de création.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeSalles
+        '401':
+          $ref: '#/components/responses/Erreur401'
+    post:
+      operationId: declarerSalle
+      summary: Déclarer une Salle
+      description: Le Lieu vient de la session. Le nom est nettoyé de ses espaces de bordure. Un nom vide ou trop long donne 422 DONNEES_INVALIDES.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '201':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+            Location:
+              description: URI de la Salle créée.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Salle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeSalle
+  /api/salles/{salleId}:
+    patch:
+      operationId: renommerSalle
+      summary: Renommer une Salle
+      description: Une Salle inconnue, retirée ou appartenant à un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Salle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeSalle
+    delete:
+      operationId: retirerSalle
+      summary: Retirer une Salle
+      description: Une Salle inconnue, retirée ou appartenant à un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+        Une Soirée ouverte ou en cours sur cette Salle donne 409 SALLE_OCCUPEE. Retirer la dernière Salle donne
+        409 DERNIERE_SALLE. Les Soirées déjà rattachées à la Salle retirée gardent leur Salle dans leur description.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '204':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
   /api/soirees:
     get:
       operationId: listerSoirees
       summary: Lister les Soirées de son Lieu
       description: Comprend les Soirées en préparation, ouvertes, en cours et terminées du Lieu de la session,
         exclusivement ; les Soirées d’un autre Lieu et les anciennes Soirées sans Lieu n’y figurent jamais. Liste
-        triée de la plus récemment créée à la plus ancienne, éventuellement vide. Sans session, ou avec un en-tête
+        triée de la plus récemment créée à la plus ancienne, éventuellement vide. Chaque Soirée indique sa Salle. Sans session, ou avec un en-tête
         Bearer, 401 AUTHENTIFICATION_REQUISE.
       tags:
       - Soirée
@@ -415,8 +582,10 @@ paths:
           $ref: '#/components/responses/Erreur401'
     post:
       operationId: creerSoiree
-      summary: Créer une Soirée avec son Format et son Pilotage
-      description: Le serveur affecte id, Lieu de la session et état PREPARATION ; codeAcces est null jusqu’à ouverture. Format
+      summary: Créer une Soirée dans une Salle avec son Format et son Pilotage
+      description: Le serveur affecte id, Lieu de la session et état PREPARATION ; codeAcces est null jusqu’à ouverture.
+        La Salle est celle désignée par salleId, ou la Salle par défaut du Lieu si le champ manque ou vaut null.
+        Une Salle inconnue, retirée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE. Format
         SOLO ou EQUIPE, Pilotage MANUEL ou AUTOMATIQUE ; les deux sont enregistrés tels quels, le déroulement en Équipe
         (#26) et l’enchaînement automatique (#25) viennent ensuite. Un titre, un Format ou un Pilotage absent viole le
         schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long donne 422 DONNEES_INVALIDES.
@@ -441,7 +610,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -489,7 +658,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -530,7 +699,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -1219,7 +1388,8 @@ paths:
         accessibles (OUVERTE et EN_COURS). Le serveur publie soiree-ouverte sur la Console et sur la salle lors de la transition, pour qu’un Écran ouvert pendant la préparation affiche le code et le QR code.
         Le programme peut être complété pendant l’accueil. La clé d’envoi garantit
         qu’une répétition ne régénère pas le code ; rouvrir une Soirée déjà OUVERTE la rend aussi inchangée. Soirée
-        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
+        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Si sa Salle a été retirée, l’ouverture donne
+        409 SALLE_RETIREE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
         la Soirée reste en PREPARATION et l’Animateur peut réessayer.
       tags:
       - Soirée
@@ -1237,7 +1407,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':

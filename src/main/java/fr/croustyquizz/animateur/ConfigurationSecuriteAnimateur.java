@@ -80,7 +80,7 @@ class ConfigurationSecuriteAnimateur {
 		// Dans ces préfixes, securityMatcher écarte les routes publiques et les accès Bearer de Soirée.
 		filtre.setUrlPatterns(List.of(AnimateurControleur.CSRF, AnimateurControleur.INSCRIPTION, AnimateurControleur.SESSION,
 				AnimateurControleur.INVITATIONS, AnimateurControleur.INVITATIONS + "/*",
-				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*"));
+				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*", "/api/salles", "/api/salles/*"));
 		return filtre;
 	}
 
@@ -125,14 +125,15 @@ class ConfigurationSecuriteAnimateur {
 	}
 
 	/**
-	 * Toute méthode non sûre sous /api/soirees, portée par la session et sans Bearer, exige le CSRF :
+	 * Toute méthode non sûre sous /api/soirees et /api/salles, portée par la session et sans Bearer, exige le CSRF :
 	 * une route ajoutée plus tard est protégée d'office. Seule l'arrivée d'un Joueur, publique, y échappe.
 	 */
 	private static RequestMatcher mutationsParSession(ServiceSoiree soirees) {
-		var sousLesSoirees = new OrRequestMatcher(CHEMINS.matcher("/api/soirees"), CHEMINS.matcher("/api/soirees/**"));
+		var routesDuLieu = new OrRequestMatcher(CHEMINS.matcher("/api/soirees"), CHEMINS.matcher("/api/soirees/**"),
+				CHEMINS.matcher("/api/salles"), CHEMINS.matcher("/api/salles/**"));
 		var publique = CHEMINS.matcher(HttpMethod.POST, "/api/soirees/rejoindre");
 		RequestMatcher metier = requete -> !METHODES_SURES.contains(requete.getMethod())
-				&& sousLesSoirees.matches(requete) && !publique.matches(requete);
+				&& routesDuLieu.matches(requete) && !publique.matches(requete);
 		var test = new OrRequestMatcher(CHEMINS.matcher(HttpMethod.POST, TEST + "/manches"),
 				CHEMINS.matcher(HttpMethod.POST, TEST + "/manches/{mancheId}/demarrer"),
 				CHEMINS.matcher(HttpMethod.PUT, TEST + "/pilotage"));
