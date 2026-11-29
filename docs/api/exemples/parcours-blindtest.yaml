@@ -660,7 +660,7 @@ http:
     envoiId: 17400000-0000-4000-8000-000000000053
     recueLe: 2026-11-25T20:11:02.000Z
     soireeId: 17400000-0000-4000-8000-000000000001
-- nom: Pendant la pause, Sam garde la main et dépose encore son brouillon
+- nom: "Pendant la pause, Sam garde la main mais sa saisie est figée : son brouillon est refusé"
   operationId: deposerBrouillonProposition
   acteur: sam
   parametres:
@@ -669,7 +669,14 @@ http:
     numero: 1
     titre: get lucky
     artiste: daft punk
-  statut: 204
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: La Manche est en pause.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/morceaux/17400000-0000-4000-8000-000000000012/brouillon
 - nom: Pendant la pause, valider sa Proposition est refusé
   operationId: validerProposition
   acteur: sam
