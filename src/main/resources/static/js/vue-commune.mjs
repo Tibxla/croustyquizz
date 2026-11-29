@@ -4,7 +4,7 @@ const etats = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'E
 const pilotages = { MANUEL: 'Pilotage manuel', AUTOMATIQUE: 'Pilotage automatique', LIBRE_SERVICE: 'Libre-service' };
 export const libellePilotage = pilotage => pilotages[pilotage] ?? pilotage;
 
-const pouvoirs = { FILE_ATTENTE: 'File d’attente', MUSIQUE_ATTENTE: 'Musique d’attente', PHOTOS: 'Photos' };
+const pouvoirs = { FILE_ATTENTE: 'File d’attente', MUSIQUE_ATTENTE: 'Musique d’attente', PHOTOS: 'Photos', EQUIPES: 'Équipes' };
 const libellePoints = points => `${points} ${points === 1 ? 'point' : 'points'}`;
 const decrireLigne = ligne => `${ligne.rang}. ${ligne.nom} · ${libellePoints(ligne.points)}`;
 const maximumParMarche = 3;

@@ -74,6 +74,7 @@ public class ServiceDesExclusions {
 					// Avant le lancement, l'Équipe qu'il laisse sans membre disparaît, comme à un changement d'Équipe ;
 					// après, elle reste, avec ses Points (ADR 0015).
 					if (quittee != null && soiree.getEtat() == EtatSoiree.OUVERTE
+							&& equipes.findById(quittee).filter(equipe -> !equipe.isPreparee()).isPresent()
 							&& !joueurs.existsByEquipeIdAndExcluFalse(quittee)) {
 						equipes.deleteById(quittee);
 						equipes.flush();

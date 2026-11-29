@@ -11,5 +11,7 @@ public enum Pouvoir {
 	/** Couper ou relancer la Musique d'attente. */
 	MUSIQUE_ATTENTE,
 	/** Accepter ou refuser les photos en attente, et les voir pour en juger. */
-	PHOTOS
+	PHOTOS,
+	/** Créer, renommer et supprimer les Équipes en Format Équipe, à la place de l'Animateur (#343, ADR 0015). */
+	EQUIPES
 }

@@ -313,3 +313,12 @@
 .equipe__liste { display: grid; gap: var(--espace-2); margin: 0; padding: 0; list-style: none; }
 .equipe__liste .bouton { width: 100%; }
 .equipe__creation { display: grid; gap: var(--espace-2); }
+
+/* Gestion des Équipes par un Joueur délégué EQUIPES (#343) : le panneau de la Console, sans le réglage. */
+.manette__gestion-equipes { display: grid; gap: var(--espace-3); }
+.manette__gestion-equipes h2 { margin: 0; }
+.equipes-console__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+.equipes-console__ligne > span { flex: 1 1 auto; }
+.equipes-console__ligne + .equipes-console__ligne { margin-top: var(--espace-1); }
+.equipes-console__edition { display: flex; flex-wrap: wrap; gap: var(--espace-2); width: 100%; }
+.equipes-console__creation { display: grid; gap: var(--espace-2); }

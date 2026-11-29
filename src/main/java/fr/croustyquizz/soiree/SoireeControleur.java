@@ -67,8 +67,9 @@ class SoireeControleur {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Le titre, le Format et le Pilotage sont obligatoires.").exception();
 		}
 		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
+		// En Format Équipe, le réglage de création des Équipes s'écrit avec la Soirée (#343).
 		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
-				demande.salleId(), heureFin);
+				demande.salleId(), heureFin, demande.creationEquipes());
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
 				.body(DescriptionSoiree.de(soiree));
@@ -160,7 +161,8 @@ class SoireeControleur {
 	}
 
 	/** Corps de creerSoiree ({@code CreationSoiree} dans schemas.yaml). */
-	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin) {
+	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin,
+			CreationEquipes creationEquipes) {
 	}
 
 	record ModificationHeureDeFin(@NotNull JsonNode heureFin) {

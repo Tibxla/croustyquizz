@@ -20,6 +20,7 @@ import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterJoueursConsole } from './joueurs-console.mjs';
+import { monterEquipesConsole } from './equipes-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
@@ -301,11 +302,19 @@ async function monterSoiree({ soireeId, installation }) {
 	// Format Équipe : le Joueur choisit son Équipe sur sa Manette (#342).
 	const zoneEquipe = element('equipe');
 	const equipe = accesManette && zoneEquipe ? monterEquipeManette(zoneEquipe, contexte) : null;
+	// Délégation EQUIPES (#343) : le même panneau que la Console, sans le réglage réservé à l'Animateur.
+	const zoneGestionEquipes = element('gestion-equipes');
+	const gestionEquipes = accesManette && zoneGestionEquipes
+		? monterEquipesConsole(zoneGestionEquipes, element('dialogue-suppression-equipe'), contexte,
+			{ visible: vue => Boolean(vue.delegation?.pouvoirs?.includes('EQUIPES')) }) : null;
 	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
 	const zoneEnregistrements = element('enregistrements');
 	const enregistrements = zoneEnregistrements
 		? monterEnregistrements(zoneEnregistrements, { repli: () => element('menu-bouton') ?? element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte, { raison: element('raison-lancer') }) : null;
+	// Format Équipe : réglage de création et gestion des Équipes depuis la Console (#343).
+	const equipesConsole = ecran === 'console'
+		? monterEquipesConsole(element('equipes-console'), element('dialogue-suppression-equipe'), contexte) : null;
 	const joueursConsole = ecran === 'console'
 		? monterJoueursConsole(element('joueurs'), element('dialogue-exclusion'), contexte,
 			{ repli: element('nombre-joueurs') }) : null;
@@ -338,12 +347,14 @@ async function monterSoiree({ soireeId, installation }) {
 			boutonBuzz?.classList.toggle('bouton--action', !vue.libreService);
 			contact?.afficher(vue);
 			equipe?.afficher(vue);
+			gestionEquipes?.afficher(vue);
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
 			avertissementFin?.afficher(vue);
 			heureDeFin?.afficher(vue);
 			joueursConsole?.afficher(vue);
+			equipesConsole?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -390,9 +401,10 @@ async function monterSoiree({ soireeId, installation }) {
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		contact?.demonter();
 		equipe?.demonter();
+		gestionEquipes?.demonter();
 		delegation?.demonter();
 		enregistrements?.demonter();
-		pilotage?.demonter(); joueursConsole?.demonter(); menu?.demonter();
+		pilotage?.demonter(); joueursConsole?.demonter(); equipesConsole?.demonter(); menu?.demonter();
 		transition?.demonter();
 		libreService?.demonter();
 		annonce?.demonter();

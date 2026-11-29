@@ -56,9 +56,14 @@ export function monterEquipeManette(zone, contexte) {
 		const moi = vue.joueurs.find(joueur => joueur.id === vue.joueurId);
 		const actuelle = vue.equipes.find(equipe => equipe.id === moi?.equipeId);
 		const figee = Boolean(actuelle) && vue.soiree.etat === 'EN_COURS';
-		statut.textContent = actuelle ? `Tu joues avec ${actuelle.nom}.` : 'Choisis ton Équipe pour jouer.';
+		// Réglage ANIMATEUR (#343) : le Joueur ne fait que rejoindre ; un délégué EQUIPES prépare les Équipes depuis
+		// le panneau de gestion, sans en devenir membre.
+		const peutCreer = vue.soiree.creationEquipes !== 'ANIMATEUR';
+		if (actuelle) statut.textContent = `Tu joues avec ${actuelle.nom}.`;
+		else if (!peutCreer && !vue.equipes.length) statut.textContent = 'L’Animateur prépare les Équipes. Patiente un instant.';
+		else statut.textContent = 'Choisis ton Équipe pour jouer.';
 		liste.hidden = figee;
-		formulaire.hidden = figee;
+		formulaire.hidden = figee || !peutCreer;
 		const focus = document.activeElement;
 		const focusDansZone = focus !== zone && zone.contains(focus);
 		const autres = figee ? [] : vue.equipes.filter(equipe => equipe !== actuelle);

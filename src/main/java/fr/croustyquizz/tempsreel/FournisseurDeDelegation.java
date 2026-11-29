@@ -71,6 +71,9 @@ class FournisseurDeDelegation implements FournisseurDeChampCommun {
 		Map<String, Object> delegation = new LinkedHashMap<>();
 		delegation.put("pouvoirs", List.copyOf(pouvoirs));
 		for (Pouvoir pouvoir : pouvoirs) {
+			if (pouvoir == Pouvoir.EQUIPES) {
+				continue; // Les Équipes sont déjà dans la vue commune (#343) : ce pouvoir n'ajoute aucune donnée.
+			}
 			var fournisseur = donnees.get(pouvoir);
 			if (fournisseur == null) {
 				throw new IllegalStateException("Aucune donnée pour le pouvoir " + pouvoir + ".");
