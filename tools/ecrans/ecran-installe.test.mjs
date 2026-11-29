@@ -106,3 +106,17 @@ test('la Console donne une action pour remettre en service le son et le dossier'
 	assert.match(consoleEcrans.etatDeLEcran({ installe: true, connecte: true, lecteur }), /2 Instrumentales déclarées/);
 	assert.match(consoleEcrans.conseilsLecteur(lecteur, false)[0], /lien de préparation/);
 });
+
+test('la barre alerte seulement quand tous les Écrans connectés de la Soirée signalent un son coupé', () => {
+	const coupe = { connecte: true, lecteur: { sonAutorise: false } };
+	const autorise = { connecte: true, lecteur: { sonAutorise: true } };
+	const deconnecte = { ...coupe, connecte: false };
+	assert.equal(consoleEcrans.sonDesEcransCoupe([coupe]), true);
+	assert.equal(consoleEcrans.sonDesEcransCoupe([deconnecte, coupe]), true);
+	assert.equal(consoleEcrans.sonDesEcransCoupe([coupe, autorise]), false);
+	assert.equal(consoleEcrans.sonDesEcransCoupe([coupe, { connecte: true, lecteur: null }]), false);
+	assert.equal(consoleEcrans.sonDesEcransCoupe([deconnecte]), false);
+	assert.equal(consoleEcrans.sonDesEcransCoupe([]), false);
+	assert.doesNotMatch(consoleEcrans.etatDeLEcran(coupe), /Son bloqué/, 'Le diagnostic donne déjà l’état et la consigne.');
+	assert.doesNotMatch(consoleEcrans.conseilsLecteur(coupe.lecteur, true, { alerteDansLaBarre: true })[0], /Son bloqué/);
+});

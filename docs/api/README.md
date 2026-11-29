@@ -83,7 +83,7 @@ Une seule Soirée par Salle peut être ouverte ou en cours. Une nouvelle ouvertu
 
 ### Écran installé dans une Salle (#314)
 
-La Console et les Salles du Lieu lisent `GET /api/salles/ecrans`. Un Écran est connecté si son dernier signal date de moins de 15 secondes. Le dernier état du lecteur reste disponible hors connexion. Il est inconnu avant le premier signal. `DOSSIER_DU_LIEU` indique qu’un dossier du Lieu s’ajoute à la Bibliothèque de base. Si un dossier mémorisé est inaccessible, l’Écran revient à `BIBLIOTHEQUE_DE_BASE` et signale `etatDossier: INACCESSIBLE`. Un dossier sélectionné sans morceau d’attente lisible donne `ATTENTE_ILLISIBLE`, même si la Bibliothèque de base joue. `incidentManche` décrit un incident de lecture ou de déclaration. `instrumentalesDeclarees` compte les fiches dont le serveur a confirmé la déclaration. Ces champs optionnels peuvent être omis ou remis à `null` au prochain signal. Ils ne sont envoyés à aucune destination STOMP.
+La Console et les Salles du Lieu lisent `GET /api/salles/ecrans`. Le champ `sonAutorise` est commun aux deux types d’accès. La Console lit les deux états toutes les cinq secondes et utilise ces mêmes données pour l’alerte de sa barre de pilotage. Un Écran est connecté si son dernier signal date de moins de 15 secondes. Le dernier état du lecteur reste disponible hors connexion. Il est inconnu avant le premier signal. `DOSSIER_DU_LIEU` indique qu’un dossier du Lieu s’ajoute à la Bibliothèque de base. Si un dossier mémorisé est inaccessible, l’Écran revient à `BIBLIOTHEQUE_DE_BASE` et signale `etatDossier: INACCESSIBLE`. Un dossier sélectionné sans morceau d’attente lisible donne `ATTENTE_ILLISIBLE`, même si la Bibliothèque de base joue. `incidentManche` décrit un incident de lecture ou de déclaration. `instrumentalesDeclarees` compte les fiches dont le serveur a confirmé la déclaration. Ces champs optionnels peuvent être omis ou remis à `null` au prochain signal. Ils ne sont envoyés à aucune destination STOMP.
 
 La création d'un appairage exige une session Animateur avec CSRF et une Salle active du même Lieu. Un seul lien d'appairage est valable par Salle, pendant 15 minutes. La clé est ouverte dans le fragment `/ecran.html#appairage=…`, retirée aussitôt et envoyée dans le corps JSON de `POST /api/ecrans-de-salle/appairage`. Une clé inconnue, périmée ou déjà utilisée donne `404 RESSOURCE_INTROUVABLE`. L'échange est atomique et délivre le jeton durable `ecran-salle.…` qui remplace l'éventuel jeton précédent. Le retrait de la Salle, le remplacement de l'Écran ou sa révocation invalide le jeton et ferme les WebSockets associées. La révocation annule aussi tout appairage en attente.
 
@@ -828,8 +828,8 @@ reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations
 cours des Joueurs présents.
 
 L’attribution, la modification et le retrait publient `delegation-modifiee` sur la Console et la seule
-Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Les événements
-de catalogue de Chansons restent réservés à la Console (voir « Suggestions et favoris de Chansons »).
+Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Les événements de
+catalogue de Chansons restent réservés à la Console (voir « Suggestions et favoris de Chansons »).
 Hors changement de présence, les autres publications vers la Console atteignent aussi les Manettes des Joueurs encore délégués, avec la même
 cause. Cela inclut les événements Freestyle, même quand la sélection d’Instrumentales du Joueur reste
 identique. Chaque Joueur reçoit sa propre vue sur le canal de sa Manette. Le champ `delegation` ne

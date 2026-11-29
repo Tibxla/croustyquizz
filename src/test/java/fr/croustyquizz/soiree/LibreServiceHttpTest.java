@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -178,7 +179,10 @@ class LibreServiceHttpTest {
 				Map.of("etat", "COUPEE", "etatAttendu", "JOUE"), 403).path("code").asString()).isEqualTo("ACCES_REFUSE");
 		assertThat(manette(manuel, joueur).has("libreService")).isFalse();
 
-		String libre = preparer("LIBRE_SERVICE");
+		// La Salle par défaut reste occupée par la Soirée manuelle ouverte (SALLE_OCCUPEE) : la box a sa propre Salle.
+		String box = envoyer("declarerSalle", HttpMethod.POST, "/api/salles", animateur.entetes(), Map.of("nom", "Box 2"), 201)
+				.path("id").asString();
+		String libre = preparer("LIBRE_SERVICE", box);
 		var lea = rejoindre(libre, "Léa");
 		String manche = ajouter(libre, lea);
 		assertThat(envoyer("retirerManche", HttpMethod.DELETE, libre + "/manches/" + manche, lea, null, 403)
@@ -188,7 +192,11 @@ class LibreServiceHttpTest {
 	}
 
 	private String preparer(String pilotage) throws Exception {
-		String chemin = route(creer(pilotage).path("id").asString());
+		return preparer(pilotage, null);
+	}
+
+	private String preparer(String pilotage, String salleId) throws Exception {
+		String chemin = route(creer(pilotage, salleId).path("id").asString());
 		envoyer("ouvrirSoiree", HttpMethod.POST, chemin + "/ouverture", avecCle(animateur.entetes()), null, 200);
 		return chemin;
 	}
@@ -276,8 +284,16 @@ class LibreServiceHttpTest {
 	}
 
 	private JsonNode creer(String pilotage) throws Exception {
-		return envoyer("creerSoiree", HttpMethod.POST, "/api/soirees", animateur.entetes(),
-				Map.of("titre", "Soirée en box", "format", "SOLO", "pilotage", pilotage), 201);
+		return creer(pilotage, null);
+	}
+
+	private JsonNode creer(String pilotage, String salleId) throws Exception {
+		var description = new HashMap<String, Object>(
+				Map.of("titre", "Soirée en box", "format", "SOLO", "pilotage", pilotage));
+		if (salleId != null) {
+			description.put("salleId", salleId);
+		}
+		return envoyer("creerSoiree", HttpMethod.POST, "/api/soirees", animateur.entetes(), description, 201);
 	}
 
 	private JsonNode envoyer(String operation, HttpMethod methode, String chemin, HttpHeaders entetes,

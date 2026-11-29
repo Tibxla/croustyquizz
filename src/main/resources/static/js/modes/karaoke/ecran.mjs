@@ -55,6 +55,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		const signal = requetes.signal;
 		cycle = creerCycleLecture({
 			lecteur, lecteurId,
+			surSonBloque: audio.signalerBlocage,
 			attendreDisparitionLecteur: audio.attendreDisparitionLecteur,
 			peutDesigner: () => ui.synchronisee,
 			envoyer(methode, chemin, corps) {

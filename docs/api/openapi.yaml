@@ -1236,10 +1236,10 @@ paths:
       operationId: creerAccesEcran
       summary: Créer un accès de lecture pour l’Écran de salle
       description: L’Animateur ouvre l’Écran de salle pour une Soirée de son Lieu (404 sinon). La clé expire à expireLe.
-        Elle lit la salle et les résultats et envoie les seules commandes du lecteur de l’Écran de salle (désignation,
-        déclaration, fin, erreur et relevé de position), sans aucune action de jeu ; elle ne donne accès ni à la
-        Console ni aux vues privées. Préférer un transfert par fragment URL, retirer ce fragment après lecture et ne
-        jamais inscrire la clé dans une chaîne de requête.
+        Elle lit la salle et les résultats, envoie les commandes du lecteur de l’Écran de salle (désignation,
+        déclaration, fin, erreur et relevé de position) et signale son état ainsi que la disponibilité de la
+        Musique d’attente. La clé est réservée à ces usages. Transférer la clé par fragment URL, retirer ce fragment
+        après lecture et ne jamais inscrire la clé dans une chaîne de requête.
         Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Soirée
@@ -5384,8 +5384,8 @@ components:
       bearerFormat: opaque
       description: Capacité limitée à une Soirée, créée par un Animateur. Elle lit la salle et les résultats et envoie
         les cinq commandes du lecteur de l’Écran de salle (designerLecteurChanson, declarerLectureChanson,
-        signalerFinLectureChanson, signalerErreurLectureChanson, releverPositionLecture), sans aucune action de
-        jeu ni vue privée.
+        signalerFinLectureChanson, signalerErreurLectureChanson, releverPositionLecture) ainsi que les signaux de
+        disponibilité de la Musique d’attente et de suivi du lecteur, sans aucune action de jeu ni vue privée.
   responses:
     Erreur400:
       description: JSON, paramètre ou identifiant mal formé.
