@@ -2,15 +2,17 @@ import { enumererInterpretes, formaterMoyenne, formaterNombreVotes } from '../..
 
 const DELAI_MAX_NAVIGATEUR_MS = 2_147_483_647;
 
-export function installerVotesPublics(ui, zone, liste, maintenantServeur) {
+export function installerVotesPublics(ui, zone, liste, maintenantServeur, voteAfficheAuCentre = () => null) {
 	let minuteur;
 	function afficher() {
 		clearTimeout(minuteur);
 		const { votes, configurationInterface } = ui.bloc;
 		const maintenant = maintenantServeur();
+		const voteCentre = voteAfficheAuCentre();
 		let prochaineEcheance = Infinity;
 		const lignes = [];
 		for (const vote of votes) {
+			if (vote === voteCentre) continue;
 			const ouvert = vote.etat === 'OUVERT';
 			if (!ouvert && vote.suivantDemarre) {
 				const echeance = Date.parse(vote.clotureLe) + configurationInterface.dureeAffichageMoyenneMs;

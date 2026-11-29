@@ -66,7 +66,7 @@ test('la salle et la Console montrent la moyenne à la clôture et la retirent �
 		const vote = { ...passage, nombreVotes: 2, etat: 'OUVERT', moyenneDixiemes: null, suivantDemarre: false };
 		try {
 			maintenant = cloture;
-			banc.module.afficher(vue({ votes: [vote] }), capture);
+			banc.module.afficher(vue({ courant: passage, votes: [vote] }), capture);
 			assert.match(zone.textContent, /Jo · 2 votes/);
 			assert.doesNotMatch(zone.textContent, /sur 5/);
 

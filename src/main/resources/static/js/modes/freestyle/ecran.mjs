@@ -1,6 +1,7 @@
 import { creerInterface, creerTicket, texteAutresPassages } from '../karaoke/commun.mjs';
 import { positionDansGrille } from './grille.mjs';
 import { pseudos, texteAnnonce, texteCouplet, texteOrdre } from './couplets.mjs';
+import { creerAppelSalle, creerVoteSalle, voteAuCentre } from '../passage/salle.mjs';
 import { installerVotesPublics } from './votes-publics.mjs';
 
 // Écart toléré entre le lecteur et la position estimée par le serveur avant de recaler la lecture.
@@ -40,11 +41,26 @@ export function monter(zones, contexte) {
 	const annonceSuivant = e('p', 'freestyle__annonce');
 	annonceSuivant.setAttribute('role', 'status');
 	// La Grille doit rester entière à 1080 px : l'ordre et le Couplet courant vont dans la zone latérale.
-	ui.principale.append(interprete, phase, annonceSuivant, rythme, etatLecture);
+	// À l'appel (#277), la salle nomme les Interprètes en grand, avec l'Instrumentale et le temps restant.
+	// Pendant le vote (#278), sans Passage en scène, la salle montre le vote au centre.
+	const appelSalle = creerAppelSalle(ui), voteSalle = creerVoteSalle(ui);
+	ui.principale.append(appelSalle.element, voteSalle.element, interprete, phase, annonceSuivant, rythme, etatLecture);
+	let decompte, voteCentre = null;
+	function decompter() {
+		const bloc = ui.bloc;
+		const appele = bloc?.courant?.etat === 'APPELE' ? bloc.courant : null;
+		const temps = { maintenant: contexte.maintenantServeur(), enPause: bloc?.etat === 'EN_PAUSE' };
+		appelSalle.decompter(appele, temps);
+		voteSalle.decompter(voteCentre, temps);
+	}
+	function suivreDecompte(actif) {
+		if (actif && decompte === undefined) decompte = setInterval(decompter, 250);
+		if (!actif && decompte !== undefined) { clearInterval(decompte); decompte = undefined; }
+	}
 	const zoneVotes = e('section', 'karaoke__votes');
 	const votes = e('ul', 'karaoke__liste-votes');
 	zoneVotes.append(e('h2', '', 'Vote du public'), votes);
-	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur);
+	const votePublic = installerVotesPublics(ui, zoneVotes, votes, contexte.maintenantServeur, () => voteCentre);
 	const file = e('ol', 'rouleau a-venir');
 	const autres = e('p');
 	ui.laterale.append(ordreCouplets, coupletCourant, zoneVotes, e('h2', '', 'À venir'), file, autres);
@@ -239,7 +255,15 @@ export function monter(zones, contexte) {
 		if (origine?.source === 'capture') recalerSurCapture();
 		// Une fois le Passage clos, la salle renomme tous ses Interprètes et retire les Couplets.
 		const couplets = ['EN_COURS', 'EN_PAUSE'].includes(courant?.etat) ? courant.couplets ?? null : null;
-		interprete.hidden = !courant;
+		const appele = courant?.etat === 'APPELE' ? courant : null;
+		appelSalle.rendre(appele, { contenu: appele?.instrumentale.titre ?? '', enPause: bloc.etat === 'EN_PAUSE',
+			maintenant: contexte.maintenantServeur() });
+		const enScene = ['APPELE', 'EN_COURS', 'EN_PAUSE'].includes(courant?.etat);
+		voteCentre = voteAuCentre(bloc.votes, enScene);
+		voteSalle.rendre(voteCentre, { contenu: voteCentre?.instrumentale.titre ?? '', enPause: bloc.etat === 'EN_PAUSE',
+			maintenant: contexte.maintenantServeur() });
+		suivreDecompte(Boolean(appele || voteCentre) && bloc.etat !== 'EN_PAUSE');
+		interprete.hidden = !courant || Boolean(appele || voteCentre);
 		interprete.textContent = couplets ? couplets.courant.interprete.pseudo : pseudos(courant?.interpretes);
 		for (const [element, texte] of [[ordreCouplets, texteOrdre(couplets)], [coupletCourant, texteCouplet(couplets)],
 			[annonceSuivant, texteAnnonce(couplets)]]) {
@@ -249,6 +273,7 @@ export function monter(zones, contexte) {
 		phase.textContent = bloc.etat === 'EN_PAUSE' ? 'Manche en pause' :
 			({ APPELE: 'Monte sur scène', EN_COURS: courant?.instrumentale.titre, TERMINE: 'Passage terminé',
 				SAUTE: 'Passage sauté' })[courant?.etat] ?? 'En attente d’un Passage';
+		phase.hidden = Boolean(appele || voteCentre);
 		rythme.hidden = !grille;
 		if (grille) afficherPosition(positionConnue);
 		votePublic.afficher();
@@ -261,6 +286,7 @@ export function monter(zones, contexte) {
 		synchroniser();
 	};
 	ui.surDestruction = () => {
+		suivreDecompte(false);
 		votePublic.demonter();
 		arreter();
 		sonDeManche = false;
