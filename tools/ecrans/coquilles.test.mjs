@@ -17,7 +17,15 @@ async function fichiers(dossier) {
 	return liste;
 }
 // Texte affiché : le contenu des balises HTML et les chaînes des modules, sans les commentaires.
-const sansCommentaires = source => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, '');
+function sansCommentaires(source) {
+	let texte = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+	// Répéter jusqu'à stabilité : un commentaire HTML imbriqué ne doit pas en laisser un autre derrière lui.
+	for (let avant = ''; avant !== texte;) {
+		avant = texte;
+		texte = texte.replace(/<!--[\s\S]*?-->/g, '');
+	}
+	return texte;
+}
 
 test('les trois écrans ne parlent plus le jargon du code (#279)', async () => {
 	const jargon = [/Vue synchronisée/, /Envoi accepté par le serveur/, /Non classé/, /Écran lecteur/,
