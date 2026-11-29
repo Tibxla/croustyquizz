@@ -62,17 +62,22 @@ final class VuesBlindTest {
 		bloc.put("artistesRestants", courant.unArtisteTrouve()
 				? courant.artistesRestants(morceau.artistes()).size() : null);
 		bloc.put("revelation", courant.phase() == PhaseBlindTest.REVELATION ? revelation(morceau) : null);
-		bloc.put("arbitrage", arbitrage(courant.arbitrage()));
+		bloc.put("arbitrage", arbitrage(courant.arbitrage(), courant.phase()));
 		return bloc;
 	}
 
-	private static Object arbitrage(ArbitrageMorceau arbitrage) {
+	/**
+	 * Annonce publique d'un arbitrage. Un artiste refusé avant la Révélation redevient à trouver : son nom n'est pas
+	 * publié, sinon un Joueur le lirait dans sa capture ; accordé, il est déjà public parmi les parties trouvées.
+	 */
+	private static Object arbitrage(ArbitrageMorceau arbitrage, PhaseBlindTest phase) {
 		if (arbitrage == null) {
 			return null;
 		}
+		boolean nomPublic = arbitrage.verdict() == VerdictChamp.JUSTE || phase == PhaseBlindTest.REVELATION;
 		Map<String, Object> vue = new LinkedHashMap<>();
 		vue.put("partie", arbitrage.partie().name());
-		vue.put("artiste", arbitrage.artiste());
+		vue.put("artiste", nomPublic ? arbitrage.artiste() : null);
 		vue.put(JOUEUR_ID, arbitrage.joueurId());
 		vue.put(PSEUDO, arbitrage.pseudo());
 		vue.put("verdict", arbitrage.verdict().name());

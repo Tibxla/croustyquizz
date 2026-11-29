@@ -939,6 +939,25 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	}
 
 	@Test
+	void unArtisteRefuseAvantLaRevelationNEstPasNommeALaSalleNiAuxManettes() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		valider(LEA, "", "pharrell williams");
+
+		arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams", VerdictChamp.FAUX);
+
+		for (Destination destination : List.of(Destination.SALLE, Destination.joueur(SAM))) {
+			Map<?, ?> annonce = (Map<?, ?>) vue(destination).get("arbitrage");
+			assertThat(annonce.get("partie")).isEqualTo("ARTISTE");
+			assertThat(annonce.get("artiste")).isNull();
+			assertThat(vue(destination).toString()).doesNotContain("Pharrell");
+		}
+		// Accordé, l'artiste est trouvé, donc déjà public : l'annonce le nomme.
+		arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams", VerdictChamp.JUSTE);
+		assertThat(((Map<?, ?>) vue(Destination.SALLE).get("arbitrage")).get("artiste")).isEqualTo("Pharrell Williams");
+	}
+
+	@Test
 	void uneMancheEnregistreeAvantLesArtistesSeRestaureAvecSesPointsEtResteArbitrable() {
 		demarrer();
 		horloge.avancer(Duration.ofSeconds(3));
