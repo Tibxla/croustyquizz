@@ -18,6 +18,7 @@ public class MancheBlindTestPersistante {
 	private String selection;
 	@JdbcTypeCode(SqlTypes.JSON)
 	private String etat;
+	private int versionSelection;
 
 	protected MancheBlindTestPersistante() {
 		// Pour JPA.
@@ -32,12 +33,18 @@ public class MancheBlindTestPersistante {
 		return selection;
 	}
 
+	int getVersionSelection() {
+		return versionSelection;
+	}
+
 	String getEtat() {
 		return etat;
 	}
 
+	/** Chaque remplacement augmente la version de la Sélection, que la Console renvoie avec le suivant. */
 	void changerSelection(String nouvelleSelection) {
 		selection = nouvelleSelection;
+		versionSelection++;
 	}
 
 	void changerEtat(String nouvelEtat) {

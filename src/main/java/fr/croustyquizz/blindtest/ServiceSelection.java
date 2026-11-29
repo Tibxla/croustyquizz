@@ -55,8 +55,13 @@ public class ServiceSelection {
 		return consulter(() -> catalogue.rechercher(nettoyee, CompositionDeSelection.RESULTATS_MAX));
 	}
 
-	/** Remplace la Sélection d'un bloc, dans l'ordre joué, et tient le nombre de Morceaux des réglages à jour. */
-	public List<Morceau> composer(UUID soireeId, UUID mancheId, List<Long> idsDeezer) {
+	/**
+	 * Remplace la Sélection d'un bloc, dans l'ordre joué, et tient le nombre de Morceaux des réglages à jour. Sous le
+	 * verrou, une liste identique à la Sélection courante la rend telle quelle, sans écriture ni publication ; sinon la
+	 * version relue par la Console doit être la courante (409 COMMANDE_PERIMEE), pour qu'un second onglet ou un envoi
+	 * rejoué en retard n'écrase pas un changement plus récent.
+	 */
+	public SelectionVersionnee composer(UUID soireeId, UUID mancheId, long version, List<Long> idsDeezer) {
 		List<Morceau> connus = lire(() -> {
 			verifierModifiable(soireeId, mancheComposee(soireeId, mancheId));
 			return persistance.de(mancheId);
@@ -71,20 +76,33 @@ public class ServiceSelection {
 		return socle.verrous().executer(soireeId, () -> transaction.execute(statut -> {
 			ManchePersistante manche = mancheComposee(soireeId, mancheId);
 			verifierModifiable(soireeId, manche);
+			List<Morceau> courante = persistance.de(mancheId);
+			int actuelle = persistance.versionSelection(mancheId);
+			if (courante.stream().map(Morceau::idDeezer).toList().equals(idsDeezer)) {
+				return new SelectionVersionnee(actuelle, courante);
+			}
+			if (version != actuelle) {
+				throw new Refuse(409, "COMMANDE_PERIMEE",
+						"La Sélection a changé depuis ta dernière lecture. Relis-la avant de la modifier.").exception();
+			}
 			persistance.remplacerSelection(mancheId, selection);
 			manche.changerReglages(socle.json().writeValueAsString(ReglagesBlindTest.composee(selection.size())),
 					socle.horloge().maintenant());
 			socle.vues().publier(soireeId, PROGRAMME_MODIFIE);
-			return selection;
+			return new SelectionVersionnee(actuelle + 1, selection);
 		}));
 	}
 
-	/** Sélection relue par la Console, à tout moment. */
-	public List<Morceau> selection(UUID soireeId, UUID mancheId) {
+	/** Sélection relue par la Console, à tout moment, avec la version à renvoyer au prochain remplacement. */
+	public SelectionVersionnee selection(UUID soireeId, UUID mancheId) {
 		return lire(() -> {
 			mancheComposee(soireeId, mancheId);
-			return persistance.de(mancheId);
+			return new SelectionVersionnee(persistance.versionSelection(mancheId), persistance.de(mancheId));
 		});
+	}
+
+	/** Sélection et version sur laquelle la Console décidera son prochain remplacement. */
+	public record SelectionVersionnee(int version, List<Morceau> morceaux) {
 	}
 
 	private <T> T lire(Supplier<T> lecteur) {

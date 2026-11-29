@@ -5,8 +5,10 @@ import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
 
 /** Sélection composée par l'Animateur depuis le catalogue (ADR 0009, point 1, #295) : routes privées à la Console. */
 @RestController
@@ -47,12 +50,41 @@ public class SelectionControleur {
 	public ResponseEntity<SelectionComposee> composerSelection(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
 			@RequestBody SelectionDemandee corps, Acteur acteur) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-		List<Long> ids = corps.idsDeezer();
-		if (ids == null || ids.size() > ReglagesBlindTest.NOMBRE_MAX_MORCEAUX || new HashSet<>(ids).size() != ids.size()
-				|| ids.stream().anyMatch(id -> id == null || id < 0 || id > ID_DEEZER_MAX)) {
-			throw invalide("Indique au plus 50 identifiants Deezer distincts.");
+		long version = entier(corps.version());
+		if (version < 0) {
+			throw invalide("Indique la version de la Sélection relue.");
 		}
-		return selection(service.composer(soireeId, mancheId, ids));
+		List<Long> ids = identifiants(corps.idsDeezer())
+				.orElseThrow(() -> invalide("Indique au plus 50 identifiants Deezer distincts."));
+		return selection(service.composer(soireeId, mancheId, version, ids));
+	}
+
+	/**
+	 * Les identifiants sont lus dans le JSON avant toute conversion : un nombre décimal ou une chaîne n'est pas un
+	 * identifiant Deezer, et ne doit pas devenir l'entier voisin.
+	 */
+	private static Optional<List<Long>> identifiants(JsonNode tableau) {
+		if (tableau == null || !tableau.isArray() || tableau.size() > ReglagesBlindTest.NOMBRE_MAX_MORCEAUX) {
+			return Optional.empty();
+		}
+		List<Long> ids = new ArrayList<>();
+		for (JsonNode element : tableau) {
+			long id = entier(element);
+			if (id < 0) {
+				return Optional.empty();
+			}
+			ids.add(id);
+		}
+		return new HashSet<>(ids).size() == ids.size() ? Optional.of(ids) : Optional.empty();
+	}
+
+	/** Entier JSON de 0 à 2^53 - 1, ou -1. */
+	private static long entier(JsonNode valeur) {
+		if (valeur == null || !valeur.isIntegralNumber() || !valeur.canConvertToLong()) {
+			return -1;
+		}
+		long entier = valeur.longValue();
+		return entier >= 0 && entier <= ID_DEEZER_MAX ? entier : -1;
 	}
 
 	@GetMapping("/selection")
@@ -62,9 +94,9 @@ public class SelectionControleur {
 		return selection(service.selection(soireeId, mancheId));
 	}
 
-	private static ResponseEntity<SelectionComposee> selection(List<Morceau> morceaux) {
-		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-				.body(new SelectionComposee(morceaux.stream().map(MorceauDuCatalogue::de).toList()));
+	private static ResponseEntity<SelectionComposee> selection(ServiceSelection.SelectionVersionnee selection) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new SelectionComposee(selection.version(),
+				selection.morceaux().stream().map(MorceauDuCatalogue::de).toList()));
 	}
 
 	private static RuntimeException invalide(String detail) {
@@ -72,7 +104,7 @@ public class SelectionControleur {
 	}
 
 	/** Corps SelectionDemandee du contrat. */
-	public record SelectionDemandee(List<Long> idsDeezer) {
+	public record SelectionDemandee(JsonNode version, JsonNode idsDeezer) {
 		@JsonAnySetter
 		public void refuserChampInconnu(String nom, Object valeur) {
 			throw new IllegalArgumentException("Champ non prévu dans une Sélection.");
@@ -89,7 +121,7 @@ public class SelectionControleur {
 	public record ResultatsCatalogueMusical(UUID rechercheId, List<MorceauDuCatalogue> morceaux) {
 	}
 
-	public record SelectionComposee(List<MorceauDuCatalogue> morceaux) {
+	public record SelectionComposee(long version, List<MorceauDuCatalogue> morceaux) {
 	}
 
 }

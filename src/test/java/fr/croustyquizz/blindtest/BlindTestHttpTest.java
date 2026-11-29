@@ -322,10 +322,21 @@ class BlindTestHttpTest {
 		assertThat(resultats.path("morceaux").findValuesAsString("titre")).containsExactly("Get Lucky");
 
 		JsonNode composee = verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection",
-				soiree.animateur(), Map.of("idsDeezer", List.of(GET_LUCKY.idDeezer(), HALO.idDeezer())), null), 200);
+				soiree.animateur(), Map.of("version", 0, "idsDeezer", List.of(GET_LUCKY.idDeezer(), HALO.idDeezer())),
+				null), 200);
+		assertThat(composee.path("version").asInt()).isEqualTo(1);
 		assertThat(composee.path("morceaux").findValuesAsString("titre")).containsExactly("Get Lucky", "Halo");
 		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
 				null, null), 200)).isEqualTo(composee);
+
+		// Un second onglet parti de la version 0 n'écrase pas la Sélection ; le même envoi rejoué ne republie rien.
+		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of(HALO.idDeezer())), null), 409, "COMMANDE_PERIMEE");
+		long revision = capture(soiree, "console", soiree.animateur()).path("revision").asLong();
+		assertThat(verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+				Map.of("version", 0, "idsDeezer", List.of(GET_LUCKY.idDeezer(), HALO.idDeezer())), null), 200))
+				.isEqualTo(composee);
+		assertThat(capture(soiree, "console", soiree.animateur()).path("revision").asLong()).isEqualTo(revision);
 		JsonNode programme = capture(soiree, "console", soiree.animateur()).path("vue").path("programme");
 		assertThat(programme.get(0).path("reglages").path("nombreMorceaux").asInt()).isEqualTo(2);
 		assertThat(capture(soiree, "salle", soiree.cleEcran()).toString()).doesNotContain("Get Lucky", "Halo");
@@ -334,7 +345,7 @@ class BlindTestHttpTest {
 		attendrePhase(soiree, "EXTRAIT", 1);
 		assertThat(morceauRevele(soiree)).isEqualTo(GET_LUCKY);
 		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
-				Map.of("idsDeezer", List.of(HALO.idDeezer())), null), 409, "ETAT_INCOMPATIBLE");
+				Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer())), null), 409, "ETAT_INCOMPATIBLE");
 		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
 				null, null), 200)).isEqualTo(composee);
 	}
@@ -347,23 +358,32 @@ class BlindTestHttpTest {
 				soiree.route() + "/manches", soiree.animateur(), Map.of("mode", "BLIND_TEST", "reglages",
 						Map.of("source", Map.of("type", "SELECTION"))), null), 201).path("id").asString();
 		verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
-				Map.of("idsDeezer", List.of(HALO.idDeezer())), null), 200);
+				Map.of("version", 0, "idsDeezer", List.of(HALO.idDeezer())), null), 200);
 
 		JsonNode inconnu = verifier("composerSelection", envoyer(HttpMethod.PUT, route + "/selection",
-				soiree.animateur(), Map.of("idsDeezer", List.of(HALO.idDeezer(), 42L)), null), 422);
+				soiree.animateur(), Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer(), 42L)), null), 422);
 		assertThat(inconnu.path("code").asString()).isEqualTo("SELECTION_INVALIDE");
 		assertThat(inconnu.path("detail").asString()).contains("42");
 		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
-				Map.of("idsDeezer", List.of(HALO.idDeezer(), HALO.idDeezer())), null), 400, "REQUETE_INVALIDE");
+				Map.of("version", 1, "idsDeezer", List.of(HALO.idDeezer(), HALO.idDeezer())), null), 400, "REQUETE_INVALIDE");
+		// Un nombre décimal ou une chaîne n'est pas converti en identifiant ni en version.
+		for (Map<String, Object> horsSchema : List.<Map<String, Object>>of(
+				Map.of("version", 1, "idsDeezer", List.of(GET_LUCKY.idDeezer() + 0.8)),
+				Map.of("version", 1, "idsDeezer", List.of(String.valueOf(GET_LUCKY.idDeezer()))),
+				Map.of("version", "1", "idsDeezer", List.of(GET_LUCKY.idDeezer())),
+				Map.of("idsDeezer", List.of(GET_LUCKY.idDeezer())))) {
+			verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
+					horsSchema, null), 400, "REQUETE_INVALIDE");
+		}
 		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", lea.jeton(),
-				Map.of("idsDeezer", List.of()), null), 403, "ACCES_REFUSE");
+				Map.of("version", 1, "idsDeezer", List.of()), null), 403, "ACCES_REFUSE");
 		verifierRefus("rechercherMorceaux", envoyer(HttpMethod.GET, route + "/catalogue?recherche=?!&rechercheId="
 				+ UUID.randomUUID(), soiree.animateur(), null, null), 400, "REQUETE_INVALIDE");
 		catalogue.enPanne = true;
 		verifierRefus("rechercherMorceaux", envoyer(HttpMethod.GET, route + "/catalogue?recherche=halo&rechercheId="
 				+ UUID.randomUUID(), soiree.animateur(), null, null), 503, "SOURCE_MUSICALE_INDISPONIBLE");
 		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, route + "/selection", soiree.animateur(),
-				Map.of("idsDeezer", List.of(GET_LUCKY.idDeezer())), null), 503, "SOURCE_MUSICALE_INDISPONIBLE");
+				Map.of("version", 1, "idsDeezer", List.of(GET_LUCKY.idDeezer())), null), 503, "SOURCE_MUSICALE_INDISPONIBLE");
 
 		assertThat(verifier("consulterSelection", envoyer(HttpMethod.GET, route + "/selection", soiree.animateur(),
 				null, null), 200).path("morceaux").findValuesAsString("titre")).containsExactly("Halo");
@@ -372,7 +392,7 @@ class BlindTestHttpTest {
 		catalogue.enPanne = false;
 		String tiree = soiree.route() + "/manches/" + ajouterBlindTest(soiree);
 		verifierRefus("composerSelection", envoyer(HttpMethod.PUT, tiree + "/selection", soiree.animateur(),
-				Map.of("idsDeezer", List.of()), null), 409, "ETAT_INCOMPATIBLE");
+				Map.of("version", 0, "idsDeezer", List.of()), null), 409, "ETAT_INCOMPATIBLE");
 		verifierRefus("consulterSelection", envoyer(HttpMethod.GET, tiree + "/selection", soiree.animateur(),
 				null, null), 409, "ETAT_INCOMPATIBLE");
 	}
