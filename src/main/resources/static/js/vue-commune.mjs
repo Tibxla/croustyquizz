@@ -20,8 +20,11 @@ export const formaterMoyenne = moyenneDixiemes => formaterNote(formaterValeurMoy
 export const formaterNombreVotes = nombre => nombre === 0 ? 'Aucun vote' : `${nombre} vote${nombre > 1 ? 's' : ''}`;
 
 const listeInterpretes = new Intl.ListFormat('fr', { type: 'conjunction' });
-// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé ») ; à employer partout où ils sont listés (#237).
-export const enumererInterpretes = interpretes => listeInterpretes.format(interpretes.map(interprete => interprete.pseudo));
+export const decomposerEnumerationInterpretes = interpretes =>
+	listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé »).
+export const enumererInterpretes = interpretes =>
+	decomposerEnumerationInterpretes(interpretes).map(({ value }) => value).join('');
 
 function decrireLignePalmares({ numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes }) {
 	const titre = (chanson ?? instrumentale).titre;

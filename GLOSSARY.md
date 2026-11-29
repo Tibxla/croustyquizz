@@ -41,7 +41,7 @@ Groupe de Joueurs qui marquent des points ensemble en Format Équipe. La premiè
 _Éviter_ : table, groupe, mode équipe
 
 **Pilotage** :
-Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. En Libre-service, tous les Joueurs ont les mêmes gestes ; l'Exclusion, les Délégations et la fin de la Soirée restent à l'Animateur. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
+Manière dont une Soirée avance, choisie pour toute la Soirée : Manuel, où l'Animateur fait avancer ; Automatique, où la Soirée s'enchaîne seule ; Libre-service, où les Joueurs la font avancer eux-mêmes, comme dans une box privatisée. En Libre-service, tous les Joueurs ont les mêmes gestes ; l'Exclusion, l'Avertissement, les Délégations, les réglages du Lieu et la fin de la Soirée restent à l'Animateur. Dans tous les cas, l'Animateur peut intervenir depuis la Console d'animation.
 _Éviter_ : mode auto, mode animé, mode box
 
 **Heure de fin** :
@@ -119,7 +119,7 @@ Signal envoyé depuis une Manette pour réclamer la parole pendant un Blind test
 _Éviter_ : clic, main levée
 
 **Proposition de titre** :
-Titre et artiste d'un Morceau tapés par le Joueur qui a la main, dans deux champs, et jugés par le serveur. Chaque partie juste rapporte ses points ; un champ faux ou vide bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
+Titre et artistes d'un Morceau tapés par le Joueur qui a la main, dans un champ Titre et un champ par artiste encore à trouver, et jugés par le serveur. Chaque partie juste (le titre, chaque artiste) rapporte ses points ; un titre faux ou vide, ou aucun artiste trouvé, bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
 _Éviter_ : réponse (réservé au Quiz), devinette
 
 **Révélation** :
@@ -154,7 +154,7 @@ Joueur qui fait partie d'un Passage, qu'il l'ait inscrit ou qu'il y ait été in
 _Éviter_ : chanteur, rappeur, artiste
 
 **Invitation** :
-Proposition qu'un Joueur fait à un autre, en inscrivant un Passage, de devenir Interprète de ce Passage. L'invité l'accepte ou la refuse ; sans réponse, elle expire à l'appel du Passage.
+Proposition qu'un Joueur fait à un autre, en inscrivant un Passage, de devenir Interprète de ce Passage. L'invité l'accepte ou la refuse ; sans réponse, elle expire à l'appel du Passage, à son retrait ou à la fin de la Manche.
 _Éviter_ : demande d'ami, ajout
 
 **File d'attente** :

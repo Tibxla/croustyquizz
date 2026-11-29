@@ -22,6 +22,8 @@ import fr.croustyquizz.manche.Destination;
 @Component
 public final class PublicationDeVues {
 	private static final String SOIREE_TERMINEE = "soiree-terminee";
+	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT,
+			"suggestions-chansons-modifiees", "favoris-chansons-modifies");
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PublicationDeVues.class);
 	private final AssembleurDeVues assembleur;
 	private final FournisseurPartieCommune commun;
@@ -63,9 +65,8 @@ public final class PublicationDeVues {
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
 		}
-		// Les Manettes déléguées suivent les données de la Console. Un changement de Délégation
-		// cible uniquement la Console et la Manette désignées par le service (#67).
-		if (destinations.contains(Destination.CONSOLE) && !ServiceDesDelegations.EVENEMENT.equals(typeEvenement)) {
+		// Le catalogue cible la Console. Un changement de Délégation cible la Console et la Manette concernée.
+		if (destinations.contains(Destination.CONSOLE) && !DIFFUSION_CIBLEE.contains(typeEvenement)) {
 			var deleguees = delegues.apply(soireeId);
 			if (!deleguees.isEmpty()) {
 				var presents = Set.copyOf(commun.joueurs(soireeId));

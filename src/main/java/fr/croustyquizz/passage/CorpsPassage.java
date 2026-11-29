@@ -1,7 +1,9 @@
 package fr.croustyquizz.passage;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import fr.croustyquizz.manche.Refuse;
+import java.util.List;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
@@ -32,6 +34,18 @@ public class CorpsPassage {
     public record Cible(UUID passageId, Long numeroModification) {
         public Cible { obligatoire(passageId); entier(numeroModification, true); }
         public CiblePassage cible() { return new CiblePassage(passageId, numeroModification); }
+        @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
+    }
+    public record ReponseInvitation(UUID envoiId, Long numeroModification, String reponse) {
+        public ReponseInvitation {
+            obligatoire(envoiId); entier(numeroModification, true);
+            if (!"ACCEPTER".equals(reponse) && !"REFUSER".equals(reponse)) { invalide(); }
+        }
+        public boolean accepte() { return "ACCEPTER".equals(reponse); }
+        @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
+    }
+    public record AccordEnregistrement(Boolean accord, Long numeroModification) {
+        public AccordEnregistrement { obligatoire(accord); entier(numeroModification, true); }
         @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
     }
     public record DesinscriptionPassage(UUID envoiId, Long numeroModification) {
@@ -67,7 +81,11 @@ public class CorpsPassage {
     public record AppelPassage(Long numeroModification) { }
     public record ConfirmationPresencePassage(UUID envoiId, UUID etapeId, Long numeroModification) { }
     /** La liaison garantit que seul le champ du Mode choisi apparaît dans le JSON. */
-    public record Inscription(UUID envoiId, String chansonId, UUID instrumentaleId) {
+    public record Inscription(UUID envoiId, String chansonId, UUID instrumentaleId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) List<UUID> invitesIds) {
+        public Inscription(UUID envoiId, String chansonId, UUID instrumentaleId) {
+            this(envoiId, chansonId, instrumentaleId, null);
+        }
         public boolean concerneLeKaraoke() { return chansonId != null; }
     }
 }

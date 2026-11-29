@@ -3,6 +3,7 @@ package fr.croustyquizz.passage;
 import fr.croustyquizz.manche.*;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import jakarta.validation.Valid;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/soirees/{soireeId}/manches/{mancheId}")
 public class PassagesControleur {
     private static final String CLE_IDEMPOTENCE = "Idempotency-Key";
+    private static final String JSON_SUFFIXE = "application/*+json";
     private final BiFunction<UUID, UUID, ServiceDeManche<?, ?>> services;
 
     @Autowired public PassagesControleur(RegistreServicesDeManche registre, DepotDeManches depot) {
@@ -45,19 +47,24 @@ public class PassagesControleur {
             Acteur acteur) {
         AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
         String route = racine(soireeId, mancheId) + "/passages";
-        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
-                new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(), corps));
         var service = service(soireeId, mancheId);
         if (corps.concerneLeKaraoke() != (service.mode() == ModeDeJeu.KARAOKE)) {
             CorpsPassage.invalide();
         }
-        // Même empreinte pour les reçus Karaoké antérieurs au partage de la route.
-        if (corps.concerneLeKaraoke()) {
-            envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(), new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(),
-                    java.util.Map.of("envoiId", corps.envoiId(), "chansonId", corps.chansonId())));
-        }
+        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
+                new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(), empreinteInscription(corps)));
         return ReponsesDeCommande.http(service.inscrire(mancheId, envoi, corps), route);
     }
+    private static Object empreinteInscription(CorpsPassage.Inscription corps) {
+        if (!corps.concerneLeKaraoke()) { return corps; }
+        // Conserver aussi les reçus Karaoké créés avant le partage de la route.
+        var champs = new LinkedHashMap<String, Object>();
+        champs.put("envoiId", corps.envoiId());
+        champs.put("chansonId", corps.chansonId());
+        if (corps.invitesIds() != null) { champs.put("invitesIds", corps.invitesIds()); }
+        return champs;
+    }
+
     @PostMapping("/passages/{passageId}/desinscription")
     public ResponseEntity<?> desinscrirePassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
             @PathVariable UUID passageId,
@@ -69,6 +76,26 @@ public class PassagesControleur {
                 new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(), corps));
         return ReponsesDeCommande.http(service(soireeId, mancheId).desinscrirePassage(mancheId, passageId, envoi, corps), route);
     }
+    @PostMapping("/passages/{passageId}/invitation")
+    public ResponseEntity<?> repondreInvitation(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @PathVariable UUID passageId, @Valid @RequestBody CorpsPassage.ReponseInvitation corps, Acteur acteur) {
+        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
+        String route = passage(soireeId, mancheId, passageId) + "/invitation";
+        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
+                new CorpsPassage.EmpreinteHttp(HttpMethod.POST.name(), corps));
+        return ReponsesDeCommande.http(service(soireeId, mancheId).repondreInvitation(mancheId, passageId, envoi, corps), route);
+    }
+    @PutMapping(path = "/passages/{passageId}/accord-enregistrement", consumes = {MediaType.APPLICATION_JSON_VALUE, JSON_SUFFIXE})
+    public ResponseEntity<?> definirAccordEnregistrement(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @PathVariable UUID passageId, @RequestBody CorpsPassage.AccordEnregistrement corps,
+            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId, Acteur acteur) {
+        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
+        String route = passage(soireeId, mancheId, passageId) + "/accord-enregistrement";
+        var envoi = new EnvoiDeCommande(acteur, route, envoiId,
+                new CorpsPassage.EmpreinteHttp(HttpMethod.PUT.name(), corps));
+        return ReponsesDeCommande.http(service(soireeId, mancheId).definirAccordEnregistrement(mancheId, passageId, envoi, corps), route);
+    }
+
     @PostMapping("/passages/{passageId}/vote")
     public ResponseEntity<?> voterPassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
             @PathVariable UUID passageId, @Valid @RequestBody CorpsPassage.VotePassage corps, Acteur acteur) {
