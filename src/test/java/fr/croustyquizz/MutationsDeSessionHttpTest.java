@@ -81,7 +81,9 @@ class MutationsDeSessionHttpTest {
 	@Test
 	void lesOperationsPubliquesDesSoireesNeDemandentPasDeCsrf() throws Exception {
 		var session = SessionAnimateurHttp.ouvrir(port, json);
-		var operations = mutations(operation -> operation.has("security") && operation.path("security").isEmpty());
+		// Publique : aucune exigence, ou une exigence vide ({}) parmi les choix, comme le Bearer facultatif de l'arrivée (#11).
+		var operations = mutations(operation -> operation.has("security") && (operation.path("security").isEmpty()
+				|| operation.path("security").valueStream().anyMatch(JsonNode::isEmpty)));
 		assertThat(operations).extracting(Operation::id).contains("rejoindreSoiree");
 		for (var operation : operations) {
 			var reponse = envoyerSansCsrf(session, operation.methode(), operation.chemin());

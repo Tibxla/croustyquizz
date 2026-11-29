@@ -426,3 +426,8 @@
 .selection__statut:empty {
   display: none;
 }
+
+/* Liste des Joueurs avec l'Exclusion (#11) : le bouton reste discret, à droite de chaque pseudo. */
+.joueurs-console__ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-2); }
+.joueurs-console__ligne + .joueurs-console__ligne { margin-top: var(--espace-1); }
+.joueurs-console__exclure { flex: none; }

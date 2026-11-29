@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -94,8 +95,11 @@ class SoireeControleur {
 	}
 
 	@PostMapping("/api/soirees/rejoindre")
-	ResponseEntity<ProjectionAccesJoueur> rejoindre(@RequestBody DemandeArrivee demande) {
-		ArriveeDeJoueur arrivee = service.rejoindre(demande.codeAcces(), demande.pseudo());
+	ResponseEntity<ProjectionAccesJoueur> rejoindre(@RequestBody DemandeArrivee demande,
+			@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String autorisation) {
+		// Le jeton que la Manette garde pour cette Soirée ne rejoint jamais seul : il refuse seulement un Joueur exclu.
+		ArriveeDeJoueur arrivee = service.rejoindre(demande.codeAcces(), demande.pseudo(),
+				ResolveurDActeurSoiree.extraireSecret(autorisation));
 		UUID soireeId = arrivee.soiree().getId();
 		return ResponseEntity.created(URI.create("/api/soirees/" + soireeId + "/etat/manette"))
 				.cacheControl(CacheControl.noStore())

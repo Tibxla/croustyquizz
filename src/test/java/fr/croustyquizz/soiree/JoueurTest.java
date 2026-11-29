@@ -32,6 +32,17 @@ class JoueurTest {
 	}
 
 	@Test
+	void lExclusionEstDefinitiveEtNeSeRepetePas() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		assertThat(joueur.isExclu()).isFalse();
+
+		assertThat(joueur.exclure()).as("première Exclusion").isTrue();
+		assertThat(joueur.isExclu()).isTrue();
+		assertThat(joueur.exclure()).as("Exclusion répétée, sans changement").isFalse();
+		assertThat(joueur.isExclu()).isTrue();
+	}
+
+	@Test
 	void unPseudoFaitDEspacesInsecablesEstVide() {
 		assertThatThrownBy(() -> new Joueur(SOIREE, "   ", jeton, ARRIVEE)).isInstanceOf(PseudoInvalide.class);
 		assertThat(new Joueur(SOIREE, " Léa ", jeton, ARRIVEE).getPseudo()).isEqualTo("Léa");

@@ -31,7 +31,8 @@ class RefusDeConnexionStompTest {
 			contexte.setServletContext(new MockServletContext());
 			contexte.getEnvironment().setActiveProfiles("recette");
 			contexte.register(ConfigurationTempsReel.class, RegistreAbonnements.class,
-					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, ResolveurDActeurDemonstration.class,
+					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, SocketsDesManettes.class,
+					ResolveurDActeurDemonstration.class,
 					EtatDeSoireeDemonstration.class);
 			contexte.refresh();
 			var sortant = contexte.getBean("clientOutboundChannel", SubscribableChannel.class);
@@ -50,6 +51,8 @@ class RefusDeConnexionStompTest {
 			assertThat(erreur.getCommand()).isEqualTo(StompCommand.ERROR);
 			assertThat(erreur.getSessionId()).isEqualTo("connexion-refusee");
 			assertThat(erreur.getMessage()).isEqualTo("Le jeton de démonstration est invalide.");
+			// Le code du refus accompagne le motif : la Manette d’un Joueur exclu reconnaît ainsi son Exclusion (#11).
+			assertThat(erreur.getFirstNativeHeader("code")).isEqualTo("AUTHENTIFICATION_REQUISE");
 			assertThat(messages.poll(200, TimeUnit.MILLISECONDS)).as("aucun CONNECTED").isNull();
 		}
 	}

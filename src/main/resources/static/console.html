@@ -182,7 +182,15 @@
         </form>
         <p class="envoi" role="status" data-statut-heure></p>
       </section>
-      <details class="replie" open><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
+      <details class="replie" open><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste joueurs-console" data-joueurs></ul></details>
+      <dialog class="dialogue" aria-labelledby="titre-exclusion" data-dialogue-exclusion>
+        <h2 id="titre-exclusion" data-titre-exclusion>Exclure ce Joueur ?</h2>
+        <p>L’Exclusion est définitive : le Joueur quitte la Soirée et le Classement, et sa Manette ne peut plus revenir, même sous un autre pseudo.</p>
+        <div class="dialogue__actions">
+          <button type="button" class="bouton" data-annuler-exclusion autofocus>Annuler</button>
+          <button type="button" class="bouton bouton--action" data-confirmer-exclusion>Exclure</button>
+        </div>
+      </dialog>
       <p data-buzz hidden></p>
       <details class="replie"><summary data-nombre-delegations>Délégations</summary><ul class="commun__liste" data-delegations></ul></details>
       <details class="replie" open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>

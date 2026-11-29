@@ -30,7 +30,7 @@ class AccesActeurTest {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
 		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
-				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle());
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		if (!profil.equals("prod")) {
 			assertThat(controle.preSend(anonyme(StompCommand.CONNECT, null), null)).isNotNull();
 		}
@@ -45,7 +45,7 @@ class AccesActeurTest {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
 		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
-				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle());
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		var salle = anonyme(StompCommand.SUBSCRIBE, Canaux.salle(UUID.randomUUID()));
 		if (ouvert) { assertThat(controle.preSend(salle, null)).isNotNull(); }
 		else { assertThatThrownBy(() -> controle.preSend(salle, null)).isInstanceOf(MessageDeliveryException.class); }
@@ -68,7 +68,7 @@ class AccesActeurTest {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
 		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
-				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle());
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		UUID soiree = UUID.randomUUID();
 		for (Acteur.Type type : Acteur.Type.values()) {
 			var acteur = new Acteur(type, FournisseurCommunDemonstration.joueurId(soiree), soiree);
@@ -103,7 +103,8 @@ class AccesActeurTest {
 			contexte.setServletContext(new MockServletContext());
 			contexte.getEnvironment().setActiveProfiles("recette");
 			contexte.register(ConfigurationTempsReel.class, RegistreAbonnements.class,
-					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, ResolveurDActeurDemonstration.class, EtatDeSoireeDemonstration.class);
+					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, SocketsDesManettes.class,
+					ResolveurDActeurDemonstration.class, EtatDeSoireeDemonstration.class);
 			contexte.refresh();
 			var entrant = contexte.getBean("clientInboundChannel", MessageChannel.class);
 			var registre = contexte.getBean(RegistreAbonnements.class);

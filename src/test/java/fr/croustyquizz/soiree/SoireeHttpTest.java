@@ -583,8 +583,8 @@ class SoireeHttpTest {
 
 		assertThatThrownBy(() -> resolveur.resoudre(connexion))
 				.isInstanceOfSatisfying(RefusDeCommande.class, refus -> {
-					assertThat(refus.refus().statutHttp()).isEqualTo(401);
-					assertThat(refus.refus().code()).isEqualTo("AUTHENTIFICATION_REQUISE");
+					assertThat(refus.refus().statutHttp()).isEqualTo(403);
+					assertThat(refus.refus().code()).isEqualTo("JOUEUR_EXCLU");
 					assertThat(refus.refus().detail()).isEqualTo("Tu ne fais plus partie de cette Soirée.");
 				});
 	}

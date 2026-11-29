@@ -208,6 +208,17 @@ public class ServiceSoiree {
 	 * @throws PseudoDejaPris    si un Joueur de la Soirée le porte déjà, même parti ou exclu
 	 */
 	public ArriveeDeJoueur rejoindre(String saisieDuCode, String pseudo) {
+		return rejoindre(saisieDuCode, pseudo, null);
+	}
+
+	/**
+	 * Arrivée depuis une Manette qui garde le jeton d'un Joueur précédent pour cette Soirée (#11) : s'il désigne un
+	 * Joueur exclu de la Soirée du code, l'arrivée est refusée, quel que soit le pseudo. Tout autre jeton est ignoré.
+	 *
+	 * @param jetonGarde jeton de reconnexion conservé par la Manette, ou {@code null}
+	 * @throws JoueurExclu si ce jeton désigne un Joueur exclu de cette Soirée
+	 */
+	public ArriveeDeJoueur rejoindre(String saisieDuCode, String pseudo, String jetonGarde) {
 		String code = CodeAcces.normaliser(saisieDuCode).orElseThrow(CodeAccesInvalide::new);
 		UUID soireeId = depotDeSoirees.findByCodeAccesAndEtatIn(code, EtatSoiree.AVEC_CODE_ACTIF)
 				.map(Soiree::getId)
@@ -218,6 +229,11 @@ public class ServiceSoiree {
 					.filter(Soiree::accepteLesArrivees)
 					.filter(active -> code.equals(active.getCodeAcces()))
 					.orElseThrow(CodeAccesInvalide::new);
+			if (jetonGarde != null && Secrets.aLaForme(jetonGarde) && depotDeJoueurs
+					.findByEmpreinteJeton(Secrets.empreinte(jetonGarde))
+					.filter(precedent -> soireeId.equals(precedent.getSoireeId()) && precedent.isExclu()).isPresent()) {
+				throw new JoueurExclu();
+			}
 			ArriveeDeJoueur arrivee = enregistrerArrivee(soiree, pseudo);
 			vues.publier(soireeId, JOUEURS_MODIFIES);
 			return arrivee;

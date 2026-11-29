@@ -1195,9 +1195,14 @@ paths:
         comme la fermeture de la dernière connexion STOMP de la Manette, puis son retour (README, « Vues par blocs »).
         Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »). Toutes les arrivées
         comptent, et un code inconnu reçoit 429 au lieu de 404 une fois les essais de code de l’adresse épuisés ; un code valide n’est jamais refusé pour ces essais.
+        La Manette envoie en Bearer le jeton qu’elle garde pour cette Soirée, s’il y en a un. S’il désigne un Joueur
+        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11). Tout autre jeton,
+        inconnu ou d’une autre Soirée, est ignoré, et le Bearer seul ne rejoint jamais, sans le code et le pseudo.
       tags:
       - Soirée
-      security: []
+      security:
+      - {}
+      - jetonJoueur: []
       responses:
         '201':
           description: Opération réussie.
@@ -1218,6 +1223,8 @@ paths:
                 $ref: ./schemas.yaml#/$defs/AccesJoueur
         '400':
           $ref: '#/components/responses/Erreur400'
+        '403':
+          $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
         '409':
@@ -2970,6 +2977,67 @@ paths:
           $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/exclusions/{joueurId}:
+    put:
+      operationId: exclureJoueur
+      summary: Exclure un Joueur de la Soirée
+      description: >
+        Seul l’Animateur de la Soirée exclut un Joueur (#11) : un Joueur, même délégué, reçoit 403 ACCES_REFUSE.
+        L’Exclusion est définitive pour la Soirée et pour la Manette du Joueur. Elle est réglée par valeur, sans
+        Idempotency-Key ni corps : exclure un Joueur déjà exclu réussit avec 204, sans publication.
+        Sous le verrou de la Soirée, le serveur marque le Joueur exclu, efface sa Délégation et publie
+        joueurs-modifies à la salle, à la Console et aux Manettes des autres Joueurs : il disparaît de la liste
+        des Joueurs et du Classement général. Après ce commit, le Départ retire le Joueur des Manches actives
+        (README, « Départ d’un Joueur ») ; un échec à ce stade n’annule pas l’Exclusion. Enfin le serveur ferme les
+        connexions STOMP du Joueur exclu : chaque CONNECT suivant avec son jeton est refusé avec le code
+        JOUEUR_EXCLU, et une nouvelle arrivée depuis la même Manette reçoit 403 JOUEUR_EXCLU.
+        L’Exclusion exige une Soirée OUVERTE ou EN_COURS ; dans les autres états, elle donne 409 ETAT_INCOMPATIBLE.
+        Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur d’une autre Soirée donnent
+        404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Le Joueur est exclu, qu’il vienne de l’être ou qu’il l’ait déjà été.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/etat/manette:
