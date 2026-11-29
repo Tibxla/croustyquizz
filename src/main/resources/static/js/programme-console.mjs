@@ -1,4 +1,5 @@
 import { decrireManche } from './vue-commune.mjs';
+import { monterReglagesFreestyle } from './modes/freestyle/reglages-console.mjs';
 
 function decrireReglages({ reglages }) {
 	if (reglages.nombreEtapes !== undefined) {
@@ -9,6 +10,7 @@ function decrireReglages({ reglages }) {
 		const limite = reglages.limitePassagesEnAttente;
 		return `Jusqu’à ${limite} Passage${limite === 1 ? '' : 's'} en attente`;
 	}
+	if (reglages.nombreMesures !== undefined) return `${reglages.nombreMesures} mesures · ${reglages.schemaDeRimes}`;
 	if (reglages.nombreMorceaux !== undefined) {
 		const nombre = reglages.nombreMorceaux, { type, idDeezer } = reglages.source;
 		return `${nombre} Morceau${nombre === 1 ? '' : 'x'} · ${type === 'GENRE' ? 'genre' : 'playlist'} Deezer ${idDeezer}`;
@@ -31,6 +33,8 @@ export function monterProgramme(panneau, contexte) {
 	const blindTest = element('reglages-blindtest');
 	const ajout = element('soumettre-manche');
 	const liste = element('programme');
+	const zoneFreestyle = element('reglages-freestyle');
+	const freestyle = zoneFreestyle ? monterReglagesFreestyle(zoneFreestyle, contexte, actualiserCommandes) : null;
 	const route = `/api/soirees/${contexte.soireeId}`;
 	let modifiable = false;
 	let synchronisee = false;
@@ -40,6 +44,7 @@ export function monterProgramme(panneau, contexte) {
 	const commandes = () => [...liste.querySelectorAll('[data-action-programme]')];
 	const peutEnvoyer = () => modifiable && synchronisee && !envoi;
 	function actualiserCommandes() {
+		ajout.disabled = mode.value === 'FREESTYLE' && !freestyle?.peutAjouter();
 		for (const bouton of [ajout, ...commandes()]) {
 			bouton.setAttribute('aria-disabled', String(!peutEnvoyer() || bouton.disabled));
 		}
@@ -85,6 +90,8 @@ export function monterProgramme(panneau, contexte) {
 			blindTest.hidden = mode.value !== 'BLIND_TEST';
 			blindTest.disabled = blindTest.hidden;
 		}
+		freestyle?.afficher(mode.value === 'FREESTYLE' && modifiable, synchronisee);
+		actualiserCommandes();
 	}
 
 	/** Réglages du Blind test ; le Quiz est validé champ par champ, le Karaoké utilise la limite du serveur. */
@@ -126,12 +133,13 @@ export function monterProgramme(panneau, contexte) {
 	/** Saisie brute du formulaire, pour savoir si un refus tardif vise encore ce qui est affiché. */
 	function saisieCourante() {
 		return JSON.stringify([mode.value, nombre.champ.value, temps.champ.value,
-			mode.value === 'BLIND_TEST' ? reglagesBlindTest() : null]);
+			mode.value === 'BLIND_TEST' ? reglagesBlindTest() : null,
+			mode.value === 'FREESTYLE' ? freestyle?.valeurs() : null]);
 	}
 
 	function ajouter(evenement) {
 		evenement.preventDefault();
-		if (!peutEnvoyer()) return;
+		if (!peutEnvoyer() || ajout.disabled) return;
 		effacerErreurs();
 		const modeDemande = mode.value;
 		let reglages = {};
@@ -143,6 +151,8 @@ export function monterProgramme(panneau, contexte) {
 			reglages = { nombreEtapes, tempsParEtapeSecondes };
 		} else if (modeDemande === 'BLIND_TEST') {
 			reglages = reglagesBlindTest();
+		} else if (modeDemande === 'FREESTYLE') {
+			reglages = freestyle.valeurs();
 		}
 		const envoyee = saisieCourante();
 		void modifier('POST', '/manches', { mode: modeDemande, reglages }, reponse => {
@@ -198,7 +208,7 @@ export function monterProgramme(panneau, contexte) {
 
 	const desabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
-		actualiserCommandes();
+		actualiserReglages();
 	});
 	formulaire.addEventListener('submit', ajouter);
 	mode.addEventListener('change', actualiserReglages);
@@ -216,6 +226,7 @@ export function monterProgramme(panneau, contexte) {
 			const focusListe = liste.contains(focus);
 			const focusFormulaire = formulaire.contains(focus);
 			formulaire.hidden = !modifiable;
+			actualiserReglages();
 			element('programme-fige').hidden = modifiable;
 			element('programme-vide').hidden = programme.length > 0;
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
@@ -233,6 +244,7 @@ export function monterProgramme(panneau, contexte) {
 		},
 		demonter() {
 			envoi?.abort();
+			freestyle?.demonter();
 			desabonner();
 			formulaire.removeEventListener('submit', ajouter);
 			mode.removeEventListener('change', actualiserReglages);

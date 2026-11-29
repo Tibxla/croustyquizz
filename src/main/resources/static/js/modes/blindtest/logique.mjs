@@ -40,6 +40,12 @@ export function formaterSecondes(ms) {
 	return `${Math.ceil(Math.max(0, ms) / 1000)} s`;
 }
 
+/** Tous les artistes d'une réponse ou d'une Révélation, l'artiste principal en premier (#326). */
+export function nommerArtistes(morceau) {
+	if (!morceau) return '';
+	return (morceau.artistes?.length ? morceau.artistes : [morceau.artiste]).join(', ');
+}
+
 export function libellePartie(partie) {
 	return PARTIES[partie] ?? partie;
 }

@@ -1,6 +1,6 @@
 import { creerUuid } from '../karaoke/commun.mjs';
 import { creerSocle, ecrire, rendreParties } from './commun.mjs';
-import { creerEnvoiBrouillon, formaterSecondes, tempsRestantMs, texteNumero, verdictPersonnel } from './logique.mjs';
+import { creerEnvoiBrouillon, formaterSecondes, nommerArtistes, tempsRestantMs, texteNumero, verdictPersonnel } from './logique.mjs';
 
 const INCONNU = 'Confirmation à vérifier.';
 
@@ -237,7 +237,7 @@ export function monter(zones, contexte, dependances = {}) {
 		verdict.className = `blindtest__verdict${personnel ? ` blindtest__verdict--${personnel.ton}` : ''}`;
 		revelation.hidden = !bloc.revelation;
 		ecrire(revelationTitre, bloc.revelation?.titre ?? '');
-		ecrire(revelationArtiste, bloc.revelation?.artiste ?? '');
+		ecrire(revelationArtiste, nommerArtistes(bloc.revelation));
 
 		masquer(formulaire, !main);
 		// Une Proposition envoyée fige la saisie : jugée, ou à confirmation inconnue, elle ne change plus.

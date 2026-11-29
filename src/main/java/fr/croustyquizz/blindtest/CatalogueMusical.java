@@ -1,6 +1,5 @@
 package fr.croustyquizz.blindtest;
 
-import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,7 +16,10 @@ public interface CatalogueMusical {
 	/** Morceaux du classement d'un genre qui ont un extrait. */
 	List<Morceau> morceauxDuGenre(long genreId);
 
-	/** Lien signé de l'extrait de 30 s, redemandé au moment de jouer ; vide si le Morceau n'a plus d'extrait ou n'existe plus. */
-	Optional<URI> lienExtrait(long idDeezer);
+	/**
+	 * Lien signé de l'extrait de 30 s et tous les artistes, redemandés au moment de jouer en un seul appel ; vide si le
+	 * Morceau n'a plus d'extrait ou n'existe plus.
+	 */
+	Optional<ExtraitDeMorceau> extrait(long idDeezer);
 
 }

@@ -78,17 +78,21 @@ final class FileDePhotos {
 		return id;
 	}
 
-	Photo moderer(UUID photoId, boolean acceptee) {
-		if (acceptee && photosEnAttente.containsKey(photoId) && acceptees.size() >= ACCEPTEES_MAX) {
-			throw limiteAtteinte("Trente photos acceptées attendent déjà l’affiche.").exception();
-		}
-		Photo photo = photosEnAttente.remove(photoId);
+	Photo moderer(Acteur moderateur, UUID photoId, boolean acceptee) {
+		Photo photo = photosEnAttente.get(photoId);
 		if (photo == null) {
 			if (acceptees.containsKey(photoId) || affiche.filter(courante -> courante.estLaPhoto(photoId)).isPresent()) {
 				throw new Refuse(409, "COMMANDE_PERIMEE", "Cette photo a déjà été acceptée.").exception();
 			}
 			throw PhotosEnMemoire.photoIntrouvable().exception();
 		}
+		if (moderateur.type() == Acteur.Type.JOUEUR && moderateur.identifiant().equals(photo.joueurId())) {
+			throw new Refuse(403, "ACCES_REFUSE", "Tu ne peux pas modérer une photo que tu as envoyée.").exception();
+		}
+		if (acceptee && acceptees.size() >= ACCEPTEES_MAX) {
+			throw limiteAtteinte("Trente photos acceptées attendent déjà l’affiche.").exception();
+		}
+		photosEnAttente.remove(photoId);
 		if (acceptee) {
 			acceptees.put(photoId, photo);
 		}
