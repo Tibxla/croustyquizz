@@ -12,7 +12,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class ConvertisseurCorpsKaraoke extends AbstractHttpMessageConverter<Object> {
     private static final Set<String> CHAMPS_NULLABLES = Set.of("avant", "fichier", "motifParolesSeules", "dureeMs");
     /** Champs que le contrat permet d’omettre : les invités de l’inscription (#138). */
-    private static final Set<String> CHAMPS_FACULTATIFS = Set.of("invitesIds");
+    private static final String INVITES = "invitesIds";
+    private static final Set<String> CHAMPS_FACULTATIFS = Set.of(INVITES);
     private static final Set<String> ENTIERS_AVEC_ZERO = Set.of("numeroModification", "numeroModificationCalage", "positionMs", "dureeMs");
     private final JsonMapper json;
     public ConvertisseurCorpsKaraoke(JsonMapper json) { super(MediaType.APPLICATION_JSON, new MediaType("application", "*+json")); this.json = json; }
@@ -37,10 +38,17 @@ public final class ConvertisseurCorpsKaraoke extends AbstractHttpMessageConverte
             var corps = json.treeToValue(arbre, CorpsKaraoke.InscriptionPassage.class);
             return new CorpsPassage.Inscription(corps.envoiId(), corps.chansonId(), null, corps.invitesIds());
         }
-        if (arbre.size() != 2 || !arbre.has("instrumentaleId")) { CorpsPassage.invalide(); }
+        // Freestyle : envoiId et instrumentaleId, puis les invités facultatifs (#74).
+        boolean invites = arbre.has(INVITES);
+        if (arbre.size() != (invites ? 3 : 2) || !arbre.has("instrumentaleId")) { CorpsPassage.invalide(); }
         var envoi = CorpsPassage.uuid(arbre.path("envoiId"));
         var choix = arbre.get("instrumentaleId");
-        return new CorpsPassage.Inscription(envoi, null, choix.isNull() ? null : CorpsPassage.uuid(choix));
+        List<UUID> invitesIds = null;
+        if (invites) {
+            if (!arbre.get(INVITES).isArray()) { CorpsPassage.invalide(); }
+            invitesIds = arbre.get(INVITES).valueStream().map(CorpsPassage::uuid).toList();
+        }
+        return new CorpsPassage.Inscription(envoi, null, choix.isNull() ? null : CorpsPassage.uuid(choix), invitesIds);
     }
     private void verifier(JsonNode arbre, Class<?> type) {
         if (arbre == null || !arbre.isObject()) { CorpsKaraoke.invalide(); }

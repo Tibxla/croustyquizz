@@ -11,6 +11,7 @@ import fr.croustyquizz.tempsreel.FournisseurDeChampCommun;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -49,7 +50,7 @@ final class FournisseurPalmaresFreestyle implements FournisseurDeChampCommun {
 
     private final class Calcul {
         private final UUID soireeId;
-        private List<VuesFreestyle.LignePalmares> palmares;
+        private Palmares palmares;
         private boolean fait;
 
         Calcul(UUID soireeId) { this.soireeId = soireeId; }
@@ -64,18 +65,31 @@ final class FournisseurPalmaresFreestyle implements FournisseurDeChampCommun {
                 fait = true;
             }
             if (palmares == null) { return null; }
-            return Destination.CONSOLE.equals(destination) ? palmares
-                    : palmares.stream().filter(ligne -> ligne.rang() != null).limit(3).toList();
+            return Destination.SALLE.equals(destination) ? palmares.salle() : palmares.console();
         }
     }
 
-    private List<VuesFreestyle.LignePalmares> classer(UUID soireeId, UUID mancheId) {
+    private Palmares classer(UUID soireeId, UUID mancheId) {
         var contenus = persistance.contenus(mancheId);
         // Un Passage sans contenu figé n'a rien à montrer : l'écarter avant de classer garde des rangs contigus.
         var classables = passages.resultatsDeVote(List.of(mancheId)).stream()
                 .filter(resultat -> contenus.containsKey(resultat.passageId())).toList();
         var pseudos = participants.pseudos(soireeId);
-        return ClassementParVote.classer(classables).stream()
+        var victoires = ClassementParVictoires.classer(classables, pseudos);
+        var solos = classables.stream().filter(resultat -> resultat.interpretes().size() == 1).toList();
+        var notes = ClassementParVote.classer(solos).stream()
                 .map(ligne -> VuesFreestyle.lignePalmares(ligne, contenus, pseudos)).toList();
+        return new Palmares(victoires, notes);
+    }
+
+    private record Palmares(List<ClassementParVictoires.Ligne> victoires, List<VuesFreestyle.LignePalmares> notes) {
+        List<Object> console() {
+            return Stream.<Object>concat(victoires.stream(), notes.stream()).toList();
+        }
+
+        List<Object> salle() {
+            return Stream.<Object>concat(victoires.stream().filter(ligne -> ligne.rang() != null).limit(3),
+                    notes.stream().filter(ligne -> ligne.rang() != null).limit(3)).toList();
+        }
     }
 }

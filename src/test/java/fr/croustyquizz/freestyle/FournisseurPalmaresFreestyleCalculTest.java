@@ -90,6 +90,28 @@ class FournisseurPalmaresFreestyleCalculTest {
         assertThat(salle).isEqualTo(console);
     }
 
+    @Test void gardeLesVictoiresEtLesNotesDansLePalmaresPrepare() {
+        var invite = UUID.randomUUID();
+        var absentDuPalmares = UUID.randomUUID();
+        var duel = new ResultatVote(UUID.randomUUID(), manche.getMancheId(), 1, List.of(joueur, invite),
+                0, 0, null, Map.of(joueur, 1L));
+        var duelSansContenu = new ResultatVote(UUID.randomUUID(), manche.getMancheId(), 2,
+                List.of(joueur, absentDuPalmares), 0, 0, null, Map.of(absentDuPalmares, 1L));
+        var solo = resultat(3, 4);
+        avec(List.of(duel, duelSansContenu, solo), contenus(List.of(duel, solo)));
+
+        var prepare = fournisseur.preparer(soiree);
+        var salle = (List<?>) prepare.fournir(Destination.SALLE, horsManche());
+        var console = (List<?>) prepare.fournir(Destination.CONSOLE, horsManche());
+
+        var victoire = new ClassementParVictoires.Ligne(1L, new VuesFreestyle.Interprete(joueur, "Léa"), 1, 1);
+        var note = new VuesFreestyle.LignePalmares(solo.passageId(), 3, 1L, null,
+                new VuesFreestyle.Interprete(joueur, "Léa"), 1, 40);
+        assertThat(salle).isEqualTo(List.of(victoire, note));
+        assertThat(console).isEqualTo(List.of(victoire,
+                new ClassementParVictoires.Ligne(null, VuesFreestyle.interprete(invite, Map.of()), 0, 1), note));
+    }
+
     private void avec(List<ResultatVote> resultats, Map<UUID, EtatFreestyle.Contenu> contenus) {
         when(passages.resultatsDeVote(List.of(manche.getMancheId()))).thenReturn(resultats);
         when(persistance.contenus(manche.getMancheId())).thenReturn(contenus);

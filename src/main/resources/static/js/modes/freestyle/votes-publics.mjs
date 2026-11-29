@@ -1,4 +1,4 @@
-import { formaterMoyenne, formaterNombreVotes } from '../../vue-commune.mjs';
+import { enumererInterpretes, formaterMoyenne, formaterNombreVotes } from '../../vue-commune.mjs';
 
 const DELAI_MAX_NAVIGATEUR_MS = 2_147_483_647;
 
@@ -18,9 +18,13 @@ export function installerVotesPublics(ui, zone, liste, maintenantServeur) {
 				prochaineEcheance = Math.min(prochaineEcheance, echeance);
 			}
 			const etat = ouvert ? 'Vote ouvert' : 'Vote clos';
-			const ligne = ui.e('li', '', `${vote.interprete.pseudo} · ${formaterNombreVotes(vote.nombreVotes)} · ${etat}`);
+			const ligne = ui.e('li', '', `${enumererInterpretes(vote.interpretes)} · ${formaterNombreVotes(vote.nombreVotes)} · ${etat}`);
 			if (!ouvert && vote.moyenneDixiemes != null) {
 				ligne.append(ui.e('span', '', ' · '), ui.e('strong', '', formaterMoyenne(vote.moyenneDixiemes)));
+			}
+			if (vote.voix) {
+				const detail = vote.voix.map(({ interprete, nombreVoix }) => `${interprete.pseudo} ${nombreVoix}`).join(', ');
+				ligne.append(ui.e('span', '', ` · ${detail}`));
 			}
 			lignes.push(ligne);
 		}

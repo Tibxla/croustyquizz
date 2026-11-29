@@ -49,13 +49,14 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares) {
+function afficherPalmares(palmares, mode) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
 	if (ecran === 'ecran') {
-		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares);
+		zone.dataset.mode = mode;
+		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares, mode);
 		return;
 	}
 	zone.hidden = palmares === null;
@@ -71,8 +72,9 @@ function afficherCommun(vue, origine) {
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	texte('titre-palmares', vue.palmaresFreestyle != null ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
+	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
+	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', ecran === 'manette' ? `Joueurs (${vue.joueurs.length})` : description.titreJoueurs);
 	lister('delegations', description.delegations, 'Aucune Délégation en cours.');

@@ -112,8 +112,7 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
             return PreparationDeCommande.prete((d, recueLe) -> {
                 if (contenu.isEmpty()) { return introuvable(); }
                 long numero = passages.numeroPropose(envoi.acteur().soireeId());
-                boolean invitesPresents = corps.invites().stream()
-                        .allMatch(id -> participants.estPresent(envoi.acteur().soireeId(), id));
+                boolean invitesPresents = invitesPresents(envoi.acteur().soireeId(), corps.invites());
                 ResultatDeCommande resultat = d.recevoir(new InscrirePassage(envoi.acteur(), recueLe,
                         envoi.envoiId(), new FaitsInscription(UUID.randomUUID(), numero), corps.chansonId(), contenu.get(),
                         corps.invites(), invitesPresents));

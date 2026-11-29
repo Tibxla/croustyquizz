@@ -159,7 +159,8 @@ http:
           numeroModification: 2
           numero: 1
           instrumentale: *instrumentale
-          interprete: &interprete
+          interpretes: &interpretes
+          - &interprete0
             joueurId: *interpreteId
             pseudo: Inès
           etapeId: *etapeId
@@ -169,6 +170,7 @@ http:
           finPrevueLe: &fin '2026-11-24T20:00:21.250Z'
           positionChronologiqueMs: 0
           calculeLe: *depart
+          couplets: null
         lecteurDesigneId: *lecteurId
         configurationInterface: &configurationVote { dureeAffichageMoyenneMs: 10000 }
         votes: []
@@ -248,6 +250,7 @@ evenements:
         peutAppeler: false
         peutPasser: true
         instrumentales: *instrumentales
+        invitationsEnAttente: []
         configurationInterface: *configurationVote
         votes: []
 - nom: La Manette reçoit la même Grille que la salle
@@ -281,8 +284,11 @@ evenements:
         grille: *masquee
         instrumentales: *instrumentales
         mesPassagesEnAttente: []
+        invitationsEmises: []
+        invitationsRecues: []
         peutInscrire: true
         peutConfirmerPresence: false
+        monCoupletAnnonce: false
         votes: []
 - nom: L’Horloge clôt le Passage et la salle retire la Grille
   canal: salle
@@ -313,7 +319,7 @@ evenements:
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etapeId: *etapeId
           etat: TERMINE
           delaiAppelRestantMs: null
@@ -321,6 +327,7 @@ evenements:
           finPrevueLe: null
           positionChronologiqueMs: null
           calculeLe: *fin
+          couplets: null
         grille: null
         lecteurDesigneId: *lecteurId
         configurationInterface: *configurationVote
@@ -329,12 +336,14 @@ evenements:
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etat: OUVERT
           delaiRestantMs: 30000
           calculeLe: *fin
           clotureLe: null
+          scrutin: NOTE
           nombreVotes: 0
+          voix: null
           suivantDemarre: false
           moyenneDixiemes: null
 - nom: Le votant reçoit sa note personnelle
@@ -368,19 +377,24 @@ evenements:
         grille: null
         instrumentales: *instrumentales
         mesPassagesEnAttente: []
+        invitationsEmises: []
+        invitationsRecues: []
         peutInscrire: true
         peutConfirmerPresence: false
+        monCoupletAnnonce: false
         votes:
         - passageId: *passageId
           numeroModification: 3
           numero: 1
           instrumentale: *instrumentale
-          interprete: *interprete
+          interpretes: *interpretes
           etat: OUVERT
           delaiRestantMs: 29250
           calculeLe: *noteLe
           clotureLe: null
+          scrutin: NOTE
           maNote: 4
+          monChoix: null
           peutVoter: false
 - nom: La Salle reçoit le Palmarès quand la Manche se termine
   canal: salle
@@ -403,7 +417,7 @@ evenements:
         numero: 1
         rang: 1
         instrumentale: *instrumentale
-        interprete: *interprete
+        interprete: *interprete0
         nombreVotes: 1
         moyenneDixiemes: 40
 cases:
@@ -486,12 +500,14 @@ cases:
     numeroModification: 3
     numero: 1
     instrumentale: *instrumentale
-    interprete: *interprete
+    interpretes: *interpretes
     etat: CLOS
     delaiRestantMs: 0
     calculeLe: '2026-11-24T20:00:51.250Z'
     clotureLe: '2026-11-24T20:00:51.250Z'
+    scrutin: NOTE
     nombreVotes: 1
+    voix: null
     suivantDemarre: false
     moyenneDixiemes: 40
 - nom: Le Vote public Freestyle masque la moyenne tant que le Vote est ouvert

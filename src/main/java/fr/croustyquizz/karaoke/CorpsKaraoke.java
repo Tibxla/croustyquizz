@@ -2,7 +2,6 @@ package fr.croustyquizz.karaoke;
 
 import fr.croustyquizz.passage.CorpsPassage;
 import java.text.Normalizer;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -64,15 +63,10 @@ public final class CorpsKaraoke extends CorpsPassage {
         @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }
     }
 
-    /** Trois invités au plus, distincts (#66). Sans invité, l’empreinte reste celle d’avant #66. */
-    static final int NOMBRE_INVITES_MAX = 3;
+    /** Sans invité, l’empreinte reste celle d’avant #66. */
     public record InscriptionPassage(UUID envoiId, String chansonId,
             @JsonInclude(JsonInclude.Include.NON_NULL) List<UUID> invitesIds) {
-        @JsonCreator public InscriptionPassage {
-            obligatoire(envoiId); identifiantChanson(chansonId);
-            if (invitesIds != null && (invitesIds.size() > NOMBRE_INVITES_MAX || invitesIds.stream().anyMatch(java.util.Objects::isNull)
-                    || new HashSet<>(invitesIds).size() != invitesIds.size())) { invalide(); }
-        }
+        @JsonCreator public InscriptionPassage { obligatoire(envoiId); identifiantChanson(chansonId); verifierInvites(invitesIds); }
         public InscriptionPassage(UUID envoiId, String chansonId) { this(envoiId, chansonId, null); }
         public List<UUID> invites() { return invitesIds == null ? List.of() : List.copyOf(invitesIds); }
         @JsonAnySetter public void refuserChampInconnu(String nom, Object valeur) { invalide(); }

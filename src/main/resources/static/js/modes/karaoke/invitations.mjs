@@ -26,7 +26,7 @@ export function texteDesinscription(passage, joueurId) {
 	return `Retirer ${titre} ? ${enumererInterpretes(autres)} ${autres.length > 1 ? 'perdent' : 'perd'} aussi ce Passage.`;
 }
 
-export function texteInvitation(invitation) {
+export function texteInvitation(invitation, verbe = 'chanter') {
 	const avec = invitation.interpretes.filter(i => i.joueurId !== invitation.inscrivant.joueurId);
-	return `${invitation.inscrivant.pseudo} t'invite à chanter${avec.length ? `, avec ${enumererInterpretes(avec)}` : ''}.`;
+	return `${invitation.inscrivant.pseudo} t'invite à ${verbe}${avec.length ? `, avec ${enumererInterpretes(avec)}` : ''}.`;
 }
