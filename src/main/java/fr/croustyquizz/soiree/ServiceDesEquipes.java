@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -315,10 +316,16 @@ public class ServiceDesEquipes {
 		}
 	}
 
-	/** Points attribués à cette Équipe dans les Manches de la Soirée (#344). */
+	/**
+	 * Points de cette Équipe dans les Manches de la Soirée : les Modes de jeu les attribuent à ses membres, exclus
+	 * compris, et le Classement les lui compte (#344).
+	 */
 	private boolean aDesPoints(UUID soireeId, UUID equipeId) {
+		Set<UUID> membres = joueurs.findBySoireeIdOrderByArriveLeAsc(soireeId).stream()
+				.filter(joueur -> equipeId.equals(joueur.getEquipeId())).map(Joueur::getId)
+				.collect(Collectors.toSet());
 		return manches.deLaSoiree(soireeId).stream().flatMap(manche -> manche.getPoints().stream())
-				.anyMatch(attribution -> equipeId.equals(attribution.concurrentId()));
+				.anyMatch(attribution -> membres.contains(attribution.concurrentId()));
 	}
 
 	private Equipe nouvelle(UUID soireeId, String nom) {

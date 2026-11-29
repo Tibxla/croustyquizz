@@ -91,6 +91,13 @@ class EquipesHttpTest {
 		assertThat(classement.valueStream().map(ligne -> ligne.path("nom").asString()))
 				.containsExactly("Les Croustillants", "Les Fondants");
 		assertThat(classement.valueStream().map(ligne -> ligne.path("points").asLong())).containsExactly(140L, 60L);
+
+		// Soirée lancée : les Croustillants ont des Points, ceux de leurs membres ; ils ne se suppriment plus (#343).
+		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", id);
+		var suppression = envoyer(HttpMethod.DELETE, equipes(id) + "/" + croustillants, null, null);
+		ContratApi.verifier(CONTRAT, "supprimerEquipe", suppression);
+		assertThat(suppression.getStatusCode().value()).isEqualTo(409);
+		assertThat(console(id).path("equipes")).hasSize(2);
 	}
 
 	private static Map<String, Object> points(UUID joueur, int valeur, long tempsMs) {
