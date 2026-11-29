@@ -2455,9 +2455,9 @@ paths:
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
         README. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB. ordrePertinence
         donne les identifiants des résultats dans l’ordre du classement habituel, avec les Chansons
-        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris de la Soirée en tête
-        pour la Console et la Manette et conserve ce classement parmi les favoris et parmi les
-        autres Chansons. Les interprétations distinctes et les Chansons non inscriptibles sont
+        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris du Lieu en tête
+        pour la Console et la Manette, ou les favoris de la Soirée si elle est sans Lieu. Chaque
+        groupe conserve le classement habituel. Les interprétations distinctes et les Chansons non inscriptibles sont
         conservées, seules les entrées malformées sont exclues. Si LRCLIB est indisponible, la recherche
         rend 200 avec les Chansons du catalogue qui correspondent ou SOURCE_PAROLES_INDISPONIBLE
         si aucune ne correspond. Une recherche sans résultat rend 200 avec deux listes vides.
@@ -2749,8 +2749,10 @@ paths:
       description: >-
         Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. L’ajout vérifie que la Chanson
         existe dans le catalogue ; le retrait reste possible si la Chanson a disparu. Le favori est partagé
-        par les Manches de Karaoké de la Soirée, en attendant le rattachement au Lieu (#180).
-        Lorsque la préférence change, publication favoris-chansons-modifies sur la seule Console.
+        par toutes les Soirées du Lieu. Il reste propre à la Soirée si elle est sans Lieu.
+        Lorsque la préférence change, publication favoris-chansons-modifies sur la Console de la Soirée
+        où le geste a lieu et sur celles des autres Soirées en cours du même Lieu qui ont une Manche
+        de Karaoké active.
         SOURCE_PAROLES_INDISPONIBLE si la source échoue lors de l’ajout.
         Idempotence selon Idempotency-Key, sans publication au rejeu.
         Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.

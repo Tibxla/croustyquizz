@@ -3991,7 +3991,7 @@ $defs:
           items:
             $ref: '#/$defs/SuggestionChansonConsole'
         chansonsFavorites:
-          description: Identifiants des Chansons favorites de la Soirée.
+          description: Identifiants des Chansons favorites du Lieu (de la Soirée si elle est sans Lieu).
           type: array
           uniqueItems: true
           items:
