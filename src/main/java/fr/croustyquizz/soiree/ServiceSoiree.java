@@ -171,7 +171,7 @@ public class ServiceSoiree {
 
 	private record Ouverture(Soiree soiree, boolean nouvelle) { }
 
-	private static boolean violeIndex(Throwable refus, String index) {
+	static boolean violeIndex(Throwable refus, String index) {
 		for (Throwable cause = refus; cause != null; cause = cause.getCause()) {
 			if (cause instanceof ConstraintViolationException violation
 					&& index.equals(violation.getConstraintName())) {

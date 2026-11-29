@@ -30,7 +30,8 @@ channels:
       Messages serveur → écran exclusivement ; aucun SEND de commande métier, les commandes du lecteur
       de l’Écran de salle passant par HTTP. Une révision est propre à cette destination et à cette
       Soirée. En Libre-service, annoncePilotage donne le pseudo du Joueur qui lance une Manche ou passe un Passage.
-      joueurs-modifies à l’arrivée d’un Joueur, lors d’un changement de présence et après une Exclusion (#11).
+      joueurs-modifies à l’arrivée d’un Joueur, lors d’un changement de présence, après une Exclusion (#11)
+      et quand un Joueur crée ou rejoint une Équipe (ADR 0015).
       musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
       en Libre-service ou délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
       y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription,
@@ -80,7 +81,8 @@ channels:
     address: /topic/soirees/{soireeId}/console
     description: "Animateur du Lieu uniquement. Messages serveur → écran exclusivement ; aucun SEND
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
-      joueurs-modifies à l’arrivée d’un Joueur, lors d’un changement de présence et après une Exclusion (#11).
+      joueurs-modifies à l’arrivée d’un Joueur, lors d’un changement de présence, après une Exclusion (#11)
+      et quand un Joueur crée ou rejoint une Équipe (ADR 0015).
       En Libre-service, les vues de Console pendant la Soirée donnent les Manches de Joueurs encore retirables.
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
       ou un Joueur en Libre-service ou délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
@@ -144,8 +146,9 @@ channels:
       propre à cette destination et à cette Soirée. En Libre-service, les vues actualisent la prochaine Manche,
       la possibilité d’en ajouter une et l’état de la Musique d’attente après un changement de programme, un
       démarrage de Manche ou un changement de Musique d’attente.
-      joueurs-modifies à l’arrivée d’un Joueur et après l’Exclusion d’un autre Joueur (#11). L’Exclusion ferme
-      les connexions du Joueur exclu, dont chaque CONNECT suivant reçoit une trame ERROR de code JOUEUR_EXCLU.
+      joueurs-modifies à l’arrivée d’un Joueur, quand un Joueur crée ou rejoint une Équipe (ADR 0015) et après
+      l’Exclusion d’un autre Joueur (#11). L’Exclusion ferme les connexions du Joueur exclu, dont chaque
+      CONNECT suivant reçoit une trame ERROR de code JOUEUR_EXCLU.
       La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
       une capture rend la dernière vue publiée. Karaoké : file-attente-modifiee après
       inscription, désinscription, réponse à une Invitation, retrait, placement, priorité ou modification

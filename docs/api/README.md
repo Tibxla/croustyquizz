@@ -184,6 +184,14 @@ Dans une seule transaction, sous le verrou de la Soirée, le serveur marque le J
 
 Le jeton du Joueur exclu ne donne plus accès à rien. Toute requête HTTP qui le porte reçoit `403 JOUEUR_EXCLU`, et chaque `CONNECT` une trame `ERROR` de code `JOUEUR_EXCLU`, avec le motif « Tu ne fais plus partie de cette Soirée. ». La Manette distingue ainsi l’Exclusion d’un jeton inconnu (`401`), qu’elle oublierait : elle affiche un écran d’Exclusion, sans bouton de reprise, et ne reprend plus cette Soirée d’elle-même, même par son QR code. Elle garde le jeton : elle l’envoie en Bearer à `rejoindreSoiree` quand elle revient avec le code de la même Soirée, et le serveur répond `403 JOUEUR_EXCLU`, quel que soit le pseudo. Vider les données du navigateur efface ce jeton : sans compte, l’Exclusion ne suit pas une personne au-delà de sa Manette.
 
+## Format Équipe (#342)
+
+En Format Équipe (ADR 0015), chaque vue porte `equipes`, de la plus ancienne à la plus récente, et chaque Joueur de `joueurs` son `equipeId`, null tant qu’il n’a pas choisi. En Format Solo, ces deux champs sont absents. Les écrans groupent la liste des Joueurs par Équipe, puis « Sans Équipe ». L’Écran de salle, dont la liste tient en quatre lignes, met « Sans Équipe » en tête, et son accueil montre l’Équipe de chaque arrivée.
+
+Après son pseudo, la Manette propose de créer une Équipe (`creerEquipe`, le créateur en devient membre) ou d’en rejoindre une (`choisirEquipe`). Le nom suit les règles du pseudo : de 1 à 30 caractères, filtre des noms injurieux (`422 NOM_REFUSE`), unique dans la Soirée sans tenir compte des accents, de la casse ni des espaces (`409 NOM_DEJA_PRIS`). Chaque changement publie `joueurs-modifies` à la salle, à la Console et aux Manettes. Recréer le nom de son Équipe et rejoindre son Équipe actuelle réussissent sans publication.
+
+Le Joueur change librement d’Équipe tant que la Soirée est `OUVERTE`. Une fois la Soirée `EN_COURS`, son Équipe est figée : un retardataire sans Équipe en choisit une, puis son choix est figé à son tour (`409 ETAT_INCOMPATIBLE` ensuite). Tant qu’il n’a pas d’Équipe, un Joueur suit la Soirée sans jouer : son Buzz reçoit `409 EQUIPE_REQUISE`, un refus retenu pour son `envoiId` comme les autres refus de jeu. Avant le lancement, une Équipe que son dernier membre quitte disparaît, et une Soirée compte au plus 30 Équipes (`409 LIMITE_ATTEINTE`) : un Joueur ne peut pas en créer sans fin. Le réglage de création par l’Animateur, la modération depuis la Console et le Classement par Équipe relèvent de #343 et #344.
+
 ## Reconnexion sans fenêtre de perte
 
 Un simple « lire l’état puis s’abonner » peut perdre un événement entre les deux opérations. Le contrat utilise la séquence suivante pour chaque écran :

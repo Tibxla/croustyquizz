@@ -43,6 +43,36 @@ class JoueurTest {
 	}
 
 	@Test
+	void unJoueurExcluQuitteSonEquipe() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		joueur.rejoindre(UUID.randomUUID());
+
+		joueur.exclure();
+
+		assertThat(joueur.getEquipeId()).isNull();
+	}
+
+	@Test
+	void unJoueurRejointUneEquipePuisEnChangeSansDoublonDeChangement() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		UUID croustillants = UUID.randomUUID();
+		assertThat(joueur.getEquipeId()).isNull();
+
+		assertThat(joueur.rejoindre(croustillants)).isTrue();
+		assertThat(joueur.rejoindre(croustillants)).as("déjà membre").isFalse();
+		assertThat(joueur.rejoindre(UUID.randomUUID())).isTrue();
+		assertThat(joueur.getEquipeId()).isNotEqualTo(croustillants);
+	}
+
+	@Test
+	void leNomDUneEquipeSuitLesReglesDuPseudo() {
+		Equipe equipe = new Equipe(SOIREE, "  Les Crôustillants ", ARRIVEE);
+		assertThat(equipe.getNom()).isEqualTo("Les Crôustillants");
+		assertThat(equipe.getNomNormalise()).isEqualTo(new Equipe(SOIREE, "les croustillants", ARRIVEE).getNomNormalise());
+		assertThatThrownBy(() -> new Equipe(SOIREE, "a".repeat(31), ARRIVEE)).isInstanceOf(PseudoInvalide.class);
+	}
+
+	@Test
 	void unPseudoFaitDEspacesInsecablesEstVide() {
 		assertThatThrownBy(() -> new Joueur(SOIREE, "   ", jeton, ARRIVEE)).isInstanceOf(PseudoInvalide.class);
 		assertThat(new Joueur(SOIREE, " Léa ", jeton, ARRIVEE).getPseudo()).isEqualTo("Léa");

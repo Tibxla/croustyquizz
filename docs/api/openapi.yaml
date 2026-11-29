@@ -2563,6 +2563,7 @@ paths:
         un arbitrage), main déjà prise, Manche en
         pause, phase autre que EXTRAIT ou extrait arrivé à 30 s, même avant que le serveur ne le révèle :
         409 BUZZ_NON_AUTORISE. Le même envoi rend son reçu initial, même après la fin du Morceau.
+        En Format Équipe, un Joueur sans Équipe ne buzze pas : 409 EQUIPE_REQUISE (ADR 0015).
         Au-delà de la limite des Buzz par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Socle
@@ -2616,6 +2617,123 @@ paths:
           application/json:
             schema:
               $ref: ./schemas.yaml#/$defs/BuzzSaisi
+  /api/soirees/{soireeId}/equipes:
+    post:
+      operationId: creerEquipe
+      summary: Créer une Équipe et la rejoindre
+      description: >
+        En Format Équipe (ADR 0015), le Joueur du jeton crée une Équipe et en devient membre. Le nom suit les règles
+        du pseudo : nettoyé, de 1 à 30 caractères (422 DONNEES_INVALIDES), sans mot injurieux (422 NOM_REFUSE), unique
+        dans la Soirée sans tenir compte des accents, de la casse ni des espaces (409 NOM_DEJA_PRIS). Recréer le nom
+        de l’Équipe dont le Joueur est déjà membre rend cette Équipe avec 200, sans publication : un envoi répété
+        n’échoue pas. Une Soirée compte au plus 30 Équipes (409 LIMITE_ATTEINTE). La création publie joueurs-modifies
+        à la salle, à la Console et aux Manettes. Avant le lancement, l’Équipe que le Joueur quitte disparaît si
+        plus aucun Joueur présent n’en est membre.
+        Elle exige une Soirée OUVERTE ou EN_COURS en Format Équipe ; une Soirée en Format Solo, ou un Joueur dont
+        l’Équipe est figée parce que la Soirée est lancée, donnent 409 ETAT_INCOMPATIBLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationEquipe
+      responses:
+        '200':
+          description: Le Joueur est déjà membre de l’Équipe de ce nom, rendue telle quelle.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '201':
+          description: Équipe créée, avec son créateur pour membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/equipe:
+    put:
+      operationId: choisirEquipe
+      summary: Rejoindre une Équipe existante
+      description: >
+        En Format Équipe (ADR 0015), le Joueur du jeton rejoint l’Équipe désignée, et quitte la précédente s’il en
+        avait une. Réglé par valeur : rejoindre son Équipe actuelle réussit avec 204, sans publication. Un changement
+        publie joueurs-modifies à la salle, à la Console et aux Manettes ; l’Équipe quittée disparaît si plus aucun
+        Joueur présent n’en est membre. Le Joueur change librement d’Équipe tant
+        que la Soirée est OUVERTE ; une fois la Soirée EN_COURS, un Joueur sans Équipe en choisit une, puis son choix
+        est figé. Une Soirée en Format Solo, terminée, ou un Joueur dont l’Équipe est figée donnent
+        409 ETAT_INCOMPATIBLE ; une Équipe inconnue ou d’une autre Soirée, 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChoixEquipe
+      responses:
+        '204':
+          description: Le Joueur est membre de l’Équipe, qu’il vienne de la rejoindre ou qu’il en fût déjà membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/etat/salle:
     get:
       operationId: retrouverEtatSalle
