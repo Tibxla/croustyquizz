@@ -15,11 +15,13 @@ public class ServiceSalles {
 	private final DepotDeSalles salles;
 	private final DepotDeSoirees soirees;
 	private final JdbcClient jdbc;
+	private final ServiceEcransDeSalle ecrans;
 
-	ServiceSalles(DepotDeSalles salles, DepotDeSoirees soirees, JdbcClient jdbc) {
+	ServiceSalles(DepotDeSalles salles, DepotDeSoirees soirees, JdbcClient jdbc, ServiceEcransDeSalle ecrans) {
 		this.salles = salles;
 		this.soirees = soirees;
 		this.jdbc = jdbc;
+		this.ecrans = ecrans;
 	}
 
 	/** Dans la transaction d’inscription, juste après la création du Lieu. */
@@ -53,6 +55,7 @@ public class ServiceSalles {
 		Salle salle = active(lieuId, salleId);
 		salle.retirer(soirees.existsBySalleIdAndEtatIn(salleId, EtatSoiree.AVEC_CODE_ACTIF),
 				salles.countByLieuIdAndRetireeFalse(lieuId) == 1);
+		ecrans.revoquer(lieuId, salleId);
 	}
 
 	/** Dans la transaction de création d’une Soirée. */

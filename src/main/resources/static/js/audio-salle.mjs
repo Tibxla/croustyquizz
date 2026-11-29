@@ -29,13 +29,15 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 	// Le son activé sert aussi au son de Manche, qui se passe de dossier.
 	// Une fenêtre qui n'a que la bibliothèque candidate aussi, mais derrière celles qui ont des morceaux du Lieu.
 	function actualiserCandidature() {
-		coordination.activer(sonDebloque && !suspendu && morceauxDisponibles === true, morceauxDuLieu);
+		coordination?.activer(sonDebloque && !suspendu && morceauxDisponibles === true, morceauxDuLieu);
 	}
-	const musique = creerMusiqueDAttente({ lecteur, surSonBloque() {
+	function signalerBlocage() {
+		if (!sonDebloque) return;
 		sonDebloque = false;
 		actualiserCandidature();
 		notifier();
-	}, surMorceauEcarte(morceau, nombreRestants) {
+	}
+	const musique = creerMusiqueDAttente({ lecteur, surSonBloque: signalerBlocage, surMorceauEcarte(morceau, nombreRestants) {
 		morceauxIllisibles.add(morceau);
 		actualiserMorceaux({ nombreRestants });
 	}, surMorceau(morceau) {
@@ -52,20 +54,22 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 		if (morceaux.length !== nombreRestants) {
 			musique.choisirFichiers(morceaux, { conserverMorceau, conserverErreurs: conserverMorceau || nombreRestants !== undefined });
 		}
-		if (morceauxDisponibles !== null) coordination.annoncerMorceaux(morceauxDisponibles);
+		if (morceauxDisponibles !== null) coordination?.annoncerMorceaux(morceauxDisponibles);
 		actualiserCandidature();
 		notifier();
 	}
 	function actualiserMusique() { musique.autoriserLecture(musiqueAutorisee && attenteAutorisee); }
-	const coordination = coordonner(autorisee => {
+	function reglerAttente(autorisee) {
 		attenteAutorisee = autorisee;
 		actualiserMusique();
-	});
+	}
+	let coordination = coordonner?.(reglerAttente);
+	const attendreSonDeManche = () => coordination?.attendreSonDeManche() ?? Promise.resolve(false);
 	lireCatalogue(catalogue);
 	if (bibliotheque.length) actualiserMorceaux();
 	return {
 		lecteurId,
-		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche: coordination.attendreSonDeManche }),
+		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }),
 		etat,
 		selection: () => selectionLocale,
 		// Une mesure à la fois : un nouveau chargement libérerait le précédent sans durée.
@@ -80,9 +84,18 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 			return mesure;
 		},
 		surChangement(rappel) { abonnes.add(rappel); return () => abonnes.delete(rappel); },
-		publierDisponibilite: coordination.publierDisponibilite,
-		attendreDisparitionLecteur: coordination.attendreDisparitionLecteur,
-		memoriserDesignation: coordination.memoriserDesignation,
+		publierDisponibilite: (...args) => coordination?.publierDisponibilite(...args),
+		attendreDisparitionLecteur: (...args) => coordination?.attendreDisparitionLecteur?.(...args) ?? Promise.resolve(false),
+		memoriserDesignation: () => coordination?.memoriserDesignation?.(),
+		signalerBlocage,
+		changerCoordination(creer) {
+			if (detruit) return;
+			void coordination?.detruire();
+			reglerAttente(false);
+			coordination = creer?.(reglerAttente);
+			if (morceauxDisponibles !== null) coordination?.annoncerMorceaux(morceauxDisponibles);
+			actualiserCandidature();
+		},
 		choisirDossier(selection) {
 			selectionLocale = selection;
 			morceauxIllisibles.clear();
@@ -109,8 +122,8 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 			notifier();
 		},
 		signalerSonDeManche(actif) {
-			coordination.signalerSonDeManche(actif);
-			return actif ? coordination.attendreSonDeManche() : Promise.resolve(false);
+			coordination?.signalerSonDeManche(actif);
+			return actif ? attendreSonDeManche() : Promise.resolve(false);
 		},
 		// Crédit du son de Manche (une Chanson de la Bibliothèque de base) : il prend la place de celui de la Musique
 		// d'attente dans le pied tant que le module le maintient, et null le lui rend (ADR 0011).
@@ -130,7 +143,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 			lecteur.detruire();
 			mesureur?.detruire();
 			abonnes.clear();
-			return coordination.detruire();
+			return coordination?.detruire();
 		},
 	};
 }
@@ -153,7 +166,7 @@ function coordonnerDans(navigateur, id, soireeId, surAttente) {
 }
 
 export function monterAudioSalle(zone, soireeId, {
-	titrePodium,
+	titrePodium, ecranInstalle = false,
 	bibliotheque = chargerBibliotheque(navigateurDe(zone).fetch?.bind(navigateurDe(zone))),
 } = {}) {
 	const document = zone.ownerDocument, navigateur = document.defaultView;
@@ -163,12 +176,13 @@ export function monterAudioSalle(zone, soireeId, {
 		revoquerUrl: url => { if (url.startsWith('blob:')) navigateur.URL.revokeObjectURL(url); },
 	};
 	const lecteurId = creerUuid(navigateur.crypto);
+	const pourSoiree = id => surAttente => coordonnerDans(navigateur, lecteurId, id, surAttente);
 	const audio = creerAudioSalle({ lecteurId, lecteur: creerLecteurLocal(ressources),
 		// Un élément séparé lit seulement les métadonnées pendant l’appel. Seul l’élément audio joue.
 		sonde: creerLecteurLocal({ ...ressources, type: 'video' }),
 		// Le catalogue du Freestyle mesure ses fichiers sur un élément à part, sans gêner la préparation d’un Passage.
 		mesureur: creerLecteurLocal({ ...ressources, type: 'video' }),
-		coordonner: surAttente => coordonnerDans(navigateur, lecteurId, soireeId, surAttente) });
+		coordonner: soireeId ? pourSoiree(soireeId) : undefined });
 	const choisir = zone.querySelector('[data-choisir-dossier]');
 	const choix = zone.querySelector('input');
 	const activer = zone.querySelector('[data-activer-son]');
@@ -222,9 +236,14 @@ export function monterAudioSalle(zone, soireeId, {
 	audio.surChangement(afficher);
 	afficher(audio.etat());
 	void Promise.resolve(bibliotheque).then(catalogue => audio.recevoirBibliotheque(catalogue));
-	zone.hidden = false;
+	zone.hidden = ecranInstalle;
 	return {
 		...audio,
+		suivreSoiree(id) {
+			if (id === soireeId) return;
+			soireeId = id;
+			audio.changerCoordination(id ? pourSoiree(id) : undefined);
+		},
 		proposerActivationSon(rappel) {
 			reprendreSon = rappel;
 			afficherBouton(audio.etat().sonDebloque);

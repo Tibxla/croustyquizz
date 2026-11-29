@@ -480,6 +480,30 @@
 .salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
 
+.salle__accueil {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: clamp(1rem, 4vw, 5rem);
+}
+.salle__accueil-contenu { align-self: center; }
+.salle__accueil h1 {
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+  font-size: clamp(2rem, 6vw, 7rem);
+  line-height: 1.05;
+  margin: 0;
+}
+.salle__accueil [data-salle-message] {
+  max-width: 28ch;
+  font-size: clamp(1.5rem, 3.4vw, 4.25rem);
+  margin: 0.45em 0;
+}
+.salle__installation { width: min(100%, 42rem); }
+.salle__installation h2 { margin-top: 0; }
+.salle__installation-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.salle__accueil .salle__pied { position: static; }
+
 .salle--coquille .salle__principal--palmares {
   gap: 0.5vw;
   padding-block: 1.6vw 2.4vw;
@@ -491,11 +515,6 @@
   gap: 0.3vw 1.2vw;
 }
 .salle__principal--palmares .coquille__commun h1 { grid-column: 1 / -1; }
-.salle__principal--palmares > .salle__pied {
-  /* Le pied réserve sa propre hauteur sous le Palmarès et les commandes audio. */
-  position: static;
-  margin-top: auto;
-}
 
 /*
  * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,

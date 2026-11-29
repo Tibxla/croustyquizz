@@ -31,7 +31,8 @@ class RefusDeConnexionStompTest {
 			contexte.setServletContext(new MockServletContext());
 			contexte.getEnvironment().setActiveProfiles("recette");
 			contexte.register(ConfigurationTempsReel.class, RegistreAbonnements.class,
-					ControleAccesStomp.class, ResolveurDActeurDemonstration.class, EtatDeSoireeDemonstration.class);
+					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, ResolveurDActeurDemonstration.class,
+					EtatDeSoireeDemonstration.class);
 			contexte.refresh();
 			var sortant = contexte.getBean("clientOutboundChannel", SubscribableChannel.class);
 			var messages = new LinkedBlockingQueue<Message<?>>();

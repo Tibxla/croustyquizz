@@ -241,7 +241,10 @@ x-stomp:
   version: '1.2'
   sousProtocole: v12.stomp
   connect:
-    Authorization: Bearer <jetonJoueur ou cleEcran>. En dev et recette, les Soirées absentes de la base acceptent aussi un jeton Bearer de démonstration.
+    Authorization: >-
+      Bearer <jetonJoueur, cleEcran ou jetonEcranDeSalle>. En dev et recette, les Soirées absentes de la base
+      acceptent aussi un jeton Bearer de démonstration. Sans Bearer, l’Animateur utilise le cookie du handshake
+      avec l’en-tête X-CSRF-TOKEN.
     X-CSRF-TOKEN: Jeton obtenu par GET /api/csrf avant chaque CONNECT de la Console en session ; il rattache CONNECT à la session Animateur du handshake, ignorée sans lui
     refus: Trame ERROR dont l’en-tête message porte un motif affichable, puis fermeture de la WebSocket avec le code 1002. Avant CONNECTED, la coquille attend une reprise manuelle.
     refusCsrf: Pour une session Animateur du handshake et un en-tête X-CSRF-TOKEN présent mais non validé, trame ERROR avec le motif « Le jeton CSRF est absent ou invalide. Resynchronise la Console d’animation. », puis fermeture de la WebSocket avec le code 1002, sans CONNECTED
@@ -249,6 +252,7 @@ x-stomp:
   subscribe:
     id: UUID neuf ; utilisé comme abonnementId pour la capture HTTP cohérente
     destination: Adresse autorisée du canal
+    ecranInstalle: Seul le canal de salle de la Soirée désignée par le suivi de sa Salle est autorisé. La révocation ou le remplacement ferme la connexion.
     anonyme: Canal de salle d’une Soirée absente de la base, uniquement en dev et recette
   sendMetier: interdit
   heartbeatMs: 10000

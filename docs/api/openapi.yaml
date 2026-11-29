@@ -611,6 +611,166 @@ paths:
           application/json:
             schema:
               $ref: ./schemas.yaml#/$defs/NomDeSalle
+  /api/salles/ecrans:
+    get:
+      operationId: listerEcransDesSalles
+      summary: Consulter l’état des Écrans des Salles du Lieu
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/EcransDesSalles
+        '401':
+          $ref: '#/components/responses/Erreur401'
+  /api/salles/{salleId}/ecran:
+    delete:
+      operationId: revoquerEcranDeSalle
+      summary: Révoquer l’Écran installé et annuler tout lien d’appairage en cours
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/salles/{salleId}/ecran/appairage:
+    post:
+      operationId: creerAppairageEcranDeSalle
+      summary: Créer un lien d’appairage à usage unique sans déconnecter l’Écran existant
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AppairageEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/ecrans-de-salle/appairage:
+    post:
+      operationId: appairerEcranDeSalle
+      summary: Installer ou remplacer l’Écran avec la clé d’appairage
+      tags:
+      - Soirée
+      security:
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CleAppairageEcran
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccesEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/ecrans-de-salle/suivi:
+    put:
+      operationId: suivreSalleInstallee
+      summary: Signaler l’état du lecteur et retrouver la Soirée à afficher
+      tags:
+      - Soirée
+      security:
+      - jetonEcranDeSalle: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/EtatLecteurDeSalle
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SuiviEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
   /api/salles/{salleId}:
     patch:
       operationId: renommerSalle
@@ -1009,6 +1169,7 @@ paths:
       - Soirée
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       - sessionAnimateur: []
       responses:
         '200':
@@ -2160,6 +2321,7 @@ paths:
       - sessionAnimateur: []
       - jetonJoueur: []
       - cleEcran: []
+      - jetonEcranDeSalle: []
       responses:
         '200':
           description: Opération réussie.
@@ -2339,6 +2501,7 @@ paths:
       - Socle
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -3013,7 +3176,8 @@ paths:
       operationId: declarerInstrumentales
       summary: Remplacer les fiches d’Instrumentales disponibles
       description: >-
-        Écran de salle de la Soirée, avant ou pendant son déroulement. Le serveur reçoit les seules
+        Écran installé dans la Salle de la Soirée à afficher, ou Écran ouvert avec la clé de cette Soirée.
+        La déclaration se fait avant ou pendant son déroulement. Le serveur reçoit les seules
         fiches et remplace la déclaration précédente. La fenêtre qui déclare, repérée par lecteurId,
         devient le lecteur désigné du Freestyle : seule elle joue l’Instrumentale, les autres Écrans
         de salle affichent la Grille. Deux fiches portant le même identifiant donnent
@@ -3026,6 +3190,7 @@ paths:
       tags: [Freestyle]
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4096,6 +4261,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4175,6 +4341,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4253,6 +4420,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4331,6 +4499,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4666,6 +4835,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -4786,6 +4956,7 @@ paths:
       tags: [Photos]
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       - sessionAnimateur: []
       - jetonJoueur: []
       parameters:
@@ -4968,6 +5139,11 @@ components:
       scheme: bearer
       bearerFormat: opaque
       description: Jeton de reconnexion opaque remis au Joueur ; le serveur en déduit son identité et sa Soirée.
+    jetonEcranDeSalle:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Jeton durable révocable de l’Écran installé. Limité à la vue de salle de la Soirée affichée dans sa Salle, à ses médias publics et aux commandes de son lecteur.
     cleEcran:
       type: http
       scheme: bearer

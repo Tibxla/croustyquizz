@@ -14,6 +14,7 @@ async page => {
 		.replace(/<script defer src="\/webjars[^>]*><\/script>/, '');
 	const banc = `
 import { creerAudioSalle } from '/js/audio-salle.mjs';
+import { partiesDuCredit } from '/js/bibliotheque.mjs';
 const scenario = JSON.parse(new URLSearchParams(location.search).get('s'));
 const $ = s => document.querySelector(s);
 const ecrire = (s, t) => { $(s).textContent = t; };
@@ -31,7 +32,13 @@ ecrire('[data-code]', 'DEMO01');
 	if (i) $('[data-adresse]').append(document.createElement('wbr'));
 	$('[data-adresse]').append(Object.assign(document.createElement('span'), { textContent: s }));
 });
-if (scenario.credit) $('.salle__pied').insertBefore(Object.assign(document.createElement('span'), { textContent: scenario.credit }), $('.salle__pied').lastElementChild);
+if (scenario.credit) {
+	const credit = $('[data-credit-salle]');
+	credit.replaceChildren(...partiesDuCredit(scenario.credit).map((texte, i) => Object.assign(document.createElement('span'), {
+		className: i ? 'salle__credit-licence' : 'salle__credit-titre', textContent: texte,
+	})));
+	credit.hidden = false;
+}
 const lecteur = { debloquer: async () => {}, charger: async () => ({ dureeMs: 200000 }), lire: async () => {}, pause() {}, reprendre: async () => {},
 	position: () => 0, positionner() {}, surFin: () => () => {}, surErreur: () => () => {}, detruire() {} };
 const audioSalle = creerAudioSalle({ lecteur, lecteurId: 'lecteur', sonde: { charger: async () => ({ dureeMs: 2000 }), detruire() {} },
@@ -82,7 +89,7 @@ document.body.dataset.pret = '1';`;
 			vue: karaoke({ courant: courant('EN_COURS'), paroles: paroles('Fi your time up, a mi the man a mind up'), lecture,
 				votes: [vote(9, { etat: 'CLOS', moyenneDixiemes: 43, nombreVotes: 7, clotureLe: MAINTENANT })] }) },
 		'karaoke-ligne-tres-longue-credit': { mode: 'karaoke', manche: 'Karaoké · Manche 1 · En cours', attendu: '.paroles__ligne--en-cours',
-			credit: 'Chanson : « Le Dernier Métro », Les Néons · CC BY 4.0 · Bibliothèque de base, morceaux libres de démonstration',
+			credit: { nature: 'Chanson', titre: 'Le Dernier Métro', artiste: 'Les Néons', licence: 'CC BY 4.0' },
 			vue: karaoke({ courant: courant('EN_COURS'), lecture,
 				paroles: paroles('Une ligne chantée vraiment très longue qui ne tient pas sur deux lignes, même à ce corps-là') }) },
 		'karaoke-deux-votes-en-colonne': { mode: 'karaoke', manche: 'Karaoké · Manche 1 · En cours', attendu: '.paroles__ligne--en-cours',
@@ -119,7 +126,7 @@ document.body.dataset.pret = '1';`;
 						}
 						return r.height > 0 && r.top >= -0.5 && r.bottom <= vh + 0.5 && bas - haut >= r.height - 1;
 					};
-					const coupes = [attendu, '[data-talon]', '[data-qr]', '[data-code]', '[data-adresse]', '.salle__pied', '[data-choisir-dossier]']
+					const coupes = [attendu, '[data-talon]', '[data-qr]', '[data-code]', '[data-adresse]', '.salle__principal > .salle__pied', '[data-choisir-dossier]']
 						.filter(selecteur => { const element = document.querySelector(selecteur); return !element || !entier(element); });
 					// La colonne du mode ne doit rien couper non plus : rouleau et bandeaux de vote entiers.
 					const laterale = document.querySelector('[data-laterale]');

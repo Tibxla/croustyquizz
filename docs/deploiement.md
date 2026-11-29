@@ -400,3 +400,31 @@ conteneurs (Render, Koyeb, Cloud Run…) peut prendre la même image s'il fourni
 Vercel et Netlify ne conviennent pas : ils ne font tourner ni conteneur ni JVM, et
 ne gardent pas de connexion WebSocket ouverte. Pour migrer les données, utiliser la
 sauvegarde `pg_dump` ci-dessus et la restaurer sur la nouvelle base.
+
+## Installer l’Écran de salle sur la machine de la télé
+
+Dans la Console, ouvre « Écrans des Salles », puis « Installer l’Écran de cette
+Salle ». La page « Salles du Lieu » propose la même action. Le lien est valable
+15 minutes et sert une seule fois. Ouvre-le dans Chrome sur la machine reliée à
+la télé. Le profil Chrome de l’Écran conserve son accès pour les Soirées
+suivantes.
+
+L’Écran utilise la Bibliothèque de base et peut y ajouter un dossier du Lieu
+choisi pendant l’installation. Si Chrome ne peut plus lire le dossier au
+prochain lancement, la Bibliothèque de base suffit. Un nouvel appairage
+permet de changer le dossier. Le dernier état du lecteur est visible dans
+la Console et sur la page « Salles du Lieu ».
+
+Crée un raccourci pour chaque profil d’Écran à partir des
+[commandes Chrome](developpement.md#chrome-en-plein-écran-avec-le-son-autorisé).
+Remplace `http://localhost:8080` par l’origine HTTPS de ton Lieu.
+
+Sur un PC relié à une télé en second écran, règle l’affichage sur « Étendre ».
+Sous Windows, `Win+Maj+←` ou `Win+Maj+→` déplace la fenêtre vers l’autre
+écran. Choisis la sortie audio HDMI ou l’enceinte dans les réglages système.
+Pour un démarrage sans intervention en mode kiosque, place la télé en écran
+principal.
+
+En cas de changement de machine, « Révoquer l’Écran » coupe l’accès depuis
+la Console. Installe ensuite l’Écran dans le profil Chrome de la nouvelle
+machine.
