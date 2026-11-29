@@ -63,7 +63,7 @@ class SoireesDuLieuHttpTest {
 		jdbc.update("update soiree set etat = 'EN_COURS' where id = ?::uuid", enCours);
 		String soireeDeB = creer(lieuB, "Quiz du Lieu B", "2026-11-25T10:00:00Z");
 		String sansLieu = creer(lieuA, "Ancienne Soirée sans Lieu", "2026-11-25T11:00:00Z");
-		jdbc.update("update soiree set lieu_id = null where id = ?::uuid", sansLieu);
+		jdbc.update("update soiree set lieu_id = null, salle_id = null where id = ?::uuid", sansLieu);
 
 		JsonNode soireesDeA = lister(lieuA).path("soirees");
 		assertThat(soireesDeA.valueStream().map(soiree -> soiree.path("id").asString()).toList())

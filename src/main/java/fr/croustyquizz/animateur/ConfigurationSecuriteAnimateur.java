@@ -38,6 +38,8 @@ import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import fr.croustyquizz.campagne.CampagnesSmsControleur;
+import fr.croustyquizz.contact.ContactsControleur;
 import fr.croustyquizz.manche.Probleme;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.soiree.ServiceSoiree;
@@ -80,7 +82,9 @@ class ConfigurationSecuriteAnimateur {
 		// Dans ces préfixes, securityMatcher écarte les routes publiques et les accès Bearer de Soirée.
 		filtre.setUrlPatterns(List.of(AnimateurControleur.CSRF, AnimateurControleur.INSCRIPTION, AnimateurControleur.SESSION,
 				AnimateurControleur.INVITATIONS, AnimateurControleur.INVITATIONS + "/*",
-				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*"));
+				CampagnesSmsControleur.ROUTE, CampagnesSmsControleur.ROUTE + "/*",
+				ContactsControleur.ROUTE, ContactsControleur.EXPORT,
+				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*", "/api/salles", "/api/salles/*"));
 		return filtre;
 	}
 
@@ -94,7 +98,9 @@ class ConfigurationSecuriteAnimateur {
 	SecurityFilterChain securiteAnimateur(HttpSecurity http, JsonMapper json,
 			CsrfTokenRepository jetons, HttpSessionSecurityContextRepository sessions, ServiceSoiree soirees)
 			throws Exception {
-		var compte = new OrRequestMatcher(CHEMINS.matcher(AnimateurControleur.CSRF),
+		var campagnes = CHEMINS.matcher(CampagnesSmsControleur.ROUTE + "/**");
+		var contacts = new OrRequestMatcher(CHEMINS.matcher(ContactsControleur.ROUTE), CHEMINS.matcher(ContactsControleur.EXPORT));
+		var compte = new OrRequestMatcher(campagnes, contacts, CHEMINS.matcher(AnimateurControleur.CSRF),
 				CHEMINS.matcher(AnimateurControleur.INSCRIPTION), CHEMINS.matcher(AnimateurControleur.SESSION),
 				CHEMINS.matcher(AnimateurControleur.INVITATIONS), CHEMINS.matcher(AnimateurControleur.CONSULTATION_INVITATION),
 				CHEMINS.matcher(AnimateurControleur.ACCEPTATION_INVITATION));
@@ -108,6 +114,7 @@ class ConfigurationSecuriteAnimateur {
 				.authorizeHttpRequests(acces -> acces
 						.requestMatchers(AnimateurControleur.CSRF).permitAll()
 						.requestMatchers(new AndRequestMatcher(compte, AVEC_BEARER)).denyAll()
+						.requestMatchers(campagnes, contacts).authenticated()
 						.requestMatchers(AnimateurControleur.INVITATIONS).authenticated()
 						.requestMatchers(HttpMethod.POST, AnimateurControleur.SESSION).permitAll()
 						.requestMatchers(AnimateurControleur.SESSION).authenticated()
@@ -125,14 +132,15 @@ class ConfigurationSecuriteAnimateur {
 	}
 
 	/**
-	 * Toute méthode non sûre sous /api/soirees, portée par la session et sans Bearer, exige le CSRF :
+	 * Toute méthode non sûre sous /api/soirees et /api/salles, portée par la session et sans Bearer, exige le CSRF :
 	 * une route ajoutée plus tard est protégée d'office. Seule l'arrivée d'un Joueur, publique, y échappe.
 	 */
 	private static RequestMatcher mutationsParSession(ServiceSoiree soirees) {
-		var sousLesSoirees = new OrRequestMatcher(CHEMINS.matcher("/api/soirees"), CHEMINS.matcher("/api/soirees/**"));
+		var routesDuLieu = new OrRequestMatcher(CHEMINS.matcher("/api/soirees"), CHEMINS.matcher("/api/soirees/**"),
+				CHEMINS.matcher("/api/salles"), CHEMINS.matcher("/api/salles/**"));
 		var publique = CHEMINS.matcher(HttpMethod.POST, "/api/soirees/rejoindre");
 		RequestMatcher metier = requete -> !METHODES_SURES.contains(requete.getMethod())
-				&& sousLesSoirees.matches(requete) && !publique.matches(requete);
+				&& routesDuLieu.matches(requete) && !publique.matches(requete);
 		var test = new OrRequestMatcher(CHEMINS.matcher(HttpMethod.POST, TEST + "/manches"),
 				CHEMINS.matcher(HttpMethod.POST, TEST + "/manches/{mancheId}/demarrer"),
 				CHEMINS.matcher(HttpMethod.PUT, TEST + "/pilotage"));

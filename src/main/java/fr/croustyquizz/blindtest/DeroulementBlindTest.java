@@ -50,7 +50,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 	private final JoueursPresents joueursPresents;
 	private final Supplier<UUID> identifiants;
 	private final CorrecteurTolerant correcteur = new CorrecteurTolerant();
-	private final List<Morceau> morceaux;
+	private List<Morceau> morceaux;
 	/**
 	 * Points des Morceaux déjà quittés. Ceux du Morceau courant se déduisent de ses Propositions, pour qu'un arbitrage
 	 * les recalcule (ADR 0009, point 15) ; un état enregistré avant #294 les porte ici, sans Propositions.
@@ -103,12 +103,24 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		return Optional.of(new ExtraitAPreparer(courant.etapeId(), morceau().idDeezer()));
 	}
 
-	/** Met en lecture le Morceau en préparation ; les 30 s partent maintenant (ADR 0009, point 2). */
+	/** Met en lecture le Morceau en préparation, sans autre artiste que le principal. */
 	public ResultatDeCommande ouvrirMorceau(UUID etapeId, URI lienExtrait) {
+		return ouvrirMorceau(etapeId, new ExtraitDeMorceau(lienExtrait, List.of()));
+	}
+
+	/**
+	 * Met en lecture le Morceau en préparation ; les 30 s partent maintenant (ADR 0009, point 2). Ses artistes, lus dans
+	 * le même appel, rejoignent la Sélection pour la Révélation (point 6) ; seul l'artiste principal est jugé (#327).
+	 */
+	public ResultatDeCommande ouvrirMorceau(UUID etapeId, ExtraitDeMorceau extrait) {
 		Refuse refus = gardePreparation(etapeId);
 		if (refus != null) {
 			return refus;
 		}
+		URI lienExtrait = extrait.lien();
+		List<Morceau> prepares = new ArrayList<>(morceaux);
+		prepares.set(courant.numero() - 1, morceau().avecArtistes(extrait.artistes()));
+		morceaux = List.copyOf(prepares);
 		Instant maintenant = maintenant();
 		boolean enCours = etatManche == EtatManche.EN_COURS;
 		courant = courant.ouvert(lienExtrait,
@@ -183,6 +195,10 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		Refuse refus = gardeSaisie(depot.joueurId(), depot.etapeId());
 		if (refus != null) {
 			return refus;
+		}
+		if (etatManche != EtatManche.EN_COURS) {
+			// La saisie est figée pendant la pause : sinon la pause offrirait tout son temps au Joueur (#334).
+			return incompatible("La Manche est en pause.");
 		}
 		MainBlindTest main = courant.main();
 		if (!main.retiendrait(depot.numero())) {

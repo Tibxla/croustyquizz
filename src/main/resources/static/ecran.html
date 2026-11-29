@@ -11,7 +11,28 @@
   <script type="module" src="/js/page.mjs"></script>
 </head>
 <body class="salle salle--coquille" data-ecran="ecran">
-<main class="salle__scene">
+<main class="salle__accueil" data-salle-accueil hidden>
+  <div class="salle__accueil-contenu">
+    <h1 data-nom-lieu-installe></h1>
+    <p data-salle-message role="status">On se connecte…</p>
+    <p data-installation-avertissement hidden>Ce navigateur ne peut pas mémoriser l’installation.</p>
+    <section class="salle__installation panneau" data-installation-ecran hidden aria-labelledby="titre-installation">
+      <h2 id="titre-installation">Installer l’Écran de salle</h2>
+      <p>Autorise le son. Tu peux ajouter le dossier de musique du Lieu sur cette machine.</p>
+      <p data-son-installation-etat role="status">Vérification du son…</p>
+      <div class="salle__installation-actions">
+        <button class="bouton" type="button" data-son-installation>Activer le son</button>
+        <button class="bouton" type="button" data-dossier-installation>Choisir le dossier du Lieu</button>
+        <button class="bouton" type="button" data-retirer-dossier-installation hidden>Retirer le dossier du Lieu</button>
+        <input type="file" data-fichiers-installation webkitdirectory multiple hidden>
+      </div>
+      <p data-installation-statut role="status">Bibliothèque de base sélectionnée.</p>
+      <button class="bouton bouton--action" type="button" data-terminer-installation>Terminer l’installation</button>
+    </section>
+  </div>
+  <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+</main>
+<main class="salle__scene" data-scene-soiree>
   <section class="salle__principal" aria-label="Soirée et mode en cours">
     <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
       <p class="salle__transition-annonce" data-transition-annonce></p>
@@ -26,7 +47,7 @@
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
     <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
-      <h2 id="titre-palmares">Palmarès du Karaoké</h2>
+      <h2 id="titre-palmares" data-titre-palmares></h2>
       <ul data-palmares role="list"></ul>
       <p class="palmares__suite" data-palmares-suite hidden></p>
       <p data-palmares-vide hidden>Aucun Passage noté.</p>
@@ -41,6 +62,8 @@
       <button class="bouton" type="button" data-choisir-dossier>Choisir le dossier de musique</button>
       <input type="file" webkitdirectory multiple hidden>
       <p data-aide-son role="status"></p>
+      <p data-etat-instrumentales role="status"></p>
+      <button class="bouton" type="button" data-redeclarer-instrumentales hidden>Réessayer la déclaration des Instrumentales</button>
       <p data-son-bloque hidden>Son bloqué</p>
       <button class="bouton" type="button" data-activer-son hidden>Activer le son</button>
     </div>

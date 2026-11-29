@@ -80,7 +80,7 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		if (bloc.phase === 'REVELATION') { await prolonger(t); return; }
 		if (!extraitJouable(bloc)) { arreter(); return; }
 		candidater();
-		if (!elue || !autorise) { arreter(); return; }
+		if (!elue || !autorise || !sonActive()) { arreter(); return; }
 		const nouveauLien = lienCharge !== bloc.lienExtrait;
 		if (nouveauLien) {
 			audio.charger(bloc.lienExtrait);

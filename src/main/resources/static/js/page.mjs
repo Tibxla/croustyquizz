@@ -5,16 +5,21 @@ import { creerContexte } from './contexte.mjs';
 import { lireAcces } from './identite.mjs';
 import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces-manette.mjs';
 import { afficherClassementDeSalle, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
+import { monterEcranInstalle } from './ecran-installe.mjs';
+import { monterEcransDesSalles } from './ecrans-des-salles.mjs';
 import { monterAudioSalle } from './audio-salle.mjs';
 import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilotage-musique-attente.mjs';
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
+import { monterContactManette } from './contact-manette.mjs';
+import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
 import { monterInvitationConsole } from './invitation.mjs';
+import { monterCatalogueInstrumentales } from './modes/freestyle/catalogue-salle.mjs';
 import { afficherPalmaresDeSalle } from './palmares.mjs';
 import { monterTransition } from './transition.mjs';
 
@@ -49,16 +54,17 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares) {
+function afficherPalmares(palmares, mode) {
 	const zone = element('zone-palmares');
 	if (!zone) return;
-	zone.hidden = palmares === null;
 	const liste = element('palmares');
 	const vide = element('palmares-vide');
 	if (ecran === 'ecran') {
-		afficherPalmaresDeSalle(document, { liste, suite: element('palmares-suite'), vide }, palmares);
+		zone.dataset.mode = mode;
+		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares, mode);
 		return;
 	}
+	zone.hidden = palmares === null;
 	vide.hidden = palmares?.length !== 0;
 	liste.replaceChildren(...(palmares ?? []).map(ligne => {
 		const li = document.createElement('li');
@@ -71,7 +77,9 @@ function afficherCommun(vue, origine) {
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel']) texte(nom, description[nom]);
 	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares);
+	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
+	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('nombre-joueurs', ecran === 'manette' ? `Joueurs (${vue.joueurs.length})` : description.titreJoueurs);
 	lister('delegations', description.delegations, 'Aucune Délégation en cours.');
@@ -101,8 +109,7 @@ function activerDeconnexion(envoyer, arreter) {
 		}
 	});
 }
-async function demarrer() {
-	const soireeId = new URLSearchParams(location.search).get('soiree');
+async function monterSoiree({ soireeId, installation }) {
 	const stockageManette = ecran === 'manette' ? creerAccesManette() : null;
 	const accesManette = stockageManette?.lire(soireeId);
 	const cleEnMemoire = ecran === 'ecran' && memoire.lire('croustyquizz.soireeEcran') === soireeId
@@ -117,12 +124,12 @@ async function demarrer() {
 			demoConsole = false;
 		}
 	}
-	const jetonEnMemoire = accesManette?.jeton ?? cleEnMemoire ?? (ecran === 'console' && !demoConsole ? null : memorise);
+	const jetonEnMemoire = installation?.jeton ?? accesManette?.jeton ?? cleEnMemoire ?? (ecran === 'console' && !demoConsole ? null : memorise);
 	const consoleConnectee = ecran === 'console' && !jetonEnMemoire;
 	let identite;
 	let suivi;
 	let arreterTout;
-	let arreterMaintien;
+	let arreterMaintien, ecransDesSalles;
 	if (consoleConnectee) {
 		const session = await consulterSession();
 		if (session.statut === 401) return;
@@ -133,7 +140,8 @@ async function demarrer() {
 			return;
 		}
 	}
-	const { cleEcran, ...acces } = lireAcces(ecran, location.search, jetonEnMemoire, accesManette?.joueurId, location.hash);
+	const recherche = installation ? new URLSearchParams({ soiree: soireeId }) : location.search;
+	const { cleEcran, ...acces } = lireAcces(ecran, recherche, jetonEnMemoire, accesManette?.joueurId, installation ? '' : location.hash);
 	const jeton = cleEcran ?? jetonEnMemoire;
 	const transport = creerTransport({ jeton, sessionAnimateur: consoleConnectee });
 	if (cleEcran !== null) {
@@ -150,6 +158,9 @@ async function demarrer() {
 		}
 		if (!soiree.ok) throw new Error(soiree.detail ?? 'Impossible d’ouvrir la Soirée. Recharge la Console.');
 		monterInvitationConsole(element('inviter-animateur'), element('dialogue-invitation'));
+		const liste = element('ecrans-des-salles');
+		liste.hidden = false;
+		ecransDesSalles = monterEcransDesSalles(document, { liste, salleCourante: soiree.corps?.salle?.id });
 		activerDeconnexion(transport.envoyer, () => arreterTout?.());
 		arreterMaintien = maintenirSession();
 	}
@@ -163,15 +174,15 @@ async function demarrer() {
 	const zoneTalon = element('talon');
 	const talon = zoneTalon ? monterTalonSalle(zoneTalon, { soireeId, chargerQrCode: transport.chargerQrCode }) : null;
 	const zoneAudio = element('audio-salle');
-	const audioSalle = zoneAudio
-		? monterAudioSalle(zoneAudio, acces.soireeId, { titrePodium: document.getElementById('titre-classement') }) : null;
-	if (zoneAudio) zoneAudio.hidden = true;
+	const audioSalle = installation?.audio ?? (zoneAudio
+		? monterAudioSalle(zoneAudio, acces.soireeId, { titrePodium: document.getElementById('titre-classement') }) : null);
 	let sonLibreServiceDemande = false;
 	const { contexte, changerEtat } = creerContexte({ ...acces,
 		envoyer: transport.envoyer,
 		resynchroniser: () => suivi?.resynchroniser(),
 		maintenantServeur: () => suivi?.maintenantServeur() ?? Date.now(),
 		surEnvoi(etat, detail) {
+			if (installation) return;
 			const envoi = element('envoi');
 			// Envoi annulé : plus rien n'est en cours, le bandeau disparaît.
 			if (etat === null) { envoi.hidden = true; envoi.className = 'envoi'; envoi.textContent = ''; return; }
@@ -180,8 +191,13 @@ async function demarrer() {
 			envoi.textContent = detail;
 		},
 	});
-	if (audioSalle) Object.assign(contexte, { audioSalle, signalerSonDeManche: audioSalle.signalerSonDeManche,
-		crediterSonDeManche: audioSalle.crediterSonDeManche });
+	const catalogueInstrumentales = audioSalle ? monterCatalogueInstrumentales(audioSalle, contexte,
+		element('etat-instrumentales'), element('redeclarer-instrumentales')) : null;
+	if (audioSalle) Object.assign(contexte, {
+		audioSalle, catalogueInstrumentales, ecranInstalle: Boolean(installation),
+		signalerSonDeManche: audioSalle.signalerSonDeManche,
+		crediterSonDeManche: audioSalle.crediterSonDeManche,
+	});
 	const boutonMusique = element('musique-attente');
 	const musiqueConsole = boutonMusique
 		? monterMusiqueDAttenteConsole(boutonMusique, element('musique-attente-statut'), contexte) : null;
@@ -190,7 +206,9 @@ async function demarrer() {
 	const factice = jeton?.startsWith('demo:') && new URLSearchParams(location.search).get('factice') === '1';
 	const gestionnaire = creerGestionnaireDeMode({ ecran, zones, contexte,
 		...(factice ? { charger: () => import(`./modes/factice/${ecran}.mjs`) } : {}),
-		surErreur: () => afficherErreur('Le module de ce Mode de jeu est indisponible. Réessaie la synchronisation.'),
+		surErreur: () => {
+			if (!installation) afficherErreur('Le module de ce Mode de jeu est indisponible. Réessaie la synchronisation.');
+		},
 	});
 	const zonePhotos = element('photos');
 	const photos = zonePhotos ? (await import(`./photos/${ecran}.mjs`))
@@ -201,6 +219,12 @@ async function demarrer() {
 		{ refuge: element('titre') }) : null;
 	const boutonBuzz = element('buzzer');
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
+	const zoneContact = element('contact');
+	const contact = accesManette && zoneContact ? monterContactManette(zoneContact, contexte) : null;
+	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
+	const zoneEnregistrements = element('enregistrements');
+	const enregistrements = zoneEnregistrements
+		? monterEnregistrements(zoneEnregistrements, { repli: () => element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte) : null;
 	const panneauLibreService = element('libre-service');
 	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
@@ -218,15 +242,17 @@ async function demarrer() {
 			afficherCommun(vue, origine);
 			transition?.afficher(vue);
 			audioSalle?.masquerChoix(vue.soiree.etat === 'TERMINEE');
+			installation?.surVue();
 			void talon?.afficher(vue.soiree);
 			programme?.afficher(vue);
 			photos?.afficher(vue);
 			delegation?.afficher(vue);
 			buzz?.afficher(vue);
+			contact?.afficher(vue);
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
-			if (zoneAudio) {
+			if (zoneAudio && !installation) {
 				zoneAudio.hidden = vue.soiree.pilotage === 'LIBRE_SERVICE';
 				if (zoneAudio.hidden && !sonLibreServiceDemande) {
 					sonLibreServiceDemande = true;
@@ -240,12 +266,18 @@ async function demarrer() {
 		surEtat(etat) {
 			if (etat === 'coupure' && consoleConnectee) void consulterSession();
 			changerEtat(etat);
+			if (installation) {
+				etatConnexion.hidden = etat !== 'coupure';
+				etatConnexion.textContent = 'On se reconnecte…';
+				return;
+			}
 			if (etat === 'coupure' && connexionRefusee) return;
 			connexionRefusee = false;
 			afficherEtatConnexion(etat);
 		},
 		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
 		surRefus(motif) {
+			if (installation) { installation.surRefus(); return; }
 			connexionRefusee = true;
 			afficherEtatConnexion('refusee');
 			afficherErreur(motif);
@@ -257,13 +289,29 @@ async function demarrer() {
 		if (arrete) return;
 		arrete = true;
 		arreterMaintien?.();
+		ecransDesSalles?.demonter();
 		talon?.demonter();
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
+		contact?.demonter();
 		delegation?.demonter();
-		pilotage?.demonter(); transition?.demonter(); libreService?.demonter(); annonce?.demonter();
+		enregistrements?.demonter();
+		pilotage?.demonter();
+		transition?.demonter();
+		libreService?.demonter();
+		annonce?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
-		void audioSalle?.detruire();
+		catalogueInstrumentales?.demonter();
+		if (installation) {
+			audioSalle.reglerMusiqueDAttente(false);
+		} else {
+			void audioSalle?.detruire();
+		}
 	};
+	if (installation) {
+		etatConnexion.hidden = true;
+		if (installation.signal.aborted) arreterTout();
+		return arreterTout;
+	}
 	addEventListener('pagehide', evenement => {
 		if (evenement.persisted) { audioSalle?.suspendre(true); return; }
 		arreterTout();
@@ -276,7 +324,11 @@ async function demarrer() {
 	});
 }
 
-demarrer().catch(erreur => {
+const soireeId = new URLSearchParams(location.search).get('soiree');
+const demarrage = ecran === 'ecran' && soireeId === null
+	? monterEcranInstalle(document, monterSoiree)
+	: monterSoiree({ soireeId });
+demarrage.catch(erreur => {
 	afficherEtatConnexion('indisponible');
 	afficherErreur(erreur.message);
 });

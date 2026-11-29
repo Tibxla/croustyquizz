@@ -81,6 +81,30 @@ test('le même lecteur joue la Musique d’attente pendant la préparation puis 
 	assert.equal(await debut.promise, attente);
 });
 
+test('le catalogue mesure ses fichiers un par un, hors du lecteur de Passage', { timeout: 3000 }, async t => {
+	const charges = [];
+	let enCours = 0;
+	const mesureur = {
+		async charger(fichier) {
+			enCours++;
+			assert.equal(enCours, 1);
+			charges.push(fichier.name);
+			await new Promise(resolve => setTimeout(resolve, 5));
+			enCours--;
+			if (fichier.name === 'illisible.mp3') throw new Error('illisible');
+			return { dureeMs: fichier.name === 'court.mp3' ? 1000 : null };
+		},
+		detruire() {},
+	};
+	const audio = creerAudioSalle({ lecteur: { detruire() {}, surFin: () => () => {}, surErreur: () => () => {} },
+		sonde: { detruire() {} }, mesureur, lecteurId: 'lecteur',
+		coordonner: () => ({ activer() {}, signalerSonDeManche() {}, attendreSonDeManche: async () => true, detruire() {} }) });
+	t.after(() => audio.detruire());
+	const durees = await Promise.all(['court.mp3', 'illisible.mp3', 'inconnu.mp3'].map(name => audio.mesurerDuree({ name })));
+	assert.deepEqual(durees, [1000, null, null]);
+	assert.deepEqual(charges, ['court.mp3', 'illisible.mp3', 'inconnu.mp3']);
+});
+
 // Préfixe des verrous de présence de `coordination-son.mjs` ; chaque test vérifie d'abord qu'il trouve la fenêtre qui joue.
 const PRESENCE = 'croustyquizz:son:fenetre:';
 const morceauAttente = nom => ({ name: `${nom}.ogg`, webkitRelativePath: `Musique/Attente/${nom}.ogg` });
@@ -352,7 +376,7 @@ test('une absence décidée pendant une coupure ne part pas si une autre fenêtr
 
 // Une page `ecran.html` réduite à sa zone audio, avec de faux éléments média et les vrais Web Locks de Node.
 function ecranDeSalle(t, ouverteA, {
-	verrous = navigator.locks, soireeId = 'soiree', bibliotheque = CATALOGUE_VIDE, urlsIllisibles = [],
+	verrous = navigator.locks, soireeId = 'soiree', bibliotheque = CATALOGUE_VIDE, urlsIllisibles = [], ecranInstalle = false,
 } = {}) {
 	const document = creerDocument(), creer = document.createElement;
 	let lecture = Promise.withResolvers();
@@ -393,7 +417,7 @@ function ecranDeSalle(t, ouverteA, {
 		credit: element('p', 'data-credit-salle'),
 	};
 	document.body.append(zone);
-	ecran.salle = monterAudioSalle(zone, soireeId, { bibliotheque });
+	ecran.salle = monterAudioSalle(zone, ecranInstalle ? null : soireeId, { bibliotheque, ecranInstalle });
 	t.after(() => ecran.salle.detruire());
 	ecran.salle.reglerMusiqueDAttente(true);
 	return Object.assign(ecran, {
@@ -525,6 +549,31 @@ test('deux Soirées jouent leur Musique d’attente indépendamment, même penda
 	assert.equal(await seconde.salle.signalerSonDeManche(true), true);
 	assert.equal(seconde.audio.paused, true);
 	assert.equal(premiere.audio.paused, false, 'le son de Manche ne suspend que sa Soirée');
+});
+
+test('l’Écran installé conserve le son autorisé et le catalogue en changeant de Soirée', { timeout: 3000 }, async t => {
+	const ecran = ecranDeSalle(t, 200, { ecranInstalle: true, bibliotheque: CATALOGUE });
+	const autre = ecranDeSalle(t, 100, { soireeId: 'premiere', bibliotheque: CATALOGUE });
+	await ecran.salle.activerSon();
+	assert.equal(ecran.zone.hidden, true);
+	assert.doesNotMatch(ecran.audio.src, /\/bibliotheque\//, 'l’installation attend une Soirée pour jouer');
+	const lecture = ecran.attendreLecture();
+	ecran.salle.suivreSoiree('premiere');
+	assert.equal(await lecture, '/bibliotheque/attente/kevin-macleod-ambiance.mp3');
+	await terminerMicrotaches();
+	assert.match(ecran.credit.textContent, /Kevin MacLeod · CC BY 4.0/);
+
+	const relais = autre.attendreLecture();
+	autre.activer.click();
+	const suivante = ecran.attendreLecture();
+	ecran.salle.suivreSoiree('seconde');
+	await Promise.all([relais, suivante]);
+	await terminerMicrotaches();
+	assert.equal(ecran.salle.etat().sonDebloque, true);
+	assert.equal(autre.audio.paused, false, 'la première Soirée reprend le son');
+	ecran.salle.suivreSoiree(null);
+	assert.equal(ecran.audio.paused, true);
+	assert.equal(ecran.credit.hidden, true);
 });
 
 test('l’Écran de salle qui annule « Choisir le dossier » laisse jouer celui qui a le dossier', { timeout: 3000 }, async t => {

@@ -34,6 +34,7 @@ public final class TirageDeMorceaux {
 		List<Morceau> candidats = switch (source.type()) {
 			case PLAYLIST -> catalogue.morceauxDePlaylist(source.idDeezer());
 			case GENRE -> catalogue.morceauxDuGenre(source.idDeezer());
+			case SELECTION -> throw new IllegalArgumentException("Une Sélection composée ne se tire pas.");
 		};
 		List<Morceau> distincts = distincts(candidats);
 		if (distincts.size() < reglages.nombreMorceaux()) {
@@ -115,9 +116,9 @@ public final class TirageDeMorceaux {
 	/**
 	 * Couples titre et artiste que la correction accepte sans faute de frappe : deux Morceaux qui en partagent un ne
 	 * se distinguent pas, comme « The Cure » et « Cure », ou « Get Lucky (feat. Pharrell Williams) » et « Get Lucky
-	 * (Radio Edit) », du même artiste, et forment un doublon.
+	 * (Radio Edit) », du même artiste, et forment un doublon. La Sélection composée suit la même règle (#295).
 	 */
-	private static Set<String> formes(Morceau morceau) {
+	static Set<String> formes(Morceau morceau) {
 		Set<String> formes = new HashSet<>();
 		for (String titre : CorrecteurTolerant.formesExactesDuTitre(morceau.titre())) {
 			for (String artiste : CorrecteurTolerant.formesExactes(morceau.artiste())) {

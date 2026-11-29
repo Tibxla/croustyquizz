@@ -3,6 +3,7 @@ package fr.croustyquizz.blindtest;
 import fr.croustyquizz.manche.DepotDeManches;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.passage.ParticipantsDePassage;
+import fr.croustyquizz.soiree.ServiceSoiree;
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -39,6 +40,12 @@ public class ConfigurationBlindTest {
 			SocleDeManche socle, CatalogueMusical catalogue, TirageDeMorceaux tirage, ParticipantsDePassage participants,
 			@Qualifier("preparationsBlindTest") ExecutorService preparations) {
 		return new ServiceBlindTest(fabrique, persistance, socle, catalogue, tirage, participants, preparations);
+	}
+
+	@Bean
+	ServiceSelection serviceSelection(SocleDeManche socle, ServiceSoiree soirees, PersistanceBlindTestJpa persistance,
+			CatalogueMusical catalogue) {
+		return new ServiceSelection(socle, soirees, persistance, catalogue);
 	}
 
 	@Bean

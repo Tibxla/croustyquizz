@@ -1,5 +1,6 @@
 package fr.croustyquizz.tempsreel;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,6 +13,15 @@ import fr.croustyquizz.manche.Refuse;
 public interface ResolveurDActeur {
 	Acteur resoudre(HttpServletRequest requete);
 	Acteur resoudre(SimpMessageHeaderAccessor connexion);
+
+	/** Identifie un Écran installé pour la Soirée à afficher au moment du CONNECT. */
+	default Optional<Acteur> resoudreEcranDeSalle(SimpMessageHeaderAccessor connexion) {
+		return Optional.empty();
+	}
+
+	default boolean peutEncoreSuivre(Acteur ecran) {
+		return false;
+	}
 
 	/** Résout le rôle Animateur pour la Soirée visée par un SUBSCRIBE de cette session. */
 	default Acteur resoudre(AnimateurConnecte session, UUID soireeId) {

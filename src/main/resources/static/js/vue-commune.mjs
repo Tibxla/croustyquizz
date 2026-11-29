@@ -23,20 +23,37 @@ export const formaterMoyenne = moyenneDixiemes => formaterNote(formaterValeurMoy
 export const formaterNombreVotes = nombre => nombre === 0 ? 'Aucun vote' : `${nombre} vote${nombre > 1 ? 's' : ''}`;
 
 const listeInterpretes = new Intl.ListFormat('fr', { type: 'conjunction' });
-// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé ») ; à employer partout où ils sont listés (#237).
-export const enumererInterpretes = interpretes => listeInterpretes.format(interpretes.map(interprete => interprete.pseudo));
+export const decomposerEnumerationInterpretes = interpretes =>
+	listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé »).
+export const enumererInterpretes = interpretes =>
+	decomposerEnumerationInterpretes(interpretes).map(({ value }) => value).join('');
 
-function decrireLignePalmares({ numero, rang, chanson, interpretes, nombreVotes, moyenneDixiemes }) {
+const pluriel = (nombre, mot) => `${nombre} ${mot}${nombre > 1 ? 's' : ''}`;
+
+// Palmarès du Freestyle (#74) : un Interprète des Passages à plusieurs, classé par victoires.
+function decrireLigneVictoires({ rang, interprete, nombreVictoires, nombrePassages }) {
+	const titre = nombreVictoires === 0 ? 'Aucune victoire' : pluriel(nombreVictoires, 'victoire');
+	const votes = `${pluriel(nombrePassages, 'Passage')} à plusieurs`;
+	return { numero: null, rang, titre, interpretes: interprete.pseudo, moyenne: null, votes,
+		texte: `${rang === null ? '' : `${rang}. `}${interprete.pseudo} · ${titre} · ${votes}` };
+}
+
+function decrireLignePalmares(ligne) {
+	if ('nombreVictoires' in ligne) return decrireLigneVictoires(ligne);
+	const { numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes } = ligne;
+	const titre = (chanson ?? instrumentale).titre;
 	const position = rang === null ? `n° ${numero}` : `${rang}. n° ${numero}`;
-	const pseudos = enumererInterpretes(interpretes);
+	const participants = interpretes ?? [interprete];
+	const pseudos = enumererInterpretes(participants);
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
-	return { numero, rang, titre: chanson.titre, interpretes: pseudos, moyenne, votes,
-		texte: `${position} · ${chanson.titre} · ${pseudos} · ${resultat}` };
+	return { numero, rang, titre, interpretes: pseudos, nombreInterpretes: participants.length, moyenne, votes,
+		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 
-const decrirePalmares = vue => vue.palmaresKaraoke?.map(decrireLignePalmares) ?? null;
+const decrirePalmares = vue => (vue.palmaresFreestyle ?? vue.palmaresKaraoke)?.map(decrireLignePalmares) ?? null;
 
 function decrireRangPersonnel(vue) {
 	if (vue.soiree.format !== 'SOLO') return '';
@@ -76,7 +93,8 @@ export function decrireVue(vue) {
 const podiumFinal = vue => vue.soiree.etat === 'TERMINEE';
 export const decrirePalmaresDeSalle = vue => podiumFinal(vue) ? null : decrirePalmares(vue);
 
-// Le Palmarès du Karaoké, quand il est présent, prend la place du Classement de salle (Q24, #123), sauf devant le Podium final.
+// Le Palmarès du Karaoké ou du Freestyle, quand il est présent, prend la place du Classement de salle (Q24, #123),
+// sauf devant le Podium final.
 // Pendant une transition, le Classement passe sous l'annonce : trois lignes, et rien s'il est vide.
 export function decrireClassementDeSalle(vue) {
 	if (podiumFinal(vue)) {
@@ -85,7 +103,7 @@ export function decrireClassementDeSalle(vue) {
 			.filter(marche => marche.concurrents.length > 0);
 		return { titre: 'Podium final', podium: true, marches };
 	}
-	if (vue.palmaresKaraoke != null) return null;
+	if (vue.palmaresKaraoke != null || vue.palmaresFreestyle != null) return null;
 	if (vue.transitionManche) {
 		if (vue.classement.length === 0) return null;
 		return { titre: 'Classement général', podium: false, lignes: vue.classement.slice(0, 3).map(decrireLigne) };
