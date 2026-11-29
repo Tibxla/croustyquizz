@@ -622,11 +622,11 @@ class BlindTestHttpTest {
 		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
 		String brouillon = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape + "/brouillon";
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
-				Map.of("numero", 1, "titre", "avant", "artiste", ""), null), 204);
+				Map.of("numero", 1, "titre", "avant", "artistes", List.of("")), null), 204);
 
 		verifier("piloterManche", piloter(soiree, mancheId, "METTRE_EN_PAUSE", etape), 200);
 		verifierRefus("deposerBrouillonProposition", envoyer(HttpMethod.PUT, brouillon, lea.jeton(),
-				Map.of("numero", 2, "titre", "pendant", "artiste", ""), null), 409, "ETAT_INCOMPATIBLE");
+				Map.of("numero", 2, "titre", "pendant", "artistes", List.of("")), null), 409, "ETAT_INCOMPATIBLE");
 
 		// Le brouillon retenu avant la pause reste celui qui sera jugé.
 		assertThat(capture(soiree, "manette", lea.jeton()).path("vue").path("blindtest").path("monBrouillon")
