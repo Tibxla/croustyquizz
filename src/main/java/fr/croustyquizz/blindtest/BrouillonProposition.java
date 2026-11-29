@@ -22,8 +22,14 @@ public record BrouillonProposition(String titre,
 				: artistes.stream().map(champ -> Objects.requireNonNullElse(champ, "")).toList();
 	}
 
-	/** Les champs Artiste au-delà de {@code champs} sont ignorés. */
+	/**
+	 * Les champs Artiste au-delà de {@code champs} sont ignorés. Sans champ Artiste demandé, il en reste un vide : le
+	 * contrat montre toujours au moins un champ dans {@code monBrouillon}.
+	 */
 	BrouillonProposition limiteeA(int champs) {
+		if (champs <= 0) {
+			return new BrouillonProposition(titre, List.of(""));
+		}
 		return artistes.size() <= champs ? this : new BrouillonProposition(titre, artistes.subList(0, champs));
 	}
 

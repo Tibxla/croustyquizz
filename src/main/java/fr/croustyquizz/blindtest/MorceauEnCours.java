@@ -61,11 +61,24 @@ public record MorceauEnCours(int numero, UUID etapeId, PhaseBlindTest phase, URI
 		return demandees;
 	}
 
-	/** Artistes du Morceau que personne n'a encore trouvés, dans l'ordre du Morceau (#327). */
+	/**
+	 * Artistes du Morceau que personne n'a encore trouvés, dans l'ordre du Morceau (#327). Aucun ne reste quand les
+	 * points d'artiste sont tous attribués : les parts ne les atteignent qu'avec tous les artistes, et une partie
+	 * Artiste trouvée avant #327 les avait déjà tous donnés, invité d'un duo compris. Un Morceau ne dépasse donc jamais
+	 * 100 points.
+	 */
 	public List<String> artistesRestants(List<String> artistes) {
 		Set<String> trouves = new HashSet<>();
-		partiesTrouvees.stream().filter(trouvee -> trouvee.partie() == PartieDuMorceau.ARTISTE)
-				.forEach(trouvee -> trouves.add(trouvee.valeur()));
+		int points = 0;
+		for (PartieTrouvee trouvee : partiesTrouvees) {
+			if (trouvee.partie() == PartieDuMorceau.ARTISTE) {
+				trouves.add(trouvee.valeur());
+				points += trouvee.points();
+			}
+		}
+		if (points >= PartieDuMorceau.ARTISTE.points()) {
+			return List.of();
+		}
 		return artistes.stream().filter(artiste -> !trouves.contains(artiste)).toList();
 	}
 

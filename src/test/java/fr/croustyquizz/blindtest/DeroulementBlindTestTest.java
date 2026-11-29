@@ -903,6 +903,20 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	}
 
 	@Test
+	void sansArtisteDemandeLeBrouillonGardeUnChampArtisteVide() {
+		demarrer();
+		buzz(LEA);
+		valider(LEA, "", "Beyoncé");
+		buzz(SAM);
+
+		deposer(SAM, 1, "Hal", "Queen B");
+
+		// Le contrat montre toujours au moins un champ Artiste dans monBrouillon, vide quand aucun n'est demandé.
+		assertThat(vue(Destination.joueur(SAM))).containsEntry("champsArtiste", 0);
+		assertThat(((Map<?, ?>) vue(Destination.joueur(SAM)).get("monBrouillon")).get("artistes")).isEqualTo(List.of(""));
+	}
+
+	@Test
 	void unMorceauAOnzeArtistesNeDonneQueDixChampsQuiTrouventNImporteLequel() {
 		String[] artistes = { "Daft Punk", "Pharrell Williams", "Nile Rodgers", "Giorgio Moroder", "Julian Casablancas",
 				"Panda Bear", "Todd Edwards", "DJ Falcon", "Chilly Gonzales", "Paul Williams", "Omar Hakim" };
@@ -991,6 +1005,37 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		blindTest = restaure;
 		assertThat(arbitrer(LEA, PartieDuMorceau.ARTISTE, VerdictChamp.FAUX)).isInstanceOf(Accepte.class);
 		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 3000));
+	}
+
+	@Test
+	void unDuoEnregistreAvantLesArtistesNeRapporteRienDePlusQueSesQuaranteMorceaux() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		valider(LEA, "", "daft punk");
+
+		// Avant #327, la partie Artiste trouvée valait ses 40 points entiers, invité du duo compris.
+		JsonMapper json = JsonMapper.builder().build();
+		ObjectNode etat = json.valueToTree(blindTest.instantane().etat());
+		for (JsonNode trouvee : etat.path("courant").path("partiesTrouvees")) {
+			if ("ARTISTE".equals(trouvee.path("partie").asString())) {
+				((ObjectNode) trouvee).put("points", PartieDuMorceau.ARTISTE.points());
+			}
+		}
+		ObjectNode ancienne = (ObjectNode) etat.path("courant").path("propositions").get(0);
+		JsonNode artistes = ancienne.remove("artistes");
+		ancienne.putObject("artiste").put("saisie", artistes.path("saisies").get(0).asString()).put("verdict", "JUSTE")
+				.put("arbitre", false);
+		blindTest = fabrique().restaurer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> { }),
+				REGLAGES, json.treeToValue(etat, EtatBlindTestPersiste.class), blindTest.instantane().etatManche());
+
+		// La partie Artiste est complète : Pharrell n'est plus demandé, ni accordable par arbitrage.
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 40, "Artiste trouvé", true, 0));
+		buzz(SAM);
+		assertThat(vue(Destination.joueur(SAM))).containsEntry("champsDemandes", List.of("TITRE"))
+				.containsEntry("champsArtiste", 0);
+		assertThat(arbitrerArtiste(etape(), LEA, PartieDuMorceau.ARTISTE, "Pharrell Williams", VerdictChamp.JUSTE))
+				.isNotInstanceOf(Accepte.class);
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 40, "Artiste trouvé", true, 0));
 	}
 
 	@Test

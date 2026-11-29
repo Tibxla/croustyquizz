@@ -226,6 +226,10 @@ class BlindTestHttpTest {
 		assertThat(buzzSam.path("rang").asInt()).isEqualTo(2);
 		verifier("deposerBrouillonProposition", envoyer(HttpMethod.PUT, proposition + "/brouillon", sam.jeton(),
 				Map.of("numero", 1, "titre", premier.titre().toUpperCase(), "artistes", List.of("")), null), 204);
+		// L'artiste est trouvé : le formulaire de Sam n'a pas de champ Artiste, et la capture reste conforme au contrat.
+		JsonNode manetteSam = capture(soiree, "manette", sam.jeton()).path("vue").path("blindtest");
+		assertThat(manetteSam.path("champsArtiste").asInt()).isZero();
+		assertThat(manetteSam.path("monBrouillon").path("artistes").valueStream().map(JsonNode::asString)).containsExactly("");
 		horloge.avancer(Duration.ofSeconds(20));
 		verifierRefus("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", sam.jeton(),
 				Map.of("envoiId", UUID.randomUUID(), "titre", premier.titre(), "artistes", List.of("")), null), 409, "HORS_DELAI");
