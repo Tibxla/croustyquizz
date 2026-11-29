@@ -203,11 +203,12 @@ public final class DeroulementKaraoke implements DeroulementDePassages {
     }
 
     boolean enchainer(Instant maintenant) {
-        if (!contexte.pilotageAutomatique() || etat != EtatManche.EN_COURS) { return false; }
+        if (!contexte.enchaineLesEtapes() || etat != EtatManche.EN_COURS) { return false; }
         if (cycle.appelerSuivantSiLibre(identifiants, maintenant)) {
             lectures.clear();
             return true;
         }
+        if (!contexte.pilotageAutomatique()) { return false; }
         // Un courant clos exclut un Passage actif. Sans appel, la File est alors vide.
         var chronologie = cycle.etat();
         Passage dernier = file.trouver(chronologie.passageId());
@@ -535,9 +536,10 @@ public final class DeroulementKaraoke implements DeroulementDePassages {
     @Override public ResultatDeCommande passerEtape(CommandePilotage commande) {
         Refuse refus = gardeCommune(); if (refus != null) { return refus; }
         if (cycle.courantActif() == null) { return inactive(); }
-        // Seul un Joueur délégué de la File d'attente atteint ce point sans être l'Animateur (#67).
-        String motif = commande.acteur().type() == Acteur.Type.JOUEUR
-                ? TraceTerminale.PASSE_PAR_DELEGUE : TraceTerminale.PASSE_PAR_ANIMATEUR;
+        String motif = TraceTerminale.PASSE_PAR_ANIMATEUR;
+        if (commande.acteur().type() == Acteur.Type.JOUEUR) {
+            motif = contexte.libreService() ? TraceTerminale.PASSE_PAR_JOUEUR : TraceTerminale.PASSE_PAR_DELEGUE;
+        }
         cycle.clore(EtatPassage.SAUTE, motif, commande.acteur().identifiant(), commande.recueLe());
         return apres(new Accepte(commande.accuse(), ECRANS, "passage-saute"), commande.recueLe());
     }

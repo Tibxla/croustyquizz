@@ -341,6 +341,7 @@ $defs:
         enum:
         - MANUEL
         - AUTOMATIQUE
+        - LIBRE_SERVICE
       salleId:
         oneOf:
         - type: string
@@ -380,6 +381,7 @@ $defs:
         enum:
         - MANUEL
         - AUTOMATIQUE
+        - LIBRE_SERVICE
       etat:
         type: string
         enum:
@@ -576,6 +578,18 @@ $defs:
         properties:
           reglages:
             $ref: '#/$defs/ReglagesFreestyle'
+  AjoutManche:
+    oneOf:
+    - $ref: '#/$defs/CreationManche'
+    - $ref: '#/$defs/CreationMancheParDefaut'
+  CreationMancheParDefaut:
+    type: object
+    additionalProperties: false
+    properties:
+      mode:
+        type: string
+        enum: [BLIND_TEST, KARAOKE]
+    required: [mode]
   Manche:
     type: object
     additionalProperties: false
@@ -967,6 +981,10 @@ $defs:
         - LANCER
         - MANCHE_SUIVANTE
         - TERMINER
+      mancheId:
+        type: string
+        format: uuid
+        description: Première Manche en attente telle qu’affichée. Requis pour un Joueur.
     required:
     - action
   CommandeManche:
@@ -1229,11 +1247,14 @@ $defs:
     properties:
       etat:
         $ref: '#/$defs/EtatMusiqueDAttente'
+      etatAttendu:
+        $ref: '#/$defs/EtatMusiqueDAttente'
+        description: État affiché avant le geste. Requis pour un Joueur en Libre-service et absent de la réponse.
     required: [etat]
   EtatMusiqueDAttente:
     type: string
     enum: [JOUE, COUPEE]
-    description: Choix de l’Animateur pour la Soirée, JOUE par défaut.
+    description: Choix de lecture pour la Soirée, JOUE par défaut.
   DisponibiliteMusiqueDAttente:
     type: object
     additionalProperties: false
@@ -1256,6 +1277,26 @@ $defs:
           Dernier signal des dossiers de l’Écran de salle : false seulement quand aucune de ses fenêtres n’a de
           morceaux dans Attente ; null avant le premier signal.
     required: [etat, morceauxDisponibles]
+  AnnoncePilotage:
+    type: object
+    additionalProperties: false
+    properties:
+      pseudo:
+        type: string
+        minLength: 1
+      action:
+        enum: [LANCER_MANCHE, PASSER_PASSAGE]
+    required: [pseudo, action]
+  PilotageLibreServiceManette:
+    type: object
+    additionalProperties: false
+    properties:
+      prochaineMancheId:
+        type: [string, 'null']
+        format: uuid
+      musiqueAttente:
+        $ref: '#/$defs/EtatMusiqueDAttente'
+    required: [prochaineMancheId, musiqueAttente]
   VueSalle:
     allOf:
     - $ref: '#/$defs/BlocsDeMode'
@@ -1276,6 +1317,9 @@ $defs:
     type: object
     additionalProperties: false
     properties:
+      annoncePilotage:
+        $ref: '#/$defs/AnnoncePilotage'
+        description: Geste d’un Joueur en Libre-service. À afficher brièvement sur un événement reçu en direct.
       photos:
         $ref: '#/$defs/PhotoAfficheeOuVide'
       soiree:
@@ -1442,6 +1486,9 @@ $defs:
     type: object
     additionalProperties: false
     properties:
+      libreService:
+        $ref: '#/$defs/PilotageLibreServiceManette'
+        description: Présent pour une Soirée ouverte ou en cours en Pilotage Libre-service.
       photos:
         $ref: '#/$defs/ReglagesPhotos'
       soiree:

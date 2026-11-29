@@ -1,3 +1,4 @@
+import { monterAnnoncePilotage, monterPilotageLibreService } from './pilotage-libre-service.mjs';
 import { suivreVue, creerTransport } from './tempsreel.js';
 import { creerGestionnaireDeMode } from './modules-de-mode.mjs';
 import { creerContexte } from './contexte.mjs';
@@ -282,6 +283,10 @@ async function monterSoiree({ soireeId, installation }) {
 		? monterEnregistrements(zoneEnregistrements, { repli: () => element('menu-bouton') ?? element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte, { raison: element('raison-lancer') }) : null;
 	const menu = element('menu-bouton') ? monterMenu(element('menu-bouton'), element('menu')) : null;
+	const panneauLibreService = element('libre-service');
+	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
+	const zoneAnnonce = element('annonce-pilotage');
+	const annonce = zoneAnnonce ? monterAnnoncePilotage(zoneAnnonce) : null;
 	const zoneTransition = element('zone-transition');
 	const transition = zoneTransition
 		? monterTransition(zoneTransition, { ecran, maintenantServeur: contexte.maintenantServeur }) : null;
@@ -299,8 +304,11 @@ async function monterSoiree({ soireeId, installation }) {
 			photos?.afficher(vue);
 			delegation?.afficher(vue);
 			buzz?.afficher(vue);
+			boutonBuzz?.classList.toggle('bouton--action', !vue.libreService);
 			contact?.afficher(vue);
 			pilotage?.afficher(vue);
+			libreService?.afficher(vue);
+			annonce?.afficher(vue, origine);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -349,6 +357,8 @@ async function monterSoiree({ soireeId, installation }) {
 		enregistrements?.demonter();
 		pilotage?.demonter(); menu?.demonter();
 		transition?.demonter();
+		libreService?.demonter();
+		annonce?.demonter();
 		musiqueConsole?.demonter(); musiqueSalle?.demonter();
 		annoncerReconnexion?.('synchronisee');
 		catalogueInstrumentales?.demonter();

@@ -1032,7 +1032,7 @@ paths:
       description: Le serveur affecte id, Lieu de la session et état PREPARATION ; codeAcces est null jusqu’à ouverture.
         La Salle est celle désignée par salleId, ou la Salle par défaut du Lieu si le champ manque ou vaut null.
         Une Salle inconnue, retirée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE. Format
-        SOLO ou EQUIPE, Pilotage MANUEL ou AUTOMATIQUE ; les deux sont enregistrés tels quels, le déroulement en Équipe
+        SOLO ou EQUIPE, Pilotage MANUEL, AUTOMATIQUE ou LIBRE_SERVICE ; les deux sont enregistrés tels quels, le déroulement en Équipe
         (#26) et l’enchaînement automatique (#25) viennent ensuite. Un titre, un Format ou un Pilotage absent viole le
         schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long donne 422 DONNEES_INVALIDES.
       tags:
@@ -1413,8 +1413,10 @@ paths:
     post:
       operationId: ajouterManche
       summary: Ajouter une Manche de Quiz, de Blind test, de Karaoké ou de Freestyle
-      description: 'PREPARATION ou OUVERTE uniquement, sinon 409 ETAT_INCOMPATIBLE. Le serveur ajoute la Manche
-        en fin de programme et publie programme-modifie sur la Console. KARAOKE résout la limite initiale
+      description: 'PREPARATION ou OUVERTE, ou EN_COURS en Libre-service, sinon 409 ETAT_INCOMPATIBLE.
+        En Libre-service, un Joueur présent indique seulement le Mode de jeu (KARAOKE ou BLIND_TEST) et fournit Idempotency-Key.
+        L’Animateur peut aussi demander les réglages par défaut. Le serveur ajoute la Manche en fin de programme
+        et publie programme-modifie sur la Console et, en Libre-service, sur les Manettes. KARAOKE résout la limite initiale
         configurée si elle est absente. BLIND_TEST tire les Morceaux dans la playlist ou le genre Deezer, hors
         du verrou de la Soirée, parmi ceux qui ont un extrait ; la sélection reste privée et n’apparaît jamais
         dans les réglages, publiés à toutes les destinations. Une source que Deezer ne connaît pas, ou qui n’a
@@ -1427,11 +1429,12 @@ paths:
         ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Si la durée d’une
         Instrumentale sélectionnée ne couvre pas la Grille, départ du beat compris, le serveur répond
         422 INSTRUMENTALE_TROP_COURTE. Un mode ou des réglages hors schéma donnent 400 REQUETE_INVALIDE.
-        Ces refus laissent le programme intact. Aucun Idempotency-Key ajouté à cette route.'
+        Ces refus laissent le programme intact.'
       tags:
       - Soirée
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       responses:
         '201':
           description: Opération réussie.
@@ -1466,10 +1469,17 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Requis pour un Joueur. Même auteur, route, clé et contenu rendent le reçu initial.
+        schema:
+          type: string
+          format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        required: false
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf ; renouveler après connexion/déconnexion.
         schema:
           type: string
           minLength: 16
@@ -1478,7 +1488,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ./schemas.yaml#/$defs/CreationManche
+              $ref: ./schemas.yaml#/$defs/AjoutManche
   /api/soirees/{soireeId}/manches/{mancheId}:
     delete:
       operationId: retirerManche
@@ -1962,12 +1972,15 @@ paths:
     post:
       operationId: piloterSoiree
       summary: Lancer, enchaîner ou terminer la Soirée
-      description: 'LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
+      description: 'En Libre-service, un Joueur présent peut lancer la Soirée et la Manche suivante en nommant
+        la première Manche en attente (mancheId). Une cible changée donne 409 COMMANDE_PERIMEE. Un Joueur
+        reçoit 403 ACCES_REFUSE pour TERMINER ou hors Libre-service. En Libre-service, seule la commande
+        TERMINER de l’Animateur clôt la Soirée. LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
         de Questions prêtes prévu, et les Manches de Blind test de source SELECTION dont la Sélection est vide ;
         les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
         MANCHE_SUIVANTE : en Soirée EN_COURS sans Manche active, démarre la première Manche EN_ATTENTE dans
-        l’ordre enregistré, ou termine la Soirée si le programme est épuisé. Une Manche active (en cours ou en pause),
+        l’ordre enregistré, ou termine la Soirée si le programme est épuisé en Manuel ou Automatique. Une Manche active (en cours ou en pause),
         un état de Soirée incompatible ou un Mode de jeu sans service donne 409 ETAT_INCOMPATIBLE.
         TERMINER : en Soirée EN_COURS, clôt la Manche active éventuelle sans etapeId, puis passe la Soirée à TERMINEE.
         La fin de Soirée publie soiree-terminee à la Console, à l’Écran de salle et à toutes les Manettes, avec
@@ -1979,6 +1992,7 @@ paths:
       - Soirée
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       responses:
         '200':
           description: Opération réussie.
@@ -2023,8 +2037,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        required: false
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf ; renouveler après connexion/déconnexion.
         schema:
           type: string
           minLength: 16
@@ -2038,10 +2052,12 @@ paths:
     post:
       operationId: piloterManche
       summary: Intervenir sur la Manche active
-      description: 'Uniquement la Manche active en Soirée EN_COURS. Animateur du Lieu, ou Joueur délégué
-        avec le pouvoir FILE_ATTENTE (#67) pour la seule action PASSER_ETAPE d’une Manche de Karaoké.
-        Toute autre action, tout autre Mode de jeu ou un pouvoir absent donnent 403 ACCES_REFUSE, sans reçu.
-        Le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
+      description: 'Uniquement la Manche active en Soirée EN_COURS. L’Animateur du Lieu peut intervenir.
+        En Libre-service, un Joueur présent peut mettre en pause, reprendre, terminer la Manche ou passer le Passage actif
+        du Karaoké ou du Freestyle. Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
+        donnent 409 COMMANDE_PERIMEE en Libre-service. Hors Libre-service, un Joueur délégué avec le pouvoir FILE_ATTENTE
+        peut uniquement passer le Passage actif du Karaoké. Les commandes hors de ces droits donnent 403 ACCES_REFUSE, sans reçu.
+        Hors Libre-service, le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
         état de Soirée donne 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Pour PASSER_ETAPE,
         après validation de etapeId, si phase est fournie et que le Mode de jeu déclare une phase courante
         différente, la commande reçoit 409 COMMANDE_PERIMEE, sans mutation de la Manche ni publication.
@@ -2052,17 +2068,21 @@ paths:
         Question ouverte et révèle la correction, ou passe de CORRECTION à la Question suivante ; après la dernière
         correction, termine la Manche. TERMINER arrête la Manche sans révéler une Question abandonnée ni lui
         attribuer de points. etapeId absent ou non courant : 409 ETAPE_INACTIVE. Karaoké et Freestyle : etapeId est celui du
-        courant actif (APPELE, EN_COURS ou EN_PAUSE), créé à l’appel, et il est omis sans courant actif ; 409
-        ETAPE_INACTIVE s’il est absent ou différent avec un courant actif, présent sans courant actif, et pour
-        PASSER_ETAPE sans courant actif, etapeId omis ou non, même si le courant affiché est TERMINE ou SAUTE.
+        courant actif (APPELE, EN_COURS ou EN_PAUSE), créé à l’appel. Il est omis sans courant actif.
+        Un etapeId absent alors qu’il est attendu, ou un PASSER_ETAPE sans courant actif et sans etapeId,
+        donne 409 ETAPE_INACTIVE, même si le dernier Passage affiché est TERMINE ou SAUTE. Un etapeId
+        fourni qui ne correspond plus à un courant actif donne 409 COMMANDE_PERIMEE en Libre-service et
+        409 ETAPE_INACTIVE dans les autres Pilotages.
         METTRE_EN_PAUSE fige le délai d’appel restant ou la chronologie du Passage, REPRENDRE les restitue ; 409
         ETAT_INCOMPATIBLE au Karaoké pour REPRENDRE pendant une lecture EN_ERREUR. PASSER_ETAPE saute le courant actif
         (SAUTE, Tour conservé), et une Manche en pause le reste. Le saut publie passage-saute, ou en Pilotage
-        Automatique passage-appele si le suivant est appelé, ou manche-terminee si la Manche de Karaoké se termine.
+        Automatique ou Libre-service passage-appele si le suivant est appelé. En Pilotage Automatique, le saut peut
+        publier manche-terminee si la Manche de Karaoké se termine.
         TERMINER annule le courant actif (ANNULE, Tour conservé, lecture arrêtée) et le bloc du Mode devient null.
         Conditions : README.md,
         section Karaoké, « Passage : appel, lecture et calage ». Blind test : etapeId est toujours celui du Morceau
-        affiché, même révélé (absent ou différent : 409 ETAPE_INACTIVE). PASSER_ETAPE sur un Morceau en
+        affiché, même révélé. Omettre cet identifiant donne 409 ETAPE_INACTIVE. Un identifiant différent donne
+        409 COMMANDE_PERIMEE en Libre-service et 409 ETAPE_INACTIVE dans les autres Pilotages. PASSER_ETAPE sur un Morceau en
         PREPARATION, EXTRAIT ou PROPOSITION le termine et le révèle (morceau-revele, sans points pour une saisie
         en cours) ; pendant la REVELATION, il prépare le Morceau suivant (morceau-en-preparation) ou, après le
         dernier, termine la Manche (manche-terminee). METTRE_EN_PAUSE gèle l’extrait et, pendant une saisie, le
@@ -2126,7 +2146,7 @@ paths:
       - name: X-CSRF-TOKEN
         in: header
         required: false
-        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf. Les jetons Joueur et les jetons de démonstration en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -2627,11 +2647,13 @@ paths:
       operationId: reglerMusiqueDAttente
       summary: Couper ou relancer la Musique d’attente
       description: >
-        Animateur de la Soirée, ou Joueur délégué avec le pouvoir MUSIQUE_ATTENTE (#67), vérifié sous le verrou
-        de la Soirée : sinon 403 ACCES_REFUSE. Le choix est conservé après redémarrage, même hors Manche.
-        Un changement publie musique-attente-modifiee sur la Console et l’Écran de salle jusqu’à l’expiration
-        du délai de conservation des vues (24 h par défaut après la fin de la Soirée). Les Manettes déléguées
-        reçoivent aussi l’événement jusqu’au retrait des Délégations à la fin de la Soirée.
+        Animateur de la Soirée, Joueur présent en Libre-service ou Joueur délégué avec le pouvoir MUSIQUE_ATTENTE.
+        L’autorisation est vérifiée sous le verrou de la Soirée. Les autres acteurs reçoivent 403 ACCES_REFUSE.
+        En Libre-service, le Joueur indique etatAttendu et fournit Idempotency-Key. Un état changé donne 409 COMMANDE_PERIMEE.
+        Le choix est conservé après redémarrage, même hors Manche. Un changement publie musique-attente-modifiee sur la Console,
+        l’Écran de salle et, en Libre-service, les Manettes, jusqu’à l’expiration du délai de conservation des vues
+        (24 h par défaut après la fin de la Soirée). Les Manettes déléguées reçoivent aussi l’événement jusqu’au retrait
+        des Délégations à la fin de la Soirée.
         Un choix déjà en vigueur réussit avec 200, sans publication.
         En dev et recette, une Soirée de démonstration est reconnue dès son UUID, même sans Manche.
         Soirée inconnue ou hors portée : 404 RESSOURCE_INTROUVABLE.
@@ -2647,10 +2669,17 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Requis pour un Joueur en Libre-service. Même auteur, route, clé et contenu rendent le reçu initial.
+        schema:
+          type: string
+          format: uuid
       - name: X-CSRF-TOKEN
         in: header
         required: false
-        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
+        description: Jeton de la session Animateur. Les jetons Joueur et les jetons de démonstration en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -2680,6 +2709,8 @@ paths:
           $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/musique-attente/disponibilite:

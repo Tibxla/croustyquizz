@@ -327,7 +327,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 
 	private void reveler() {
 		minuteur.annuler();
-		if (!contexte.pilotageAutomatique()) {
+		if (!contexte.enchaineLesEtapes()) {
 			courant = courant.revele(null);
 			return;
 		}

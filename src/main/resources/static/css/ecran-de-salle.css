@@ -583,6 +583,18 @@
   .arrivee--nouvelle, .annonce-buzz--entree { animation-duration: 1ms; }
 }
 
+.salle__annonce-pilotage {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.55vw 1.2vw;
+  border-radius: var(--rayon);
+  background: var(--eau);
+  color: var(--encre);
+  font-size: 2vw;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .salle__hors-soiree {
   min-height: 100dvh;
   display: grid;

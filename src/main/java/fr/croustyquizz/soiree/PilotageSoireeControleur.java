@@ -25,7 +25,7 @@ class PilotageSoireeControleur {
 	@PostMapping("/api/soirees/{soireeId}/commandes")
 	ResponseEntity<?> piloter(@PathVariable UUID soireeId, @RequestHeader("Idempotency-Key") UUID envoiId,
 			@Valid @RequestBody CommandeSoiree commande, Acteur acteur) {
-		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+		AccesAuxVues.verifier(acteur, soireeId, null);
 		String route = "/api/soirees/" + soireeId + "/commandes";
 		return ReponsesDeCommande.http(orchestrateur.piloter(acteur, route, envoiId, commande), route);
 	}

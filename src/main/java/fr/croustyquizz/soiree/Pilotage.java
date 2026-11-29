@@ -1,7 +1,8 @@
 package fr.croustyquizz.soiree;
 
-/** Qui fait avancer la Soirée : l'Animateur, ou la Soirée elle-même. */
+/** Qui fait avancer la Soirée : l'Animateur, la Soirée elle-même, ou les Joueurs. */
 public enum Pilotage {
 	MANUEL,
-	AUTOMATIQUE
+	AUTOMATIQUE,
+	LIBRE_SERVICE
 }

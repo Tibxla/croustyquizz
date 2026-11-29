@@ -27,18 +27,19 @@ channels:
       avant son installation par le broker.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier, les commandes du lecteur
       de l’Écran de salle passant par HTTP. Une révision est propre à cette destination et à cette
-      Soirée. joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
+      Soirée. En Libre-service, annoncePilotage donne le pseudo du Joueur qui lance une Manche ou passe un Passage.
+      joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
       musique-attente-modifiee après changement du réglage par l’Animateur ou un Joueur
-      délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
+      en Libre-service ou délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé par l’Écran de salle,
       y compris hors Manche. Karaoké : file-attente-modifiee après inscription, désinscription,
       réponse à une Invitation, retrait, placement, priorité ou modification de la File due au départ d’un Joueur
       (à partir du raccordement de l’Exclusion, #11) ; limite-passages-modifiee après
       changement utile de limite ; passage-appele, passage-demarre, passage-termine et passage-saute
       pour le cycle du Passage.
-      En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une
-      fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE, une clôture
+      En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si une inscription, une
+      fin de lecture, une fin prévue, un saut à l’échéance de l’appel en Automatique, PASSER_ETAPE, une clôture
       de vote ou une reprise appelle le suivant ; la vue montre le nouveau courant APPELE à la
-      place du Passage précédent clos. À l’échéance, passage-saute est publié quand cette mutation
+      place du Passage précédent clos. En Pilotage Automatique, à l’échéance, passage-saute est publié quand cette mutation
       ne déclenche ni un nouvel appel ni la fin de la Manche.
       Si la pause a commencé à l’échéance ou plus tard, la reprise saute le Passage et publie
       manche-reprise, sauf si elle appelle le suivant ou termine la Manche.
@@ -79,17 +80,17 @@ channels:
       de commande métier. Une révision est propre à cette destination et à cette Soirée.
       joueurs-modifies à l’arrivée d’un Joueur et lors d’un changement de présence.
       musique-attente-modifiee transporte la vue complète après changement du réglage par l’Animateur
-      ou un Joueur délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
+      ou un Joueur en Libre-service ou délégué avec le pouvoir MUSIQUE_ATTENTE, ou changement de disponibilité signalé
       par l’Écran de salle, y compris hors Manche. Karaoké :
       file-attente-modifiee après inscription, désinscription, réponse à une Invitation, retrait,
       placement, priorité ou modification de la File due au départ d’un Joueur
       (à partir du raccordement de l’Exclusion, #11) ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute pour le cycle du Passage.
-      En Pilotage Automatique, passage-appele est aussi l’unique cause si une inscription, une fin
-      de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE, une clôture de vote
+      En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si une inscription, une fin
+      de lecture, une fin prévue, un saut à l’échéance de l’appel en Automatique, PASSER_ETAPE, une clôture de vote
       ou une reprise appelle le suivant ; la vue montre le nouveau courant APPELE à la place du
-      Passage précédent clos. À l’échéance, passage-saute est publié quand cette mutation
+      Passage précédent clos. En Pilotage Automatique, à l’échéance, passage-saute est publié quand cette mutation
       ne déclenche ni un nouvel appel ni la fin de la Manche.
       Si la pause a commencé à l’échéance ou plus tard, la reprise saute le Passage et publie
       manche-reprise, sauf si elle appelle le suivant ou termine la Manche.
@@ -137,17 +138,19 @@ channels:
     address: /topic/joueurs/{joueurId}
     description: "Joueur correspondant au jeton uniquement ; connaître un UUID ne donne aucun droit.
       Messages serveur → écran exclusivement ; aucun SEND de commande métier. Une révision est
-      propre à cette destination et à cette Soirée. joueurs-modifies à l’arrivée d’un Joueur.
+      propre à cette destination et à cette Soirée. En Libre-service, programme-modifie et musique-attente-modifiee
+      actualisent la prochaine Manche et l’état de la Musique d’attente.
+      joueurs-modifies à l’arrivée d’un Joueur.
       La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
       une capture rend la dernière vue publiée. Karaoké : file-attente-modifiee après
       inscription, désinscription, réponse à une Invitation, retrait, placement, priorité ou modification
       de la File due au départ d’un Joueur (à partir du raccordement de l’Exclusion, #11) ;
       limite-passages-modifiee après changement utile de limite ; passage-appele, passage-demarre,
       passage-termine et passage-saute
-      pour le cycle du Passage. En Pilotage Automatique, passage-appele est aussi l’unique cause si
-      une inscription, une fin de lecture, une fin prévue, un saut à l’échéance de l’appel, PASSER_ETAPE,
+      pour le cycle du Passage. En Pilotage Automatique ou Libre-service, passage-appele est aussi l’unique cause si
+      une inscription, une fin de lecture, une fin prévue, un saut à l’échéance de l’appel en Automatique, PASSER_ETAPE,
       une clôture de vote ou une reprise appelle le suivant ; la vue montre le nouveau courant APPELE
-      à la place du Passage précédent clos. À l’échéance, passage-saute est publié quand cette mutation
+      à la place du Passage précédent clos. En Pilotage Automatique, à l’échéance, passage-saute est publié quand cette mutation
       ne déclenche ni un nouvel appel ni la fin de la Manche.
       Si la pause a commencé à l’échéance ou plus tard, la reprise saute le Passage et publie
       manche-reprise, sauf si elle appelle le suivant ou termine la Manche.

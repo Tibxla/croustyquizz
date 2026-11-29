@@ -10,4 +10,7 @@ public enum ModeDeJeu {
 	public boolean compteAuClassementGeneral() {
 		return this == QUIZ || this == BLIND_TEST;
 	}
+	public boolean aDesPassages() {
+		return this == KARAOKE || this == FREESTYLE;
+	}
 }

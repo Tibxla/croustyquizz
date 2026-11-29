@@ -72,12 +72,13 @@ public final class AssembleurDeVues implements CaptureVueRepli {
 	}
 	Map<Destination, VueComposee> assembler(UUID soireeId, Set<Destination> destinations, String type) {
 		return verrous.executer(soireeId, () -> {
-			MusiqueDAttente musique = destinations.contains(Destination.SALLE) || destinations.contains(Destination.CONSOLE)
-					? lireMusiqueDAttente.apply(soireeId) : null;
+			var communes = commun.fournir(soireeId, destinations);
+			boolean avecMusique = destinations.contains(Destination.SALLE) || destinations.contains(Destination.CONSOLE)
+					|| communes.parties().values().stream().anyMatch(partie -> partie.containsKey("libreService"));
+			MusiqueDAttente musique = avecMusique ? lireMusiqueDAttente.apply(soireeId) : null;
 			Map<ModeDeJeu, Function<Destination, Object>> projections = new EnumMap<>(ModeDeJeu.class);
 			Map<FournisseurDeChampCommun, FournisseurDeChampCommun.ChampPrepare> champs = new IdentityHashMap<>();
 			Map<Destination, VueComposee> vues = new LinkedHashMap<>();
-			var communes = commun.fournir(soireeId, destinations);
 			for (var destination : destinations) {
 				vues.put(destination, composer(soireeId, destination, type, communes.parties().get(destination),
 						projections, champs, musique, communes.soireeTermineeLe()));
@@ -93,6 +94,11 @@ public final class AssembleurDeVues implements CaptureVueRepli {
 		Map<String, Object> vue = new LinkedHashMap<>(partieCommune);
 		if (destination.equals(Destination.SALLE) || destination.equals(Destination.CONSOLE)) {
 			vue.put("musiqueAttente", musique);
+		} else if (vue.get("libreService") instanceof Map<?, ?> libreService) {
+			Map<String, Object> pilotage = new LinkedHashMap<>();
+			pilotage.put("prochaineMancheId", libreService.get("prochaineMancheId"));
+			pilotage.put("musiqueAttente", musique.etat());
+			vue.put("libreService", pilotage);
 		}
 		for (var fournisseur : champsCommuns) {
 			if (!fournisseur.concerne(destination)) { continue; }

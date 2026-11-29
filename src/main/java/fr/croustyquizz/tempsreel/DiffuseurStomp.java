@@ -149,7 +149,8 @@ public class DiffuseurStomp implements DiffuseurTempsReel {
 			long revision = soiree == null ? 0 : soiree.revisions.getOrDefault(destination, 0L);
 			Enveloppe derniere = soiree == null ? null : soiree.dernieresVues.get(destination);
 			Evenement vue = derniere == null ? capture.get() : derniere.donnees();
-			return new VueSynchronisee(revision, horloge.instant(), abonnementId, vue);
+			return new VueSynchronisee(revision, horloge.instant(), abonnementId,
+					vue instanceof VueComposee composee ? composee.sansAnnonce() : vue);
 		});
 	}
 

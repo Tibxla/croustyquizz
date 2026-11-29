@@ -12,6 +12,8 @@ import java.util.function.Supplier;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import fr.croustyquizz.tempsreel.GesteDePilotage;
+
 /**
  * Parcours unique : préparation, verrou de Soirée, transaction, domaine, persistance, publication après commit.
  * Chaque mode déclare un bean qui étend ce service et fournit sa fabrique et sa persistance JPA.
@@ -80,7 +82,8 @@ public class ServiceDeManche<R, E> {
 	}
 	public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
 		return traiter(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-				intervention.appliquer(d, new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))),
+				intervention.appliquer(d, new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe),
+						socle.pilotage().estLibreService(envoi.acteur().soireeId()))),
 				intervention.etatCible(), false, EffetSurManche.ENREGISTRER);
 	}
 	ResultatDeCommande refuserPilotage(UUID mancheId, EnvoiDeCommande envoi, Refuse refus) {
@@ -125,7 +128,8 @@ public class ServiceDeManche<R, E> {
 			ManchePersistante manche = charger(id, soireeId);
 			ResultatDeCommande recu = socle.envois().retrouver(envoi);
 			if (recu != null) { return recu; }
-			Refuse refus = verifierAvantPreparation(manche, envoi, demarrage);
+			Refuse refus = verifierPilotage(manche, envoi);
+			if (refus == null) { refus = verifierAvantPreparation(manche, envoi, demarrage); }
 			if (refus != null) { conserver(envoi, refus); }
 			return refus;
 		});
@@ -137,7 +141,8 @@ public class ServiceDeManche<R, E> {
 			if (dejaRecu != null) { return dejaRecu; }
 			ResultatDeCommande resultat = preparation.refus();
 			if (resultat == null) {
-				resultat = verifierEtat(manche, demarrage);
+				resultat = verifierPilotage(manche, envoi);
+				if (resultat == null) { resultat = verifierEtat(manche, demarrage); }
 				if (resultat == null) { resultat = verifierAvantPreparation(manche, envoi, demarrage); }
 				if (resultat == null) {
 					var deroulement = effet == EffetSurManche.AUCUN ? null : deroulement(manche);
@@ -146,7 +151,7 @@ public class ServiceDeManche<R, E> {
 					if (resultat instanceof Accepte accepte) {
 						if (deroulement != null) {
 							enregistrer(manche, deroulement, cible, accepte, deroulement.instantane(), recueLe,
-									effet == EffetSurManche.ENREGISTRER);
+									effet == EffetSurManche.ENREGISTRER, geste(envoi, demarrage));
 						} else if (!accepte.aRepublier().isEmpty()) {
 							socle.vues().publier(soireeId, accepte);
 						}
@@ -157,6 +162,29 @@ public class ServiceDeManche<R, E> {
 			return resultat;
 		});
 	}
+	private Refuse verifierPilotage(ManchePersistante manche, EnvoiDeCommande envoi) {
+		if (envoi.corps() instanceof InterventionDeManche intervention
+				&& (manche.getEtat() == EtatManche.TERMINEE || intervention.etatCible() == manche.getEtat())
+				&& socle.pilotage().estLibreService(manche.getSoireeId())) {
+			return InterventionDeManche.perimee();
+		}
+		return null;
+	}
+
+	private GesteDePilotage geste(EnvoiDeCommande envoi, boolean demarrage) {
+		if (envoi.acteur().type() != Acteur.Type.JOUEUR || !socle.pilotage().estLibreService(envoi.acteur().soireeId())) {
+			return null;
+		}
+		if (demarrage) {
+			return new GesteDePilotage(envoi.acteur().identifiant(), GesteDePilotage.Action.LANCER_MANCHE);
+		}
+		if (mode().aDesPassages() && envoi.corps() instanceof InterventionDeManche intervention
+				&& intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
+			return new GesteDePilotage(envoi.acteur().identifiant(), GesteDePilotage.Action.PASSER_PASSAGE);
+		}
+		return null;
+	}
+
 	/**
 	 * Mutation décidée par le service lui-même, sans envoi ni reçu (par exemple après une préparation externe) :
 	 * verrou, transaction, domaine, persistance et publication, comme une commande. Une Manche qui n'est ni en cours
@@ -172,7 +200,7 @@ public class ServiceDeManche<R, E> {
 			var d = deroulement(manche);
 			ResultatDeCommande resultat = action.apply(d);
 			if (resultat instanceof Accepte accepte) {
-				enregistrer(manche, d, null, accepte, d.instantane(), socle.horloge().maintenant().truncatedTo(MICROS), true);
+				enregistrer(manche, d, null, accepte, d.instantane(), socle.horloge().maintenant().truncatedTo(MICROS), true, null);
 			}
 			return resultat;
 		});
@@ -228,7 +256,7 @@ public class ServiceDeManche<R, E> {
 			boolean automatique = socle.pilotage().estAutomatique(manche.getSoireeId());
 			// Le service constate estTerminee et persiste la fin naturelle.
 			var contexte = new ContexteDeManche(manche.getSoireeId(), manche.getMancheId(), fabrique.reglagesCommuns(reglages),
-					horloge, () -> { }, automatique);
+					horloge, () -> { }, automatique, socle.pilotage().estLibreService(manche.getSoireeId()));
 			DeroulementDeManche d = manche.getEtat() == EtatManche.PRETE ? fabrique.creer(contexte, reglages)
 					: fabrique.restaurer(contexte, reglages, persistance.charger(manche.getMancheId()), manche.getEtat());
 			horloge.attacher(d);
@@ -247,7 +275,7 @@ public class ServiceDeManche<R, E> {
 			Object apres = d.instantane();
 			if (!Objects.equals(avant, apres)) {
 				enregistrer(manche, d, null, new Accepte(null, TOUT, fabrique.typeEvenementMinuteur(d)), apres,
-						socle.horloge().maintenant(), true);
+						socle.horloge().maintenant(), true, null);
 			}
 			return null;
 		});
@@ -258,7 +286,7 @@ public class ServiceDeManche<R, E> {
 	}
 
 	private void enregistrer(ManchePersistante manche, DeroulementDeManche d, EtatManche cible, Accepte accepte,
-			Object instantane, Instant recueLe, boolean finObservee) {
+			Object instantane, Instant recueLe, boolean finObservee, GesteDePilotage geste) {
 		EtatManche etatParDefaut = cible == null ? manche.getEtat() : cible;
 		EtatManche etat = d.estTerminee() ? EtatManche.TERMINEE : etatApresAcceptation(etatParDefaut, instantane);
 		boolean fin = etat == EtatManche.TERMINEE && manche.getEtat() != EtatManche.TERMINEE;
@@ -275,7 +303,11 @@ public class ServiceDeManche<R, E> {
 		boolean classementModifie = manche.getMode().compteAuClassementGeneral() && manche.actualiserPoints(d.points());
 		persistance.enregistrer(manche.getMancheId(), instantane);
 		socle.depot().enregistrer(manche);
-		socle.vues().publier(manche.getSoireeId(), accepte, classementModifie);
+		if (geste == null) {
+			socle.vues().publier(manche.getSoireeId(), accepte, classementModifie);
+		} else {
+			socle.vues().publier(manche.getSoireeId(), accepte, classementModifie, geste);
+		}
 		apresEnregistrement(manche, instantane);
 	}
 	private <T> T sousTransaction(UUID soireeId, UUID mancheId, Supplier<T> action) {

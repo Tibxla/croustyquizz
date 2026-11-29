@@ -129,7 +129,7 @@ public final class VuesFreestyle {
             if (pourConsole) {
                 bloc.put("instrumentales", disponibles);
                 bloc.put("peutGererFile", true);
-                bloc.put("peutAppeler", !enPause && !instantane.pilotageAutomatique() && !cycle.actif() && !ordre.isEmpty());
+                bloc.put("peutAppeler", !enPause && !instantane.enchaineLesEtapes() && !cycle.actif() && !ordre.isEmpty());
                 bloc.put("peutPasser", cycle.actif());
                 bloc.put("invitationsEnAttente", invitations().stream().filter(InvitationPassage::enSuspens)
                         .map(i -> new InvitationEnAttente(i.passageId(), interprete(i.inviteId(), pseudos))).toList());

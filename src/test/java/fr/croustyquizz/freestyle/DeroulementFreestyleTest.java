@@ -165,6 +165,25 @@ class DeroulementFreestyleTest extends ContratDeroulementDeManche {
     }
 
     @Test
+    void enLibreServiceUnJoueurPasseLeCourantEtLeSuivantEstAppele() {
+        deroulement = creer(new ContexteDeManche(SOIREE, MANCHE, fabrique.reglagesCommuns(REGLAGES), horloge,
+                () -> finsSignalees++, false, true));
+        deroulement.demarrer();
+        UUID suivant = UUID.randomUUID();
+        Instant maintenant = horloge.maintenant();
+        assertThat(deroulement.recevoir(uneAction(JOUEUR, maintenant))).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("passage-appele"));
+        deroulement.recevoir(inscrire(PUBLIC, maintenant, suivant, 2, INSTRUMENTALE.instrumentaleId(), List.of(INSTRUMENTALE)));
+
+        var commande = new CommandePilotage(joueur(PUBLIC), UUID.randomUUID(), maintenant);
+        assertThat(deroulement.passerEtape(commande)).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("passage-appele"));
+        assertThat(courant().traceTerminale()).isEqualTo(new TraceTerminale("PASSE_PAR_JOUEUR", PUBLIC, maintenant));
+        assertThat(instantane().etat().cycle().passageId()).isEqualTo(suivant);
+        assertThat(deroulement.estTerminee()).isFalse();
+    }
+
+    @Test
     void marqueLeVoteClosQuandLePassageSuivantDemarre() {
         demarrerUnPassage();
         UUID suivant = UUID.randomUUID();

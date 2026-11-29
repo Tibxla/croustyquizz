@@ -137,13 +137,14 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 		return bloc;
 	}
 
-	function blocMusique(musique) {
+	function blocMusique(musique, libreService) {
 		const bloc = element(document, 'section', { class: 'delegation__bloc', 'aria-labelledby': 'delegation-musique' });
 		bloc.append(element(document, 'h3', { id: 'delegation-musique' }, 'Musique d’attente'));
 		const joue = musique?.etat === 'JOUE';
 		const statut = element(document, 'p', { id: 'delegation-musique-statut' }, decrireMusique(musique ?? undefined));
+		const corps = { etat: joue ? 'COUPEE' : 'JOUE', ...(libreService ? { etatAttendu: musique?.etat } : {}) };
 		const commande = bouton({ libelle: joue ? 'Couper la musique' : 'Relancer la musique', methode: 'PUT',
-			chemin: `/api/soirees/${contexte.soireeId}/musique-attente`, corps: { etat: joue ? 'COUPEE' : 'JOUE' },
+			chemin: `/api/soirees/${contexte.soireeId}/musique-attente`, corps,
 			cible: 'musique', recu: joue ? 'Musique coupée.' : 'Musique relancée.' });
 		commande.disabled = !musique?.morceauxDisponibles;
 		commande.setAttribute('aria-describedby', statut.id);
@@ -218,7 +219,9 @@ export function monterDelegation(zone, contexte, { refuge = null, cle = creerUui
 			resume.textContent = decrirePouvoirs(delegation.pouvoirs);
 			const blocs = [];
 			if (delegation.pouvoirs.includes('FILE_ATTENTE')) blocs.push(blocFile(delegation.fileAttente ?? null));
-			if (delegation.pouvoirs.includes('MUSIQUE_ATTENTE')) blocs.push(blocMusique(delegation.musiqueAttente));
+			if (delegation.pouvoirs.includes('MUSIQUE_ATTENTE')) {
+				blocs.push(blocMusique(delegation.musiqueAttente, vue.soiree?.pilotage === 'LIBRE_SERVICE'));
+			}
 			if (delegation.pouvoirs.includes('PHOTOS')) blocs.push(blocPhotos(delegation.photos?.enAttente ?? []));
 			else viderPhotos();
 			corps.replaceChildren(...blocs);

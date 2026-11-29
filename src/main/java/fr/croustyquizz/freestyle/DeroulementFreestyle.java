@@ -150,7 +150,7 @@ public final class DeroulementFreestyle implements DeroulementDePassages {
 
     private ResultatDeCommande appeler(AppelerPassage appel) {
         if (file.trouver(appel.cible().passageId()) == null) { return introuvable(); }
-        if (etatManche != EtatManche.EN_COURS || contexte.pilotageAutomatique()) { return incompatible(); }
+        if (etatManche != EtatManche.EN_COURS || contexte.enchaineLesEtapes()) { return incompatible(); }
         var resultat = cycle.appeler(appel.cible(), appel.recueLe(), identifiants);
         if (resultat instanceof ResultatFile.Refus refus) { return refus.refus(); }
         return cycle.acquitter(appel.envoiId(), appel.recueLe(), "APPELER", PASSAGE_APPELE);
@@ -237,7 +237,9 @@ public final class DeroulementFreestyle implements DeroulementDePassages {
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
         if (cycle.courantActif() == null) { return inactive(); }
-        cloreCourant(EtatPassage.SAUTE, TraceTerminale.PASSE_PAR_ANIMATEUR, commande);
+        String motif = commande.acteur().type() == Acteur.Type.JOUEUR
+                ? TraceTerminale.PASSE_PAR_JOUEUR : TraceTerminale.PASSE_PAR_ANIMATEUR;
+        cloreCourant(EtatPassage.SAUTE, motif, commande);
         return apres(new Accepte(commande.accuse(), ECRANS, "passage-saute"), commande.recueLe());
     }
 
@@ -282,7 +284,7 @@ public final class DeroulementFreestyle implements DeroulementDePassages {
     }
 
     private boolean enchainer(Instant maintenant) {
-        return contexte.pilotageAutomatique() && etatManche == EtatManche.EN_COURS
+        return contexte.enchaineLesEtapes() && etatManche == EtatManche.EN_COURS
                 && cycle.appelerSuivantSiLibre(identifiants, maintenant);
     }
 
@@ -321,7 +323,7 @@ public final class DeroulementFreestyle implements DeroulementDePassages {
 
     @Override public InstantaneFreestyle instantane() {
         var etat = new EtatFreestyle(file.etat(), cycle.etat(), vote.etat(), contenus);
-        return new InstantaneFreestyle(etatManche, reglages, etat, contexte.pilotageAutomatique());
+        return new InstantaneFreestyle(etatManche, reglages, etat, contexte.enchaineLesEtapes());
     }
 
     @Override public boolean estTerminee() { return etatManche == EtatManche.TERMINEE; }

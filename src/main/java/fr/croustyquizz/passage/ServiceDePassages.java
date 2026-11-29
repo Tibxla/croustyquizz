@@ -36,16 +36,23 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
     }
 
     @Override public ResultatDeCommande demarrer(UUID mancheId, EnvoiDeCommande envoi) {
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        verifierEntreePilotage(mancheId, envoi);
         return super.demarrer(mancheId, envoi);
     }
     @Override public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
-        if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
+        if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE
+                && !socle.pilotage().estLibreService(envoi.acteur().soireeId())) {
             return piloterFile(mancheId, envoi, () -> super.piloter(mancheId, envoi, intervention));
         }
-        verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
+        verifierEntreePilotage(mancheId, envoi);
         return super.piloter(mancheId, envoi, intervention);
     }
+    private void verifierEntreePilotage(UUID mancheId, EnvoiDeCommande envoi) {
+        var acteur = envoi.acteur();
+        AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
+        verifierAcces(acteur, acteur.soireeId(), mancheId);
+    }
+
     protected ResultatDeCommande piloterFile(UUID mancheId, EnvoiDeCommande envoi, Supplier<ResultatDeCommande> commande) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
         return commande.get();

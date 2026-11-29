@@ -19,7 +19,7 @@ public class PilotageMancheControleur {
 	private final SocleDeManche socle;
 	private final PouvoirsDelegues pouvoirs;
 
-	/** Sans contrôle des Délégations (contexte partiel du socle), seul l'Animateur pilote. */
+	/** Le contrôle des Délégations est facultatif dans les contextes partiels du socle. */
 	public PilotageMancheControleur(RegistreServicesDeManche services, EtatDeSoiree soirees, SocleDeManche socle,
 			ObjectProvider<PouvoirsDelegues> pouvoirs) {
 		this.services = services;
@@ -34,13 +34,10 @@ public class PilotageMancheControleur {
 		String route = "/api/soirees/" + soireeId + "/manches/" + mancheId + "/commandes";
 		var envoi = new EnvoiDeCommande(acteur, route, envoiId, intervention);
 		ResultatDeCommande resultat = socle.verrous().executer(soireeId, () -> {
-			boolean joueur = acteur.type() == Acteur.Type.JOUEUR;
-			if (joueur) {
-				pouvoirs.autoriser(acteur, Pouvoir.FILE_ATTENTE);
-			}
+			boolean delegue = verifierActeur(acteur, intervention.action());
 			var service = services.pourManche(soireeId, mancheId);
-			if (joueur) {
-				verifierPilotageDelegue(intervention, service.mode());
+			if (intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
+				verifierModeDuSaut(acteur, service.mode(), delegue);
 			}
 			if (soirees.estEnCours(soireeId)) {
 				return service.piloter(mancheId, envoi, intervention);
@@ -50,13 +47,28 @@ public class PilotageMancheControleur {
 		return ReponsesDeCommande.http(resultat, route);
 	}
 
-	/**
-	 * Un Joueur délégué du pouvoir FILE_ATTENTE (#67) ne fait que passer le Passage en cours d'une Manche de
-	 * Karaoké ; la pause, la reprise et la fin d'une Manche restent à l'Animateur. Refus sans reçu.
-	 */
-	private void verifierPilotageDelegue(InterventionDeManche intervention, ModeDeJeu mode) {
-		if (intervention.action() != InterventionDeManche.Action.PASSER_ETAPE || mode != ModeDeJeu.KARAOKE) {
-			throw new Refuse(403, "ACCES_REFUSE", "Ta Délégation permet seulement de passer le Passage en cours.").exception();
+	private boolean verifierActeur(Acteur acteur, InterventionDeManche.Action action) {
+		if (acteur.type() == Acteur.Type.JOUEUR && !socle.pilotage().estLibreService(acteur.soireeId())) {
+			pouvoirs.autoriser(acteur, Pouvoir.FILE_ATTENTE);
+			if (action != InterventionDeManche.Action.PASSER_ETAPE) {
+				throw horsDelegation();
+			}
+			return true;
 		}
+		AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), true);
+		return false;
+	}
+
+	private static void verifierModeDuSaut(Acteur acteur, ModeDeJeu mode, boolean delegue) {
+		if (delegue && mode != ModeDeJeu.KARAOKE) {
+			throw horsDelegation();
+		}
+		if (!mode.aDesPassages()) {
+			AccesAuxVues.verifier(acteur, acteur.soireeId(), Acteur.Type.ANIMATEUR);
+		}
+	}
+
+	private static RefusDeCommande horsDelegation() {
+		return new Refuse(403, "ACCES_REFUSE", "Ta Délégation permet seulement de passer le Passage en cours du Karaoké.").exception();
 	}
 }

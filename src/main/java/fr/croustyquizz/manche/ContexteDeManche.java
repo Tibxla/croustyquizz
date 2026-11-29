@@ -12,6 +12,7 @@ import java.util.UUID;
  * @param horloge     seule source de temps et de minuteurs
  * @param signalerFin à appeler une fois, quand la Manche se termine d'elle-même
  * @param pilotageAutomatique vrai si la Soirée est en Pilotage Automatique à la construction
+ * @param libreService vrai si les Joueurs pilotent eux-mêmes la Soirée
  */
 public record ContexteDeManche(
 		UUID soireeId,
@@ -19,8 +20,18 @@ public record ContexteDeManche(
 		ReglagesDeManche reglages,
 		Horloge horloge,
 		Runnable signalerFin,
-		boolean pilotageAutomatique) {
+		boolean pilotageAutomatique,
+		boolean libreService) {
 	public ContexteDeManche(UUID soireeId, UUID mancheId, ReglagesDeManche reglages, Horloge horloge, Runnable signalerFin) {
-		this(soireeId, mancheId, reglages, horloge, signalerFin, false);
+		this(soireeId, mancheId, reglages, horloge, signalerFin, false, false);
+	}
+
+	public ContexteDeManche(UUID soireeId, UUID mancheId, ReglagesDeManche reglages, Horloge horloge,
+			Runnable signalerFin, boolean pilotageAutomatique) {
+		this(soireeId, mancheId, reglages, horloge, signalerFin, pilotageAutomatique, false);
+	}
+
+	public boolean enchaineLesEtapes() {
+		return pilotageAutomatique || libreService;
 	}
 }
