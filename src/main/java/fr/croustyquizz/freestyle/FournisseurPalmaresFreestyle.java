@@ -50,7 +50,7 @@ final class FournisseurPalmaresFreestyle implements FournisseurDeChampCommun {
 
     private final class Calcul {
         private final UUID soireeId;
-        private Palmares palmares;
+        private List<Object> palmares;
         private boolean fait;
 
         Calcul(UUID soireeId) { this.soireeId = soireeId; }
@@ -64,12 +64,11 @@ final class FournisseurPalmaresFreestyle implements FournisseurDeChampCommun {
                         .map(manche -> classer(soireeId, manche.getMancheId())).orElse(null));
                 fait = true;
             }
-            if (palmares == null) { return null; }
-            return Destination.SALLE.equals(destination) ? palmares.salle() : palmares.console();
+            return palmares;
         }
     }
 
-    private Palmares classer(UUID soireeId, UUID mancheId) {
+    private List<Object> classer(UUID soireeId, UUID mancheId) {
         var contenus = persistance.contenus(mancheId);
         // Un Passage sans contenu figé n'a rien à montrer : l'écarter avant de classer garde des rangs contigus.
         var classables = passages.resultatsDeVote(List.of(mancheId)).stream()
@@ -79,17 +78,6 @@ final class FournisseurPalmaresFreestyle implements FournisseurDeChampCommun {
         var solos = classables.stream().filter(resultat -> resultat.interpretes().size() == 1).toList();
         var notes = ClassementParVote.classer(solos).stream()
                 .map(ligne -> VuesFreestyle.lignePalmares(ligne, contenus, pseudos)).toList();
-        return new Palmares(victoires, notes);
-    }
-
-    private record Palmares(List<ClassementParVictoires.Ligne> victoires, List<VuesFreestyle.LignePalmares> notes) {
-        List<Object> console() {
-            return Stream.<Object>concat(victoires.stream(), notes.stream()).toList();
-        }
-
-        List<Object> salle() {
-            return Stream.<Object>concat(victoires.stream().filter(ligne -> ligne.rang() != null).limit(3),
-                    notes.stream().filter(ligne -> ligne.rang() != null).limit(3)).toList();
-        }
+        return Stream.<Object>concat(victoires.stream(), notes.stream()).toList();
     }
 }

@@ -32,23 +32,26 @@ export function creerLignePalmaresSalle(document, { numero, rang, titre, interpr
 	return li;
 }
 
-// Sur la salle, plein écran sans défilement : les trois premiers Passages classés, puis le nombre des autres (#236).
-// La Console garde la liste complète.
+// Sur la salle, jusqu’à trois lignes par classement, puis le nombre de résultats restants (#236, #260).
 const LIGNES_DE_SALLE = 3;
-const texteAutresPassages = nombre => `et ${nombre} ${nombre > 1 ? 'autres Passages' : 'autre Passage'}`;
 
-export function resumerPalmaresDeSalle(palmares) {
-	const lignes = palmares.filter(ligne => ligne.rang !== null).slice(0, LIGNES_DE_SALLE);
+export function resumerPalmaresDeSalle(palmares, mode = 'karaoke') {
+	const classees = palmares.filter(ligne => ligne.rang !== null);
+	const lignes = mode === 'freestyle' ? [
+		...classees.filter(ligne => ligne.numero === null).slice(0, LIGNES_DE_SALLE),
+		...classees.filter(ligne => ligne.numero !== null).slice(0, LIGNES_DE_SALLE),
+	] : classees.slice(0, LIGNES_DE_SALLE);
 	const autres = palmares.length - lignes.length;
-	return { lignes, texteAutres: lignes.length > 0 && autres > 0 ? texteAutresPassages(autres) : '' };
+	const nom = mode === 'freestyle' ? 'résultat' : 'Passage';
+	const texteAutres = lignes.length > 0 && autres > 0
+		? `et ${autres} ${autres === 1 ? `autre ${nom}` : `autres ${nom}s`}` : '';
+	return { lignes, texteAutres };
 }
 
 export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares, mode = 'karaoke') {
 	zone.hidden = palmares === null;
 	zone.parentNode.classList.toggle('salle__principal--palmares', !zone.hidden);
-	const { lignes, texteAutres } = mode === 'freestyle'
-		? { lignes: palmares ?? [], texteAutres: '' }
-		: resumerPalmaresDeSalle(palmares ?? []);
+	const { lignes, texteAutres } = resumerPalmaresDeSalle(palmares ?? [], mode);
 	liste.replaceChildren(...lignes.map(ligne => creerLignePalmaresSalle(document, ligne)));
 	suite.textContent = texteAutres;
 	suite.hidden = texteAutres === '';

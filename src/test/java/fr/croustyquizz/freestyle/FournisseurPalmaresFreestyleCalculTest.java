@@ -49,7 +49,7 @@ class FournisseurPalmaresFreestyleCalculTest {
     }
 
     @Test void calculeLePalmaresUneSeuleFoisPourLaSalleEtLaConsole() {
-        // Cinq Passages notés et un sans vote : la salle n'en montre que trois, la Console les garde tous.
+        // Les deux destinations reçoivent les cinq Passages notés et celui sans vote.
         var resultats = List.of(resultat(1, 5), resultat(2, 4), resultat(3, 3), resultat(4, 2), resultat(5, 1), resultat(6, 0));
         avec(resultats, contenus(resultats));
 
@@ -57,8 +57,9 @@ class FournisseurPalmaresFreestyleCalculTest {
         var salle = (List<?>) prepare.fournir(Destination.SALLE, horsManche());
         var console = (List<?>) prepare.fournir(Destination.CONSOLE, horsManche());
 
-        assertThat(numeros(salle)).containsExactly(1L, 2L, 3L);
-        assertThat(numeros(console)).containsExactly(1L, 2L, 3L, 4L, 5L, 6L);
+        assertThat(numeros(salle)).containsExactly(1L, 2L, 3L, 4L, 5L, 6L);
+        assertThat(salle).extracting("rang").containsExactly(1L, 2L, 3L, 4L, 5L, null);
+        assertThat(console).isEqualTo(salle);
         verify(service, times(1)).lecture(any(), any());
         verify(depot, times(1)).deLaSoiree(soiree);
         verify(passages, times(1)).resultatsDeVote(List.of(manche.getMancheId()));
@@ -107,9 +108,9 @@ class FournisseurPalmaresFreestyleCalculTest {
         var victoire = new ClassementParVictoires.Ligne(1L, new VuesFreestyle.Interprete(joueur, "Léa"), 1, 1);
         var note = new VuesFreestyle.LignePalmares(solo.passageId(), 3, 1L, null,
                 new VuesFreestyle.Interprete(joueur, "Léa"), 1, 40);
-        assertThat(salle).isEqualTo(List.of(victoire, note));
-        assertThat(console).isEqualTo(List.of(victoire,
+        assertThat(salle).isEqualTo(List.of(victoire,
                 new ClassementParVictoires.Ligne(null, VuesFreestyle.interprete(invite, Map.of()), 0, 1), note));
+        assertThat(console).isEqualTo(salle);
     }
 
     private void avec(List<ResultatVote> resultats, Map<UUID, EtatFreestyle.Contenu> contenus) {
