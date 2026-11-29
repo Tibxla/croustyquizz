@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aligner, creerEnvoiBrouillon, extraitJouable, extraitRestantMs, formaterSecondes, positionCibleMs,
 	tempsRestantMs, textePartieTrouvee, verdictPersonnel, texteArbitrage, actionArbitrage, texteChampJuge, nommerArtistes,
-	libellesArtistes, texteArtistesRestants, arbitragesArtistes, texteSaisiesArtistes }
+	libellesArtistes, arbitragesArtistes, texteSaisiesArtistes, textesParties }
 	from '../../src/main/resources/static/js/modes/blindtest/logique.mjs';
 import { creerLecteurExtrait, VERROU_EXTRAIT } from '../../src/main/resources/static/js/modes/blindtest/lecteur-extrait.mjs';
 import { terminerMicrotaches } from './karaoke-dom-factice.mjs';
@@ -390,14 +390,10 @@ test('nomme tous les artistes, l’artiste principal en premier, ou le seul arti
 	assert.equal(nommerArtistes(null), '');
 });
 
-test('un champ Artiste par artiste à trouver, et le nombre restant dit seulement s’il est annoncé', () => {
+test('un champ Artiste par artiste à trouver', () => {
 	assert.deepEqual(libellesArtistes(0), []);
 	assert.deepEqual(libellesArtistes(1), ['Artiste']);
 	assert.deepEqual(libellesArtistes(3), ['Artiste 1', 'Artiste 2', 'Artiste 3']);
-	assert.equal(texteArtistesRestants(null), '');
-	assert.equal(texteArtistesRestants(0), '');
-	assert.equal(texteArtistesRestants(1), '1 artiste encore à trouver');
-	assert.equal(texteArtistesRestants(2), '2 artistes encore à trouver');
 });
 
 test('le verdict personnel compte les artistes trouvés, et l’arbitrage nomme l’artiste visé', () => {
@@ -427,4 +423,14 @@ test('l’Animateur arbitre chaque artiste attendu : refuser un crédité, accor
 	const vide = { joueurId: 'lea', artistes: { saisies: ['', ''], verdict: 'FAUX', trouves: [] } };
 	assert.equal(arbitragesArtistes(vide, bloc)[1].action, null, 'Rien à accorder sans champ Artiste rempli.');
 	assert.deepEqual(arbitragesArtistes({ joueurId: 'lea', artistes: { saisies: [], verdict: 'NON_DEMANDE', trouves: [] } }, bloc), []);
+});
+
+test('les artistes trouvés tiennent sur une seule ligne, avec ceux qui restent', () => {
+	const partie = (type, valeur, pseudo) => ({ partie: type, valeur, joueurId: pseudo, pseudo, points: 20 });
+	assert.deepEqual(textesParties([partie('ARTISTE', 'Beyoncé', 'Léa')]), ['Artiste trouvé par Léa : Beyoncé']);
+	assert.deepEqual(textesParties([partie('ARTISTE', 'Daft Punk', 'Léa')], 2),
+		['Artiste trouvé : Daft Punk (Léa) · 2 encore à trouver']);
+	assert.deepEqual(textesParties([partie('TITRE', 'Get Lucky', 'Léa'), partie('ARTISTE', 'Daft Punk', 'Léa'),
+		partie('ARTISTE', 'Pharrell Williams', 'Sam'), partie('ARTISTE', 'Nile Rodgers', 'Sam')], 0),
+	['Titre trouvé par Léa : Get Lucky', 'Artistes trouvés : Daft Punk (Léa), Pharrell Williams (Sam), Nile Rodgers (Sam)']);
 });

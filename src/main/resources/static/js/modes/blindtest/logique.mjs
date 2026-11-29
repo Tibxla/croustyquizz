@@ -52,12 +52,6 @@ export function libellesArtistes(nombre) {
 	return Array.from({ length: nombre }, (_, i) => `Artiste ${i + 1}`);
 }
 
-/** « 1 artiste encore à trouver » ; vide tant que le serveur ne l'annonce pas, ou quand il n'en reste aucun. */
-export function texteArtistesRestants(restants) {
-	if (!restants) return '';
-	return `${restants} artiste${restants > 1 ? 's' : ''} encore à trouver`;
-}
-
 export function libellePartie(partie) {
 	return PARTIES[partie] ?? partie;
 }
@@ -65,6 +59,21 @@ export function libellePartie(partie) {
 /** « Artiste trouvé par Léa : Beyoncé ». */
 export function textePartieTrouvee({ partie, pseudo, valeur }) {
 	return `${libellePartie(partie)} trouvé par ${pseudo} : ${valeur}`;
+}
+
+/**
+ * Lignes des parties trouvées : le titre, puis une seule ligne pour tous les artistes, avec ceux qui restent (#327).
+ * Un Morceau à un seul artiste garde « Artiste trouvé par Léa : Beyoncé » ; un featuring donne « Artistes trouvés :
+ * Daft Punk (Léa), Pharrell Williams (Sam) · 1 encore à trouver ». Deux lignes au plus : la salle garde son QR code.
+ */
+export function textesParties(parties, artistesRestants = null) {
+	const titres = parties.filter(partie => partie.partie !== 'ARTISTE').map(textePartieTrouvee);
+	const artistes = parties.filter(partie => partie.partie === 'ARTISTE');
+	if (!artistes.length) return titres;
+	if (artistes.length === 1 && !artistesRestants) return [...titres, textePartieTrouvee(artistes[0])];
+	const noms = artistes.map(({ valeur, pseudo }) => `${valeur} (${pseudo})`).join(', ');
+	const reste = artistesRestants ? ` · ${artistesRestants} encore à trouver` : '';
+	return [...titres, `${artistes.length > 1 ? 'Artistes trouvés' : 'Artiste trouvé'} : ${noms}${reste}`];
 }
 
 export function texteNumero(bloc) {

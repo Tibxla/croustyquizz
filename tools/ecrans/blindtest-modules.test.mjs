@@ -715,6 +715,6 @@ test('Écran : le nombre d’artistes restants suit le premier artiste trouvé',
 		partiesTrouvees: [{ partie: 'ARTISTE', valeur: 'Daft Punk', joueurId: 'lea', pseudo: 'Léa', points: 20 }],
 		artistesRestants: 1 }), evenement('proposition-jugee'));
 	assert.equal(texte(b.laterale.querySelector('.blindtest__parties')),
-		'Artiste trouvé par Léa : Daft Punk1 artiste encore à trouver');
+		'Artiste trouvé : Daft Punk (Léa) · 1 encore à trouver');
 	b.module.demonter();
 });
