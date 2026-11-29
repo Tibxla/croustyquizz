@@ -1,15 +1,15 @@
 {
-  "commit": "9bb6030d921238581d9cda02c3fecc73745d1384",
-  "execution_ci": "46277743694",
+  "commit": "22b4f1b25b141d2c03c8bc1a0c9a5f1451fc6ff9",
+  "execution_ci": "46280107707",
   "lignes": {
-    "couverts": 8606,
-    "total": 8948,
-    "pourcentage": 96.2
+    "couverts": 8785,
+    "total": 9140,
+    "pourcentage": 96.1
   },
   "branches": {
-    "couverts": 4314,
-    "total": 4955,
-    "pourcentage": 87.1
+    "couverts": 4372,
+    "total": 5031,
+    "pourcentage": 86.9
   },
   "alertes_pmd": 0
 }
