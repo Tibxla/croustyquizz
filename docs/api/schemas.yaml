@@ -2548,7 +2548,6 @@ $defs:
         - type: 'null'
       partiesTrouvees:
         type: array
-        maxItems: 11
         items:
           $ref: '#/$defs/PartieTrouvee'
       revelation:
@@ -2559,7 +2558,6 @@ $defs:
         oneOf:
         - type: integer
           minimum: 0
-          maximum: 9
         - type: 'null'
         description: Artistes encore à trouver, annoncés seulement après le premier artiste trouvé ; null avant, pour
           ne pas trahir un featuring (ADR 0009, point 10, n° 327).
