@@ -192,6 +192,32 @@
         </div>
       </dialog>
       <p data-buzz hidden></p>
+      <section class="panneau equipes-console" aria-labelledby="titre-equipes-console" data-equipes-console hidden>
+        <h2 id="titre-equipes-console">Équipes</h2>
+        <div class="champ">
+          <label for="reglage-equipes">Qui crée les Équipes</label>
+          <select id="reglage-equipes" data-reglage-equipes disabled>
+            <option value="JOUEURS">Les Joueurs, depuis leur Manette</option>
+            <option value="ANIMATEUR">Moi, depuis la Console</option>
+          </select>
+        </div>
+        <ul class="commun__liste equipes-console__liste" data-liste-equipes></ul>
+        <form class="equipes-console__creation" data-creer-equipe>
+          <div class="champ">
+            <label for="nom-equipe-console">Nom d’une nouvelle Équipe</label>
+            <input id="nom-equipe-console" maxlength="30" autocomplete="off">
+          </div>
+          <button type="submit" class="bouton">Créer l’Équipe</button>
+        </form>
+      </section>
+      <dialog class="dialogue" aria-labelledby="titre-suppression-equipe" data-dialogue-suppression-equipe>
+        <h2 id="titre-suppression-equipe" data-titre-suppression-equipe>Supprimer cette Équipe ?</h2>
+        <p>Ses membres deviennent « sans Équipe » et en choisissent une autre. Une fois la Soirée lancée, une Équipe qui a des Points ne se supprime plus.</p>
+        <div class="dialogue__actions">
+          <button type="button" class="bouton" data-annuler-suppression-equipe autofocus>Annuler</button>
+          <button type="button" class="bouton bouton--action" data-confirmer-suppression-equipe>Supprimer</button>
+        </div>
+      </dialog>
       <details class="replie"><summary data-nombre-delegations>Délégations</summary><ul class="commun__liste" data-delegations></ul></details>
       <details class="replie" open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>
       <section class="panneau photos--console" data-photos hidden></section>
