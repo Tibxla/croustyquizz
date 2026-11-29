@@ -2081,8 +2081,9 @@ paths:
       operationId: validerProposition
       summary: Valider sa Proposition de titre
       description: 'Le Joueur qui a la main valide sa Proposition de titre, jugée aussitôt (ADR 0009). Seuls les
-        champs encore demandés sont jugés ; une partie déjà trouvée vaut NON_DEMANDE. Titre juste 70 points,
-        artiste juste 30, au premier qui trouve chaque partie. Un champ demandé faux ou vide bloque le Joueur sur
+        champs encore demandés sont jugés ; une partie déjà trouvée vaut NON_DEMANDE. Titre juste 60 points,
+        artistes 40, partagés entre eux, au premier qui trouve chacun. Les champs Artiste au-delà de ceux donnés au
+        Buzz sont ignorés. Un champ demandé faux ou vide bloque le Joueur sur
         ce Morceau, l’extrait reprend et le Buzz se rouvre. Puis proposition-jugee, ou morceau-revele quand
         ce jugement termine le Morceau. Dédupliquer avant tout contrôle : même auteur, route et envoiId, même contenu =
         accusé original, même après la fin du Morceau ; même envoiId avec autre contenu = 409 ENVOI_REUTILISE.

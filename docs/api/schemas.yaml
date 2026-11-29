@@ -2040,8 +2040,9 @@ $defs:
         type: array
         minItems: 1
         maxItems: 10
-        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables ;
-          chacun se juge contre n’importe quel artiste encore demandé (ADR 0009, point 6, n° 327).
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
         items:
           type: string
           maxLength: 200
@@ -2065,8 +2066,9 @@ $defs:
         type: array
         minItems: 1
         maxItems: 10
-        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables ;
-          chacun se juge contre n’importe quel artiste encore demandé (ADR 0009, point 6, n° 327).
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
         items:
           type: string
           maxLength: 200
@@ -2503,8 +2505,9 @@ $defs:
   BlindTestCommun:
     type: object
     description: Partie du bloc blindtest commune aux trois destinations. revelation n’est non nul qu’en phase
-      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION et au plus une en
-      EXTRAIT ou PROPOSITION, la seconde déclenchant la Révélation. Pendant une pause de la Manche, main porte
+      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION ; en EXTRAIT ou
+      PROPOSITION, le titre et chaque artiste déjà trouvés (n° 327), la Révélation partant quand le titre et tous les
+      artistes le sont. Pendant une pause de la Manche, main porte
       tempsRestantMs, jamais d’échéance absolue ; hors pause, l’inverse.
     properties:
       mancheId:
