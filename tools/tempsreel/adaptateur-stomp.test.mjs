@@ -144,7 +144,7 @@ test('la coquille réaffiche le statut lors d’un échec au démarrage', async 
 		body: { dataset: { ecran: 'ecran' } },
 		querySelector: selecteur => elements[selecteur] ?? null,
 	});
-	remplacerGlobal(t, 'location', new URL('https://exemple.test/ecran.html'));
+	remplacerGlobal(t, 'location', new URL('https://exemple.test/ecran.html?soiree=invalide'));
 
 	await import('../../src/main/resources/static/js/page.mjs?echec');
 	assert.deepEqual(connexion, { className: 'coupure', textContent: 'Connexion indisponible' });

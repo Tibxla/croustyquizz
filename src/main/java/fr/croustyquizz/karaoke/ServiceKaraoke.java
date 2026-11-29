@@ -7,10 +7,13 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 
 /** Accès et préparation externe ; le domaine décide dans la transaction finale. */
 public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKaraokePersiste> {
+    private static final Logger JOURNAL = LoggerFactory.getLogger(ServiceKaraoke.class);
     private static final String CLE_LIMITE = "limitePassagesEnAttente";
     private final PersistanceKaraokeJpa persistance;
     private final SourcesDeChansons chansons;
@@ -91,13 +94,40 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
         CorpsKaraoke.identifiantChanson(chansonId);
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
         UUID soireeId = envoi.acteur().soireeId();
-        return executerPourSoiree(mancheId, envoi, () -> {
+        var resultat = executerPourSoiree(mancheId, envoi, () -> {
             if (corps.favorite() && chargerContenu(chansonId).isEmpty()) {
                 return PreparationDeCommande.prete(d -> introuvable());
             }
             return PreparationDeCommande.prete((d, recueLe) -> accepterPourConsole(envoi, recueLe,
                     "favoris-chansons-modifies", catalogue.definirFavori(soireeId, chansonId, corps.favorite())));
         });
+        if (resultat instanceof Accepte accepte && !accepte.aRepublier().isEmpty()) {
+            // La transaction est validée et le verrou d’origine est libéré avant de prendre ceux des autres Soirées.
+            publierFavorisAuxAutresSoirees(soireeId, accepte);
+        }
+        return resultat;
+    }
+
+    private void publierFavorisAuxAutresSoirees(UUID soireeId, Accepte accepte) {
+        List<UUID> autres;
+        try {
+            autres = catalogue.autresSoireesEnCoursDuLieu(soireeId);
+        } catch (RuntimeException erreur) {
+            JOURNAL.error("Impossible de retrouver les autres Soirées du Lieu de la Soirée {}", soireeId, erreur);
+            return;
+        }
+        for (UUID autre : autres) {
+            try {
+                socle.verrous().executer(autre, () -> {
+                    if (ManchesDePassage.active(socle.depot().deLaSoiree(autre), mode()).isPresent()) {
+                        socle.vues().publier(autre, accepte);
+                    }
+                    return null;
+                });
+            } catch (RuntimeException erreur) {
+                JOURNAL.error("Impossible de publier les favoris sur la Console de la Soirée {}", autre, erreur);
+            }
+        }
     }
 
     private static Accepte accepterPourConsole(EnvoiDeCommande envoi, Instant recueLe, String evenement, boolean modifie) {

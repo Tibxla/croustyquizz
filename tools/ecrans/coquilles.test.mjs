@@ -133,7 +133,7 @@ test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le 
 	const talon = bloc(html, 'data-talon');
 	assert.match(talon, /Scanne pour jouer/);
 	assert.doesNotMatch(talon, /Code d’accès de la Soirée/);
-	const pied = bloc(html, 'class="salle__pied"');
+	const pied = bloc(bloc(html, 'data-scene-soiree'), 'class="salle__pied"');
 	for (const attribut of ['data-titre-pied', 'data-connexion', 'data-audio-salle', 'data-son-etat']) assert.match(pied, new RegExp(attribut), attribut);
 	// Les commandes de mise en route quittent la scène pour le pied.
 	assert.doesNotMatch(principal.replace(pied, ''), /data-choisir-dossier|data-activer-son/);

@@ -211,6 +211,78 @@ $defs:
           $ref: '#/$defs/Salle'
     required:
     - salles
+  CleAppairageEcran:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+    required: [cle]
+  AppairageEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+      expireLe:
+        type: string
+        format: date-time
+    required: [cle, expireLe]
+  AccesEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      jeton:
+        type: string
+        pattern: '^ecran-salle\.[A-Za-z0-9_-]{43}$'
+    required: [jeton]
+  EtatLecteurDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      sonAutorise:
+        type: boolean
+      sourceMusique:
+        type: string
+        enum: [BIBLIOTHEQUE_DE_BASE, DOSSIER_DU_LIEU]
+        description: Bibliothèque de base seule ou complétée par un dossier du Lieu.
+    required: [sonAutorise, sourceMusique]
+  SuiviEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      nomLieu:
+        type: string
+      soireeId:
+        type: [string, 'null']
+        format: uuid
+    required: [nomLieu, soireeId]
+  EtatEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      salle:
+        $ref: '#/$defs/Salle'
+      installe:
+        type: boolean
+      connecte:
+        type: boolean
+      lecteur:
+        oneOf:
+        - $ref: '#/$defs/EtatLecteurDeSalle'
+        - type: 'null'
+    required: [salle, installe, connecte, lecteur]
+  EcransDesSalles:
+    type: object
+    additionalProperties: false
+    properties:
+      ecrans:
+        type: array
+        items:
+          $ref: '#/$defs/EtatEcranDeSalle'
+    required: [ecrans]
   CreationSoiree:
     type: object
     additionalProperties: false
@@ -1763,6 +1835,9 @@ $defs:
         - VOTE_DEJA_ENREGISTRE
         - VOTE_CLOS
         - ENREGISTREMENT_INTERDIT
+        - TEXTE_SMS_INVALIDE
+        - AUCUN_CONTACT_ELIGIBLE
+        - CLE_IDEMPOTENCE_REUTILISEE
       detail:
         type: string
         minLength: 1
@@ -3991,7 +4066,7 @@ $defs:
           items:
             $ref: '#/$defs/SuggestionChansonConsole'
         chansonsFavorites:
-          description: Identifiants des Chansons favorites de la Soirée.
+          description: Identifiants des Chansons favorites du Lieu (de la Soirée si elle est sans Lieu).
           type: array
           uniqueItems: true
           items:
@@ -5440,6 +5515,86 @@ $defs:
         echeance:
           type: string
           format: date-time
+  TexteCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [texte]
+    properties:
+      texte: { type: string }
+  ApercuCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [exemple, destinataires, segments, coutEstimeCentimes, envoiPrevuLe, immediat, modeEnvoi]
+    properties:
+      exemple: { type: string }
+      destinataires: { type: integer, minimum: 0 }
+      segments: { type: integer, minimum: 1, maximum: 6 }
+      coutEstimeCentimes: { type: integer, minimum: 0 }
+      envoiPrevuLe: { type: string, format: date-time }
+      immediat: { type: boolean }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+  ModeEnvoiCampagneSms:
+    type: string
+    enum: [SIMULE, TWILIO, TWILIO_ESSAI]
+    description: >-
+      Mode d’envoi actif sur le serveur. TWILIO transmet le texte composé.
+      TWILIO_ESSAI transmet le nom d’un modèle prédéfini de Twilio.
+  CampagneSms:
+    type: object
+    additionalProperties: false
+    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues, confirmationsInconnues]
+    properties:
+      id: { type: string, format: uuid }
+      texte: { type: string, minLength: 1 }
+      demandeeLe: { type: string, format: date-time }
+      envoiPrevuLe: { type: string, format: date-time }
+      etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE, ECHOUEE] }
+      envoyes: { type: integer, minimum: 0 }
+      echoues: { type: integer, minimum: 0 }
+      confirmationsInconnues: { type: integer, minimum: 0 }
+  ListeCampagnesSms:
+    type: object
+    additionalProperties: false
+    required: [campagnes, destinatairesEligibles, modeEnvoi]
+    properties:
+      destinatairesEligibles: { type: integer, minimum: 0 }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+      campagnes:
+        type: array
+        items:
+          $ref: '#/$defs/CampagneSms'
+  DetailCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [campagne, envois]
+    properties:
+      campagne:
+        $ref: '#/$defs/CampagneSms'
+      envois:
+        type: array
+        items:
+          $ref: '#/$defs/EnvoiCampagneSms'
+  EnvoiCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [contactId, statut, envoyeLe, motif, identifiantPrestataire]
+    properties:
+      contactId: { type: string, format: uuid }
+      statut: { type: string, enum: [ENVOYE, ECHOUE, CONFIRMATION_INCONNUE] }
+      envoyeLe: { type: string, format: date-time, description: Date de la tentative d’envoi. }
+      motif: { type: [string, 'null'] }
+      identifiantPrestataire: { type: [string, 'null'] }
+    oneOf:
+    - properties:
+        statut: { const: ENVOYE }
+        motif: { type: 'null' }
+        identifiantPrestataire: { type: string, minLength: 1 }
+    - properties:
+        statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
+        motif: { type: string, minLength: 1 }
+        identifiantPrestataire: { type: 'null' }
   Pouvoir:
     type: string
     enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]

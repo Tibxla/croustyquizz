@@ -7,6 +7,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [openapi.yaml](openapi.yaml) | HTTP JSON : accès, préparation, pilotage, Réponses, vues et résultats |
 | [asyncapi.yaml](asyncapi.yaml) | Événements du serveur vers les trois destinations STOMP |
 | [schemas.yaml](schemas.yaml) | Schémas JSON partagés pour éviter une divergence entre les vues HTTP et les messages |
+| [exemples/parcours-ecran-installe.yaml](exemples/parcours-ecran-installe.yaml) | Appairage, suivi de la Salle et révocation de son Écran |
 | [exemples/parcours-quiz.yaml](exemples/parcours-quiz.yaml) | Échanges fictifs, événements, refus de données sensibles et exemple de reconnexion |
 | [exemples/parcours-karaoke.yaml](exemples/parcours-karaoke.yaml) | Recherche, inscription, File d’attente, refus, reçus et reconnexion du Karaoké |
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
@@ -38,7 +39,8 @@ Le Karaoké, le Freestyle et le Blind test étendent ce parcours. Une Soirée pe
 |---|---|---|---|
 | Animateur | Cookie de session `JSESSIONID`, Lieu déduit par le serveur | Salle et Console des Soirées de son Lieu | Salle, Console, Questions de préparation et résultats de son Lieu |
 | Joueur | `Authorization: Bearer <jetonReconnexion>` | Salle de sa Soirée et son propre canal Joueur | Salle, sa Manette et résultats de sa Soirée |
-| Écran de salle | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
+| Écran installé | `Authorization: Bearer <jetonEcranDeSalle>` | Salle de la Soirée à afficher dans sa Salle | Vue de salle, QR code, photo à l’affiche et commandes de son lecteur |
+| Écran par Soirée | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
 
 Les jetons sont opaques. Le serveur en déduit l’identité et la portée ; une route ou un corps contenant un UUID ne confère aucun droit. Un Joueur ne peut agir pour un autre, un Animateur ne peut accéder à un autre Lieu et une clé d’Écran n’envoie que les commandes de son lecteur (désignation, déclaration, fin, erreur et relevé de position), sans aucune action de jeu. Les ressources hors de la portée autorisée répondent `404`, les identités absentes ou expirées `401`.
 
@@ -60,6 +62,16 @@ Les opérations sans Soirée, comme la création, reçoivent l’identité de se
 
 Le retrait est refusé si une Soirée y est ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). Les Soirées déjà rattachées à une Salle retirée conservent son nom dans leur description. L’ouverture d’une Soirée encore en préparation dans une Salle retirée donne `409 SALLE_RETIREE`.
 
+### Écran installé dans une Salle (#314)
+
+La Console et les Salles du Lieu lisent `GET /api/salles/ecrans`. Un Écran est connecté si son dernier signal date de moins de 15 secondes. Le dernier état du lecteur (son et source de musique) reste visible hors connexion. Il est inconnu avant le premier signal. `DOSSIER_DU_LIEU` indique qu’un dossier du Lieu s’ajoute à la Bibliothèque de base. Sans dossier lisible, l’Écran signale `BIBLIOTHEQUE_DE_BASE`.
+
+La création d'un appairage exige une session Animateur avec CSRF et une Salle active du même Lieu. Un seul lien d'appairage est valable par Salle, pendant 15 minutes. La clé est ouverte dans le fragment `/ecran.html#appairage=…`, retirée aussitôt et envoyée dans le corps JSON de `POST /api/ecrans-de-salle/appairage`. Une clé inconnue, périmée ou déjà utilisée donne `404 RESSOURCE_INTROUVABLE`. L'échange est atomique et délivre le jeton durable `ecran-salle.…` qui remplace l'éventuel jeton précédent. Le retrait de la Salle, le remplacement de l'Écran ou sa révocation invalide le jeton et ferme les WebSockets associées. La révocation annule aussi tout appairage en attente.
+
+L'Écran garde le jeton dans le stockage local du navigateur. Il l'envoie uniquement comme Bearer HTTP ou dans le CONNECT STOMP. Le serveur ne garde que les empreintes des secrets. Le jeton est exclu des URL de requête, des événements et des journaux. Toute réponse de ces routes porte `Cache-Control: no-store`.
+
+`PUT /api/ecrans-de-salle/suivi` communique l'état du lecteur et rend le nom du Lieu et l'identifiant de la Soirée à afficher, ou `null`. Le navigateur l'appelle toutes les cinq secondes. La dernière Soirée ouverte dans la Salle est prioritaire tant qu'elle est ouverte ou en cours. À sa fin, le Podium final reste disponible 30 secondes si aucune Soirée active ne prend le relais. À chaque changement, l'Écran rejoint le canal STOMP de salle de la Soirée choisie et reprend sa vue par la capture habituelle. Le jeton donne accès à cette vue, à son QR code, à sa photo à l'affiche et aux commandes de son lecteur, y compris la déclaration des Instrumentales du Freestyle. La clé d'Écran par Soirée reste acceptée pendant la transition.
+
 Pour la session Animateur, obtenir un jeton par `GET /api/csrf`, puis envoyer `X-CSRF-TOKEN` avec les opérations mutantes. L’inscription et la connexion sont également protégées contre les requêtes intersites. Après inscription, connexion ou déconnexion, récupérer un nouveau jeton. Le cookie de session est `HttpOnly`, `SameSite=Lax` et `Secure` en HTTPS.
 
 Sur les routes de compte, un en-tête `Authorization: Bearer …` entraîne un refus sans contrôle CSRF : `403 ACCES_REFUSE` pour l’inscription et la connexion, `401 AUTHENTIFICATION_REQUISE` pour la consultation et la déconnexion. Pour les requêtes de la session navigateur, un jeton CSRF absent ou invalide entraîne `403 CSRF_INVALIDE`. La déconnexion invalide la session et ferme les connexions STOMP de la Console qui en dépendent (voir plus bas) ; une connexion ouverte avec un Bearer n’en dépend pas.
@@ -70,7 +82,7 @@ Les deux opérations publiques reçoivent la clé dans leur corps JSON. La clé 
 
 Après un `403 CSRF_INVALIDE` sur une mutation par session, la Console relit `GET /api/csrf` et refait une seule tentative avec le même corps et la même `Idempotency-Key` lorsqu’elle était fournie. Ce refus du contrôle CSRF intervient avant l’exécution de la mutation.
 
-Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de la clé d’Écran est limitée au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
+Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de l’accès de l’Écran est limité au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
 
 Un `CONNECT` refusé (identité ou accès rejetés) reçoit une trame `ERROR` dont l’en-tête `message` porte un motif affichable en français, puis le serveur ferme la WebSocket (code 1002). Le serveur répond `CONNECTED` uniquement à un `CONNECT` accepté. Avant `CONNECTED`, la coquille affiche le motif et attend que l’utilisateur actionne le bouton de reprise. Une trame `ERROR` reçue après `CONNECTED` reste une coupure ordinaire, suivie de la reconnexion habituelle. Une panne du serveur pendant le `CONNECT` ne produit pas de trame `ERROR`, et le client réessaie comme après une coupure.
 
@@ -285,9 +297,9 @@ Le titre et l’artiste doivent chacun compter de 1 à 120 points de code à la 
 
 Un Joueur participe à 5 groupes ouverts au plus, et la Soirée en compte 50 au plus. Au-delà, la commande rend `409 LIMITE_ATTEINTE`, sans mutation ni publication. Le retrait utilise le compteur affiché pour protéger une demande arrivée depuis.
 
-Les Chansons favorites de la Soirée remontent en tête de `chansons` pour les deux interfaces. À l’intérieur de chaque groupe, le classement habituel s’applique. `ordrePertinence` contient les identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Elle utilise `ordrePertinence` pour retrier les résultats affichés à chaque changement de favoris. Le rattachement au Lieu suivra #180.
+Les Chansons favorites du Lieu remontent en tête de `chansons` sur la Console et la Manette de toutes ses Soirées. À l’intérieur de chaque groupe, le classement habituel s’applique. `ordrePertinence` contient les identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Elle utilise `ordrePertinence` pour retrier les résultats affichés à chaque changement de favoris. Dans une Soirée sans Lieu, les favoris restent propres à cette Soirée.
 
-Les trois commandes rendent un reçu JSON après validation de la transaction. Les événements `suggestions-chansons-modifiees` et `favoris-chansons-modifies` ne sont diffusés qu’à la Console, après un changement effectif. Une suggestion et les identifiants de ses auteurs restent hors des vues de la salle et des Manettes.
+Les trois commandes rendent un reçu JSON après validation de la transaction. Après un changement effectif, `suggestions-chansons-modifiees` est diffusé à la Console de la Soirée où il a eu lieu. `favoris-chansons-modifies` est également diffusé aux Consoles des autres Soirées en cours du même Lieu qui ont une Manche de Karaoké active. Une suggestion et les identifiants de ses auteurs restent hors des vues de la salle et des Manettes.
 
 ### Routes et codes de refus
 
@@ -360,7 +372,7 @@ Pour `PASSER_ETAPE`, la fin prévue et la fin locale, les causes du tableau s’
 
 À l’échéance de l’appel en Pilotage Automatique, le Passage passe `SAUTE`, garde son Tour et n’ouvre aucun Vote du public. Si la File d’attente est vide, un vote encore ouvert donne `passage-saute` avec le Passage clos. Dès que la File est vide et qu’aucun vote n’est ouvert, le saut termine la Manche et publie `manche-terminee`. Au redémarrage, le serveur réarme le minuteur avec le délai restant. Si l’échéance est déjà dépassée, le saut a lieu au premier rappel. Une Manche restaurée en pause attend la reprise pour réarmer son minuteur. Si la pause a commencé à l’échéance ou après, la reprise saute elle-même le Passage, sans vue d’un appel à 0 ms : elle publie `passage-appele` si un suivant est appelé, `manche-terminee` si la File est vide sans vote ouvert, sinon `manche-reprise` avec le Passage `SAUTE`.
 
-Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE` peut clore le courant, puis la reprise appelle le premier Passage en attente. Après une erreur de lecture, la reprise en paroles seules poursuit le courant. Si la File est vide à la clôture, une inscription pendant le vote appelle aussitôt son Passage. La restauration réarme les minuteurs de fin prévue et de vote sans appeler de Passage, et sans terminer la Manche. Une Manche en Pilotage Automatique enregistrée avant cette règle, avec son dernier Passage clos, sans vote ouvert et File vide, reste donc ouverte au redémarrage. Elle se termine à la prochaine commande de déroulement acceptée hors pause qui laisse la File vide, comme un réglage de la limite, ou par `TERMINER`. Les commandes de suggestions et de favoris portent sur le catalogue de la Soirée. Une inscription appelle son Passage et la Manche continue. Les estimations d’attente supposent déjà l’enchaînement des Passages.
+Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE` peut clore le courant, puis la reprise appelle le premier Passage en attente. Après une erreur de lecture, la reprise en paroles seules poursuit le courant. Si la File est vide à la clôture, une inscription pendant le vote appelle aussitôt son Passage. La restauration réarme les minuteurs de fin prévue et de vote sans appeler de Passage, et sans terminer la Manche. Une Manche en Pilotage Automatique enregistrée avant cette règle, avec son dernier Passage clos, sans vote ouvert et File vide, reste donc ouverte au redémarrage. Elle se termine à la prochaine commande de déroulement acceptée hors pause qui laisse la File vide, comme un réglage de la limite, ou par `TERMINER`. Les suggestions appartiennent à la Soirée et les favoris au Lieu. Une inscription appelle son Passage et la Manche continue. Les estimations d’attente supposent déjà l’enchaînement des Passages.
 
 **Lecteur et lecture.** Le serveur désigne un seul lecteur par Manche, identifié par un `lecteurId` engendré par sa fenêtre. Choisir un dossier demande la désignation. Avec la seule Bibliothèque de base, « Activer le son » permet de se désigner entre deux Passages ou après la disparition du lecteur. La fenêtre garde son dossier pour la Manche Karaoké suivante. `PUT /lecteur` exige une Manche Karaoké active. Pendant l’appel, le lecteur déclare la lecture préparée ; une déclaration répétée par le même lecteur remplace la précédente, avec un nouveau `lectureId`. Une désignation pendant l’appel efface la lecture préparée par un autre lecteur, jamais celle d’un Passage démarré, dont les signaux restent réservés à son lecteur. « Je suis prêt » démarre aussitôt la chronologie (`demarreLe`) : une lecture préparée est figée, sinon le Passage démarre en paroles seules, motif `ECRAN_NON_PRET`, `lecteurId` nul. Une déclaration arrivée après la confirmation est périmée et ne lance jamais le fichier. `lecture` est non nulle de la première déclaration acceptée, ou de la confirmation, jusqu’à la clôture, sauf retrait par une désignation.
 
@@ -647,6 +659,56 @@ n'a accès au téléchargement, sauf un Joueur délégué avec le pouvoir `PHOTO
 (voir « Délégation »), pour juger la photo. Les octets ne figurent dans aucune vue.
 
 Voir [le parcours complet](exemples/parcours-photos.yaml).
+
+## Campagnes SMS (#33)
+
+Les opérations `previsualiserCampagneSms`, `creerCampagneSms`, `listerCampagnesSms` et
+`consulterCampagneSms` utilisent la session de l’Animateur. Les deux POST exigent le jeton CSRF.
+Chaque réponse est propre au Lieu de la session. Le détail d’une Campagne inconnue ou d’un autre Lieu donne 404.
+Les réponses ne contiennent ni numéros de téléphone ni liens personnels de désinscription.
+
+L’aperçu calcule le prochain créneau en heure de Paris, le nombre de Contacts éligibles et un coût
+en centimes. L’estimation multiplie le nombre de destinataires par le tarif par segment et par le plus
+grand nombre de segments calculé pour le lien d’exemple et les liens des destinataires.
+Le tarif utilisé pour cette estimation est de 5 centimes par segment par défaut, configurable avec
+`croustyquizz.campagnes.tarif-par-segment`. Le texte nettoyé doit tenir, mention STOP comprise,
+dans six segments au plus. Le texte vide ou trop long donne 422 `TEXTE_SMS_INVALIDE`.
+Le champ obligatoire `modeEnvoi` indique le mode actif dans l’aperçu et la liste des Campagnes.
+Il vaut `SIMULE` pour les envois simulés, `TWILIO` pour l’envoi du texte composé par Twilio
+et `TWILIO_ESSAI` pour l’envoi d’un message type de Twilio aux numéros vérifiés. En mode d’essai,
+le texte de la Campagne et son lien STOP restent visibles dans l’aperçu. L’API Twilio reçoit le
+nom du modèle à envoyer. Le compteur de segments et le coût estimé portent dans les trois modes
+sur le texte composé par CroustyQuizz, lien STOP compris.
+
+La création renvoie 201 et la localisation de la Campagne dès son enregistrement.
+La réponse contient l’état `EN_COURS` pour un envoi immédiat ou `PROGRAMMEE` pour un envoi différé.
+Une répétition de la même `Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200
+avec l’état courant.
+La réutilisation de la clé avec un autre texte donne 409 `CLE_IDEMPOTENCE_REUTILISEE`.
+Sans destinataire éligible, une nouvelle création donne 409 `AUCUN_CONTACT_ELIGIBLE`.
+
+Quand une Campagne est reportée, `envoiPrevuLe` indique sa nouvelle échéance.
+Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
+Une erreur d’exécution de la Campagne déclenche une reprise après 30, 60, puis 120 secondes
+au maximum, dans un créneau autorisé. Dès qu’un Contact est traité, le compteur des erreurs
+d’exécution revient à zéro. Après cinq erreurs d’exécution consécutives, la Campagne figure dans
+la liste en état `ECHOUEE`, avec les résultats déjà enregistrés. Les Contacts encore en attente
+n’ont pas de résultat d’envoi.
+
+La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
+au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
+L’aperçu reste une estimation, le nombre de destinataires étant susceptible d’évoluer.
+
+La liste affiche les Campagnes dans tous leurs états avec les compteurs `envoyes`,
+`echoues` et `confirmationsInconnues`. Elle fournit aussi le nombre courant de Contacts éligibles du Lieu.
+Avec Twilio, un envoi `ENVOYE` correspond à l’acceptation du SMS par l’API et son
+`identifiantPrestataire` contient le SID du message. La réception sur le téléphone se vérifie séparément.
+Le détail expose uniquement les résultats d’envoi enregistrés. Les Contacts encore en attente et les
+tentatives en cours ne figurent ni dans le détail ni dans les compteurs. `CONFIRMATION_INCONNUE`
+indique une réponse interrompue, un délai de lecture dépassé ou une tentative retrouvée en cours
+à la reprise. Le Contact peut avoir reçu le SMS. Cette tentative compte uniquement dans
+`confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et `CONFIRMATION_INCONNUE`,
+le motif ne contient aucune donnée de Contact.
 
 ## Délégation (#67)
 

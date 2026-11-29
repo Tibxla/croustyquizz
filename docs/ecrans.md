@@ -2,9 +2,43 @@
 
 Ouvrir `/test/identite.html?soiree=<UUID>` en profil `dev` ou `recette`. Pour ouvrir deux Manettes, charger la page dans deux onglets avec le même UUID de Soirée, choisir le rôle Joueur dans chacun, puis sélectionner « Joueur 1 » dans le premier et « Joueur 2 » dans le second. Quatre Joueurs de démonstration sont disponibles. La page lit l’UUID stable du Joueur choisi dans la vue du serveur. Le jeton `demo:TYPE:soireeId:acteurId` reste dans le `sessionStorage` de l’onglet (`croustyquizz.jeton`), jamais dans l’URL. La page est stockée dans `resources/demonstration/`, hors de `static/`, et servie par un contrôleur `@Profile({"dev", "recette"})`.
 
-Les destinations et captures sont celles de `docs/api/`. Les trois pages lisent `?soiree=<UUID>`. La Console utilise la session Animateur sur une Soirée enregistrée et le Bearer de démonstration sur une Soirée absente de la base en dev/recette. Avec une session, elle récupère `/api/csrf` pour les mutations et la connexion STOMP. Le serveur vérifie le Lieu pour chaque abonnement de l’Animateur. Le formulaire d’identité vérifie le jeton de l’Animateur de démonstration par la capture de la Console. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
+Les destinations et captures sont celles de `docs/api/`. La Console, la Manette et l’Écran ouvert avec une clé de Soirée lisent `?soiree=<UUID>`. Un Écran installé s’ouvre sur `/ecran.html` et suit sa Salle. La Console utilise la session Animateur sur une Soirée enregistrée et le Bearer de démonstration sur une Soirée absente de la base en dev/recette. Avec une session, elle récupère `/api/csrf` pour les mutations et la connexion STOMP. Le serveur vérifie le Lieu pour chaque abonnement de l’Animateur. Le formulaire d’identité vérifie le jeton de l’Animateur de démonstration par la capture de la Console. Sur une Soirée enregistrée, la Manette relit l’identité renvoyée par le serveur et enregistrée par `rejoindre.html`. La préparation ouvre l’Écran de salle avec `#cle=…` dans l’adresse. La coquille conserve la clé pour cette Soirée dans le stockage de l’onglet, puis retire le fragment. L’Écran de salle envoie les commandes de son lecteur. La Console et la Manette ont un bouton de recapture. Les commandes de Soirée appartiennent à la Console et celles de Manche aux modules des modes.
 
 Le navigateur revalide les scripts, les feuilles de style, les pages HTML et les WebJars à chaque chargement (`Cache-Control: no-cache` et `Last-Modified`) : après un déploiement, il ne mélange pas un module ancien et un module neuf (#132). Un fichier inchangé coûte une réponse `304`. La page `/test/identite.html` reste en `no-store`. Cette revalidation repose sur la date des fichiers dans le JAR : ne pas ajouter `project.build.outputTimestamp` au `pom.xml` (builds reproductibles) sans passer à un ETag calculé sur le contenu, sinon tous les fichiers garderaient la même date et le navigateur resservirait d'anciens modules.
+
+## Installer un Écran dans sa Salle (#314)
+
+1. Inscrire un Lieu, puis ouvrir « Salles du Lieu ». La Console propose les
+   mêmes commandes dans « Écrans des Salles », avec la Salle de la Soirée en
+   premier.
+2. Cliquer sur « Installer l’Écran de cette Salle ». Ouvrir le lien dans un
+   deuxième onglet ou sur la machine de la télé. Vérifier que le fragment
+   a disparu, autoriser le son s’il est bloqué et terminer l’installation.
+   Voir les [raccourcis Chrome](developpement.md#chrome-en-plein-écran-avec-le-son-autorisé).
+3. Vérifier le nom du Lieu et « La prochaine Soirée commence bientôt ». Depuis
+   la Console ou les Salles du Lieu, vérifier « Écran installé », « Connecté »,
+   « Son autorisé » ou « Son bloqué », et la source de musique.
+4. Ouvrir une Soirée dans cette Salle. Vérifier que l’Écran la reprend dans les
+   secondes suivantes, affiche son QR code et lit la Musique d’attente lorsque
+   la Console l’autorise. Sans dossier, vérifier qu’un morceau de la Bibliothèque
+   de base joue et que son titre, son artiste et sa licence s’affichent au pied
+   de l’Écran. Vérifier la vue à 1920 × 1080 et 1280 × 720.
+5. Recharger `/ecran.html` dans ce profil. L’accès est conservé. Pour la variante
+   avec un dossier local, sélectionner un dossier qui contient un sous-dossier
+   `Attente` pendant l’installation. Vérifier que ses morceaux s’ajoutent à ceux
+   de la Bibliothèque de base. Après rechargement, vérifier que le mélange est
+   conservé si Chrome a gardé la permission. Sinon, la Bibliothèque de base joue seule.
+6. Terminer la Soirée. L’Écran garde le Podium final pendant 30 secondes,
+   puis revient à l’attente. Ouvrir une autre Soirée dans la même Salle et
+   vérifier que l’Écran la suit. Révoquer ensuite l’Écran depuis la Console
+   et vérifier que sa vue disparaît.
+   Rejouer l’installation depuis le lien consommé donne un refus.
+
+L’Écran installé utilise le même [catalogue et les mêmes crédits](#bibliothèque-de-base-270)
+que l’Écran ouvert par une clé de Soirée. La Bibliothèque de base fournit la
+Musique d’attente par défaut. Le dossier du Lieu peut aussi fournir les
+fichiers recherchés par le Karaoké. Les anciennes clés de Soirée restent
+utilisables depuis la préparation pendant la transition.
 
 ## Recette de bout en bout avant une livraison
 
@@ -12,10 +46,10 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 
 ### Le parcours
 
-1. **Le Lieu.** Créer un compte depuis `/inscription.html` ouvre la session et mène aux Soirées du Lieu. Créer une Soirée dans une Salle, puis « Ouvrir aux Joueurs ». Ouvrir la Console et l'Écran de salle depuis la préparation.
+1. **Le Lieu.** Créer un compte depuis `/inscription.html` ouvre la session et mène aux Soirées du Lieu. Créer une Soirée dans une Salle, puis « Ouvrir aux Joueurs ». Ouvrir la Console depuis la préparation et [installer l’Écran dans sa Salle](#installer-un-écran-dans-sa-salle-314).
 2. **L'arrivée.** Sur chaque téléphone, scanner le QR code de l'Écran de salle et choisir un pseudo. Les Joueurs apparaissent en direct sur la Console et dans les arrivées de l'Écran de salle. La Console indique aussi combien sont en ligne.
 3. **Le Buzz.** Buzzer depuis un téléphone : le dernier Buzz s'affiche sur les trois écrans.
-4. **La Musique d'attente.** Sur l'Écran de salle, « Activer le son » : un morceau de la Bibliothèque de base joue, avec son crédit en bas de l'écran. Couper puis relancer la musique depuis la Console. Ouvrir un second Écran de salle : la musique ne se dédouble pas.
+4. **La Musique d’attente.** Avec le son autorisé à l’installation, un morceau de la Bibliothèque de base joue, avec son crédit en bas de l’Écran. Couper puis relancer la musique depuis la Console. Ouvrir un second onglet de l’Écran dans le même profil et vérifier qu’un seul onglet joue.
 5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
 7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
@@ -89,7 +123,7 @@ Le test `SoireesDuLieuHttpTest` vérifie la route sur PostgreSQL contre le contr
 
 ## Recette des pages de l’Animateur hors Console (#282)
 
-L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation et les Salles du Lieu, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
+L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu, les Campagnes SMS et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation, les Salles du Lieu et les Campagnes SMS, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
 
 1. Déconnecté, ouvrir `/` : la page suit la charte (brun tabac, tutoiement) et propose deux tickets, « J’anime une Soirée » (vers `/soirees.html`, donc la connexion) et « Je rejoins une Soirée » (vers `/rejoindre.html`), plus « Crée-le » pour un Lieu sans compte.
 2. Sur la connexion et l’inscription, le mot-symbole ramène à l’accueil et « Rejoindre une Soirée » oriente un Joueur égaré. Après l’inscription, les Soirées du Lieu affichent « Ton Lieu est créé. » en vert d’eau.
@@ -145,10 +179,10 @@ Tester Manette à 390 × 844, Console à 1440 × 900 et 1024 × 768, salle à 19
 1. **Libellés.** Aucun écran n'affiche « Vue synchronisée », « Envoi accepté par le serveur », « Pilotage manuel » (hors menu « Plus » de la Console) ni « Non classé · 0 point ». Tant que tout va bien, la connexion est une pastille (« En direct ») ; couper le réseau fait apparaître le bandeau « Connexion perdue, on se reconnecte… ». Un envoi accepté dit ce qui est enregistré (« Buzz envoyé. », « Note envoyée. ») ou se tait quand la vue change d'elle-même.
 2. **Console.** À 1 024 px, la barre tient sur une ligne : titre tronqué, étape (« Avant le lancement », « Karaoké · Manche 1 »), code, nombre de Joueurs, pastille, puis « Terminer », « Lancer la Soirée » ou « Manche suivante » et « Plus ». Ouvrir « Plus » au clavier (Entrée), vérifier le focus sur la première commande, fermer par Échap et vérifier le retour du focus au bouton. Programme vide : « Ajouter une Manche » est le seul citron et la colonne dit « Ajoute une Manche au programme pour lancer la Soirée. » ; après l'ajout, c'est « Lancer la Soirée ». Pendant un Karaoké, la colonne commence par le Passage courant et ses commandes, puis « Caler les paroles » (« Les paroles commencent », « Paroles en retard », « Paroles en avance » et le décalage), puis la File ; le Catalogue est replié à droite. « Terminer la Manche » ouvre un dialogue qui dit que le Palmarès s'affiche sur l'Écran de salle, « Annuler » (focus initial) à côté de l'action citron.
 3. **Manette.** L'en-tête tient sur une ligne avec un pseudo de trente caractères. « Menu » ouvre le titre de la Soirée, les Joueurs, le classement, « Envoyer une photo » (bouton de la charte, focus visible) et « Resynchroniser ». Hors Manche, « Buzzer » est visible sans défiler à 360 × 740. Au Karaoké, chercher « crazy » : dix cartes, puis « Voir plus » ; une Chanson aux paroles non synchronisées est grisée avec sa raison. S'inscrire : la fiche se ferme et « C'est noté : tu passes en position N. » s'affiche au-dessus de « Tes Passages ». Rouvrir une fiche à la limite : la raison est dite avant l'envoi et les cases d'invitation sont désactivées. Aucun texte sous 16 px.
-4. **Écran de salle.** Soirée ouverte sans Manche : le titre, le talon au centre (« Scanne pour jouer », QR code, code, adresse) et les arrivées, qui se détachent quand un Joueur rejoint ; la colonne n'apparaît pas. Un Buzz hors Manche s'annonce en grand au centre pendant quatre secondes. Le panneau « Mise en route de l'Écran » reste au-dessus du pied jusqu'à « Activer le son », puis laisse une pastille (« Son activé », « Son activé · N morceaux »). En Manche, la scène commence par le mode, le titre de la Soirée passe dans le pied et le talon revient en bas de colonne.
+4. **Écran de salle.** Soirée ouverte sans Manche : le titre, le talon au centre (« Scanne pour jouer », QR code, code, adresse) et les arrivées, qui se détachent quand un Joueur rejoint ; la colonne n'apparaît pas. Un Buzz hors Manche s'annonce en grand au centre pendant quatre secondes. Sur l’Écran installé, le son s’autorise à l’installation et son état se lit dans « Écrans des Salles » sur la Console. Avec une clé de Soirée, le panneau « Mise en route de l'Écran » reste au-dessus du pied jusqu'à « Activer le son », puis laisse une pastille (« Son activé », « Son activé · N morceaux »). En Manche, la scène commence par le mode, le titre de la Soirée passe dans le pied et le talon revient en bas de colonne.
 5. **Freestyle.** Le nom de l'Interprète ouvre la zone principale ; « À venir » dit « Personne n'est inscrit. » ; sur la Manette, la ligne « Couplet … » disparaît à la fin du Passage et les boutons de désignation, un par ligne, ne débordent pas avec un pseudo long.
 
-Reste hors de ce lot : prévenir la Console quand un Écran rechargé a perdu le son (#281, M12), qui demande un nouvel échange.
+Après le rechargement de l’Écran installé, « Écrans des Salles » indique « Son bloqué » si le navigateur n’autorise plus la lecture (#281, M12).
 
 Le contrat de module est documenté dans `AGENTS.md`, section « Coder un Mode de jeu ». `npm test --prefix tools/api` couvre contrats, synchronisation et logique des coquilles. `IdentiteDeTestParProfilTest` vérifie la route HTML en dev, recette, prod+recette, prod et sans profil de démonstration, sans Docker.
 
@@ -553,15 +587,15 @@ dans l’[ADR 0010](adr/0010-source-des-instrumentales-du-freestyle.md).
    (`INSTRUMENTALE_TROP_COURTE`), et le tirage « Au hasard » ne le propose
    jamais.
 
-2. Ouvre l’Écran de salle, clique **Choisir le dossier de musique** et
-   sélectionne le dossier parent. Vérifie le nombre d’Instrumentales
-   déclarées. Essaie un troisième fichier sans tempo exploitable et vérifie
-   que sa fiche est écartée. Après une confirmation inconnue ou une erreur
-   5xx, le bouton de réessai renvoie la même déclaration avec la même clé.
-   Un refus 4xx est définitif : choisis à nouveau le dossier. Ouvre un
-   second Écran de salle et choisis-y le même dossier : il devient le
-   lecteur désigné et joue seul l’Instrumentale, tandis que le premier
-   affiche la Grille sans son et l’indique.
+2. Sélectionne le dossier parent à l’installation de l’Écran. Une fois la
+   Soirée ouverte, vérifie les Instrumentales proposées dans la Console.
+   Essaie avec un troisième fichier sans tempo exploitable et vérifie que
+   sa fiche est écartée. Avec un Écran ouvert par la clé de Soirée, utilise
+   **Choisir le dossier de musique**. Après une confirmation inconnue ou
+   une erreur 5xx, le bouton de réessai renvoie la même déclaration avec la
+   même clé. Après un refus 4xx, choisis à nouveau le dossier. Ouvre un second
+   Écran avec la clé et choisis-y le même dossier. Ce dernier devient le
+   lecteur désigné et joue seul l’Instrumentale. Le premier affiche la Grille.
 
 3. Dans la Console, sélectionne **Freestyle**, puis règle le thème, le
    schéma, la difficulté, le nombre de mesures (8, 16 ou 32) et les
@@ -720,6 +754,35 @@ de Léa, passe la première sur les deux Écrans, et un Écran rechargé retrouv
 L'affiche se vide après le dernier créneau. Couper les envois retire le champ des Manettes.
 Aucun des écrans ne déborde. Restent l'orientation EXIF, le HEIC, l'appareil photo sur
 téléphone et la lecture à 5 m.
+
+## Campagnes SMS (#33)
+
+1. Dans `/inscription.html`, crée un Lieu de test. Depuis **Soirées du Lieu**, ouvre **Campagnes SMS**.
+   Vérifie que le menu du compte propose aussi cette page et signale la page courante.
+2. Sans Contacts, vérifie le message sur le Consentement donné depuis la Manette. Rédige un SMS
+   puis clique sur **Prévisualiser**. Les compteurs évoluent pendant la saisie. L’aperçu affiche
+   la mention STOP avec un lien fictif, zéro destinataire et un coût de 0,00 €. L’envoi reste désactivé.
+3. Pour essayer l’envoi simulé, démarre localement avec le profil `dev` et la propriété
+   `croustyquizz.campagnes.contacts-demonstration=true`. Ouvre à nouveau la page et rédige un SMS.
+   L’aperçu compte trois Contacts fictifs. **Envoyer** ou **Programmer** ouvre une confirmation qui rappelle
+   le coût, les destinataires et le créneau en heure de Paris. Annule une première fois, puis confirme.
+   L’historique affiche la Campagne et ses compteurs. Une Campagne programmée garde ce statut jusqu’au créneau prévu.
+4. Sur téléphone, tablette et ordinateur, vérifie que le texte long et le lien STOP passent à la ligne,
+   que les commandes mesurent au moins 44 px et qu’Échap rend le focus au bouton qui a ouvert la confirmation.
+5. Saisis un texte de 98 caractères avec une apostrophe typographique `’` et des caractères GSM-7
+   pour le reste. Le compteur du brouillon indique trois segments avec le lien STOP d’exemple.
+   Clique sur **Remplacer les caractères spéciaux** : l’apostrophe droite ramène le brouillon à un
+   segment. Prévisualise à nouveau pour obtenir le nombre de segments calculé par le serveur.
+
+Le prestataire factice simule les envois sans connexion réseau. Les Contacts de démonstration sont
+réservés au développement et désactivés par défaut.
+
+### Recette avec Twilio
+
+1. Sur Render, active Twilio en recette avec le modèle d’essai par défaut, `sms_marketing_promotions`. [Configuration Render](deploiement.md#campagnes-sms-avec-twilio-en-recette-33).
+2. Vérifie le numéro de Tibxla dans Twilio au format `+33 6…` (sans le `0` après `+33`), puis inscris-le comme unique Contact consentant du Lieu de test (#32).
+3. Dans **Campagnes SMS**, vérifie le bandeau **Compte d’essai Twilio**. Prévisualise un texte court, vérifie que l’aperçu compte un destinataire et confirme pendant un créneau d’envoi.
+4. Dans l’historique, vérifie que la Campagne se termine avec un envoi accepté. Sur le téléphone de Tibxla, constate la réception du message type et la mention d’essai.
 
 ## Délégation (#67)
 

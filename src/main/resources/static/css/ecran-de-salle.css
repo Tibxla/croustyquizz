@@ -529,7 +529,7 @@
 .salle--accueil .salle__installation { top: 1.6vw; right: 5vw; bottom: auto; left: auto; max-width: 44vw; padding: 0.8vw 1.2vw; gap: 0.5vw; }
 .salle--accueil .salle__installation > p { display: none; }
 .salle--accueil .salle__installation-commandes { flex-wrap: nowrap; }
-.salle--accueil:has(.salle__audio[data-etat="installation"]) .salle__principal > .coquille__commun h1 { max-width: 46vw; }
+.salle--accueil:has(.salle__audio[data-etat="installation"]:not([hidden])) .salle__principal > .coquille__commun h1 { max-width: 46vw; }
 .salle--accueil .salle__scene { grid-template-columns: minmax(0, 1fr); }
 .salle--accueil .salle__cote { display: none; }
 .salle--accueil .salle__principal > .coquille__commun h1 { font-size: 3.6vw; }
@@ -626,6 +626,30 @@
   .arrivee--nouvelle, .annonce-buzz--entree { animation-duration: 1ms; }
 }
 
+.salle__hors-soiree {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: clamp(1rem, 4vw, 5rem);
+}
+.salle__hors-soiree-contenu { align-self: center; }
+.salle__hors-soiree h1 {
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+  font-size: clamp(2rem, 6vw, 7rem);
+  line-height: 1.05;
+  margin: 0;
+}
+.salle__hors-soiree [data-salle-message] {
+  max-width: 28ch;
+  font-size: clamp(1.5rem, 3.4vw, 4.25rem);
+  margin: 0.45em 0;
+}
+.salle__appairage { width: min(100%, 42rem); }
+.salle__appairage h2 { margin-top: 0; }
+.salle__appairage-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.salle__hors-soiree .salle__pied { position: static; }
+
 .salle--coquille .salle__principal--palmares {
   gap: 0.5vw;
   padding-block: 1.6vw 2.4vw;
@@ -637,11 +661,6 @@
   gap: 0.3vw 1.2vw;
 }
 .salle__principal--palmares .coquille__commun h1 { grid-column: 1 / -1; }
-.salle__principal--palmares > .salle__pied {
-  /* Le pied réserve sa propre hauteur sous le Palmarès et les commandes audio. */
-  position: static;
-  margin-top: auto;
-}
 
 /*
  * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,

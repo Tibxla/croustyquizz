@@ -105,8 +105,10 @@ channels:
       autorisation-enregistrement-modifiee actualise le réglage de Soirée, sans les accords individuels.
       suggestions-chansons-modifiees après une demande distincte ou un retrait ; la vue indique le
       titre, l’artiste et le nombre de Joueurs, sans leur identité. favoris-chansons-modifies après
-      ajout ou retrait effectif ; la vue porte les identifiants des Chansons favorites de la Soirée.
-      Ces deux causes sont réservées à la Console.
+      ajout ou retrait effectif ; la vue porte les identifiants des Chansons favorites du Lieu
+      (de la Soirée si elle est sans Lieu). L’événement cible la Console de la Soirée où le geste
+      a eu lieu et celles des autres Soirées en cours du même Lieu avec une Manche de Karaoké
+      active. Les suggestions ciblent la seule Console de leur Soirée.
       Pause, reprise et fin de Manche par les causes existantes. Recherche, refus, rejeu, geste sans
       effet et rollback sans publication. Aucun événement par seconde. Blind test : mêmes causes que la salle ; bloc blindtest (BlocBlindTestConsole : réponse attendue et Joueurs bloqués), sans lien d’extrait.
       Transition entre Manches (#123) : en Pilotage Automatique, manche-terminee porte transitionManche ;
@@ -239,7 +241,10 @@ x-stomp:
   version: '1.2'
   sousProtocole: v12.stomp
   connect:
-    Authorization: Bearer <jetonJoueur ou cleEcran>. En dev et recette, les Soirées absentes de la base acceptent aussi un jeton Bearer de démonstration.
+    Authorization: >-
+      Bearer <jetonJoueur, cleEcran ou jetonEcranDeSalle>. En dev et recette, les Soirées absentes de la base
+      acceptent aussi un jeton Bearer de démonstration. Sans Bearer, l’Animateur utilise le cookie du handshake
+      avec l’en-tête X-CSRF-TOKEN.
     X-CSRF-TOKEN: Jeton obtenu par GET /api/csrf avant chaque CONNECT de la Console en session ; il rattache CONNECT à la session Animateur du handshake, ignorée sans lui
     refus: Trame ERROR dont l’en-tête message porte un motif affichable, puis fermeture de la WebSocket avec le code 1002. Avant CONNECTED, la coquille attend une reprise manuelle.
     refusCsrf: Pour une session Animateur du handshake et un en-tête X-CSRF-TOKEN présent mais non validé, trame ERROR avec le motif « Le jeton CSRF est absent ou invalide. Resynchronise la Console d’animation. », puis fermeture de la WebSocket avec le code 1002, sans CONNECTED
@@ -247,6 +252,7 @@ x-stomp:
   subscribe:
     id: UUID neuf ; utilisé comme abonnementId pour la capture HTTP cohérente
     destination: Adresse autorisée du canal
+    ecranInstalle: Seul le canal de salle de la Soirée désignée par le suivi de sa Salle est autorisé. La révocation ou le remplacement ferme la connexion.
     anonyme: Canal de salle d’une Soirée absente de la base, uniquement en dev et recette
   sendMetier: interdit
   heartbeatMs: 10000

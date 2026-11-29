@@ -56,7 +56,12 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	const audioSalle = contexte.audioSalle;
 	/** null, ou ce qui empêche l'extrait de jouer : 'bloque' (le navigateur attend un geste) ou 'illisible'. */
 	let bloc, detruit = false, incident = null, etapeIncident, etapeSautee;
-	const signaler = valeur => () => { incident = valeur; etapeIncident = bloc?.etapeId; rendreSon(); };
+	const signaler = valeur => () => {
+		incident = valeur;
+		etapeIncident = bloc?.etapeId;
+		if (contexte.ecranInstalle && valeur === 'bloque') audioSalle?.signalerBlocage();
+		rendreSon();
+	};
 	const lecteur = creerLecteurExtrait({ audio, verrous,
 		signalerSonDeManche: actif => contexte.signalerSonDeManche(actif),
 		sonActive: () => audioSalle?.etat().sonDebloque ?? true,
@@ -66,7 +71,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	socle.ecouter(lancer, 'click', () => { void lecteur.lancerParGeste(); });
 
 	function rendreSon() {
-		if (!bloc || detruit) return;
+		if (!bloc || detruit || contexte.ecranInstalle) return;
 		if (etapeIncident !== bloc.etapeId) incident = null;
 		const inactif = audioSalle ? !audioSalle.etat().sonDebloque : false;
 		const texte = !extraitJouable(bloc) ? ''

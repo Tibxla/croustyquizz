@@ -8,6 +8,7 @@ const BOX = { id: 'b', nom: 'Box 1' };
 
 function pageSalles() {
 	const document = creerDocument();
+	document.defaultView = { addEventListener() {}, setInterval() {}, clearInterval() {} };
 	const balises = {
 		'liste-salles': 'ul', 'salles-statut': 'p', 'ajouter-salle': 'button',
 		'formulaire-salle': 'form', 'nom-salle': 'input', 'saisie-erreur': 'p', 'saisie-titre': 'h2',
@@ -31,6 +32,7 @@ function pageSalles() {
 function simulerRequetes(t, salles, mutation) {
 	t.mock.method(globalThis, 'fetch', async (route, options) => {
 		if (route === '/api/animateurs/session') return Response.json({ nom: 'Camille' });
+		if (route === '/api/salles/ecrans') return Response.json({ ecrans: [] });
 		if (route === '/api/csrf') return Response.json({ token: 'jeton-de-session' });
 		if (options.method === 'GET') {
 			assert.equal(route, '/api/salles');

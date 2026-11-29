@@ -273,3 +273,20 @@ test('la salle signale les morceaux de la Bibliothèque de base sans attendre de
 	assert.deepEqual(envois, [{ morceauxDisponibles: true }]);
 	salle.demonter();
 });
+
+test('l’Écran installé signale aussitôt le catalogue déjà chargé quand il rejoint une Soirée', async () => {
+	const envois = [];
+	const audio = {
+		etat: () => ({ fichiers: null, morceauxDisponibles: true }),
+		reglerMusiqueDAttente() {},
+		surChangement: () => () => {},
+		publierDisponibilite: (disponibles, signal, publier) => publier(),
+	};
+	const { contexte, changerEtat } = creerContexte({ soireeId: 'soiree',
+		async envoyer(methode, route, corps) { envois.push(corps); return { statut: 200 }; } });
+	const salle = monterMusiqueDAttenteSalle(audio, contexte);
+	changerEtat('synchronisee');
+	await terminerMicrotaches();
+	assert.deepEqual(envois, [{ morceauxDisponibles: true }]);
+	salle.demonter();
+});
