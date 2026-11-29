@@ -47,11 +47,8 @@ class SoireeControleur {
 	private final ServiceSoiree service;
 	private final ServiceDesAcces acces;
 	private final EcheancesDeSoiree echeances;
-	private final ServiceDesEquipes equipes;
 
-	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces, EcheancesDeSoiree echeances,
-			ServiceDesEquipes equipes) {
-		this.equipes = equipes;
+	SoireeControleur(ServiceSoiree service, ServiceDesAcces acces, EcheancesDeSoiree echeances) {
 		this.service = service;
 		this.acces = acces;
 		this.echeances = echeances;
@@ -70,13 +67,9 @@ class SoireeControleur {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Le titre, le Format et le Pilotage sont obligatoires.").exception();
 		}
 		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
+		// En Format Équipe, le réglage de création des Équipes s'écrit avec la Soirée (#343).
 		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
-				demande.salleId(), heureFin);
-		// En Format Équipe, l'Animateur peut se réserver la création des Équipes dès la création (#343).
-		if (demande.creationEquipes() == CreationEquipes.ANIMATEUR && demande.format() == Format.EQUIPE) {
-			equipes.reglerALaCreation(soiree.getId(), CreationEquipes.ANIMATEUR);
-			soiree = service.consulter(soiree.getId());
-		}
+				demande.salleId(), heureFin, demande.creationEquipes());
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
 				.body(DescriptionSoiree.de(soiree));

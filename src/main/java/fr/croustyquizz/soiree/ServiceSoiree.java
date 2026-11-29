@@ -91,10 +91,30 @@ public class ServiceSoiree {
 	@Transactional
 	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin,
 			Instant maintenant) {
+		return creer(titre, format, pilotage, lieuId, salleId, heureFin, maintenant, null);
+	}
+
+	/** Création sans heure de fin, avec le réglage de création des Équipes (#343). */
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId,
+			CreationEquipes creationEquipes) {
+		return creer(titre, format, pilotage, lieuId, salleId, null, horloge.instant(), creationEquipes);
+	}
+
+	/**
+	 * Le réglage de création des Équipes (#343) s'écrit dans la même transaction que la Soirée : il n'a de sens qu'en
+	 * Format Équipe, et nul vaut JOUEURS.
+	 */
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin,
+			Instant maintenant, CreationEquipes creationEquipes) {
 		Salle salle = lieuId == null ? null : salles.choisir(lieuId, salleId);
 		Soiree soiree = new Soiree(titre, format, pilotage, maintenant, lieuId, salle);
 		if (heureFin != null) {
 			soiree.fixerHeureDeFin(heureFin, maintenant);
+		}
+		if (creationEquipes != null && format == Format.EQUIPE) {
+			soiree.reglerCreationEquipes(creationEquipes);
 		}
 		return depotDeSoirees.save(soiree);
 	}
