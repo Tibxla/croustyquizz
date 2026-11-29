@@ -1,5 +1,6 @@
 package fr.croustyquizz.soiree;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import fr.croustyquizz.manche.AttributionDePoints;
 import fr.croustyquizz.manche.DepotDeManches;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.EtatManche;
@@ -160,13 +162,36 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 
 	private List<ClassementDeSoiree.LigneClassement> classement(Soiree soiree, List<ManchePersistante> programme,
 			List<Joueur> joueurs) {
-		if (soiree.getFormat() != Format.SOLO) {
-			return List.of(); // Les Concurrents du Format Équipe seront fournis par #26.
-		}
-		var noms = joueurs.stream().collect(Collectors.toMap(Joueur::getId, Joueur::getPseudo));
 		var points = programme.stream().filter(manche -> manche.getMode().compteAuClassementGeneral())
 				.flatMap(manche -> manche.getPoints().stream()).toList();
+		if (soiree.getFormat() == Format.EQUIPE) {
+			return classementParEquipe(soiree.getId(), points);
+		}
+		var noms = joueurs.stream().collect(Collectors.toMap(Joueur::getId, Joueur::getPseudo));
 		return calculDuClassement.calculer(noms, points);
+	}
+
+	/**
+	 * Format Équipe (#344, ADR 0015) : les Équipes sont les Concurrents. Les Modes de jeu attribuent leurs Points au
+	 * Joueur ; chacun va à l'Équipe dont le Joueur est membre, figée au lancement. Tous les Joueurs comptent, exclus
+	 * compris : une Équipe garde les Points d'un membre exclu. Un Point sans Équipe n'existe pas, un Joueur sans
+	 * Équipe ne pouvant pas jouer ; il serait ignoré.
+	 */
+	private List<ClassementDeSoiree.LigneClassement> classementParEquipe(UUID soireeId, List<AttributionDePoints> points) {
+		Map<UUID, String> equipes = depotDEquipes.findBySoireeIdOrderByCreeeLeAscIdAsc(soireeId).stream()
+				.collect(Collectors.toMap(Equipe::getId, Equipe::getNom));
+		Map<UUID, UUID> equipeDuJoueur = new HashMap<>();
+		for (Joueur joueur : depotDeJoueurs.findBySoireeIdOrderByArriveLeAsc(soireeId)) {
+			if (joueur.getEquipeId() != null) {
+				equipeDuJoueur.put(joueur.getId(), joueur.getEquipeId());
+			}
+		}
+		List<AttributionDePoints> parEquipe = points.stream()
+				.filter(attribution -> equipes.containsKey(equipeDuJoueur.get(attribution.concurrentId())))
+				.map(attribution -> new AttributionDePoints(equipeDuJoueur.get(attribution.concurrentId()),
+						attribution.valeur(), attribution.motif(), attribution.bonneReponse(), attribution.tempsMs()))
+				.toList();
+		return calculDuClassement.calculer(equipes, parEquipe);
 	}
 
 	@Override
