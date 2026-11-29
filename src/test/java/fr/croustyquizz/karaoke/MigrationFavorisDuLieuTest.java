@@ -38,6 +38,8 @@ class MigrationFavorisDuLieuTest {
                             Map.of("lieu_id", lieu, "chanson_id", "commune"),
                             Map.of("lieu_id", lieu, "chanson_id", "distincte"),
                             Map.of("lieu_id", autreLieu, "chanson_id", "commune"));
+            assertThat(sql.sql("SELECT count(*) FROM karaoke_favori_chanson WHERE soiree_id IS NOT NULL")
+                    .query(Long.class).single()).isZero();
             assertThat(sql.sql("SELECT soiree_id, chanson_id FROM karaoke_favori_chanson_sans_lieu").query().listOfRows())
                     .containsExactlyInAnyOrder(
                             Map.of("soiree_id", sansLieu, "chanson_id", "historique"),

@@ -1,3 +1,5 @@
+LOCK TABLE karaoke_favori_chanson IN SHARE ROW EXCLUSIVE MODE;
+
 UPDATE karaoke_favori_chanson f
 SET lieu_id = s.lieu_id
 FROM soiree s
@@ -29,8 +31,12 @@ WHERE f.soiree_id = c.soiree_id AND f.chanson_id = c.chanson_id AND c.rang > 1;
 
 ALTER TABLE karaoke_favori_chanson
     DROP CONSTRAINT karaoke_favori_chanson_pkey,
-    DROP COLUMN soiree_id,
+    ALTER COLUMN soiree_id DROP NOT NULL,
     ADD PRIMARY KEY (lieu_id, chanson_id),
     ADD FOREIGN KEY (lieu_id) REFERENCES lieu (id);
 
+UPDATE karaoke_favori_chanson SET soiree_id = NULL;
+
 COMMENT ON COLUMN karaoke_favori_chanson.lieu_id IS 'Lieu qui possède le favori.';
+COMMENT ON COLUMN karaoke_favori_chanson.soiree_id IS
+    'Ancienne clé, plus écrite ; à supprimer par une migration ultérieure.';
