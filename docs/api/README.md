@@ -7,6 +7,7 @@ Issues de référence : [#34](https://github.com/Tibxla/croustyquizz/issues/34),
 | [openapi.yaml](openapi.yaml) | HTTP JSON : accès, préparation, pilotage, Réponses, vues et résultats |
 | [asyncapi.yaml](asyncapi.yaml) | Événements du serveur vers les trois destinations STOMP |
 | [schemas.yaml](schemas.yaml) | Schémas JSON partagés pour éviter une divergence entre les vues HTTP et les messages |
+| [exemples/parcours-ecran-installe.yaml](exemples/parcours-ecran-installe.yaml) | Appairage, suivi de la Salle et révocation de son Écran |
 | [exemples/parcours-quiz.yaml](exemples/parcours-quiz.yaml) | Échanges fictifs, événements, refus de données sensibles et exemple de reconnexion |
 | [exemples/parcours-karaoke.yaml](exemples/parcours-karaoke.yaml) | Recherche, inscription, File d’attente, refus, reçus et reconnexion du Karaoké |
 | [exemples/parcours-passage-karaoke.yaml](exemples/parcours-passage-karaoke.yaml) | Cycle du Passage : appel, « Je suis prêt », lecture de l’Écran de salle, calage, erreur, fin, refus, reçus et reconnexion de la salle |
@@ -38,7 +39,8 @@ Le Karaoké, le Freestyle et le Blind test étendent ce parcours. Une Soirée pe
 |---|---|---|---|
 | Animateur | Cookie de session `JSESSIONID`, Lieu déduit par le serveur | Salle et Console des Soirées de son Lieu | Salle, Console, Questions de préparation et résultats de son Lieu |
 | Joueur | `Authorization: Bearer <jetonReconnexion>` | Salle de sa Soirée et son propre canal Joueur | Salle, sa Manette et résultats de sa Soirée |
-| Écran de salle | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
+| Écran installé | `Authorization: Bearer <jetonEcranDeSalle>` | Salle de la Soirée à afficher dans sa Salle | Vue de salle, QR code, photo à l’affiche et commandes de son lecteur |
+| Écran par Soirée | `Authorization: Bearer <cleEcran>` | Salle de la Soirée associée à cette capacité | Salle et résultats de cette Soirée ; il n’envoie que les commandes de son lecteur, sans aucune action de jeu |
 
 Les jetons sont opaques. Le serveur en déduit l’identité et la portée ; une route ou un corps contenant un UUID ne confère aucun droit. Un Joueur ne peut agir pour un autre, un Animateur ne peut accéder à un autre Lieu et une clé d’Écran n’envoie que les commandes de son lecteur (désignation, déclaration, fin, erreur et relevé de position), sans aucune action de jeu. Les ressources hors de la portée autorisée répondent `404`, les identités absentes ou expirées `401`.
 
@@ -60,6 +62,18 @@ Les opérations sans Soirée, comme la création, reçoivent l’identité de se
 
 Le retrait est refusé si une Soirée y est ouverte ou en cours (`409 SALLE_OCCUPEE`) ou si c’est la dernière Salle active (`409 DERNIERE_SALLE`). Les Soirées déjà rattachées à une Salle retirée conservent son nom dans leur description. L’ouverture d’une Soirée encore en préparation dans une Salle retirée donne `409 SALLE_RETIREE`.
 
+### Écran installé dans une Salle (#314)
+
+La Console et les Salles du Lieu lisent `GET /api/salles/ecrans`. Le champ `sonAutorise` est commun aux deux types d’accès. La Console lit les deux états toutes les cinq secondes et utilise ces mêmes données pour l’alerte de sa barre de pilotage. Un Écran est connecté si son dernier signal date de moins de 15 secondes. Le dernier état du lecteur reste disponible hors connexion. Il est inconnu avant le premier signal. `DOSSIER_DU_LIEU` indique qu’un dossier du Lieu s’ajoute à la Bibliothèque de base. Si un dossier mémorisé est inaccessible, l’Écran revient à `BIBLIOTHEQUE_DE_BASE` et signale `etatDossier: INACCESSIBLE`. Un dossier sélectionné sans morceau d’attente lisible donne `ATTENTE_ILLISIBLE`, même si la Bibliothèque de base joue. `incidentManche` décrit un incident de lecture ou de déclaration. `instrumentalesDeclarees` compte les fiches dont le serveur a confirmé la déclaration. Ces champs optionnels peuvent être omis ou remis à `null` au prochain signal. Ils ne sont envoyés à aucune destination STOMP.
+
+La création d'un appairage exige une session Animateur avec CSRF et une Salle active du même Lieu. Un seul lien d'appairage est valable par Salle, pendant 15 minutes. La clé est ouverte dans le fragment `/ecran.html#appairage=…`, retirée aussitôt et envoyée dans le corps JSON de `POST /api/ecrans-de-salle/appairage`. Une clé inconnue, périmée ou déjà utilisée donne `404 RESSOURCE_INTROUVABLE`. L'échange est atomique et délivre le jeton durable `ecran-salle.…` qui remplace l'éventuel jeton précédent. Le retrait de la Salle, le remplacement de l'Écran ou sa révocation invalide le jeton et ferme les WebSockets associées. La révocation annule aussi tout appairage en attente.
+
+L'Écran garde le jeton dans le stockage local du navigateur. Il l'envoie uniquement comme Bearer HTTP ou dans le CONNECT STOMP. Le serveur ne garde que les empreintes des secrets. Le jeton est exclu des URL de requête, des événements et des journaux. Toute réponse de ces routes porte `Cache-Control: no-store`.
+
+`PUT /api/ecrans-de-salle/suivi` communique l'état du lecteur et rend le nom du Lieu et l'identifiant de la Soirée à afficher, ou `null`. Le navigateur l'appelle toutes les cinq secondes. La dernière Soirée ouverte dans la Salle est prioritaire tant qu'elle est ouverte ou en cours. À sa fin, le Podium final reste disponible 30 secondes si aucune Soirée active ne prend le relais. À chaque changement, l'Écran rejoint le canal STOMP de salle de la Soirée choisie et reprend sa vue par la capture habituelle. Le jeton donne accès à cette vue, à son QR code, à sa photo à l'affiche et aux commandes de son lecteur, y compris la déclaration des Instrumentales du Freestyle. La clé d'Écran par Soirée reste acceptée pendant la transition.
+
+L’Écran ouvert avec une ancienne clé appelle `PUT /api/soirees/{soireeId}/suivi-ecrans` toutes les cinq secondes avec le même `EtatLecteurDeSalle`. Une clé expirée ou invalide reçoit 401 et une clé valide présentée sur une autre Soirée reçoit 404. Le `GET` de la même route, réservé à la session d’un Animateur du Lieu, renvoie l’état des accès valides qui ont déjà signalé leur présence. La liste est ordonnée par création et ne contient aucun secret. Les deux réponses portent `Cache-Control: no-store`.
+
 Pour la session Animateur, obtenir un jeton par `GET /api/csrf`, puis envoyer `X-CSRF-TOKEN` avec les opérations mutantes. L’inscription et la connexion sont également protégées contre les requêtes intersites. Après inscription, connexion ou déconnexion, récupérer un nouveau jeton. Le cookie de session est `HttpOnly`, `SameSite=Lax` et `Secure` en HTTPS.
 
 Sur les routes de compte, un en-tête `Authorization: Bearer …` entraîne un refus sans contrôle CSRF : `403 ACCES_REFUSE` pour l’inscription et la connexion, `401 AUTHENTIFICATION_REQUISE` pour la consultation et la déconnexion. Pour les requêtes de la session navigateur, un jeton CSRF absent ou invalide entraîne `403 CSRF_INVALIDE`. La déconnexion invalide la session et ferme les connexions STOMP de la Console qui en dépendent (voir plus bas) ; une connexion ouverte avec un Bearer n’en dépend pas.
@@ -70,7 +84,7 @@ Les deux opérations publiques reçoivent la clé dans leur corps JSON. La clé 
 
 Après un `403 CSRF_INVALIDE` sur une mutation par session, la Console relit `GET /api/csrf` et refait une seule tentative avec le même corps et la même `Idempotency-Key` lorsqu’elle était fournie. Ce refus du contrôle CSRF intervient avant l’exécution de la mutation.
 
-Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de la clé d’Écran est limitée au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
+Pour STOMP 1.2, le sous-protocole est `v12.stomp`. Dans `CONNECT`, la Console en session envoie le jeton CSRF associé au cookie du handshake. Un Joueur ou un Écran de salle envoie `Authorization: Bearer …`. À chaque `SUBSCRIBE` d’un Animateur connecté, le serveur vérifie le Lieu de la Soirée visée par le canal. Il s’agit de **headers STOMP de CONNECT**, pas d’un header HTTP arbitraire ajouté par le constructeur WebSocket du navigateur. Si un jeton Bearer est présent, l’identité est celle de ce jeton ; une session Animateur présente dans le même navigateur ne permet pas d’élargir ses droits. Le serveur vérifie l’origine, l’identité et chaque `SUBSCRIBE`, refuse les commandes métier `SEND`, et ferme les connexions dont l’accès a expiré ou été invalidé. L’utilisation de l’accès de l’Écran est limité au canal et aux vues décrits dans le tableau, et aux commandes HTTP de son lecteur décrites dans « Passage : appel, lecture et calage ».
 
 Un `CONNECT` refusé (identité ou accès rejetés) reçoit une trame `ERROR` dont l’en-tête `message` porte un motif affichable en français, puis le serveur ferme la WebSocket (code 1002). Le serveur répond `CONNECTED` uniquement à un `CONNECT` accepté. Avant `CONNECTED`, la coquille affiche le motif et attend que l’utilisateur actionne le bouton de reprise. Une trame `ERROR` reçue après `CONNECTED` reste une coupure ordinaire, suivie de la reconnexion habituelle. Une panne du serveur pendant le `CONNECT` ne produit pas de trame `ERROR`, et le client réessaie comme après une coupure.
 
@@ -176,7 +190,9 @@ La pause gèle le temps restant ; la reprise crée une nouvelle échéance serve
 
 ## Limite de requêtes
 
-Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, ainsi que la connexion et l’inscription de l’Animateur (#238). Au-delà, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. La requête ne change rien : ni reçu ni mutation. Une Manette affiche le `detail` comme tout refus ; rien ne réessaie automatiquement. Chaque seuil a un compteur par clé, si bien qu’une Manette qui martèle ne gêne pas sa voisine. Les seuils par défaut sont réglables (`docs/deploiement.md`, « Limite de requêtes ») :
+Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, la connexion et l’inscription de l’Animateur (#238) et l’inscription comme Contact du Lieu (#32). Au-delà du seuil, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. Le refus ne crée aucun reçu ni mutation. La Manette affiche le `detail` et attend une nouvelle action du Joueur.
+
+Chaque seuil a un compteur par clé. Les routes limitées par jeton donnent à chaque Manette son propre compteur. Sur les routes limitées par adresse IP, les appareils qui partagent une adresse utilisent la même rafale. Le tableau donne les seuils par défaut, réglables comme décrit dans [le guide de déploiement](../deploiement.md#limite-de-requêtes).
 
 | Routes | Clé | Rafale, puis rythme |
 |---|---|---|
@@ -190,6 +206,7 @@ Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, 
 | `connecterAnimateur` | adresse IP | 20, puis 1 toutes les 3 s |
 | `connecterAnimateur`, échecs d’identification (`401 IDENTIFIANTS_INVALIDES`) | couple e-mail normalisé et adresse IP | 5, puis 1 toutes les 30 s |
 | `inscrireAnimateur` | adresse IP | 20, puis 1 toutes les 30 s |
+| `inscrireContact` | adresse IP, toutes Soirées confondues | 60, puis 1 toutes les 6 s |
 
 Le seuil par adresse IP borne les vérifications BCrypt, y compris quand les e-mails diffèrent. Après validation de la saisie, un couple e-mail et adresse IP qui a épuisé ses essais reçoit `429` avant la vérification du mot de passe. Sur le même réseau, les variantes de casse d’un e-mail partagent ce seau, même si le compte est inconnu. Une autre adresse IP a son propre seau pour le même e-mail. Seul un échec d’identification crée ou débite un seau pour ce couple. La rafale de 20 inscriptions permet à plusieurs Animateurs de créer leur compte en même temps derrière un NAT commun.
 
@@ -209,15 +226,15 @@ Les règles sont celles de l’[ADR 0009](../adr/0009-deroulement-du-blind-test.
 
 **Phases d’un Morceau.** `PREPARATION` (le serveur demande le lien d’extrait hors du verrou), `EXTRAIT`, `PROPOSITION` (un Joueur a la main), `REVELATION`. `etapeId` identifie le Morceau courant ; il est attribué par le serveur et n’est jamais l’identifiant Deezer. `lecture` décrit les 30 s d’extrait menées par l’Horloge du serveur : en lecture depuis `positionMs` à l’instant `depuisLe`, ou en pause à `positionMs`. Les 30 s partent de la mise en lecture et s’arrêtent pendant la saisie et les pauses de la Manche. L’Écran de salle s’aligne sur `lecture` sans rien signaler ; un Écran rechargé reprend à la bonne position.
 
-**Confidentialité.** La vue salle est lisible par un Joueur : elle ne porte jamais l’identifiant Deezer, ni le titre, ni l’artiste avant leur Révélation, hors partie déjà trouvée. Elle porte `lienExtrait`, le lien signé rendu par Deezer, en phases `EXTRAIT` et `PROPOSITION` seulement. `revelation` (titre, artiste, artistes, pochette) n’est non nul qu’en phase `REVELATION`, sur les trois destinations. `artistes` liste tous les artistes du Morceau, rôles `Main` et `Featured` de Deezer, l’artiste principal (`artiste`) en premier : le serveur les lit à la préparation du Morceau, dans l’appel qui rend le lien d’extrait (#326). Avant la mise en lecture, la `reponse` de la Console ne porte que l’artiste principal. Seul l’artiste principal est encore jugé (#327 jugera chacun). La Console porte en plus `reponse`, la réponse attendue à tout moment, et `joueursBloques`. La Manette porte en plus `peutBuzzer`, `bloque`, `aLaMain` (jamais en même temps que `bloque`), `champsDemandes`, et `monBrouillon`, visible de son seul auteur quand il a la main.
+**Confidentialité.** La vue salle est lisible par un Joueur : elle ne porte jamais l’identifiant Deezer, ni le titre, ni l’artiste avant leur Révélation, hors partie déjà trouvée. Elle porte `lienExtrait`, le lien signé rendu par Deezer, en phases `EXTRAIT` et `PROPOSITION` seulement. `revelation` (titre, artiste, artistes, pochette) n’est non nul qu’en phase `REVELATION`, sur les trois destinations. `artistes` liste tous les artistes du Morceau, rôles `Main` et `Featured` de Deezer, l’artiste principal (`artiste`) en premier : le serveur les lit à la préparation du Morceau, dans l’appel qui rend le lien d’extrait (#326). Avant la mise en lecture, la `reponse` de la Console ne porte que l’artiste principal. Seul l’artiste principal est encore jugé (#327 jugera chacun). La Console porte en plus `reponse`, la réponse attendue à tout moment, et `joueursBloques`. Avant le premier artiste trouvé, `artistesRestants` vaut `null` sur les trois destinations, et seule la Manette qui a la main reçoit `champsArtiste` : un featuring ne se trahit pas avant (#327). La Manette porte en plus `peutBuzzer`, `bloque`, `aLaMain` (jamais en même temps que `bloque`), `champsDemandes`, et `monBrouillon`, visible de son seul auteur quand il a la main.
 
 **Buzz.** Pendant une Manche de Blind test, `envoyerBuzz` exige `mancheId` et l’`etapeId` du Morceau visé (`400 REQUETE_INVALIDE` sinon) et transmet le Buzz au déroulement de la Manche. Le premier Buzz accepté d’un Joueur ni bloqué ni déjà jugé sur ce Morceau, en phase `EXTRAIT`, lui donne la main : l’extrait se met en pause, `main` porte son échéance de saisie (20 s), puis `buzz-recu`. `rang` est l’ordre du Buzz parmi les Buzz acceptés du Morceau, et `dernierBuzz` reprend le Buzz qui a pris la main. Une cible qui n’est plus la Manche ou le Morceau courant reçoit `409 COMMANDE_PERIMEE`, distinct des refus de jeu : Joueur bloqué ou déjà jugé sur ce Morceau (même débloqué par un arbitrage), main déjà prise ou phase autre que `EXTRAIT` donnent `409 BUZZ_NON_AUTORISE`. Le même envoi rend son reçu initial, même après la fin du Morceau.
 
-**Proposition de titre.** Le Joueur qui a la main dépose son brouillon par `deposerBrouillonProposition` au fil de la saisie : chaque envoi porte un `numero` croissant, à partir de 1 pour chaque main, et remplace le brouillon retenu (`204`, sans reçu). La vue est alors republiée à sa seule Manette (`brouillon-depose`) : après un rechargement, la capture rend `monBrouillon`, et la Manette reprend la numérotation depuis son `numero`. Un brouillon dont le `numero` ne dépasse pas celui du brouillon retenu est ignoré sans publication, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent ; c’est l’idempotence du brouillon, sans `Idempotency-Key`. `validerProposition` est dédupliquée par l’`envoiId` du corps, comme le Buzz. `validerProposition` fait juger aussitôt ; à l’échéance comptée par le serveur, le dernier brouillon reçu est jugé de la même façon. Seuls les champs encore demandés sont jugés ; une partie déjà trouvée vaut `NON_DEMANDE`. Un champ est juste s’il est assez proche du titre court Deezer ou du nom de l’artiste : casse, accents, ponctuation, espaces et article de tête ignorés, « & », « et » et « and » équivalents, puis quelques fautes de frappe selon la longueur ; le titre se juge aussi sans ses parenthèses ni ce qui suit un tiret de version, mais la Révélation montre le titre complet (ADR 0009, point 7). Le titre rapporte 60 points, l’artiste 40, au premier qui trouve chaque partie, sans point négatif (70 et 30 avant #325). Une partie trouvée apparaît aussitôt dans `partiesTrouvees` ; un champ demandé faux ou vide bloque le Joueur jusqu’au Morceau suivant, l’extrait reprend et le Buzz se rouvre. L’accusé porte le verdict de chaque champ et les points gagnés. Chaque jugement publie une seule vue : `proposition-jugee`, ou `morceau-revele` quand il termine le Morceau. Les refus d’un dépôt ou d’une validation suivent cet ordre : un Morceau qui n’est plus le Morceau affiché reçoit `409 COMMANDE_PERIMEE` (un Morceau révélé reste affiché jusqu’au suivant) ; un Joueur déjà jugé sur ce Morceau, ou dont l’échéance est atteinte même si le serveur ne l’a pas encore jugé, `409 HORS_DELAI` ; un Joueur sans la main `409 ETAT_INCOMPATIBLE`. Un Buzz reçu quand l’extrait a atteint 30 s reçoit `409 BUZZ_NON_AUTORISE`, même avant la Révélation.
+**Proposition de titre.** Le Joueur qui a la main dépose son brouillon par `deposerBrouillonProposition` au fil de la saisie : chaque envoi porte un `numero` croissant, à partir de 1 pour chaque main, et remplace le brouillon retenu (`204`, sans reçu). La vue est alors republiée à sa seule Manette (`brouillon-depose`) : après un rechargement, la capture rend `monBrouillon`, et la Manette reprend la numérotation depuis son `numero`. Un brouillon dont le `numero` ne dépasse pas celui du brouillon retenu est ignoré sans publication, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent ; c’est l’idempotence du brouillon, sans `Idempotency-Key`. `validerProposition` est dédupliquée par l’`envoiId` du corps, comme le Buzz. `validerProposition` fait juger aussitôt ; à l’échéance comptée par le serveur, le dernier brouillon reçu est jugé de la même façon. Seuls les champs encore demandés sont jugés ; une partie déjà trouvée vaut `NON_DEMANDE`. Le formulaire porte un champ Titre et `champsArtiste` champs Artiste, un par artiste encore à trouver au Buzz : le brouillon et la Proposition les envoient dans `artistes`, interchangeables, jugés ensemble contre les artistes de ce formulaire encore à trouver : les saisies équivalentes (reliées par une forme exacte en commun) forment un groupe, qui trouve au plus un artiste parmi ceux que trouve l’une d’elles, puis l’appariement crédite le plus d’artistes possible, les formes exactes d’abord, quel que soit l’ordre des champs (#327). Le formulaire compte au plus 10 champs Artiste, même pour un Morceau qui a plus d’artistes, chacun pouvant trouver n’importe lequel ; au-delà des champs donnés au Buzz, les champs reçus sont ignorés, au dépôt comme à la validation. Quand plus aucun artiste du formulaire ne reste à trouver, par exemple après un arbitrage pendant la saisie, la partie Artiste n’est plus demandée à ce Joueur : `champsArtiste` vaut 0, `champsDemandes` ne la porte plus, `monBrouillon.artistes` garde un seul champ vide, et elle est jugée `NON_DEMANDE`, sans bloquer. La partie Artiste est juste dès qu’un champ trouve un artiste ; les autres champs vides ou faux ne bloquent pas, et les artistes restants restent à trouver par les autres Joueurs. Un champ est juste s’il est assez proche du titre court Deezer ou du nom de l’artiste : casse, accents, ponctuation, espaces et article de tête ignorés, « & », « et » et « and » équivalents, puis quelques fautes de frappe selon la longueur ; le titre se juge aussi sans ses parenthèses ni ce qui suit un tiret de version, mais la Révélation montre le titre complet (ADR 0009, point 7). Le titre rapporte 60 points, les artistes 40, partagés également entre eux (le reste de la division à l’artiste principal : 20 et 20, 14, 13 et 13), au premier qui trouve chacun, sans point négatif (70 et 30 avant #325). Une partie trouvée apparaît aussitôt dans `partiesTrouvees` ; un champ demandé faux ou vide bloque le Joueur jusqu’au Morceau suivant, l’extrait reprend et le Buzz se rouvre. L’accusé porte le verdict de chaque champ et les points gagnés. Chaque jugement publie une seule vue : `proposition-jugee`, ou `morceau-revele` quand il termine le Morceau. Les refus d’un dépôt ou d’une validation suivent cet ordre : un Morceau qui n’est plus le Morceau affiché reçoit `409 COMMANDE_PERIMEE` (un Morceau révélé reste affiché jusqu’au suivant) ; un Joueur déjà jugé sur ce Morceau, ou dont l’échéance est atteinte même si le serveur ne l’a pas encore jugé, `409 HORS_DELAI` ; un Joueur sans la main `409 ETAT_INCOMPATIBLE`. Un Buzz reçu quand l’extrait a atteint 30 s reçoit `409 BUZZ_NON_AUTORISE`, même avant la Révélation.
 
 **Fin et suite.** La Révélation arrive quand les deux parties sont trouvées, quand les 30 s sont écoulées ou quand plus aucun Joueur ne peut buzzer (`morceau-revele`). En Pilotage Automatique, le Morceau suivant est préparé 8 s après (`morceau-en-preparation`), puis lu (`morceau-ouvert`). En Manuel, un premier `PASSER_ETAPE` sur un Morceau en cours, en préparation compris, le termine et le révèle ; seul un `PASSER_ETAPE` pendant la Révélation passe au suivant, ou termine la Manche après le dernier Morceau. Il nomme toujours l’`etapeId` du Morceau affiché (`409 ETAPE_INACTIVE` sinon), si bien qu’un envoi destiné au Morceau 1 ne révèle jamais le Morceau 2.
 
-**Arbitrage.** En Pilotage Manuel, la Console reçoit `propositions` : chaque Proposition jugée du Morceau, avec son `propositionId`, le texte saisi, le verdict de chaque champ et `arbitre` quand l’Animateur l’a renversé (ADR 0009, point 15). Ce texte ne sort jamais vers la salle ni les Manettes. `arbitrerProposition` fixe le verdict `JUSTE` ou `FAUX` d’un champ, du Morceau affiché jusqu’à `PASSER_ETAPE`, Révélation et pause comprises ; elle est dédupliquée par `Idempotency-Key`, comme `piloterManche`. Un champ accordé rapporte ses points au Joueur avec son temps de Buzz d’origine, la partie devient trouvée par lui, et il n’est plus bloqué si aucun de ses champs ne reste faux ; si toutes les parties sont trouvées, la Révélation part (`morceau-revele`). Un champ refusé retire les points et bloque le Joueur ; avant la Révélation, la partie redevient demandée, aux Joueurs qui n’ont pas encore proposé : une Proposition en cours de saisie n’est jugée que sur les parties que demandait son formulaire. Un Joueur débloqué par un arbitrage, déjà jugé sur ce Morceau, ne peut plus buzzer. Sinon `verdict-renverse` est publié, et `blindtest.arbitrage` porte le dernier verdict renversé pour l’annonce de la salle, jusqu’au Morceau suivant. Un champ qui a déjà ce verdict rend `modifie: false`, sans publication. Refus, dans l’ordre : Pilotage Automatique `409 ETAT_INCOMPATIBLE` ; Morceau qui n’est plus affiché `409 COMMANDE_PERIMEE` ; Proposition inconnue sur ce Morceau `404 RESSOURCE_INTROUVABLE` ; champ non demandé, champ vide à accorder, ou partie trouvée depuis par un autre Joueur `409 ETAT_INCOMPATIBLE`.
+**Arbitrage.** En Pilotage Manuel, la Console reçoit `propositions` : chaque Proposition jugée du Morceau, avec son `propositionId`, le texte saisi, le verdict de chaque champ et `arbitre` quand l’Animateur l’a renversé (ADR 0009, point 15). Ce texte ne sort jamais vers la salle ni les Manettes. `arbitrerProposition` fixe le verdict `JUSTE` ou `FAUX` du titre, ou d’un artiste attendu nommé par `artiste` (#327 : « Accorder » un artiste que personne n’a trouvé, à une Proposition qui a au moins un champ Artiste non vide, ou « Refuser » un artiste que ce Joueur a trouvé), du Morceau affiché jusqu’à `PASSER_ETAPE`, Révélation et pause comprises ; elle est dédupliquée par `Idempotency-Key`, comme `piloterManche`. Un champ accordé rapporte ses points au Joueur avec son temps de Buzz d’origine, la partie devient trouvée par lui, et il n’est plus bloqué si aucun de ses champs ne reste faux ; si toutes les parties sont trouvées, la Révélation part (`morceau-revele`). Un champ refusé retire les points et bloque le Joueur ; avant la Révélation, la partie redevient demandée, aux Joueurs qui n’ont pas encore proposé : une Proposition en cours de saisie n’est jugée que sur les parties que demandait son formulaire. Un Joueur débloqué par un arbitrage, déjà jugé sur ce Morceau, ne peut plus buzzer. Sinon `verdict-renverse` est publié, et `blindtest.arbitrage` porte le dernier verdict renversé pour l’annonce de la salle, jusqu’au Morceau suivant. Un champ qui a déjà ce verdict rend `modifie: false`, sans publication. Refus, dans l’ordre : Pilotage Automatique `409 ETAT_INCOMPATIBLE` ; Morceau qui n’est plus affiché `409 COMMANDE_PERIMEE` ; Proposition inconnue sur ce Morceau `404 RESSOURCE_INTROUVABLE` ; champ non demandé, champ vide à accorder, ou partie trouvée depuis par un autre Joueur `409 ETAT_INCOMPATIBLE`.
 
 **Pause.** `METTRE_EN_PAUSE` gèle la lecture et, pendant une saisie, le temps restant du Joueur qui a la main : `main.echeanceLe` devient `null` et `main.tempsRestantMs` porte le reste. `REPRENDRE` relance l’extrait et la saisie d’où ils étaient. Pendant la pause, le Joueur garde la main mais sa saisie est figée (#334) : déposer un brouillon, valider sa Proposition ou `PASSER_ETAPE` reçoit `409 ETAT_INCOMPATIBLE`, et le brouillon retenu avant la pause reste celui qui sera jugé ; et un Buzz `409 BUZZ_NON_AUTORISE`. Un Morceau dont le lien d’extrait ne peut être obtenu est sauté sans points (`morceau-saute`) ; après le dernier Morceau, la Manche se termine. Si le dernier Morceau est sauté, seul `manche-terminee` est publié : la salle n’annonce pas ce saut, le bloc `blindtest` passant aussitôt à `null`.
 
@@ -285,9 +302,9 @@ Le titre et l’artiste doivent chacun compter de 1 à 120 points de code à la 
 
 Un Joueur participe à 5 groupes ouverts au plus, et la Soirée en compte 50 au plus. Au-delà, la commande rend `409 LIMITE_ATTEINTE`, sans mutation ni publication. Le retrait utilise le compteur affiché pour protéger une demande arrivée depuis.
 
-Les Chansons favorites de la Soirée remontent en tête de `chansons` pour les deux interfaces. À l’intérieur de chaque groupe, le classement habituel s’applique. `ordrePertinence` contient les identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Elle utilise `ordrePertinence` pour retrier les résultats affichés à chaque changement de favoris. Le rattachement au Lieu suivra #180.
+Les Chansons favorites du Lieu remontent en tête de `chansons` sur la Console et la Manette de toutes ses Soirées. À l’intérieur de chaque groupe, le classement habituel s’applique. `ordrePertinence` contient les identifiants des mêmes Chansons dans l’ordre du classement habituel, indépendamment des favoris. La Console reçoit les identifiants des favoris et peut en ajouter ou en retirer. Elle utilise `ordrePertinence` pour retrier les résultats affichés à chaque changement de favoris. Dans une Soirée sans Lieu, les favoris restent propres à cette Soirée.
 
-Les trois commandes rendent un reçu JSON après validation de la transaction. Les événements `suggestions-chansons-modifiees` et `favoris-chansons-modifies` ne sont diffusés qu’à la Console, après un changement effectif. Une suggestion et les identifiants de ses auteurs restent hors des vues de la salle et des Manettes.
+Les trois commandes rendent un reçu JSON après validation de la transaction. Après un changement effectif, `suggestions-chansons-modifiees` est diffusé à la Console de la Soirée où il a eu lieu. `favoris-chansons-modifies` est également diffusé aux Consoles des autres Soirées en cours du même Lieu qui ont une Manche de Karaoké active. Une suggestion et les identifiants de ses auteurs restent hors des vues de la salle et des Manettes.
 
 ### Routes et codes de refus
 
@@ -360,7 +377,7 @@ Pour `PASSER_ETAPE`, la fin prévue et la fin locale, les causes du tableau s’
 
 À l’échéance de l’appel en Pilotage Automatique, le Passage passe `SAUTE`, garde son Tour et n’ouvre aucun Vote du public. Si la File d’attente est vide, un vote encore ouvert donne `passage-saute` avec le Passage clos. Dès que la File est vide et qu’aucun vote n’est ouvert, le saut termine la Manche et publie `manche-terminee`. Au redémarrage, le serveur réarme le minuteur avec le délai restant. Si l’échéance est déjà dépassée, le saut a lieu au premier rappel. Une Manche restaurée en pause attend la reprise pour réarmer son minuteur. Si la pause a commencé à l’échéance ou après, la reprise saute elle-même le Passage, sans vue d’un appel à 0 ms : elle publie `passage-appele` si un suivant est appelé, `manche-terminee` si la File est vide sans vote ouvert, sinon `manche-reprise` avec le Passage `SAUTE`.
 
-Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE` peut clore le courant, puis la reprise appelle le premier Passage en attente. Après une erreur de lecture, la reprise en paroles seules poursuit le courant. Si la File est vide à la clôture, une inscription pendant le vote appelle aussitôt son Passage. La restauration réarme les minuteurs de fin prévue et de vote sans appeler de Passage, et sans terminer la Manche. Une Manche en Pilotage Automatique enregistrée avant cette règle, avec son dernier Passage clos, sans vote ouvert et File vide, reste donc ouverte au redémarrage. Elle se termine à la prochaine commande de déroulement acceptée hors pause qui laisse la File vide, comme un réglage de la limite, ou par `TERMINER`. Les commandes de suggestions et de favoris portent sur le catalogue de la Soirée. Une inscription appelle son Passage et la Manche continue. Les estimations d’attente supposent déjà l’enchaînement des Passages.
+Le démarrage laisse la File vide. En pause, une fin de lecture ou `PASSER_ETAPE` peut clore le courant, puis la reprise appelle le premier Passage en attente. Après une erreur de lecture, la reprise en paroles seules poursuit le courant. Si la File est vide à la clôture, une inscription pendant le vote appelle aussitôt son Passage. La restauration réarme les minuteurs de fin prévue et de vote sans appeler de Passage, et sans terminer la Manche. Une Manche en Pilotage Automatique enregistrée avant cette règle, avec son dernier Passage clos, sans vote ouvert et File vide, reste donc ouverte au redémarrage. Elle se termine à la prochaine commande de déroulement acceptée hors pause qui laisse la File vide, comme un réglage de la limite, ou par `TERMINER`. Les suggestions appartiennent à la Soirée et les favoris au Lieu. Une inscription appelle son Passage et la Manche continue. Les estimations d’attente supposent déjà l’enchaînement des Passages.
 
 **Lecteur et lecture.** Le serveur désigne un seul lecteur par Manche, identifié par un `lecteurId` engendré par sa fenêtre. Choisir un dossier demande la désignation. Avec la seule Bibliothèque de base, « Activer le son » permet de se désigner entre deux Passages ou après la disparition du lecteur. La fenêtre garde son dossier pour la Manche Karaoké suivante. `PUT /lecteur` exige une Manche Karaoké active. Pendant l’appel, le lecteur déclare la lecture préparée ; une déclaration répétée par le même lecteur remplace la précédente, avec un nouveau `lectureId`. Une désignation pendant l’appel efface la lecture préparée par un autre lecteur, jamais celle d’un Passage démarré, dont les signaux restent réservés à son lecteur. « Je suis prêt » démarre aussitôt la chronologie (`demarreLe`) : une lecture préparée est figée, sinon le Passage démarre en paroles seules, motif `ECRAN_NON_PRET`, `lecteurId` nul. Une déclaration arrivée après la confirmation est périmée et ne lance jamais le fichier. `lecture` est non nulle de la première déclaration acceptée, ou de la confirmation, jusqu’à la clôture, sauf retrait par une désignation.
 
@@ -648,6 +665,100 @@ n'a accès au téléchargement, sauf un Joueur délégué avec le pouvoir `PHOTO
 
 Voir [le parcours complet](exemples/parcours-photos.yaml).
 
+## Campagnes SMS (#33)
+
+Les opérations `previsualiserCampagneSms`, `creerCampagneSms`, `listerCampagnesSms` et
+`consulterCampagneSms` utilisent la session de l’Animateur. Les deux POST exigent le jeton CSRF.
+Chaque réponse est propre au Lieu de la session. Le détail d’une Campagne inconnue ou d’un autre Lieu donne 404.
+Les réponses ne contiennent ni numéros de téléphone ni liens personnels de désinscription.
+
+L’aperçu calcule le prochain créneau en heure de Paris, le nombre de Contacts éligibles et un coût
+en centimes. L’estimation multiplie le nombre de destinataires par le tarif par segment et par le plus
+grand nombre de segments calculé pour le lien d’exemple et les liens des destinataires.
+Le tarif utilisé pour cette estimation est de 5 centimes par segment par défaut, configurable avec
+`croustyquizz.campagnes.tarif-par-segment`. Le texte nettoyé doit tenir, mention STOP comprise,
+dans six segments au plus. Le texte vide ou trop long donne 422 `TEXTE_SMS_INVALIDE`.
+Le champ obligatoire `modeEnvoi` indique le mode actif dans l’aperçu et la liste des Campagnes.
+Il vaut `SIMULE` pour les envois simulés, `TWILIO` pour l’envoi du texte composé par Twilio
+et `TWILIO_ESSAI` pour l’envoi d’un message type de Twilio aux numéros vérifiés. En mode d’essai,
+le texte de la Campagne et le lien STOP d’exemple restent visibles dans l’aperçu. L’API Twilio reçoit le
+nom du modèle à envoyer. Le compteur de segments et le coût estimé portent dans les trois modes
+sur le texte composé par CroustyQuizz, lien STOP compris.
+
+La création renvoie 201 et la localisation de la Campagne dès son enregistrement.
+La réponse contient l’état `EN_COURS` pour un envoi immédiat ou `PROGRAMMEE` pour un envoi différé.
+Une répétition de la même `Idempotency-Key` pour le même texte nettoyé dans le même Lieu rend 200
+avec l’état courant.
+La réutilisation de la clé avec un autre texte donne 409 `CLE_IDEMPOTENCE_REUTILISEE`.
+Sans destinataire éligible, une nouvelle création donne 409 `AUCUN_CONTACT_ELIGIBLE`.
+
+Quand une Campagne est reportée, `envoiPrevuLe` indique sa nouvelle échéance.
+Une Campagne déjà en cours conserve cet état jusqu’à sa fin ou son échec.
+Une erreur d’exécution de la Campagne déclenche une reprise après 30, 60, puis 120 secondes
+au maximum, dans un créneau autorisé. Dès qu’un Contact est traité, le compteur des erreurs
+d’exécution revient à zéro. Après cinq erreurs d’exécution consécutives, la Campagne figure dans
+la liste en état `ECHOUEE`, avec les résultats déjà enregistrés.
+
+La création retient les identifiants des Contacts éligibles à cet instant. Le serveur relit le Consentement
+au moment de l’envoi. Un Contact devenu inéligible n’a pas de résultat d’envoi et ne figure dans aucun compteur.
+L’aperçu reste une estimation, le nombre de destinataires étant susceptible d’évoluer.
+
+La liste affiche les Campagnes dans tous leurs états avec les compteurs `envoyes`,
+`echoues` et `confirmationsInconnues`. Elle fournit aussi le nombre courant de Contacts éligibles du Lieu.
+Avec Twilio, un envoi `ENVOYE` correspond à l’acceptation du SMS par l’API et son
+`identifiantPrestataire` contient le SID du message. La réception sur le téléphone se vérifie séparément.
+Le détail expose uniquement les résultats d’envoi enregistrés. Les Contacts encore en attente et les
+tentatives en cours ne figurent ni dans le détail ni dans les compteurs. `CONFIRMATION_INCONNUE`
+indique une réponse interrompue, un délai de lecture dépassé ou une tentative retrouvée en cours
+à la reprise. Le Contact peut avoir reçu le SMS. Cette tentative compte uniquement dans
+`confirmationsInconnues` et ne déclenche aucun renvoi. Pour `ECHOUE` et `CONFIRMATION_INCONNUE`,
+le motif ne contient aucune donnée de Contact.
+
+## Contacts du Lieu (#32)
+
+Une Manette authentifiée lit la mention d’information du Lieu de sa Soirée. Elle
+l’affiche avant la case de Consentement, décochée au départ. Elle renvoie
+la mention et le libellé exact de la case avec le formulaire. Si le texte a changé, elle affiche la
+nouvelle version et redemande le Consentement. Les Joueurs peuvent encore s’inscrire
+comme Contact après la fin de leur Soirée. Le POST suit le seuil d’`inscrireContact`
+décrit dans [Limite de requêtes](#limite-de-requêtes).
+
+Les numéros mobiles de France métropolitaine sont acceptés en format national
+(06 ou 07) et international (+33 ou 0033), avec ou sans séparateurs usuels.
+En format international, le zéro initial du numéro national est facultatif.
+Le serveur les conserve au format international compact. Chaque Lieu enregistre
+une seule fiche par numéro, avec l’heure et le texte exact du
+Consentement. La preuve réunit la mention d’information et le libellé de la case. Les coordonnées expirent trois ans après ce Consentement et sont
+purgées toutes les heures. L’expiration les exclut immédiatement des listes,
+exports et Campagnes.
+
+Après validation du formulaire, le POST répond toujours `200` avec `{"recu":true}` et
+un délai comparable, que le numéro soit nouveau, actif ou désinscrit. Une saisie
+laisse la fiche active intacte, y compris sa preuve de Consentement et sa date
+d’expiration. Un numéro désinscrit ne donne lieu à aucun enregistrement.
+Chaque SMS composé par CroustyQuizz contient le lien personnel de désinscription.
+En mode `TWILIO_ESSAI`, le destinataire reçoit le message type de Twilio. Le fragment de la page
+publique est retiré après lecture. La clé voyage seulement dans le corps JSON du POST de
+désinscription. La désinscription efface les coordonnées et le Consentement.
+Une empreinte protégée du numéro par Lieu et l’identifiant technique du lien
+suffisent à bloquer une nouvelle inscription et à confirmer un rejeu de la
+désinscription. Ces données d’opposition sont gardées tant que le Lieu existe.
+
+Seule la session d’un Animateur permet de lister et d’exporter les Contacts
+actifs de son Lieu. Le fichier CSV commence par un BOM UTF-8 pour qu’Excel lise les accents. Les cellules qui
+pourraient être lues comme des formules, dont les numéros commençant par « + »,
+commencent par une apostrophe. Aucun numéro, Consentement ni lien de Contact
+ne figure dans les Vues synchronisées ni dans les événements.
+
+Voir [le parcours complet](exemples/parcours-contacts.yaml).
+
+L’adresse absolue utilisée dans les SMS vient de
+`CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` si elle est configurée, puis de
+`RENDER_EXTERNAL_URL` sur Render. En développement, elle utilise l’adresse
+locale et le port de l’application. Sur un autre hébergement, définir l’adresse
+HTTPS publique, chemin de contexte compris s’il y en a un. Une adresse de boucle locale
+est acceptée uniquement avec le profil `dev`.
+
 ## Délégation (#67)
 
 Pendant une Soirée enregistrée `OUVERTE` ou `EN_COURS`, l’Animateur confie à un Joueur présent une Délégation : un ensemble
@@ -695,9 +806,8 @@ reçoivent `delegation: null` et rien d’autre. La Console reçoit `delegations
 cours des Joueurs présents.
 
 L’attribution, la modification et le retrait publient `delegation-modifiee` sur la Console et la seule
-Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Le signal
-`son-ecran-modifie` et les événements de catalogue de Chansons restent réservés à la Console
-(voir « Suggestions et favoris de Chansons »).
+Manette concernée, y compris quand le retrait ramène son champ `delegation` à `null`. Les événements de
+catalogue de Chansons restent réservés à la Console (voir « Suggestions et favoris de Chansons »).
 Hors changement de présence, les autres publications vers la Console atteignent aussi les Manettes des Joueurs encore délégués, avec la même
 cause. Cela inclut les événements Freestyle, même quand la sélection d’Instrumentales du Joueur reste
 identique. Chaque Joueur reçoit sa propre vue sur le canal de sa Manette. Le champ `delegation` ne

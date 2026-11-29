@@ -67,6 +67,11 @@ Dans `.env`, renseigner `POSTGRES_PASSWORD` avec un mot de passe long et unique.
 Conserver `POSTGRES_DB` et `POSTGRES_USER`, ou choisir leurs valeurs avant le
 premier démarrage. Inscrire la version choisie, sans `v`, dans
 `CROUSTYQUIZZ_VERSION`, par exemple `0.1.0` une fois cette livraison disponible.
+Renseigner `CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE` avec l’adresse HTTPS publique
+de CroustyQuizz (Tailscale Funnel ou proxy, chemin de contexte compris). Les liens
+de désinscription inclus dans les SMS utilisent cette adresse. Sur Render,
+`RENDER_EXTERNAL_URL` fournit la valeur par défaut. Hors du profil `dev`, une
+adresse de boucle locale comme `localhost`, `127.0.0.1` ou `[::1]` bloque le démarrage.
 Le fichier `.env` reste sur le serveur et n'est jamais ajouté à Git.
 Changer ces variables après l'initialisation ne change pas les identifiants de
 la base déjà stockée dans le volume.
@@ -116,24 +121,6 @@ par une branche fusionnée plus tard, est appliquée au démarrage. Si Flyway re
 même de démarrer (migration modifiée après sa fusion, base abîmée), conserver les logs
 (`docker compose -f compose.prod.yaml logs app`) et faire corriger la migration avant
 de poursuivre.
-
-## Installer l’Écran de salle
-
-Sur l’ordinateur de la Salle, utilise un profil Chromium dédié et autorise la
-lecture automatique. Pour un lancement en plein écran, remplace l’adresse entre
-guillemets par celle de l’Écran ouverte depuis la préparation de la Soirée.
-
-```bash
-chromium --kiosk --user-data-dir="$HOME/.croustyquizz-salle" \
-  --autoplay-policy=no-user-gesture-required 'ADRESSE_DE_L’ÉCRAN'
-```
-
-La Bibliothèque de base est disponible au lancement. Pour utiliser les fichiers
-du Lieu, ajoute `&installation=1` à l’adresse, avant le fragment `#cle=…` s’il
-est encore présent. Choisis le dossier sur l’ordinateur de la Salle, puis clique
-sur « Afficher la Soirée ». Le dossier est utilisable jusqu’au rechargement ou à
-la fermeture de la page. Pendant la Soirée, la Console affiche « Son de l’Écran
-coupé » si le navigateur bloque la lecture.
 
 ## Exposer en HTTPS le temps d'une démo
 
@@ -191,9 +178,9 @@ Vérifié le 10/11 sur une installation d'essai : écriture refusée dans `/app`
 ## Limite de requêtes
 
 `LimiteDeRequetes` (package `tempsreel`) protège le Buzz, les Réponses, l'accès à une
-Soirée (#4), ainsi que la connexion et l'inscription de l'Animateur (#238). Chaque
-seuil a un seau à jetons par clé, en mémoire : une seule instance tourne,
-la mémoire locale suffit. Un seau accepte une rafale, puis regagne un jeton à chaque
+Soirée (#4), la connexion et l'inscription de l'Animateur (#238) et l'inscription
+comme Contact du Lieu (#32). Chaque seuil a un seau à jetons par clé dans la mémoire
+de l'instance. Un seau accepte une rafale, puis regagne un jeton à chaque
 intervalle. Au-delà, le serveur répond `429 TROP_DE_REQUETES` avec `Retry-After`, sans
 reçu ni mutation métier. La Manette affiche le message sans réessayer automatiquement.
 
@@ -208,6 +195,7 @@ reçu ni mutation métier. La Manette affiche le message sans réessayer automat
 | Connexion de l'Animateur | adresse IP | 20 | 1 toutes les 3 s | Borne les calculs BCrypt depuis un réseau, même si les e-mails changent à chaque essai. |
 | Connexion de l'Animateur, échecs d'identification | couple e-mail normalisé et adresse IP | 5 | 1 toutes les 30 s | Les échecs depuis un réseau laissent les essais des autres réseaux disponibles. |
 | Inscription de l'Animateur | adresse IP | 20 | 1 toutes les 30 s | Accueille plusieurs Animateurs derrière le même NAT et freine la création en série de comptes. |
+| Inscription comme Contact du Lieu | adresse IP, toutes Soirées confondues | 60 | 1 toutes les 6 s | Permet aux Joueurs d'une salle de s'inscrire en même temps sur le même réseau. |
 
 Le seuil des codes est plus large que 10 par minute : dans un lieu, tous les téléphones
 sur le Wi-Fi sortent par la même adresse IP, et une salle de 60 se trompe de code plus
@@ -371,6 +359,35 @@ le signale sans échouer. Le service et la base sont créés au jalon `v0.1.0`, 
 reçoit sa première version. Ne jamais réinitialiser la base de production : la sauvegarder
 avant chaque livraison (Neon garde aussi un historique de restauration).
 
+### Campagnes SMS avec Twilio en recette (#33)
+
+Dans l’onglet **Environment** du service Render `croustyquizz-recette`, ajoute les variables suivantes
+pour la [recette Twilio](ecrans.md#recette-avec-twilio). Garde la production en mode simulé.
+
+| Variable Render | Valeur |
+|---|---|
+| `CROUSTYQUIZZ_CAMPAGNES_PRESTATAIRE` | `twilio` |
+| `TWILIO_ACCOUNT_SID` | SID du compte affiché dans la Console Twilio |
+| `TWILIO_AUTH_TOKEN` | Jeton d’authentification du compte Twilio |
+| `TWILIO_NUMERO_EXPEDITEUR` | Numéro d’essai SMS attribué par Twilio, au format international avec `+` |
+| `TWILIO_MODELE_ESSAI` | Facultatif. Par défaut, `sms_marketing_promotions`. |
+
+Enregistre les variables et redéploie la recette. Les trois valeurs Twilio requises alimentent
+`croustyquizz.campagnes.twilio.account-sid`, `croustyquizz.campagnes.twilio.auth-token` et
+`croustyquizz.campagnes.twilio.numero-expediteur`. Les envois restent simulés si une de ces
+valeurs est absente ou vide, ou si le prestataire n’est pas réglé sur `twilio`.
+
+Le réglage `TWILIO_MODELE_ESSAI` alimente `croustyquizz.campagnes.twilio.modele-essai`.
+Omettre la variable active le modèle par défaut. Une valeur explicitement vide active l’envoi
+du texte composé, prévu pour un éventuel compte payant. Les modèles d’essai sont
+`sms_2fa`, `sms_appointment_reminders`, `sms_order_confirmation`, `sms_delivery_updates`,
+`sms_customer_support`, `sms_marketing_promotions`, `sms_event_notifications`,
+`sms_account_alerts`, `sms_feedback_surveys` et `sms_internal_alerts`.
+[Modèles SMS de l’essai Twilio](https://www.twilio.com/docs/usage/trials/try-out-sms#send-an-sms).
+
+Après la démo, retire les variables Twilio et le réglage du prestataire de la recette, puis redéploie.
+L’[ADR 0013](adr/0013-prestataire-sms.md) détaille les limites du compte d’essai.
+
 ## Changer d'hébergeur
 
 Rien dans l'image ne dépend du serveur de Tibxla ni de Tailscale : `compose.prod.yaml`,
@@ -389,3 +406,31 @@ conteneurs (Render, Koyeb, Cloud Run…) peut prendre la même image s'il fourni
 Vercel et Netlify ne conviennent pas : ils ne font tourner ni conteneur ni JVM, et
 ne gardent pas de connexion WebSocket ouverte. Pour migrer les données, utiliser la
 sauvegarde `pg_dump` ci-dessus et la restaurer sur la nouvelle base.
+
+## Installer l’Écran de salle sur la machine de la télé
+
+Dans la Console, ouvre « Écrans des Salles », puis « Installer l’Écran de cette
+Salle ». La page « Salles du Lieu » propose la même action. Le lien est valable
+15 minutes et sert une seule fois. Ouvre-le dans Chrome sur la machine reliée à
+la télé. Le profil Chrome de l’Écran conserve son accès pour les Soirées
+suivantes.
+
+L’Écran utilise la Bibliothèque de base et peut y ajouter un dossier du Lieu
+choisi pendant l’installation. Si Chrome ne peut plus lire le dossier au
+prochain lancement, la Bibliothèque de base suffit. Un nouvel appairage
+permet de changer le dossier. Le dernier état du lecteur est visible dans
+la Console et sur la page « Salles du Lieu ».
+
+Crée un raccourci pour chaque profil d’Écran à partir des
+[commandes Chrome](developpement.md#chrome-en-plein-écran-avec-le-son-autorisé).
+Remplace `http://localhost:8080` par l’origine HTTPS de ton Lieu.
+
+Sur un PC relié à une télé en second écran, règle l’affichage sur « Étendre ».
+Sous Windows, `Win+Maj+←` ou `Win+Maj+→` déplace la fenêtre vers l’autre
+écran. Choisis la sortie audio HDMI ou l’enceinte dans les réglages système.
+Pour un démarrage sans intervention en mode kiosque, place la télé en écran
+principal.
+
+En cas de changement de machine, « Révoquer l’Écran » coupe l’accès depuis
+la Console. Installe ensuite l’Écran dans le profil Chrome de la nouvelle
+machine.

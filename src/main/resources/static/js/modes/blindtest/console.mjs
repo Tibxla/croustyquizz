@@ -1,10 +1,8 @@
 import { ouvrirDialogue } from '../../dialogue.mjs';
 import { creerUuid } from '../karaoke/commun.mjs';
 import { creerSocle, ecrire, rendreParties, textePhase } from './commun.mjs';
-import { actionArbitrage, extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs, texteChampJuge, texteNumero }
-	from './logique.mjs';
-
-const PARTIES = ['TITRE', 'ARTISTE'];
+import { actionArbitrage, arbitragesArtistes, extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs,
+	texteChampJuge, texteNumero, texteSaisiesArtistes } from './logique.mjs';
 
 /**
  * Console du Blind test : le pilotage de la Manche, la réponse attendue, l'état du Morceau, qui a la main, les parties
@@ -114,10 +112,10 @@ export function monter(zones, contexte, dependances = {}) {
 	}
 
 	/** Fixe le verdict d'un champ ; la vue publiée apporte les points et les parties à jour. */
-	function arbitrer(propositionId, partie, verdict) {
-		return commander(`arbitrage/${propositionId}/${partie}/${verdict}`,
+	function arbitrer(propositionId, partie, verdict, artiste) {
+		return commander(`arbitrage/${propositionId}/${partie}/${artiste ?? ''}/${verdict}`,
 			etapeId => `morceaux/${encodeURIComponent(etapeId)}/arbitrage`,
-			() => ({ propositionId, partie, verdict }));
+			() => (artiste ? { propositionId, partie, artiste, verdict } : { propositionId, partie, verdict }));
 	}
 
 	const manuel = () => vue?.soiree?.pilotage === 'MANUEL';
@@ -126,7 +124,7 @@ export function monter(zones, contexte, dependances = {}) {
 	function rendrePropositions() {
 		const liste = bloc.propositions ?? [];
 		const actif = socle.synchronisee && !envoi;
-		const signature = JSON.stringify([liste, manuel(), actif]);
+		const signature = JSON.stringify([liste, manuel(), actif, bloc.partiesTrouvees, bloc.reponse?.artistes]);
 		ecrire(consigne, manuel() ? 'Accorde ou refuse un champ mal jugé : les points suivent.'
 			: 'Pilotage Automatique : le verdict de la correction est définitif.');
 		aucunePropositions.hidden = liste.length > 0;
@@ -137,26 +135,33 @@ export function monter(zones, contexte, dependances = {}) {
 		listePropositions.replaceChildren(...liste.map(proposition => {
 			const ligne = e('li', 'blindtest__proposition');
 			ligne.append(e('p', 'blindtest__proposant', `${proposition.pseudo} · +${proposition.points} points`));
-			for (const partie of PARTIES) {
-				const champ = proposition[partie === 'TITRE' ? 'titre' : 'artiste'];
-				const rangee = e('div', 'blindtest__champ-juge');
-				rangee.append(e('span', `blindtest__verdict-champ blindtest__verdict-champ--${champ.verdict.toLowerCase()}`,
-					texteChampJuge(partie, champ)));
-				const action = manuel() ? actionArbitrage(champ) : null;
-				if (action) {
+			const rangee = (texte, verdict, action, cible, artiste) => {
+				const element = e('div', 'blindtest__champ-juge');
+				element.append(e('span', `blindtest__verdict-champ blindtest__verdict-champ--${verdict.toLowerCase()}`, texte));
+				if (manuel() && action) {
 					const geste = bouton(action.libelle,
-						() => arbitrer(proposition.propositionId, partie, action.verdict), 'bouton blindtest__arbitrer');
-					geste.setAttribute('data-arbitrage', `${proposition.propositionId}/${partie}`);
-					geste.setAttribute('aria-label', `${action.libelle} : ${texteChampJuge(partie, champ)}, ${proposition.pseudo}`);
+						() => arbitrer(proposition.propositionId, cible, action.verdict, artiste), 'bouton blindtest__arbitrer');
+					geste.setAttribute('data-arbitrage', `${proposition.propositionId}/${cible}${artiste ? `/${artiste}` : ''}`);
+					geste.setAttribute('aria-label', `${action.libelle} : ${texte}, ${proposition.pseudo}`);
 					geste.disabled = !actif;
-					rangee.append(geste);
+					element.append(geste);
 				}
-				ligne.append(rangee);
+				return element;
+			};
+			const titre = proposition.titre;
+			ligne.append(rangee(texteChampJuge('TITRE', titre), titre.verdict, actionArbitrage(titre), 'TITRE'));
+			ligne.append(rangee(texteSaisiesArtistes(proposition.artistes), proposition.artistes.verdict, null, 'ARTISTE'));
+			for (const { artiste, texte, action } of arbitragesArtistes(proposition, bloc)) {
+				ligne.append(rangee(texte, action?.verdict === 'FAUX' ? 'JUSTE' : 'FAUX', action, 'ARTISTE', artiste));
 			}
 			return ligne;
 		}));
-		// Le geste qui vient de partir garde le focus quand sa ligne est reconstruite.
-		if (focus) listePropositions.querySelector(`[data-arbitrage="${focus}"]`)?.focus();
+		// Le geste qui vient de partir garde le focus quand sa ligne est reconstruite. La clé contient le nom de
+		// l'artiste : elle se compare, jamais dans un sélecteur CSS, où un guillemet lèverait une SyntaxError.
+		if (focus) {
+			[...listePropositions.querySelectorAll('[data-arbitrage]')]
+				.find(geste => geste.getAttribute('data-arbitrage') === focus)?.focus();
+		}
 	}
 
 	function texteAvancer() {
@@ -198,7 +203,7 @@ export function monter(zones, contexte, dependances = {}) {
 		main.hidden = temps.hidden = !bloc.main;
 		ecrire(main, bloc.main ? `${bloc.main.pseudo} a la main` : '');
 		rafraichirTemps();
-		rendreParties(socle, parties, bloc.partiesTrouvees);
+		rendreParties(socle, parties, bloc.partiesTrouvees, bloc.artistesRestants);
 		const pseudos = new Map((vue.joueurs ?? []).map(joueur => [joueur.id, joueur.pseudo]));
 		const noms = bloc.joueursBloques.map(id => pseudos.get(id) ?? 'Joueur parti');
 		const actuels = Array.from(listeBloques.children, enfant => enfant.textContent);

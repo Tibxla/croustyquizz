@@ -21,9 +21,8 @@ import fr.croustyquizz.manche.Destination;
 /** Capture avant commit sous le verrou, puis publication des seules destinations modifiées. */
 @Component
 public final class PublicationDeVues {
-	static final String SON_ECRAN_MODIFIE = "son-ecran-modifie";
 	private static final String SOIREE_TERMINEE = "soiree-terminee";
-	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT, SON_ECRAN_MODIFIE,
+	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT,
 			"suggestions-chansons-modifiees", "favoris-chansons-modifies", "joueurs-modifies");
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PublicationDeVues.class);
 	private final AssembleurDeVues assembleur;
@@ -66,8 +65,8 @@ public final class PublicationDeVues {
 		if (destinations.remove(Destination.TOUTES_LES_MANETTES)) {
 			commun.joueurs(soireeId).forEach(id -> destinations.add(Destination.joueur(id)));
 		}
-		// Le son de l’Écran et le catalogue ciblent la Console. Les changements de Délégation et de présence
-		// gardent leurs destinataires explicites (#67, #8).
+		// Le catalogue cible la Console. Les changements de Délégation et de présence gardent leurs destinataires
+		// explicites (#67, #8).
 		if (destinations.contains(Destination.CONSOLE) && !DIFFUSION_CIBLEE.contains(typeEvenement)) {
 			var deleguees = delegues.apply(soireeId);
 			if (!deleguees.isEmpty()) {

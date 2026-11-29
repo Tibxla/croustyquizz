@@ -7,45 +7,6 @@ import { creerEcranKaraoke } from '../../src/main/resources/static/js/modes/kara
 import { monterMusiqueDAttenteSalle } from '../../src/main/resources/static/js/pilotage-musique-attente.mjs';
 import { creerBanc, creerDocument, terminerMicrotaches, vue } from './karaoke-dom-factice.mjs';
 
-test('masquer le choix du dossier rend le focus au podium et l’activation du son respecte ce choix', async t => {
-	const document = creerDocument();
-	document.defaultView = { navigator: {}, crypto, URL };
-	const creerElement = document.createElement;
-	document.createElement = balise => Object.assign(creerElement(balise), {
-		play: async () => {}, pause() {}, load() {},
-	});
-	const zone = document.createElement('div');
-	const titre = document.createElement('h2');
-	titre.textContent = 'Podium final';
-	const choisir = document.createElement('button');
-	choisir.setAttribute('data-choisir-dossier', '');
-	const activer = document.createElement('button');
-	activer.setAttribute('data-activer-son', '');
-	const aide = document.createElement('p');
-	aide.setAttribute('data-aide-son', '');
-	const pastille = document.createElement('p');
-	pastille.setAttribute('data-son-etat', '');
-	zone.append(choisir, activer, aide, pastille, document.createElement('input'));
-	document.body.append(titre, zone);
-	const audio = monterAudioSalle(zone, 'soiree', { titrePodium: titre });
-	t.after(() => audio.detruire());
-
-	choisir.focus();
-	audio.masquerChoix(true);
-	assert.equal(choisir.hidden, true);
-	assert.equal(document.activeElement === titre, true);
-
-	activer.focus();
-	await audio.activerSon();
-	assert.equal(activer.hidden, true);
-	assert.equal(choisir.hidden, true);
-	assert.equal(document.activeElement === titre, true);
-
-	audio.masquerChoix(false);
-	assert.equal(choisir.hidden, false);
-	assert.equal(document.activeElement === titre, true);
-});
-
 test('le même lecteur joue la Musique d’attente pendant la préparation puis la Chanson au départ', { timeout: 3000 }, async t => {
 	const attente = { name: 'Ambiance.ogg', webkitRelativePath: 'Musique/Attente/Ambiance.ogg' };
 	const chanson = { name: 'Artiste - Chanson.wav', webkitRelativePath: 'Musique/Artiste - Chanson.wav' };
@@ -376,7 +337,7 @@ test('une absence décidée pendant une coupure ne part pas si une autre fenêtr
 
 // Une page `ecran.html` réduite à sa zone audio, avec de faux éléments média et les vrais Web Locks de Node.
 function ecranDeSalle(t, ouverteA, {
-	verrous = navigator.locks, soireeId = 'soiree', bibliotheque = CATALOGUE_VIDE, urlsIllisibles = [],
+	verrous = navigator.locks, soireeId = 'soiree', bibliotheque = CATALOGUE_VIDE, urlsIllisibles = [], ecranInstalle = false,
 } = {}) {
 	const document = creerDocument(), creer = document.createElement;
 	let lecture = Promise.withResolvers();
@@ -403,25 +364,14 @@ function ecranDeSalle(t, ouverteA, {
 	};
 	document.defaultView = { navigator: verrous ? { locks: verrous } : {}, BroadcastChannel, performance: { timeOrigin: ouverteA },
 		crypto: globalThis.crypto, URL: { createObjectURL: fichier => `blob:${fichier.name}`, revokeObjectURL() {} } };
-	const zone = document.createElement('div');
-	zone.hidden = true;
-	const element = (tag, attribut) => {
-		const enfant = document.createElement(tag);
-		if (attribut) enfant.setAttribute(attribut, '');
-		zone.append(enfant);
-		return enfant;
-	};
-	const ecran = {
-		choisir: element('button', 'data-choisir-dossier'), choix: element('input'), aide: element('p', 'data-aide-son'),
-		pastille: element('p', 'data-son-etat'), activer: element('button', 'data-activer-son'),
-		credit: element('p', 'data-credit-salle'),
-	};
-	document.body.append(zone);
-	ecran.salle = monterAudioSalle(zone, soireeId, { bibliotheque });
+	const credit = document.createElement('p');
+	credit.setAttribute('data-credit-salle', '');
+	document.body.append(credit);
+	const ecran = { credit, document };
+	ecran.salle = monterAudioSalle(document, ecranInstalle ? null : soireeId, { bibliotheque });
 	t.after(() => ecran.salle.detruire());
 	ecran.salle.reglerMusiqueDAttente(true);
 	return Object.assign(ecran, {
-		zone,
 		joue: () => !ecran.audio.paused && ecran.audio.src.startsWith('blob:'),
 		attendreLecture() {
 			lecture = Promise.withResolvers();
@@ -434,16 +384,14 @@ function ecranDeSalle(t, ouverteA, {
 			});
 		},
 		choisirDossier(fichiers) {
-			ecran.choix.files = fichiers;
-			ecran.choix.dispatchEvent({ type: 'change' });
+			ecran.salle.choisirDossier(fichiers);
 		},
 	});
 }
 
-test('« Activer le son » redevient disponible après un refus de désignation au Karaoké', async t => {
+test('un refus de désignation au Karaoké apparaît dans le suivi de l’Écran', async t => {
 	const ecran = ecranDeSalle(t, 100, { verrous: null, bibliotheque: AVEC_CHANSON });
-	const { salle } = ecran;
-	const document = ecran.zone.ownerDocument;
+	const { salle, document } = ecran;
 	const b = creerBanc((zones, contexte) => creerEcranKaraoke(zones, Object.assign(contexte, { audioSalle: salle,
 		signalerSonDeManche: salle.signalerSonDeManche, crediterSonDeManche: salle.crediterSonDeManche }),
 	{ document, requestAnimationFrame() {}, cancelAnimationFrame() {} }), 'ECRAN', document);
@@ -451,18 +399,19 @@ test('« Activer le son » redevient disponible après un refus de désignation 
 	b.connecter('synchronisee');
 	b.module.afficher(vue({ lecteurDesigneId: 'ailleurs' }), { source: 'capture' });
 	await terminerMicrotaches();
-	ecran.activer.click();
+	assert.equal(salle.etatLecteur().incidentManche, 'AUTRE_LECTEUR_CHANSON');
+	await salle.activerSon();
 	await terminerMicrotaches();
 	assert.equal(b.appels.length, 1);
-	assert.equal(ecran.activer.hidden, true);
 	b.appels[0].resolve({ statut: 409 });
 	await terminerMicrotaches();
 	assert.equal(b.appels.length, 1);
-	assert.equal(ecran.activer.hidden, false);
-	ecran.activer.click();
-	await terminerMicrotaches();
-	assert.deepEqual(b.appels.map(({ args: [methode, chemin] }) => [methode, chemin.split('/').at(-1)]),
-		[['PUT', 'lecteur'], ['PUT', 'lecteur']]);
+	assert.equal(salle.etatLecteur().incidentManche, 'RELAIS_CHANSON_EN_ECHEC');
+	assert.doesNotMatch(b.principale.textContent, /autre Écran|relais/i);
+	b.connecter('coupure');
+	assert.doesNotMatch(b.principale.textContent, /connexion perdue/i);
+	b.module.demonter();
+	assert.equal(salle.etatLecteur().incidentManche, null);
 });
 
 test('un catalogue reçu en cours de Musique d’attente ajoute ses morceaux sans couper le morceau du Lieu', async t => {
@@ -470,7 +419,7 @@ test('un catalogue reçu en cours de Musique d’attente ajoute ses morceaux san
 	const ecran = ecranDeSalle(t, 100, { verrous: null, bibliotheque: catalogue.promise });
 	const lecture = ecran.attendreLecture();
 	ecran.choisirDossier([morceauAttente('Fête')]);
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	assert.equal(await lecture, 'blob:Fête.ogg');
 	ecran.audio.currentTime = 1.5;
 	const pause = ecran.audio.pause;
@@ -489,17 +438,6 @@ test('un catalogue reçu en cours de Musique d’attente ajoute ses morceaux san
 	await terminerMicrotaches();
 	assert.equal(ecran.audio.src, libre.url);
 	assert.equal(await suivante, libre.url);
-});
-
-test('l’Écran de salle masque les commandes audio au Podium sans titre fourni', async t => {
-	const { salle, choisir, activer } = ecranDeSalle(t, 100, { verrous: null });
-	choisir.focus();
-	salle.masquerChoix(true);
-	assert.equal(choisir.hidden, true);
-
-	activer.focus();
-	await salle.activerSon();
-	assert.equal(activer.hidden, true);
 });
 
 test('deux Soirées du même navigateur signalent chacune la disponibilité de leurs morceaux', { timeout: 3000 }, async t => {
@@ -540,10 +478,10 @@ test('deux Soirées jouent leur Musique d’attente indépendamment, même penda
 	const premiere = ecranDeSalle(t, 100, { soireeId: 'premiere', bibliotheque: CATALOGUE });
 	const seconde = ecranDeSalle(t, 200, { soireeId: 'seconde', bibliotheque: CATALOGUE });
 	const lecturePremiere = premiere.attendreLecture();
-	premiere.activer.click();
+	void premiere.salle.activerSon();
 	const morceau = await lecturePremiere;
 	const lectureSeconde = seconde.attendreLecture();
-	seconde.activer.click();
+	void seconde.salle.activerSon();
 	assert.equal(await lectureSeconde, morceau);
 	assert.equal(premiere.audio.paused, false, 'les deux Soirées jouent ensemble');
 	assert.equal(await seconde.salle.signalerSonDeManche(true), true);
@@ -551,28 +489,41 @@ test('deux Soirées jouent leur Musique d’attente indépendamment, même penda
 	assert.equal(premiere.audio.paused, false, 'le son de Manche ne suspend que sa Soirée');
 });
 
-test('l’Écran de salle qui annule « Choisir le dossier » laisse jouer celui qui a le dossier', { timeout: 3000 }, async t => {
+test('l’Écran installé conserve le son autorisé et le catalogue en changeant de Soirée', { timeout: 3000 }, async t => {
+	const ecran = ecranDeSalle(t, 200, { ecranInstalle: true, bibliotheque: CATALOGUE });
+	const autre = ecranDeSalle(t, 100, { soireeId: 'premiere', bibliotheque: CATALOGUE });
+	await ecran.salle.activerSon();
+	assert.doesNotMatch(ecran.audio.src, /\/bibliotheque\//, 'l’installation attend une Soirée pour jouer');
+	const lecture = ecran.attendreLecture();
+	ecran.salle.suivreSoiree('premiere');
+	assert.equal(await lecture, '/bibliotheque/attente/kevin-macleod-ambiance.mp3');
+	await terminerMicrotaches();
+	assert.match(ecran.credit.textContent, /Kevin MacLeod · CC BY 4.0/);
+
+	const relais = autre.attendreLecture();
+	void autre.salle.activerSon();
+	const suivante = ecran.attendreLecture();
+	ecran.salle.suivreSoiree('seconde');
+	await Promise.all([relais, suivante]);
+	await terminerMicrotaches();
+	assert.equal(ecran.salle.etat().sonDebloque, true);
+	assert.equal(autre.audio.paused, false, 'la première Soirée reprend le son');
+	ecran.salle.suivreSoiree(null);
+	assert.equal(ecran.audio.paused, true);
+	assert.equal(ecran.credit.hidden, true);
+});
+
+test('un Écran sans dossier ni Bibliothèque de base laisse jouer celui du Lieu', { timeout: 3000 }, async t => {
 	const ancien = ecranDeSalle(t, 100);
-	assert.equal(ancien.zone.hidden, false);
 	const premiere = ancien.attendreLecture();
-	ancien.activer.click();
-	await ancien.sonActive();
+	await ancien.salle.activerSon();
 	ancien.choisirDossier([morceauAttente('Ambiance'), { name: 'notes.txt', webkitRelativePath: 'Musique/notes.txt' }]);
 	assert.equal(await premiere, 'blob:Ambiance.ogg');
-	assert.equal(ancien.pastille.textContent, 'Son activé · 1 morceau');
-	assert.equal(ancien.choix.value, '');
+	assert.equal(ancien.salle.etat().dossier.length, 1);
 	assert.equal((await candidaturesDe(ancien.salle.lecteurId)).length, 1);
 
 	const nouveau = ecranDeSalle(t, 200);
-	let selecteurOuvert = false;
-	nouveau.choix.addEventListener('click', () => { selecteurOuvert = true; });
-	nouveau.choisir.click();
-	assert.equal(selecteurOuvert, true);
-	// Le sélecteur est annulé : aucun événement change.
-	await nouveau.sonActive();
-	assert.equal(nouveau.activer.hidden, true);
-	assert.equal(nouveau.aide.textContent, '');
-	assert.equal(nouveau.pastille.textContent, 'Son activé');
+	await nouveau.salle.activerSon();
 	assert.deepEqual(await candidaturesDe(nouveau.salle.lecteurId), []);
 	await laisserPasser();
 	assert.equal(ancien.joue(), true, 'l’ancien Écran continue de jouer');
@@ -586,7 +537,7 @@ test('l’Écran de salle qui annule « Choisir le dossier » laisse jouer celui
 test('sans Web Locks, en http:// hors localhost, l’Écran de salle joue seul la Musique d’attente', { timeout: 3000 }, async t => {
 	const ecran = ecranDeSalle(t, 100, { verrous: null });
 	const lecture = ecran.attendreLecture();
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	await ecran.sonActive();
 	ecran.choisirDossier([morceauAttente('Ambiance')]);
 	assert.equal(await lecture, 'blob:Ambiance.ogg');
@@ -614,26 +565,23 @@ test('sans dossier, la Bibliothèque de base joue en attente dès le son activé
 
 test('l’Écran de salle affiche le crédit du morceau de la bibliothèque qui joue, jamais celui d’un fichier du Lieu', { timeout: 3000 }, async t => {
 	const ecran = ecranDeSalle(t, 100, { bibliotheque: Promise.resolve(CATALOGUE) });
-	assert.equal(ecran.activer.hidden, false, 'Activer le son se propose dès l’ouverture');
-	assert.equal(ecran.pastille.textContent, 'Son coupé');
 	assert.equal(ecran.credit.hidden, true);
 	await new Promise(resolve => { const retirer = ecran.salle.surChangement(({ morceauxDisponibles }) => {
 		if (morceauxDisponibles) { retirer(); resolve(); } }); });
-	assert.equal(ecran.aide.textContent, 'Bibliothèque de base');
+	assert.equal(ecran.salle.etatLecteur().sourceMusique, 'BIBLIOTHEQUE_DE_BASE');
 	const lecture = ecran.attendreLecture();
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	assert.equal(await lecture, '/bibliotheque/attente/kevin-macleod-ambiance.mp3');
 	await terminerMicrotaches();
 	assert.equal(ecran.credit.hidden, false);
-	assert.equal(ecran.pastille.textContent, 'Son activé');
-	assert.equal(ecran.choisir.hidden, false, 'le dossier du Lieu reste facultatif');
+	assert.equal(ecran.salle.etatLecteur().sonAutorise, true);
 	assert.equal(ecran.credit.textContent, 'Musique : « Ambiance\u00a0», Kevin MacLeod · CC BY 4.0');
 	const relais = ecran.attendreLecture();
 	ecran.choisirDossier([{ name: 'Kevin MacLeod - Ambiance.ogg', webkitRelativePath: 'Musique/Attente/Kevin MacLeod - Ambiance.ogg' }]);
 	assert.equal(await relais, 'blob:Kevin MacLeod - Ambiance.ogg', 'le morceau du Lieu remplace son homonyme');
 	await terminerMicrotaches();
 	assert.equal(ecran.credit.hidden, true);
-	assert.equal(ecran.aide.textContent, '1 fichier audio en plus de la Bibliothèque de base');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, null);
 });
 
 test('le crédit de la Chanson prend la place de celui de la Musique d’attente dans le pied, sur une ligne qui garde la licence', { timeout: 3000 }, async t => {
@@ -641,7 +589,7 @@ test('le crédit de la Chanson prend la place de celui de la Musique d’attente
 	await new Promise(resolve => { const retirer = ecran.salle.surChangement(({ morceauxDisponibles }) => {
 		if (morceauxDisponibles) { retirer(); resolve(); } }); });
 	const lecture = ecran.attendreLecture();
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	await lecture;
 	await terminerMicrotaches();
 	assert.equal(ecran.credit.textContent, 'Musique : « Ambiance\u00a0», Kevin MacLeod · CC BY 4.0');
@@ -689,53 +637,53 @@ test('une fenêtre qui n’a que la Bibliothèque de base ne prend pas la Musiqu
 	assert.deepEqual(await relais, libre);
 });
 
-test('l’Écran de salle indique quand le dossier choisi ne fournit aucun morceau lisible dans Attente', { timeout: 3000 }, async t => {
+test('l’Écran de salle signale à la Console quand le dossier choisi ne fournit aucun morceau lisible dans Attente', { timeout: 3000 }, async t => {
 	const ecran = ecranDeSalle(t, 100, { verrous: null, urlsIllisibles: ['blob:Abîmé.ogg'] });
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	await ecran.sonActive();
 	ecran.choisirDossier([morceauAttente('Abîmé')]);
-	assert.equal(ecran.aide.textContent, '');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, null);
 	await terminerMicrotaches();
-	assert.equal(ecran.aide.textContent, 'Aucun morceau lisible dans Attente');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, 'ATTENTE_ILLISIBLE');
 
 	ecran.choisirDossier([{ name: 'Chanson.ogg', webkitRelativePath: 'Musique/Chanson.ogg' }]);
-	assert.equal(ecran.aide.textContent, 'Aucun morceau lisible dans Attente');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, 'ATTENTE_ILLISIBLE');
 
 	const lecture = ecran.attendreLecture();
 	ecran.choisirDossier([morceauAttente('Ambiance')]);
 	assert.equal(await lecture, 'blob:Ambiance.ogg');
-	assert.equal(ecran.aide.textContent, '');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, null);
 });
 
 test('la Bibliothèque de base reste disponible quand le dossier du Lieu n’a plus d’Attente lisible', { timeout: 3000 }, async t => {
 	const ecran = ecranDeSalle(t, 100, { verrous: null, bibliotheque: CATALOGUE,
 		urlsIllisibles: ['blob:Abîmé.ogg', 'blob:Kevin MacLeod - Ambiance.ogg'] });
-	ecran.activer.click();
+	void ecran.salle.activerSon();
 	await ecran.sonActive();
 
 	const disponibilites = [];
 	ecran.salle.surChangement(({ morceauxDisponibles }) => disponibilites.push(morceauxDisponibles));
-	const aide = 'Aucun morceau lisible dans Attente du dossier · Bibliothèque de base';
+	const incident = 'ATTENTE_ILLISIBLE';
 	for (const nom of ['Abîmé', 'Kevin MacLeod - Ambiance']) {
 		ecran.choisirDossier([morceauAttente(nom)]);
-		assert.equal(ecran.aide.textContent, '1 fichier audio en plus de la Bibliothèque de base');
+		assert.equal(ecran.salle.etatLecteur().etatDossier, null);
 		await terminerMicrotaches();
 		// Si la bibliothèque joue en premier, avancer jusqu’au fichier du Lieu.
-		if (ecran.aide.textContent !== aide) {
+		if (ecran.salle.etatLecteur().etatDossier !== incident) {
 			ecran.audio.dispatchEvent({ type: 'ended' });
 			await terminerMicrotaches();
 		}
-		assert.equal(ecran.aide.textContent, aide);
+		assert.equal(ecran.salle.etatLecteur().etatDossier, incident);
 		assert.equal(ecran.audio.src, libre.url, 'la bibliothèque joue même si le fichier illisible lui était homonyme');
 		assert.equal(ecran.credit.hidden, false);
 	}
 
 	ecran.choisirDossier([{ name: 'Chanson.ogg', webkitRelativePath: 'Musique/Chanson.ogg' }]);
-	assert.equal(ecran.aide.textContent, aide);
+	assert.equal(ecran.salle.etatLecteur().etatDossier, incident);
 	assert.ok(disponibilites.every(disponible => disponible === true));
 
 	const lecture = ecran.attendreLecture();
 	ecran.choisirDossier([morceauAttente('Ambiance')]);
 	assert.equal(await lecture, 'blob:Ambiance.ogg');
-	assert.equal(ecran.aide.textContent, '1 fichier audio en plus de la Bibliothèque de base');
+	assert.equal(ecran.salle.etatLecteur().etatDossier, null);
 });

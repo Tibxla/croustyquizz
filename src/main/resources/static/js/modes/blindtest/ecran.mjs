@@ -45,15 +45,16 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	(socle.laterale ?? socle.principale).append(titreParties, parties);
 
 	const audioSalle = contexte.audioSalle;
-	let bloc, detruit = false, etapeSautee;
+	let bloc, detruit = false, etapeSautee, sonActif = audioSalle?.etat().sonDebloque ?? true;
+	const signaler = incident => audioSalle?.signalerIncidentManche?.(incident);
 	const lecteur = creerLecteurExtrait({ audio, verrous,
 		signalerSonDeManche: actif => contexte.signalerSonDeManche(actif),
-		sonActive: () => audioSalle?.etat().sonDebloque ?? true,
+		sonActive: () => sonActif,
 		maintenantServeur: () => contexte.maintenantServeur(),
-		surBlocage: () => audioSalle?.signalerSonBloque?.() });
-	let sonActif = audioSalle?.etat().sonDebloque;
+		surBlocage: () => audioSalle?.signalerBlocage(), surIllisible: () => signaler('EXTRAIT_ILLISIBLE'),
+		surLecture: () => signaler(null) });
 	const retirerAudio = audioSalle?.surChangement(({ sonDebloque }) => {
-		if (sonDebloque === sonActif) return;
+		if (sonActif === sonDebloque) return;
 		sonActif = sonDebloque;
 		void lecteur.relancer();
 	});
@@ -85,7 +86,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 		animer(main, 'main', origine);
 		temps.hidden = bloc.phase !== 'EXTRAIT' && bloc.phase !== 'PROPOSITION';
 		rafraichirTemps();
-		const nouvelles = rendreParties(socle, parties, bloc.partiesTrouvees);
+		const nouvelles = rendreParties(socle, parties, bloc.partiesTrouvees, bloc.artistesRestants);
 		titreParties.hidden = parties.hidden;
 		// Une capture retire l'animation en cours ; une vue sans nouvelle partie ne la relance pas.
 		if (nouvelles || origine?.source !== 'evenement') animer(parties, 'parties', origine);
@@ -107,6 +108,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 	return {
 		afficher(vue, origine) {
 			if (detruit) return;
+			if (bloc?.etapeId !== vue.blindtest.etapeId) signaler(null);
 			bloc = vue.blindtest;
 			rendre(origine);
 			void lecteur.suivre(bloc);
@@ -116,6 +118,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 			detruit = true;
 			lecteur.detruire();
 			retirerAudio?.();
+			signaler(null);
 			socle.detruire();
 		},
 	};

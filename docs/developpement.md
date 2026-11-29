@@ -29,7 +29,36 @@ Le premier lancement télécharge Maven, les dépendances et l'image PostgreSQL 
 
 ### Soirées de démonstration et accès temps réel
 
-En `dev` et `recette`, seules les Soirées de démonstration, dont l'UUID est absent de la base, autorisent un abonnement STOMP anonyme au canal de salle. Le jeton d'Animateur de démonstration est réservé à ces mêmes Soirées. Pour une Soirée enregistrée, l'Écran de salle transmet sa clé dans l'en-tête `Authorization` de `CONNECT`, et le Joueur transmet son jeton de reconnexion. La Console utilise la session de l'Animateur. À chaque abonnement de l'Animateur, le serveur vérifie que la Soirée appartient à son Lieu. Voir les [contrats HTTP et STOMP](api/README.md) et la [recette d'une Soirée de démonstration](ecrans.md).
+En `dev` et `recette`, seules les Soirées de démonstration, dont l'UUID est absent de la base, autorisent un abonnement STOMP anonyme au canal de salle. Le jeton d'Animateur de démonstration est réservé à ces mêmes Soirées. Pour une Soirée enregistrée, l'Écran de salle transmet sa clé de Soirée ou son jeton d'installation dans l'en-tête `Authorization` de `CONNECT`, et le Joueur transmet son jeton de reconnexion. La Console utilise la session de l'Animateur. À chaque abonnement de l'Animateur, le serveur vérifie que la Soirée appartient à son Lieu. Voir les [contrats HTTP et STOMP](api/README.md) et la [recette d'une Soirée de démonstration](ecrans.md).
+
+### Tester l’installation de l’Écran d’une Salle
+
+Pour changer de port, lancer par exemple `./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8314`.
+
+1. Inscrire un Lieu depuis `/inscription.html`, puis ouvrir « Salles du Lieu ».
+2. Choisir « Installer l’Écran de cette Salle » et ouvrir le lien dans le profil Chrome réservé à l’Écran. La Bibliothèque de base est sélectionnée par défaut. Pour tester l’ajout d’un dossier du Lieu, y placer des morceaux dans le sous-dossier `Attente`, puis le choisir à l’installation. Sur `localhost`, Chrome peut mémoriser le dossier et sa permission de lecture.
+3. Terminer l’installation, ouvrir une Soirée dans cette Salle et vérifier qu’elle s’affiche avec la Musique d’attente et son crédit. Voir la [recette détaillée](ecrans.md#installer-un-écran-dans-sa-salle-314).
+
+#### Chrome en plein écran avec le son autorisé
+
+Pour ouvrir le lien d’appairage, utiliser le même `--user-data-dir`, viser le lien et retirer temporairement `--kiosk`. Après l’installation, fermer les fenêtres de ce profil, puis ouvrir l’adresse fixe `/ecran.html` avec les options ci-dessous.
+
+**Linux**
+
+```bash
+google-chrome --user-data-dir="$HOME/.config/croustyquizz-ecran" \
+  --autoplay-policy=no-user-gesture-required --kiosk http://localhost:8080/ecran.html
+```
+
+**Windows, PowerShell**
+
+```powershell
+& "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" `
+  "--user-data-dir=$env:LOCALAPPDATA\CroustyQuizzEcran" `
+  --autoplay-policy=no-user-gesture-required --kiosk http://localhost:8080/ecran.html
+```
+
+Avec une télé en second écran, démarrer sans `--kiosk`, déplacer la fenêtre sur la télé et appuyer sur F11. Sans l’option de lecture automatique, cliquer sur « Activer le son » si Chrome le demande à l’installation. Après un redémarrage, consulter « Plus » → « Écrans des Salles » dans la Console pour vérifier le son. Pour installer l’Écran sur le poste d’un Lieu, suivre le [guide de déploiement](deploiement.md#installer-lécran-de-salle-sur-la-machine-de-la-télé).
 
 ## Tests
 

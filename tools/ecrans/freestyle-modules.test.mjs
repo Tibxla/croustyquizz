@@ -196,7 +196,7 @@ test('l’identifiant opaque ne dépend ni du dossier choisi, ni de la casse, ni
 });
 
 function creerSalle({ lecteurId = 'l', position = 0, autoriser = () => true } = {}) {
-	const appels = [], rappels = {};
+	const appels = [], rappels = {}, incidents = [];
 	const captureLe = Date.parse('2026-11-24T20:00:06Z');
 	let horloge = captureLe, positionLecteur = position;
 	const media = {
@@ -210,7 +210,7 @@ function creerSalle({ lecteurId = 'l', position = 0, autoriser = () => true } = 
 	const banc = creerBanc((zones, contexte) => {
 		zones.principale.ownerDocument.defaultView = { requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
 		contexte.audioSalle = { lecteurId, etat: () => ({ sonDebloque: true }), lecteur: media,
-			surChangement: rappel => { rappels.audio = rappel; return () => { delete rappels.audio; }; } };
+			signalerIncidentManche: incident => incidents.push(incident), surChangement: rappel => { rappels.audio = rappel; return () => { delete rappels.audio; }; } };
 		contexte.catalogueInstrumentales = { fichier: () => ({ name: 'Lumière.mp3' }), surChangement: () => () => {} };
 		contexte.signalerSonDeManche = async actif => { appels.push(actif); return actif && autoriser(rappels.audio); };
 		contexte.maintenantServeur = () => horloge;
@@ -218,7 +218,7 @@ function creerSalle({ lecteurId = 'l', position = 0, autoriser = () => true } = 
 	}, 'ECRAN');
 	const courant = (positionChronologiqueMs = 1250, etat = 'EN_COURS') => ({ ...passage, etat, positionChronologiqueMs,
 		calculeLe: new Date(captureLe).toISOString(), finPrevueLe: new Date(captureLe + 15000).toISOString() });
-	return { banc, appels, rappels, courant, avancer: ms => { horloge += ms; }, positionLecteur: () => positionLecteur,
+	return { banc, appels, rappels, incidents, courant, avancer: ms => { horloge += ms; }, positionLecteur: () => positionLecteur,
 		texte: classe => banc.principale.querySelector(`.${classe}`).textContent,
 		motActif: () => banc.principale.querySelector('.freestyle__mot').classList.contains('freestyle__mot--actif') };
 }
@@ -279,7 +279,7 @@ test('la fin du fichier garde le son de Manche et la dernière mesure jusqu’à
 		banc.module.afficher(vueEnCours);
 		await terminerMicrotaches();
 		assert.deepEqual(appels.slice(avantFin), []);
-		assert.equal(banc.principale.querySelector('[role="status"].freestyle__phase'), null);
+		assert.equal(salle.incidents.at(-1), null);
 		banc.module.afficher(vue({ courant: { ...salle.courant(), etat: 'TERMINE', positionChronologiqueMs: null }, grille: null,
 			lecteurDesigneId: 'l' }), { source: 'evenement', type: 'passage-termine' });
 		assert.deepEqual(appels.slice(avantFin), ['arrêter', false]);
@@ -296,7 +296,8 @@ test('un Écran de salle non désigné affiche la Grille sans jouer et cède la 
 		assert.deepEqual(appels, [true]);
 		assert.equal(salle.texte('freestyle__mot'), 'lumière');
 		assert.equal(salle.motActif(), true);
-		assert.doesNotMatch(banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
+		assert.equal(salle.incidents.at(-1), 'AUTRE_LECTEUR_INSTRUMENTALE');
+		assert.doesNotMatch(banc.principale.textContent, /Un autre Écran/);
 		// Après la Grille, la dernière mesure reste affichée, sans mot actif ni annonce.
 		salle.avancer(16000);
 		banc.module.afficher(vue({ courant: salle.courant(1250), grille, lecteurDesigneId: 'l' }));
@@ -364,45 +365,38 @@ test('la Console retire un Passage en attente après confirmation', async () => 
 	} finally { banc.module.demonter(); }
 });
 
-test('la déclaration désigne la fenêtre et ne propose le réessai qu’après une confirmation inconnue ou un 5xx', async () => {
+test('la déclaration signale son résultat à la Console et retente deux fois avec la même clé', { timeout: 1000 }, async () => {
 	const fichiers = [{ name: 'Nuit [92 bpm].mp3', webkitRelativePath: 'Musique/Instrumentales/Nuit [92 bpm].mp3', size: 10 }];
-	const document = (await import('./karaoke-dom-factice.mjs')).creerDocument();
-	let changer, connexion;
-	const essai = async reponse => {
+	const essai = async (reponse, resultatAttendu) => {
 		const appels = [];
+		const resultat = Promise.withResolvers();
 		const audio = { lecteurId: 'fenetre', selection: () => fichiers, mesurerDuree: async () => 95000,
-			surChangement: rappel => { changer = rappel; return () => {}; } };
-		const contexte = { soireeId: 's', surEtatConnexion: rappel => { connexion = rappel; rappel('synchronisee'); return () => {}; },
-			envoyer: (...args) => { appels.push(args); return reponse(); } };
-		const statut = document.createElement('p'), redeclarer = document.createElement('button');
-		const catalogue = monterCatalogueInstrumentales(audio, contexte, statut, redeclarer);
-		// L'empreinte passe par Web Crypto : attendre au-delà des microtâches.
-		await new Promise(resolve => setTimeout(resolve, 20));
-		return { appels, statut, redeclarer, catalogue };
+			surChangement: () => () => {},
+			signalerInstrumentales: (nombre, echec) => {
+				if (nombre !== null || echec) resultat.resolve([nombre, Boolean(echec)]);
+			} };
+		const contexte = { soireeId: 's', surEtatConnexion: rappel => { rappel('synchronisee'); return () => {}; },
+			envoyer: (...args) => { appels.push(args); return reponse(appels.length); } };
+		const catalogue = monterCatalogueInstrumentales(audio, contexte);
+		try {
+			assert.deepEqual(await resultat.promise, resultatAttendu);
+			assert.equal(appels[0][1], '/api/soirees/s/freestyle/instrumentales');
+			assert.equal(appels[0][2].lecteurId, 'fenetre');
+			assert.equal(appels[0][2].instrumentales[0].dureeMs, 95000);
+			for (const appel of appels) {
+				assert.equal(appel[3].entetes['Idempotency-Key'], appels[0][3].entetes['Idempotency-Key']);
+				assert.deepEqual(appel[2], appels[0][2]);
+			}
+			return appels.length;
+		} finally { catalogue.demonter(); }
 	};
 
-	const refus = await essai(async () => ({ statut: 422, corps: { detail: 'Fiches invalides.' } }));
-	assert.equal(refus.appels[0][1], '/api/soirees/s/freestyle/instrumentales');
-	assert.equal(refus.appels[0][2].lecteurId, 'fenetre');
-	assert.equal(refus.appels[0][2].instrumentales[0].dureeMs, 95000);
-	assert.equal(refus.statut.textContent, 'Fiches invalides.');
-	assert.equal(refus.redeclarer.hidden, true);
-	refus.redeclarer.click();
-	assert.equal(refus.appels.length, 1);
-	refus.catalogue.demonter();
-
-	for (const reponse of [async () => { throw new TypeError('réseau'); }, async () => ({ statut: 503, corps: {} })]) {
-		let tentative = 0;
-		const panne = await essai(() => (tentative++ ? Promise.resolve({ statut: 200, corps: {} }) : reponse()));
-		assert.equal(panne.redeclarer.hidden, false);
-		panne.redeclarer.click();
-		await new Promise(resolve => setTimeout(resolve, 20));
-		assert.equal(panne.appels.length, 2);
-		assert.equal(panne.appels[1][3].entetes['Idempotency-Key'], panne.appels[0][3].entetes['Idempotency-Key']);
-		assert.equal(panne.redeclarer.hidden, true);
-		panne.catalogue.demonter();
-	}
-	assert.ok(changer && connexion);
+	assert.equal(await essai(async () => ({ statut: 422 }), [null, true]), 1);
+	assert.equal(await essai(async () => ({ statut: 503 }), [null, true]), 3);
+	assert.equal(await essai(async tentative => {
+		if (tentative === 1) throw new TypeError('réseau');
+		return { statut: tentative === 2 ? 503 : 200 };
+	}, [1, false]), 3);
 });
 
 // Freestyle à plusieurs (#74).
@@ -630,7 +624,7 @@ test('un Passage à plusieurs garde le lecteur désigné et continue de jouer pe
 		autre.banc.module.afficher(vue({ courant: enSceneSur(autre, 1250), grille, lecteurDesigneId: 'l' }), capture);
 		await terminerMicrotaches();
 		assert.deepEqual(autre.appels, [true]);
-		assert.doesNotMatch(autre.banc.principale.textContent, /Un autre Écran de salle joue l’Instrumentale/);
+		assert.equal(autre.incidents.at(-1), 'AUTRE_LECTEUR_INSTRUMENTALE');
 		assert.equal(autre.texte('freestyle__interprete'), 'Zoé');
 	} finally { autre.banc.module.demonter(); }
 });

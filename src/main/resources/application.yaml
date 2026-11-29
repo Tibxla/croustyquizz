@@ -36,13 +36,21 @@ server:
         same-site: lax
 
 croustyquizz:
+  contacts:
+    adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
+  campagnes:
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      numero-expediteur: ${TWILIO_NUMERO_EXPEDITEUR:}
+      modele-essai: ${TWILIO_MODELE_ESSAI:sms_marketing_promotions}
   tempsreel:
     delai-eviction-vues: 24h
   # Limite de requêtes (#4, #238) : une rafale, puis un jeton regagné à chaque intervalle, par seuil et par clé.
   # Justification de chaque seuil dans ReglagesDesLimites ; réglage dans docs/deploiement.md.
   limites:
     actif: true
-    # Par seuil : chacun a sa table. Environ 200 octets par clé : au pire, 12 tables × 20 000 clés font 48 Mo.
+    # Chaque table est plafonnée. À 200 octets par clé, 13 tables de 20 000 clés représentent environ 52 Mo.
     plafond-cles: 20000
     # Par jeton. La Manette attend la réponse avant un nouveau Buzz : 5 par seconde reste hors de portée d'un doigt.
     buzz:
@@ -78,6 +86,10 @@ croustyquizz:
     inscription-adresse:
       rafale: 20
       intervalle: 30s
+    # Par adresse IP : une salle peut s’inscrire d’un coup, puis les essais sont espacés.
+    inscription-contact:
+      rafale: 60
+      intervalle: 6s
   manche:
     # Transition du Pilotage Automatique entre deux Manches (#123).
     dureeTransitionSecondes: 15

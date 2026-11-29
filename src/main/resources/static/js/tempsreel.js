@@ -112,7 +112,7 @@ export function suivreVue({ destination, routeEtat, surVue, surEtat = () => {}, 
 				appliquer(suivi, message);
 			}
 			suivi.tampon = [];
-			if (actif(suivi)) surEtat('synchronisee', suivi.id);
+			if (actif(suivi)) surEtat('synchronisee');
 		} catch {
 			recommencer(suivi);
 		}

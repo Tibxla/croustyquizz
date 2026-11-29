@@ -6,7 +6,6 @@ import java.util.UUID;
 import fr.croustyquizz.manche.Acteur;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.core.annotation.Order;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
@@ -68,41 +67,31 @@ public final class RegistreAbonnements implements ExecutorChannelInterceptor {
 
 	/** Un UUID identifie une seule connexion vivante et exactement cette destination. */
 	public synchronized boolean estInstalle(UUID abonnementId, String destination) {
-		var installation = abonnementUnique(abonnementId);
-		return installation != null && destination.equals(installation.getValue().destination());
+		var abonnement = abonnementUnique(abonnementId);
+		return abonnement != null && destination.equals(abonnement.destination());
 	}
 
 	/** La barrière métier exige aussi le même Acteur que la connexion STOMP. */
 	public synchronized boolean estInstalle(UUID abonnementId, String destination, Acteur acteur) {
-		return connexionInstallee(abonnementId, destination, acteur) != null;
+		var abonnement = abonnementUnique(abonnementId);
+		return abonnement != null && destination.equals(abonnement.destination()) && acteur.equals(abonnement.acteur());
 	}
 
-	synchronized String connexionInstallee(UUID abonnementId, String destination, Acteur acteur) {
-		var installation = abonnementUnique(abonnementId);
-		if (installation == null) {
-			return null;
-		}
-		var abonnement = installation.getValue();
-		return destination.equals(abonnement.destination()) && acteur.equals(abonnement.acteur())
-				? installation.getKey() : null;
-	}
-
-	private Map.Entry<String, Abonnement> abonnementUnique(UUID abonnementId) {
-		Map.Entry<String, Abonnement> trouve = null;
-		for (var connexion : connexions.entrySet()) {
-			Abonnement candidat = connexion.getValue().get(abonnementId);
+	private Abonnement abonnementUnique(UUID abonnementId) {
+		Abonnement trouve = null;
+		for (var connexion : connexions.values()) {
+			Abonnement candidat = connexion.get(abonnementId);
 			if (candidat != null) {
 				if (trouve != null) {
 					return null;
 				}
-				trouve = Map.entry(connexion.getKey(), candidat);
+				trouve = candidat;
 			}
 		}
 		return trouve;
 	}
 
 	@EventListener
-	@Order(0)
 	public synchronized void deconnecter(SessionDisconnectEvent evenement) {
 		connexions.remove(evenement.getSessionId());
 	}

@@ -1,5 +1,6 @@
 import { appeler, appelerAvecCsrf } from './api.js';
 import { consulterSession, renvoyerVersConnexion } from './compte.mjs';
+import { monterEcransDesSalles } from './ecrans-des-salles.mjs';
 import { ouvrirDialogue } from './dialogue.mjs';
 import { monterMenuCompte } from './menu-compte.mjs';
 
@@ -36,6 +37,7 @@ export async function monterSalles(document) {
 	let aRetirer;
 	let declencheurSaisie;
 	let enCours = false;
+	let ecrans;
 
 	function afficher(confirmation, idAFocaliser) {
 		const boutonsRenommer = new Map();
@@ -57,14 +59,20 @@ export async function monterSalles(document) {
 			const retirer = boutonDeSalle(document, 'Retirer', salle, bouton => confirmerRetrait(salle, bouton));
 			boutonsRenommer.set(salle.id, renommer);
 			actions.append(renommer, retirer);
-			ligne.append(texte, actions);
+			const ecran = document.createElement('div');
+			ecran.className = 'etat-ecran';
+			ecrans?.ajouterLigne(salle, ecran);
+			ligne.append(texte, actions, ecran);
 			return ligne;
 		}));
 		liste.hidden = false;
 		statut.textContent = confirmation ?? '';
 		statut.className = 'envoi envoi--accepte';
 		statut.hidden = !confirmation;
-		if (confirmation) (boutonsRenommer.get(idAFocaliser) ?? ajouter).focus();
+		if (confirmation) {
+			(boutonsRenommer.get(idAFocaliser) ?? ajouter).focus();
+			void ecrans?.actualiser();
+		}
 	}
 
 	function saisir(salle, bouton) {
@@ -154,6 +162,10 @@ export async function monterSalles(document) {
 		return;
 	}
 	salles = resultat.corps.salles;
+	ecrans = monterEcransDesSalles(document);
+	document.defaultView.addEventListener('pagehide', evenement => {
+		if (!evenement.persisted) ecrans.demonter();
+	});
 	ajouter.hidden = false;
 	afficher();
 }

@@ -146,12 +146,15 @@ export function monter(zones, contexte) {
 			attente.resolve(contexte.signalerSonDeManche?.(true) ?? false);
 		} else void contexte.signalerSonDeManche?.(false);
 	}
-	function echec(cible) {
+	const signalerIncident = incident => audio?.signalerIncidentManche?.(incident);
+	function echec(cible, erreur) {
 		if (!cible || source !== cible) return;
 		figer();
 		cible.echec = true;
 		lecteur.detruire();
 		signalerSon(false);
+		if (erreur?.name === 'NotAllowedError') audio.signalerBlocage?.();
+		else signalerIncident('INSTRUMENTALE_ILLISIBLE');
 	}
 	// Le serveur seul termine le Passage : le son de Manche reste réservé jusqu’à passage-termine.
 	function terminerFichier(cible) {
@@ -190,18 +193,17 @@ export function monter(zones, contexte) {
 			}
 			recaler = false;
 			cible.joue = true;
+			signalerIncident(null);
 			animer();
 		} catch (erreur) {
-			if (peutLire(cible) && interruption === cible.interruption) {
-				echec(cible);
-				if (erreur?.name === 'NotAllowedError') audio.signalerSonBloque?.();
-			}
+			if (peutLire(cible) && interruption === cible.interruption) echec(cible, erreur);
 		} finally {
 			cible.demarrage = false;
 			if (!cible.joue && !cible.echec && interruption !== cible.interruption && peutLire(cible)) synchroniser();
 		}
 	}
 	function suivreSansLecteur() {
+		signalerIncident(ui.bloc.lecteurDesigneId ? 'AUTRE_LECTEUR_INSTRUMENTALE' : null);
 		positionConnue = positionServeur();
 		afficherPosition(positionConnue);
 		if (enCours()) animer();
@@ -211,7 +213,7 @@ export function monter(zones, contexte) {
 		const etapeId = actif();
 		if (source && (source.etapeId !== etapeId || !estLecteur())) arreter();
 		signalerSon(Boolean(etapeId) && !source?.echec);
-		if (!etapeId) { arreterAnimation(); return; }
+		if (!etapeId) { arreterAnimation(); signalerIncident(null); return; }
 		if (!estLecteur()) { suivreSansLecteur(); return; }
 		if (ui.bloc.etat === 'EN_PAUSE') {
 			figer();
@@ -223,7 +225,8 @@ export function monter(zones, contexte) {
 		if (!ui.synchronisee) return;
 		if (!source) {
 			const fichier = catalogue?.fichier(ui.bloc.courant.instrumentale.instrumentaleId);
-			if (!fichier || !audio.etat().sonDebloque) return;
+			if (!fichier) { signalerIncident('INSTRUMENTALE_ILLISIBLE'); return; }
+			if (!audio.etat().sonDebloque) return;
 			source = { etapeId, fichier, charge: false, joue: false, interruption: 0 };
 		}
 		if (!source.demarrage && !source.joue) void demarrer(source);
@@ -282,6 +285,7 @@ export function monter(zones, contexte) {
 		suivreDecompte(false);
 		votePublic.demonter();
 		arreter();
+		signalerIncident(null);
 		sonDeManche = false;
 		void contexte.signalerSonDeManche?.(false);
 		quitterCatalogue?.();

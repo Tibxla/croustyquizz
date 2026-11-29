@@ -32,12 +32,12 @@
         <button type="button" class="bouton" data-menu-bouton><span>Plus</span><span class="icone icone--deplier" aria-hidden="true"></span></button>
         <div class="menu" id="menu-console" data-menu hidden>
           <p class="menu__info" data-resume></p>
-          <p class="menu__info" data-menu-son-ecran></p>
           <div class="menu__groupe">
             <button type="button" class="bouton" data-musique-attente aria-describedby="musique-attente-statut" disabled>Couper la musique</button>
             <p class="menu__info" id="musique-attente-statut" data-musique-attente-statut role="status"></p>
             <a class="bouton" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
           </div>
+          <a class="bouton" href="#etats-ecrans" data-ouvrir-etats-ecrans hidden>Écrans des Salles</a>
           <button type="button" class="bouton" data-reprise disabled><span class="icone icone--resynchroniser" aria-hidden="true"></span>Resynchroniser</button>
           <button type="button" class="bouton" data-inviter-animateur aria-haspopup="dialog" hidden>Inviter un Animateur</button>
           <button type="button" class="bouton" data-deconnexion hidden>Se déconnecter</button>
@@ -171,6 +171,15 @@
       <details class="replie" open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>
       <section class="panneau photos--console" data-photos hidden></section>
       <div class="coquille__mode" data-laterale></div>
+      <details class="replie" data-ecrans-des-salles hidden>
+        <summary id="etats-ecrans">Écrans des Salles</summary>
+        <p data-etats-ecrans-statut role="status">Chargement des Écrans…</p>
+        <ul class="etats-ecrans" role="list"></ul>
+        <div data-ecrans-par-cle hidden>
+          <h3>Écrans ouverts par lien de Soirée</h3>
+          <ul class="etats-ecrans" role="list"></ul>
+        </div>
+      </details>
     </aside>
   </main>
   <noscript>Active JavaScript dans ton navigateur pour suivre la Soirée.</noscript>

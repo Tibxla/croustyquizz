@@ -211,6 +211,118 @@ $defs:
           $ref: '#/$defs/Salle'
     required:
     - salles
+  CleAppairageEcran:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+    required: [cle]
+  AppairageEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+      expireLe:
+        type: string
+        format: date-time
+    required: [cle, expireLe]
+  AccesEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      jeton:
+        type: string
+        pattern: '^ecran-salle\.[A-Za-z0-9_-]{43}$'
+    required: [jeton]
+  EtatLecteurDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      sonAutorise:
+        type: boolean
+      sourceMusique:
+        type: string
+        enum: [BIBLIOTHEQUE_DE_BASE, DOSSIER_DU_LIEU]
+        description: Bibliothèque de base seule ou complétée par un dossier du Lieu.
+      etatDossier:
+        $ref: '#/$defs/EtatDossierDeSalle'
+      incidentManche:
+        $ref: '#/$defs/IncidentSonDeManche'
+      instrumentalesDeclarees:
+        type: [integer, 'null']
+        minimum: 0
+        description: Nombre d’Instrumentales confirmées, null tant que la déclaration n’a pas abouti.
+    required: [sonAutorise, sourceMusique]
+  EtatDossierDeSalle:
+    description: Un incident du dossier du Lieu. Absent ou null si aucun incident n’est signalé.
+    enum: [ATTENTE_ILLISIBLE, INACCESSIBLE, null]
+  IncidentSonDeManche:
+    description: Un incident de lecture ou de déclaration. Absent ou null si aucun incident n’est signalé.
+    enum:
+    - AUTRE_LECTEUR_CHANSON
+    - RELAIS_CHANSON_EN_ECHEC
+    - CHANSON_ILLISIBLE
+    - EXTRAIT_ILLISIBLE
+    - AUTRE_LECTEUR_INSTRUMENTALE
+    - DECLARATION_INSTRUMENTALES_EN_ECHEC
+    - INSTRUMENTALE_ILLISIBLE
+    - null
+  SuiviEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      nomLieu:
+        type: string
+      soireeId:
+        type: [string, 'null']
+        format: uuid
+    required: [nomLieu, soireeId]
+  EtatEcranDeSalle:
+    type: object
+    additionalProperties: false
+    properties:
+      salle:
+        $ref: '#/$defs/Salle'
+      installe:
+        type: boolean
+      connecte:
+        type: boolean
+      lecteur:
+        oneOf:
+        - $ref: '#/$defs/EtatLecteurDeSalle'
+        - type: 'null'
+    required: [salle, installe, connecte, lecteur]
+  EcransDesSalles:
+    type: object
+    additionalProperties: false
+    properties:
+      ecrans:
+        type: array
+        items:
+          $ref: '#/$defs/EtatEcranDeSalle'
+    required: [ecrans]
+  EcransParCleDeSoiree:
+    type: object
+    additionalProperties: false
+    properties:
+      ecrans:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          properties:
+            connecte:
+              type: boolean
+            lecteur:
+              oneOf:
+              - $ref: '#/$defs/EtatLecteurDeSalle'
+              - type: 'null'
+          required: [connecte, lecteur]
+    required: [ecrans]
   CreationSoiree:
     type: object
     additionalProperties: false
@@ -1132,24 +1244,6 @@ $defs:
           Le dossier choisi contient au moins un fichier audio dans Attente que l’Écran de salle n’a pas
           encore écarté comme illisible.
     required: [morceauxDisponibles]
-  SignalSonEcran:
-    type: object
-    additionalProperties: false
-    properties:
-      abonnementId:
-        type: string
-        format: uuid
-        description: Abonnement actif de cet Écran de salle au canal de salle.
-      sonActive:
-        type: boolean
-        description: Le navigateur de cet Écran a autorisé le son.
-    required: [abonnementId, sonActive]
-  EtatSonEcran:
-    type: string
-    enum: [ABSENT, COUPE, ACTIVE]
-    description: >
-      ACTIVE si au moins un Écran connecté a activé le son, COUPE si tous les Écrans
-      qui ont signalé leur état ont le son coupé, ABSENT sans signal actif.
   MusiqueDAttente:
     type: object
     additionalProperties: false
@@ -1271,9 +1365,6 @@ $defs:
         $ref: '#/$defs/Soiree'
       musiqueAttente:
         $ref: '#/$defs/MusiqueDAttente'
-      sonEcran:
-        $ref: '#/$defs/EtatSonEcran'
-        default: ABSENT
       mancheActive:
         oneOf:
         - $ref: '#/$defs/Manche'
@@ -1632,7 +1723,6 @@ $defs:
         - favoris-chansons-modifies
         - instrumentales-modifiees
         - musique-attente-modifiee
-        - son-ecran-modifie
         - delegation-modifiee
       soireeId:
         type: string
@@ -1785,6 +1875,13 @@ $defs:
         - VOTE_DEJA_ENREGISTRE
         - VOTE_CLOS
         - ENREGISTREMENT_INTERDIT
+        - TEXTE_SMS_INVALIDE
+        - AUCUN_CONTACT_ELIGIBLE
+        - CLE_IDEMPOTENCE_REUTILISEE
+        - CONSENTEMENT_REQUIS
+        - MENTION_MODIFIEE
+        - NUMERO_INVALIDE
+        - LIEN_INVALIDE
       detail:
         type: string
         minLength: 1
@@ -1983,13 +2080,20 @@ $defs:
       titre:
         type: string
         maxLength: 200
-      artiste:
-        type: string
-        maxLength: 200
+      artistes:
+        type: array
+        minItems: 1
+        maxItems: 10
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
+        items:
+          type: string
+          maxLength: 200
     required:
     - numero
     - titre
-    - artiste
+    - artistes
   PropositionSaisie:
     type: object
     additionalProperties: false
@@ -2002,13 +2106,20 @@ $defs:
       titre:
         type: string
         maxLength: 200
-      artiste:
-        type: string
-        maxLength: 200
+      artistes:
+        type: array
+        minItems: 1
+        maxItems: 10
+        description: Un champ par artiste encore à trouver, « Artiste 1 », « Artiste 2 »…, interchangeables et
+          jugés ensemble contre les artistes encore demandés (ADR 0009, point 6, n° 327). Les champs au-delà de ceux
+          donnés au Buzz sont ignorés.
+        items:
+          type: string
+          maxLength: 200
     required:
     - envoiId
     - titre
-    - artiste
+    - artistes
   VerdictChamp:
     type: string
     enum:
@@ -2038,11 +2149,9 @@ $defs:
         $ref: '#/$defs/VerdictChamp'
       pointsGagnes:
         type: integer
-        enum:
-        - 0
-        - 40
-        - 60
-        - 100
+        minimum: 0
+        maximum: 100
+        description: Titre 60, et la part de chaque artiste trouvé dans les 40 points d’artiste (ADR 0009, point 8).
     required:
     - envoiId
     - etapeId
@@ -2102,6 +2211,11 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        type: string
+        minLength: 1
+        maxLength: 200
+        description: Artiste attendu visé, pour la partie ARTISTE seulement (n° 327).
       verdict:
         type: string
         enum:
@@ -2111,6 +2225,17 @@ $defs:
     - propositionId
     - partie
     - verdict
+    if:
+      properties:
+        partie:
+          const: ARTISTE
+    then:
+      required:
+      - artiste
+    else:
+      not:
+        required:
+        - artiste
   AccuseArbitrage:
     type: object
     additionalProperties: false
@@ -2134,6 +2259,11 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        type: string
+        minLength: 1
+        maxLength: 200
+        description: Artiste attendu visé, pour la partie ARTISTE seulement (n° 327).
       verdict:
         type: string
         enum:
@@ -2150,6 +2280,17 @@ $defs:
     - partie
     - verdict
     - modifie
+    if:
+      properties:
+        partie:
+          const: ARTISTE
+    then:
+      required:
+      - artiste
+    else:
+      not:
+        required:
+        - artiste
   ChampJuge:
     type: object
     additionalProperties: false
@@ -2175,6 +2316,59 @@ $defs:
         properties:
           arbitre:
             const: false
+  ArtistesJuges:
+    type: object
+    additionalProperties: false
+    description: Champs Artiste d’une Proposition jugée, réservés à la Console (n° 327). verdict vaut JUSTE dès qu’un
+      artiste est crédité à ce Joueur, FAUX sinon, NON_DEMANDE si aucun artiste n’était à trouver ; trouves liste les
+      artistes attendus qui lui sont crédités, avec leur part des points, et marque ceux que l’Animateur a accordés.
+    properties:
+      saisies:
+        type: array
+        maxItems: 10
+        items:
+          type: string
+          maxLength: 200
+      verdict:
+        $ref: '#/$defs/VerdictChamp'
+      trouves:
+        type: array
+        maxItems: 10
+        items:
+          type: object
+          additionalProperties: false
+          properties:
+            artiste:
+              type: string
+              minLength: 1
+            points:
+              type: integer
+              minimum: 1
+              maximum: 40
+            arbitre:
+              type: boolean
+              description: Vrai si l’Animateur a accordé cet artiste.
+          required:
+          - artiste
+          - points
+          - arbitre
+    required:
+    - saisies
+    - verdict
+    - trouves
+    allOf:
+    - if:
+        properties:
+          verdict:
+            const: JUSTE
+      then:
+        properties:
+          trouves:
+            minItems: 1
+      else:
+        properties:
+          trouves:
+            maxItems: 0
   PropositionJugee:
     type: object
     additionalProperties: false
@@ -2191,21 +2385,19 @@ $defs:
         minLength: 1
       titre:
         $ref: '#/$defs/ChampJuge'
-      artiste:
-        $ref: '#/$defs/ChampJuge'
+      artistes:
+        $ref: '#/$defs/ArtistesJuges'
       points:
         type: integer
-        enum:
-        - 0
-        - 40
-        - 60
-        - 100
+        minimum: 0
+        maximum: 100
+        description: Titre 60, et la part de chaque artiste trouvé dans les 40 points d’artiste (ADR 0009, point 8).
     required:
     - propositionId
     - joueurId
     - pseudo
     - titre
-    - artiste
+    - artistes
     - points
   ArbitrageMorceau:
     type: object
@@ -2217,6 +2409,13 @@ $defs:
         enum:
         - TITRE
         - ARTISTE
+      artiste:
+        oneOf:
+        - type: string
+          minLength: 1
+        - type: 'null'
+        description: Artiste visé pour la partie ARTISTE, null pour le titre (n° 327). Un artiste refusé avant la
+          Révélation redevient à trouver, donc son nom n’est pas publié (null) et l’annonce reste générique.
       joueurId:
         type: string
         format: uuid
@@ -2230,6 +2429,7 @@ $defs:
         - FAUX
     required:
     - partie
+    - artiste
     - joueurId
     - pseudo
     - verdict
@@ -2295,9 +2495,8 @@ $defs:
         minLength: 1
       points:
         type: integer
-        enum:
-        - 40
-        - 60
+        minimum: 1
+        maximum: 60
     required:
     - partie
     - valeur
@@ -2316,7 +2515,7 @@ $defs:
       else:
         properties:
           points:
-            const: 40
+            maximum: 40
   RevelationMorceau:
     type: object
     additionalProperties: false
@@ -2351,8 +2550,9 @@ $defs:
   BlindTestCommun:
     type: object
     description: Partie du bloc blindtest commune aux trois destinations. revelation n’est non nul qu’en phase
-      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION et au plus une en
-      EXTRAIT ou PROPOSITION, la seconde déclenchant la Révélation. Pendant une pause de la Manche, main porte
+      REVELATION ; avant, seules les parties déjà trouvées sont visibles, aucune en PREPARATION ; en EXTRAIT ou
+      PROPOSITION, le titre et chaque artiste déjà trouvés (n° 327), la Révélation partant quand le titre et tous les
+      artistes le sont. Pendant une pause de la Manche, main porte
       tempsRestantMs, jamais d’échéance absolue ; hors pause, l’inverse.
     properties:
       mancheId:
@@ -2392,13 +2592,19 @@ $defs:
         - type: 'null'
       partiesTrouvees:
         type: array
-        maxItems: 2
         items:
           $ref: '#/$defs/PartieTrouvee'
       revelation:
         oneOf:
         - $ref: '#/$defs/RevelationMorceau'
         - type: 'null'
+      artistesRestants:
+        oneOf:
+        - type: integer
+          minimum: 0
+        - type: 'null'
+        description: Artistes encore à trouver, annoncés seulement après le premier artiste trouvé ; null avant, pour
+          ne pas trahir un featuring (ADR 0009, point 10, n° 327).
       arbitrage:
         oneOf:
         - $ref: '#/$defs/ArbitrageMorceau'
@@ -2415,9 +2621,43 @@ $defs:
     - lecture
     - main
     - partiesTrouvees
+    - artistesRestants
     - revelation
     - arbitrage
     allOf:
+    - if:
+        properties:
+          partiesTrouvees:
+            not:
+              contains:
+                properties:
+                  partie:
+                    const: ARTISTE
+      then:
+        properties:
+          artistesRestants:
+            type: 'null'
+    - if:
+        properties:
+          phase:
+            enum:
+            - EXTRAIT
+            - PROPOSITION
+      then:
+        description: Avant la Révélation, le titre et tous les artistes ne sont jamais tous trouvés ; le dernier
+          trouvé déclenche la Révélation.
+        not:
+          required:
+          - partiesTrouvees
+          - artistesRestants
+          properties:
+            partiesTrouvees:
+              contains:
+                properties:
+                  partie:
+                    const: TITRE
+            artistesRestants:
+              const: 0
     - if:
         properties:
           phase:
@@ -2444,8 +2684,6 @@ $defs:
             type: object
           main:
             type: 'null'
-          partiesTrouvees:
-            maxItems: 1
           revelation:
             type: 'null'
     - if:
@@ -2461,8 +2699,6 @@ $defs:
                 const: EN_PAUSE
           main:
             type: object
-          partiesTrouvees:
-            maxItems: 1
           revelation:
             type: 'null'
     - if:
@@ -2560,6 +2796,14 @@ $defs:
           description: Parties encore à trouver sur ce Morceau ; une partie trouvée n’est plus demandée. Pour le
             Joueur qui a la main, parties de son formulaire, fixées au Buzz, qui restent à trouver ; une partie
             rouverte par un arbitrage pendant sa saisie n’y entre pas et ne sera pas jugée.
+        champsArtiste:
+          oneOf:
+          - type: integer
+            minimum: 0
+            maximum: 10
+          - type: 'null'
+          description: Nombre de champs Artiste du formulaire, pour le seul Joueur qui a la main (0 si aucun artiste
+            n’est demandé) ; null pour les autres, à qui il trahirait un featuring (n° 327).
         monBrouillon:
           oneOf:
           - $ref: '#/$defs/BrouillonProposition'
@@ -2571,6 +2815,7 @@ $defs:
       - bloque
       - aLaMain
       - champsDemandes
+      - champsArtiste
       - monBrouillon
     - not:
         properties:
@@ -2588,6 +2833,8 @@ $defs:
       then:
         properties:
           monBrouillon:
+            type: 'null'
+          champsArtiste:
             type: 'null'
     - if:
         properties:
@@ -4013,7 +4260,7 @@ $defs:
           items:
             $ref: '#/$defs/SuggestionChansonConsole'
         chansonsFavorites:
-          description: Identifiants des Chansons favorites de la Soirée.
+          description: Identifiants des Chansons favorites du Lieu (de la Soirée si elle est sans Lieu).
           type: array
           uniqueItems: true
           items:
@@ -5462,6 +5709,136 @@ $defs:
         echeance:
           type: string
           format: date-time
+  TexteCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [texte]
+    properties:
+      texte: { type: string }
+  ApercuCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [exemple, destinataires, segments, coutEstimeCentimes, envoiPrevuLe, immediat, modeEnvoi]
+    properties:
+      exemple: { type: string }
+      destinataires: { type: integer, minimum: 0 }
+      segments: { type: integer, minimum: 1, maximum: 6 }
+      coutEstimeCentimes: { type: integer, minimum: 0 }
+      envoiPrevuLe: { type: string, format: date-time }
+      immediat: { type: boolean }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+  ModeEnvoiCampagneSms:
+    type: string
+    enum: [SIMULE, TWILIO, TWILIO_ESSAI]
+    description: >-
+      Mode d’envoi actif sur le serveur. TWILIO transmet le texte composé.
+      TWILIO_ESSAI transmet le nom d’un modèle prédéfini de Twilio.
+  CampagneSms:
+    type: object
+    additionalProperties: false
+    required: [id, texte, demandeeLe, envoiPrevuLe, etat, envoyes, echoues, confirmationsInconnues]
+    properties:
+      id: { type: string, format: uuid }
+      texte: { type: string, minLength: 1 }
+      demandeeLe: { type: string, format: date-time }
+      envoiPrevuLe: { type: string, format: date-time }
+      etat: { type: string, enum: [PROGRAMMEE, EN_COURS, TERMINEE, ECHOUEE] }
+      envoyes: { type: integer, minimum: 0 }
+      echoues: { type: integer, minimum: 0 }
+      confirmationsInconnues: { type: integer, minimum: 0 }
+  ListeCampagnesSms:
+    type: object
+    additionalProperties: false
+    required: [campagnes, destinatairesEligibles, modeEnvoi]
+    properties:
+      destinatairesEligibles: { type: integer, minimum: 0 }
+      modeEnvoi:
+        $ref: '#/$defs/ModeEnvoiCampagneSms'
+      campagnes:
+        type: array
+        items:
+          $ref: '#/$defs/CampagneSms'
+  DetailCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [campagne, envois]
+    properties:
+      campagne:
+        $ref: '#/$defs/CampagneSms'
+      envois:
+        type: array
+        items:
+          $ref: '#/$defs/EnvoiCampagneSms'
+  EnvoiCampagneSms:
+    type: object
+    additionalProperties: false
+    required: [contactId, statut, envoyeLe, motif, identifiantPrestataire]
+    properties:
+      contactId: { type: string, format: uuid }
+      statut: { type: string, enum: [ENVOYE, ECHOUE, CONFIRMATION_INCONNUE] }
+      envoyeLe: { type: string, format: date-time, description: Date de la tentative d’envoi. }
+      motif: { type: [string, 'null'] }
+      identifiantPrestataire: { type: [string, 'null'] }
+    oneOf:
+    - properties:
+        statut: { const: ENVOYE }
+        motif: { type: 'null' }
+        identifiantPrestataire: { type: string, minLength: 1 }
+    - properties:
+        statut: { enum: [ECHOUE, CONFIRMATION_INCONNUE] }
+        motif: { type: string, minLength: 1 }
+        identifiantPrestataire: { type: 'null' }
+
+  InformationContact:
+    type: object
+    additionalProperties: false
+    required: [mention, declaration]
+    properties:
+      mention: { type: string, minLength: 1, maxLength: 600 }
+      declaration: { type: string, minLength: 1, maxLength: 120 }
+  InscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, mention, declaration]
+    properties:
+      prenom: { type: string, maxLength: 120 }
+      nom: { type: string, maxLength: 120 }
+      numero: { type: string, maxLength: 40 }
+      mention: { type: string, maxLength: 600 }
+      declaration: { type: string, maxLength: 120 }
+      consentement: { type: boolean, default: false }
+  RecuInscriptionContact:
+    type: object
+    const: { recu: true }
+  DesinscriptionContact:
+    type: object
+    additionalProperties: false
+    required: [cle]
+    properties:
+      cle: { type: string, maxLength: 80 }
+  ContactDuLieu:
+    type: object
+    additionalProperties: false
+    required: [prenom, nom, numero, consentiLe, mention]
+    properties:
+      prenom: { type: string, minLength: 1, maxLength: 120 }
+      nom: { type: string, minLength: 1, maxLength: 120 }
+      numero: { type: string, pattern: '^\+33[67][0-9]{8}$' }
+      consentiLe: { type: string, format: date-time }
+      mention: { type: string, minLength: 1, maxLength: 600 }
+  ListeContacts:
+    type: object
+    additionalProperties: false
+    required: [contacts]
+    properties:
+      contacts:
+        type: array
+        items: { $ref: '#/$defs/ContactDuLieu' }
+  ExportContactsCsv:
+    type: string
+    pattern: '^\uFEFF"Prénom","Nom","Téléphone","Consentement donné le","Mention acceptée"'
+
   Pouvoir:
     type: string
     enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]

@@ -3,6 +3,7 @@ package fr.croustyquizz.soiree;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import fr.croustyquizz.manche.Acteur;
+import fr.croustyquizz.manche.Refuse;
 
 /**
  * Secrets d'accès à une Soirée : création de la clé d'un Écran de salle, et
@@ -74,5 +76,36 @@ public class ServiceDesAcces {
 				.filter(acces -> acces.estValideA(horloge.instant()))
 				.map(acces -> new Acteur(Acteur.Type.ECRAN, acces.getId(), acces.getSoireeId()));
 	}
+
+	@Transactional
+	void signalerEcran(UUID soireeId, String cle, EcranDeSalle.EtatLecteur lecteur) {
+		Instant maintenant = horloge.instant();
+		if (!Secrets.aLaForme(cle)) {
+			throw cleEcranInvalide().exception();
+		}
+		AccesEcran acces = depotDAccesEcran.findByEmpreinteCle(Secrets.empreinte(cle))
+				.filter(trouve -> trouve.estValideA(maintenant)).orElseThrow(() -> cleEcranInvalide().exception());
+		if (!acces.getSoireeId().equals(soireeId)) {
+			throw new SoireeIntrouvable(soireeId);
+		}
+		acces.signaler(lecteur, maintenant);
+	}
+
+	@Transactional(readOnly = true)
+	List<EtatEcranParCle> ecransParCle(UUID lieuId, UUID soireeId) {
+		if (!depotDeSoirees.existsByIdAndLieuId(soireeId, lieuId)) {
+			throw new SoireeIntrouvable(soireeId);
+		}
+		Instant maintenant = horloge.instant();
+		return depotDAccesEcran.findBySoireeIdAndExpireLeAfterAndSuiviDernierSignalIsNotNullOrderByCreeLeAscIdAsc(
+				soireeId, maintenant).stream().map(AccesEcran::dernierSignal)
+				.map(suivi -> new EtatEcranParCle(suivi.estRecent(maintenant), suivi.lecteur())).toList();
+	}
+
+	private static Refuse cleEcranInvalide() {
+		return new Refuse(401, "AUTHENTIFICATION_REQUISE", "La clé de cet Écran est invalide ou expirée.");
+	}
+
+	record EtatEcranParCle(boolean connecte, EcranDeSalle.EtatLecteur lecteur) { }
 
 }

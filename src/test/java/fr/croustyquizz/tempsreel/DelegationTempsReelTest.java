@@ -326,28 +326,6 @@ class DelegationTempsReelTest {
 		await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(1)).until(() -> manetteBasile.messages().isEmpty());
 	}
 
-	@Test void leSonDeLEcranResteReserveALaConsoleMemeAvecUneDelegation() throws Exception {
-		var idSoiree = UUID.fromString(soiree);
-		var console = abonner(null, Canaux.console(idSoiree), "console");
-		var manette = abonner(jeton(alize), Canaux.joueur(id(alize)), "manette");
-		verifier("attribuerDelegation", 200, envoyer(HttpMethod.PUT, delegation(alize), null,
-				Map.of("pouvoirs", List.of("MUSIQUE_ATTENTE")), null));
-		evenement(console, "delegation-modifiee");
-		evenement(manette, "delegation-modifiee");
-		var avant = capturer(manette);
-
-		String cleEcran = verifier("creerAccesEcran", 200,
-				envoyer(HttpMethod.POST, racine() + "/acces-ecran", null, null, null)).path("cleEcran").asString();
-		var salle = abonner(cleEcran, Canaux.salle(idSoiree), "salle");
-		verifier("signalerSonEcran", 200, envoyer(HttpMethod.PUT, racine() + "/son-ecran", cleEcran,
-				Map.of("abonnementId", salle.id(), "sonActive", false), null));
-
-		assertThat(evenement(console, "son-ecran-modifie").path("sonEcran").asString()).isEqualTo("COUPE");
-		var apres = capturer(manette);
-		assertThat(apres.path("revision")).isEqualTo(avant.path("revision"));
-		assertThat(apres.path("vue").has("sonEcran")).isFalse();
-	}
-
 	@Test void lesEvenementsDuCatalogueRestentSurLaConsoleEnPresenceDUneDelegation() throws Exception {
 		String manche = lancerKaraoke();
 		var console = abonner(null, Canaux.console(UUID.fromString(soiree)), "console");

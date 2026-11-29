@@ -1,5 +1,5 @@
 /*
- * Écran de salle : vu à 5 m, dans une salle sombre. Seules les commandes du lecteur sont disponibles.
+ * Écran de salle : vu à 5 m, dans une salle sombre.
  * Les tailles suivent la largeur de l'écran (vw) pour rester lisibles quelle
  * que soit la télé ; une seule échelle porte la hiérarchie.
  */
@@ -276,7 +276,7 @@
 /* La coquille garde le pied et le talon hors des zones confiées au mode. */
 .salle--coquille .talon { row-gap: 0.6vw; }
 .salle--coquille .talon__adresse { grid-column: 1 / -1; }
-/* #276 : la page ne défile jamais. L'en-tête, les messages, le dossier de musique et le pied gardent
+/* #276 : la page ne défile jamais. L'en-tête, les messages et le pied gardent
    leur hauteur ; la zone du mode prend la place qui reste entre l'en-tête et le pied, et coupe ce qui dépasse. */
 .salle--coquille .salle__principal { justify-content: flex-start; gap: 1.2vw; min-height: 0; overflow: hidden; padding-bottom: 2.4vw; }
 .salle--coquille .salle__principal > * { flex: none; }
@@ -306,7 +306,19 @@
 @container joueurs-salle (max-height: 1.6em) { .salle--coquille .commun [data-nombre-joueurs] { display: none; } }
 .salle--coquille .coquille__commun h1 { font-size: 2.4vw; }
 .salle--coquille .commun__resume { font-size: 1.5vw; }
-.salle--coquille .coupure { font-size: 1.3vw; padding: 0.7vw 1vw; }
+.salle__reconnexion {
+  position: fixed;
+  z-index: 2;
+  inset-block-start: 0.8vw;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35em 0.8em;
+  border-radius: var(--rayon);
+  background: var(--fond-3);
+  color: var(--texte);
+  font-size: clamp(1rem, 1.2vw, 1.5rem);
+}
 .salle--coquille .commun, .salle--coquille .coquille__mode { gap: 1vw; }
 .salle--coquille .commun__liste { padding-left: 0; }
 .salle--coquille .mode__titre { font-size: 2.4vw; }
@@ -331,9 +343,6 @@
   font-variant-numeric: tabular-nums;
 }
 .salle__classement p { font-size: 1.65vw; color: var(--texte-2); }
-/* Le panneau ne se monte que sur l'adresse d'installation. */
-.salle__pied-etat:not([hidden]) { display: flex; align-items: center; justify-content: flex-end; gap: 1.4vw; }
-.salle__audio:not([hidden]) { display: flex; align-items: center; gap: 1vw; min-width: 0; }
 
 /* Les résultats gardent assez de place pour les noms sur deux lignes et le pied de salle. */
 .salle--coquille .salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .palmares:not([hidden])) {
@@ -465,48 +474,6 @@
   }
 }
 
-.salle__pied .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
-.salle__audio p:empty { display: none; }
-.salle__audio p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.salle__installation {
-  position: absolute;
-  z-index: 3;
-  left: 5vw;
-  bottom: 6vw;
-  display: grid;
-  gap: 0.8vw;
-  max-width: min(36vw, 34rem);
-  padding: 1.4vw 1.6vw;
-  border: 2px solid var(--fond-4);
-  border-radius: var(--rayon-grand);
-  background: var(--fond-2);
-  white-space: normal;
-  text-align: left;
-}
-.salle__installation h2 { margin: 0; font-size: clamp(1rem, 1.4vw, 1.5rem); }
-.salle__installation-commandes { display: flex; flex-wrap: wrap; gap: 0.6vw; }
-.salle__audio[data-etat="pret"] .salle__installation,
-.salle__principal:has(.salle__classement--podium) .salle__installation { display: contents; }
-.salle__audio[data-etat="pret"] .salle__installation > :not(.salle__installation-commandes),
-.salle__principal:has(.salle__classement--podium) .salle__installation > :not(.salle__installation-commandes) { display: none; }
-.salle__audio .salle__aide-son { max-width: 12vw; white-space: normal; font-size: 1.15vw; }
-.salle__audio[data-etat="pret"]:not([data-attente-dossier="absente"]) .salle__aide-son { display: none; }
-.salle__son { font-size: inherit; }
-.salle__audio[data-etat="installation"] .salle__son::before { background: var(--refus); }
-.salle__audio[data-etat="pret"] .salle__son::before { background: var(--eau); }
-.salle--coquille .salle__pied .connexion { font-size: inherit; }
-.salle__instrumentales {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.6vw 1vw;
-  font-size: 1.15vw;
-  overflow-wrap: anywhere;
-}
-.salle__instrumentales:not(:has(p:not(:empty), button:not([hidden]))),
-.salle__instrumentales p:empty { display: none; }
-
 /* En Manche, la scène commence par le mode ; le titre de la Soirée passe dans le pied (#281, #283). */
 .salle__principal:has(> .salle__transition:not([hidden])) > .coquille__commun,
 .salle--manche .salle__principal > .coquille__commun { display: none; }
@@ -519,11 +486,7 @@
 /* Hors Manche, l'étape de la Soirée se lit à 5 m comme le reste de la salle. */
 .salle--coquille .coquille__commun [data-manche] { font-size: 1.6vw; color: var(--texte-2); }
 
-/* Accueil (#281, I7) : hors Manche, le talon passe au centre, à côté des arrivées ; la colonne s'efface.
-   Le panneau de mise en route monte alors en haut à droite, à côté du titre, pour ne jamais couvrir le talon. */
-.salle--accueil .salle__installation { top: 1.6vw; right: 5vw; bottom: auto; left: auto; max-width: 44vw; padding: 0.8vw 1.2vw; gap: 0.5vw; }
-.salle--accueil .salle__installation-commandes { flex-wrap: nowrap; }
-.salle--accueil:has(.salle__audio[data-etat="installation"]) .salle__principal > .coquille__commun h1 { max-width: 46vw; }
+/* À l’accueil, le talon passe au centre, à côté des arrivées. */
 .salle--accueil .salle__scene { grid-template-columns: minmax(0, 1fr); }
 .salle--accueil .salle__cote { display: none; }
 .salle--accueil .salle__principal > .coquille__commun h1 { font-size: 3.6vw; }
@@ -610,7 +573,7 @@
 .salle__cote .talon { grid-template-columns: auto minmax(0, 1fr); }
 .salle__cote .talon__texte { display: contents; }
 .salle__cote .talon__invitation { grid-column: 1 / -1; grid-row: 1; }
-.salle__cote .talon__qr { grid-column: 1; grid-row: 2 / span 2; }
+.salle__cote .talon__qr { grid-column: 1; grid-row: 2 / span 2; width: 8.8vw; }
 .salle__cote .talon__aide { grid-column: 2; grid-row: 2; align-self: end; }
 .salle__cote .talon__code { grid-column: 2; grid-row: 3; align-self: start; }
 .salle__cote .talon__adresse { grid-row: 4; }
@@ -619,6 +582,30 @@
 @media (prefers-reduced-motion: reduce) {
   .arrivee--nouvelle, .annonce-buzz--entree { animation-duration: 1ms; }
 }
+
+.salle__hors-soiree {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: clamp(1rem, 4vw, 5rem);
+}
+.salle__hors-soiree-contenu { align-self: center; }
+.salle__hors-soiree h1 {
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+  font-size: clamp(2rem, 6vw, 7rem);
+  line-height: 1.05;
+  margin: 0;
+}
+.salle__hors-soiree [data-salle-message] {
+  max-width: 28ch;
+  font-size: clamp(1.5rem, 3.4vw, 4.25rem);
+  margin: 0.45em 0;
+}
+.salle__appairage { width: min(100%, 42rem); }
+.salle__appairage h2 { margin-top: 0; }
+.salle__appairage-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.salle__hors-soiree .salle__pied { position: static; }
 
 .salle--coquille .salle__principal--palmares {
   gap: 0.5vw;
@@ -631,24 +618,14 @@
   gap: 0.3vw 1.2vw;
 }
 .salle__principal--palmares .coquille__commun h1 { grid-column: 1 / -1; }
-.salle__principal--palmares > .salle__pied {
-  /* Le pied réserve sa propre hauteur sous le Palmarès et les commandes audio. */
-  position: static;
-  margin-top: auto;
-}
 
 /*
  * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,
  * à l'échelle de la salle pour rester lisible à 5 m, sur une seule ligne. Seul le titre s'abrège : le guillemet fermant,
  * l'auteur et la licence, que CC BY exige, restent entiers.
  */
-.salle__pied-credits {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: 1vw;
-}
 .salle__credit {
+  grid-column: 1 / -1;
   margin: 0;
   min-width: 0;
   font-size: 1.5vw;
@@ -658,9 +635,6 @@
 .salle__credit:not([hidden]) { display: flex; }
 .salle__credit-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .salle__credit-licence { flex: none; }
-
-/* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
-#titre-classement:focus { outline: none; }
 
 .salle--coquille .palmares h2 {
   margin: 0 0 0.5vw;

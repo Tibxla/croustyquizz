@@ -123,7 +123,7 @@ test('Manette : aucun texte sous 16 px (#280, M1)', async () => {
 	assert.match(regle[2], /font-size:\s*1rem/);
 });
 
-test('Écran de salle : l’accueil invite à jouer au centre et le pied est réservé à la Soirée et aux crédits (#281, #289)', async () => {
+test('Écran de salle : l’accueil invite à jouer au centre, le pied porte le titre et le crédit musical (#281, #311)', async () => {
 	const html = await lire('ecran.html');
 	const principal = bloc(html, 'class="salle__principal"');
 	const accueil = bloc(principal, 'data-accueil');
@@ -133,10 +133,11 @@ test('Écran de salle : l’accueil invite à jouer au centre et le pied est ré
 	const talon = bloc(html, 'data-talon');
 	assert.match(talon, /Scanne pour jouer/);
 	assert.doesNotMatch(talon, /Code d’accès de la Soirée/);
-	const pied = bloc(html, 'class="salle__pied"');
-	for (const attribut of ['data-titre-pied', 'data-audio-salle', 'data-credit-salle']) assert.match(pied, new RegExp(attribut), attribut);
-	const projection = html.replace(/<template\b[^>]*>[\s\S]*?<\/template>/g, '');
-	assert.doesNotMatch(projection, /<(?:button|input|a)\b|data-(?:son-etat|aide-son|connexion|envoi|etat-instrumentales)/);
+	const pied = bloc(bloc(html, 'data-scene-soiree'), 'class="salle__pied"');
+	for (const attribut of ['data-titre-pied', 'data-credit-salle']) assert.match(pied, new RegExp(attribut), attribut);
+	const scene = bloc(html, 'data-scene-soiree');
+	assert.doesNotMatch(scene, /<button|<a |data-son-etat|data-etat-instrumentales|data-erreur|data-envoi/);
+	assert.match(bloc(html, 'data-installation-ecran'), /data-son-installation/);
 });
 
 test('Écran de salle : en Manche, la scène commence par le mode ; à l’accueil, la colonne s’efface (#281, #283)', async () => {

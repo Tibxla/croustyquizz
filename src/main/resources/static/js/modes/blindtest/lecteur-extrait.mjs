@@ -7,8 +7,8 @@ export const VERROU_EXTRAIT = 'croustyquizz:son:extrait-blindtest';
 
 /**
  * Lecteur de l'extrait sur l'Écran de salle. Il réserve le son de Manche auprès de la coquille dès qu'une Manche est
- * affichée (la Musique d'attente se tait jusqu'au démontage), puis suit l'état de lecture publié sans rien signaler
- * au serveur. Parmi les fenêtres dont le son est activé, la première qui obtient le verrou joue ; les autres restent
+ * affichée (la Musique d'attente se tait jusqu'au démontage), puis cale l'extrait sur l'état de lecture publié.
+ * Parmi les fenêtres dont le son est activé, la première qui obtient le verrou joue ; les autres restent
  * muettes, en file d'attente sur le verrou, et la suivante prend la relève dès que l'élue se ferme. Pendant la Révélation, la fenêtre qui jouait laisse l'extrait aller
  * jusqu'à sa fin, pour l'ambiance : la vue ne porte plus de lecture, la salle continue d'où elle était.
  */
@@ -81,7 +81,7 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		if (bloc.phase === 'REVELATION') { await prolonger(t); return; }
 		if (!extraitJouable(bloc)) { arreter(); return; }
 		candidater();
-		if (!elue || !autorise) { arreter(); return; }
+		if (!elue || !autorise || !sonActive()) { arreter(); return; }
 		const nouveauLien = lienCharge !== bloc.lienExtrait;
 		if (nouveauLien) {
 			audio.charger(bloc.lienExtrait);

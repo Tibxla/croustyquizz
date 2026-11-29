@@ -18,6 +18,7 @@ const demarre = (champs = {}) => bloc(appel('p', { etat: 'EN_COURS', numeroModif
 
 function banc() {
 	let fin, erreur, refus, lectureEnAttente;
+	let blocagesSon = 0;
 	const commandes = [], gestes = [], chargements = [], etats = [];
 	const lecteur = {
 		debloquer: () => refus ? Promise.reject(refus) : Promise.resolve(),
@@ -34,8 +35,10 @@ function banc() {
 		lecteur, lecteurId: 'ici',
 		envoyer: (methode, chemin, corps) => new Promise((resolve, reject) => commandes.push({ methode, chemin, corps, resolve, reject })),
 		surEtat: etat => etats.push(etat),
+		surSonBloque: () => { blocagesSon++; },
 	});
 	return { cycle, commandes, gestes, chargements, etats, etat: () => cycle.etat().etat,
+		get blocagesSon() { return blocagesSon; },
 		fin: () => fin?.(), erreur: () => erreur?.(),
 		bloquer: () => { refus = new Error('Son bloqué'); }, debloquer: () => { refus = null; },
 		attendreLecture: promesse => { lectureEnAttente = promesse; },
@@ -361,19 +364,21 @@ test('pause, relevé unique, capture sans reprise et reprise sur transition obse
 });
 
 test('le refus de lire produit une erreur unique, la réponse tardive respecte une pause ou une clôture', async () => {
-	for (const issue of ['refus', 'pause', 'clôture']) {
+	for (const issue of ['refus', 'illisible', 'pause', 'clôture']) {
 		const b = await fichierPrepare();
 		let resoudre, rejeter;
 		b.attendreLecture(new Promise((resolve, reject) => { resoudre = resolve; rejeter = reject; }));
 		b.cycle.surVue(demarre(), evenement('passage-demarre'));
-		if (issue === 'refus') rejeter(new DOMException('Bloqué', 'NotAllowedError'));
+		const lectureEnEchec = issue === 'refus' || issue === 'illisible';
+		if (lectureEnEchec) rejeter(new DOMException('Lecture impossible', issue === 'refus' ? 'NotAllowedError' : 'NotSupportedError'));
 		if (issue === 'pause') b.cycle.surVue(demarre({ etat: 'EN_PAUSE' }), capture);
 		if (issue === 'clôture') b.cycle.surVue(bloc(appel('p', { etat: 'TERMINE' })), capture);
-		if (issue !== 'refus') resoudre();
+		if (!lectureEnEchec) resoudre();
 		await terminerMicrotaches();
-		assert.equal(b.etat(), { refus: 'erreur', pause: 'pause', clôture: 'pret' }[issue]);
+		assert.equal(b.etat(), { refus: 'erreur', illisible: 'erreur', pause: 'pause', clôture: 'pret' }[issue]);
 		assert.deepEqual(b.gestes, ['lire', issue === 'pause' ? 'pause' : 'libérer']);
-		assert.equal(b.commandes.filter(c => c.chemin.endsWith('/erreur-lecture')).length, Number(issue === 'refus'));
+		assert.equal(b.commandes.filter(c => c.chemin.endsWith('/erreur-lecture')).length, Number(lectureEnEchec));
+		assert.equal(b.blocagesSon, Number(issue === 'refus'));
 	}
 });
 

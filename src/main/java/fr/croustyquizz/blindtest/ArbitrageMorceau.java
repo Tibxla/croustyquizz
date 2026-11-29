@@ -4,7 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** Dernier verdict renversé par l'Animateur sur le Morceau, annoncé brièvement à la salle (contrat : ArbitrageMorceau). */
-public record ArbitrageMorceau(PartieDuMorceau partie, UUID joueurId, String pseudo, VerdictChamp verdict) {
+public record ArbitrageMorceau(PartieDuMorceau partie, String artiste, UUID joueurId, String pseudo,
+		VerdictChamp verdict) {
 
 	public ArbitrageMorceau {
 		Objects.requireNonNull(partie, "partie");
