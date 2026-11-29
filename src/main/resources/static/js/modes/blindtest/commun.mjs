@@ -1,4 +1,4 @@
-import { textePartieTrouvee } from './logique.mjs';
+import { textesParties } from './logique.mjs';
 
 const feuilles = new WeakMap();
 
@@ -69,8 +69,8 @@ export function ecrire(element, texte) {
 }
 
 /** Liste des parties trouvées du Morceau, dans l'ordre du serveur. */
-export function rendreParties(socle, liste, parties) {
-	const textes = parties.map(textePartieTrouvee);
+export function rendreParties(socle, liste, parties, artistesRestants = null) {
+	const textes = textesParties(parties, artistesRestants);
 	const actuels = Array.from(liste.children, enfant => enfant.textContent);
 	if (textes.length === actuels.length && textes.every((texte, i) => texte === actuels[i])) return false;
 	liste.replaceChildren(...textes.map(texte => socle.e('li', 'blindtest__partie', texte)));
