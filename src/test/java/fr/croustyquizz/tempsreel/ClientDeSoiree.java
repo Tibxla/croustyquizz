@@ -76,6 +76,8 @@ public final class ClientDeSoiree implements AutoCloseable {
 		var fabrique = new JdkClientHttpRequestFactory(clientHttp);
 		fabrique.setReadTimeout(LECTURE);
 		this.http = RestClient.builder().requestFactory(fabrique).build();
+		// Une vue Console avec tous les Joueurs et les votants peut dépasser les 8 Kio de Tomcat.
+		conteneur.setDefaultMaxTextMessageBufferSize(64 * 1024);
 		stomp.setMessageConverter(new JacksonJsonMessageConverter());
 	}
 

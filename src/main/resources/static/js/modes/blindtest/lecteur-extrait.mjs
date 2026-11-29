@@ -7,8 +7,8 @@ export const VERROU_EXTRAIT = 'croustyquizz:son:extrait-blindtest';
 
 /**
  * Lecteur de l'extrait sur l'Écran de salle. Il réserve le son de Manche auprès de la coquille dès qu'une Manche est
- * affichée (la Musique d'attente se tait jusqu'au démontage), puis suit l'état de lecture publié sans rien signaler
- * au serveur. Parmi les fenêtres dont le son est activé, la première qui obtient le verrou joue ; les autres restent
+ * affichée (la Musique d'attente se tait jusqu'au démontage), puis cale l'extrait sur l'état de lecture publié.
+ * Parmi les fenêtres dont le son est activé, la première qui obtient le verrou joue ; les autres restent
  * muettes, en file d'attente sur le verrou, et la suivante prend la relève dès que l'élue se ferme. Pendant la Révélation, la fenêtre qui jouait laisse l'extrait aller
  * jusqu'à sa fin, pour l'ambiance : la vue ne porte plus de lecture, la salle continue d'où elle était.
  */
@@ -77,6 +77,7 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		signale = true;
 		const autorise = await signalerSonDeManche(true);
 		if (t !== tour || detruit) return;
+		if (!sonActive()) { arreter(); return; }
 		if (bloc.phase === 'REVELATION') { await prolonger(t); return; }
 		if (!extraitJouable(bloc)) { arreter(); return; }
 		candidater();
@@ -97,15 +98,6 @@ export function creerLecteurExtrait({ audio, verrous, signalerSonDeManche, sonAc
 		suivre,
 		/** Le son vient d'être activé dans la coquille : la fenêtre peut se porter candidate. */
 		relancer: () => suivre(bloc),
-		/**
-		 * Clic sur « Lancer l'extrait » : play() part pendant le geste, sur l'élément même de l'extrait, ce qui le
-		 * débloque aussi sur les navigateurs qui débloquent élément par élément (Safari). Le suivi réaligne ensuite.
-		 */
-		lancerParGeste() {
-			if (detruit || !elue || !lienCharge) return Promise.resolve();
-			audio.lire().catch(() => {});
-			return suivre(bloc);
-		},
 		get elue() { return elue; },
 		detruire() {
 			if (detruit) return;

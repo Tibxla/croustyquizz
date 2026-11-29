@@ -4,7 +4,9 @@ import { passageActif } from './presentation.mjs';
 const estPreparation = etat => etat === 'preparation' || etat === 'preparee';
 const joueOuEstEnPause = etat => etat === 'lecture' || etat === 'pause';
 
-export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat, attendreDisparitionLecteur, peutDesigner = () => true }) {
+export function creerCycleLecture({
+	lecteur, lecteurId, envoyer, surEtat, attendreDisparitionLecteur, peutDesigner = () => true, surSonBloque,
+}) {
 	let phase = 'sans-dossier', phaseInterrompue, sonDebloque = false, aEteLectrice = false, autreLecteur = false;
 	let fichiers, prochainDossier, versionDossier = 0, intentionDesignation = false, bibliothequeSeule = false, relais, relaisEchoue = false;
 	let vue, derniereDesignation, preparation, depart, essaiSon = 0, detruit = false;
@@ -180,8 +182,11 @@ export function creerCycleLecture({ lecteur, lecteurId, envoyer, surEtat, attend
 		const tentative = depart = { lectureId: vue.lecture.lectureId, enCours: true };
 		try {
 			await (reprise ? lecteur.reprendre() : lecteur.lire());
-		} catch {
-			if (tentative === depart) passerEnErreur();
+		} catch (erreur) {
+			if (tentative === depart) {
+				passerEnErreur();
+				if (erreur?.name === 'NotAllowedError') surSonBloque?.();
+			}
 			return;
 		}
 		// Une clôture a déjà libéré le fichier et invalidé cette tentative.

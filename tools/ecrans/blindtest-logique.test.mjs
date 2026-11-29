@@ -274,7 +274,7 @@ test('une fenêtre démontée en attente abandonne sa demande de verrou', async 
 	assert.equal(b.journal.includes('lire'), false);
 });
 
-test('seul un refus du navigateur demande un geste ; un lien illisible le dit, une lecture interrompue ne dit rien', async () => {
+test('le lecteur distingue le son bloqué, un lien illisible et une lecture interrompue', async () => {
 	const extrait = bloc('EXTRAIT', enLecture(0));
 	const bloquee = fenetre(verrousPartages());
 	bloquee.echouer('NotAllowedError');
@@ -282,9 +282,9 @@ test('seul un refus du navigateur demande un geste ; un lien illisible le dit, u
 	await terminerMicrotaches();
 	assert.deepEqual(bloquee.incidents, ['bloqué']);
 	bloquee.echouer(null);
-	await bloquee.lecteur.lancerParGeste();
+	await bloquee.lecteur.relancer();
 	await terminerMicrotaches();
-	assert.equal(bloquee.journal.filter(ligne => ligne === 'lire').length, 3, 'Le geste joue, puis le suivi réaligne.');
+	assert.equal(bloquee.journal.filter(ligne => ligne === 'lire').length, 2);
 	assert.equal(bloquee.incidents.at(-1), 'lecture');
 
 	const expiree = fenetre(verrousPartages());

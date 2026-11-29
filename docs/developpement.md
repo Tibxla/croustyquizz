@@ -58,7 +58,7 @@ google-chrome --user-data-dir="$HOME/.config/croustyquizz-ecran" \
   --autoplay-policy=no-user-gesture-required --kiosk http://localhost:8080/ecran.html
 ```
 
-Avec une télé en second écran, démarrer sans `--kiosk`, déplacer la fenêtre sur la télé et appuyer sur F11. Sans l’option de lecture automatique, cliquer sur « Activer le son » si Chrome le demande à l’installation. La Console indique « Son bloqué » si la lecture est bloquée au redémarrage. Pour installer l’Écran sur le poste d’un Lieu, suivre le [guide de déploiement](deploiement.md#installer-lécran-de-salle-sur-la-machine-de-la-télé).
+Avec une télé en second écran, démarrer sans `--kiosk`, déplacer la fenêtre sur la télé et appuyer sur F11. Sans l’option de lecture automatique, cliquer sur « Activer le son » si Chrome le demande à l’installation. Après un redémarrage, consulter « Plus » → « Écrans des Salles » dans la Console pour vérifier le son. Pour installer l’Écran sur le poste d’un Lieu, suivre le [guide de déploiement](deploiement.md#installer-lécran-de-salle-sur-la-machine-de-la-télé).
 
 ## Tests
 

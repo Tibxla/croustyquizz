@@ -22,6 +22,7 @@
       <li data-barre-code hidden>Code <strong class="chiffres" data-barre-code-valeur></strong></li>
       <li data-barre-joueurs></li>
       <li><p class="connexion" role="status" data-connexion>Connexion…</p></li>
+      <li class="pilotage__alerte-son"><span role="status" data-barre-son-ecran></span></li>
     </ul>
     <div class="pilotage__commandes" data-pilotage-soiree>
       <button type="button" class="bouton" data-piloter-soiree="TERMINER" aria-disabled="true" aria-haspopup="dialog"><span class="libelle-long">Terminer la Soirée</span><span class="libelle-court" aria-hidden="true">Terminer</span></button>
@@ -36,6 +37,7 @@
             <p class="menu__info" id="musique-attente-statut" data-musique-attente-statut role="status"></p>
             <a class="bouton" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
           </div>
+          <a class="bouton" href="#etats-ecrans" data-ouvrir-etats-ecrans hidden>Écrans des Salles</a>
           <button type="button" class="bouton" data-reprise disabled><span class="icone icone--resynchroniser" aria-hidden="true"></span>Resynchroniser</button>
           <button type="button" class="bouton" data-inviter-animateur aria-haspopup="dialog" hidden>Inviter un Animateur</button>
           <button type="button" class="bouton" data-deconnexion hidden>Se déconnecter</button>
@@ -170,7 +172,7 @@
       <section class="panneau photos--console" data-photos hidden></section>
       <div class="coquille__mode" data-laterale></div>
       <details class="replie" data-ecrans-des-salles hidden>
-        <summary>Écrans des Salles</summary>
+        <summary id="etats-ecrans">Écrans des Salles</summary>
         <p data-etats-ecrans-statut role="status">Chargement des Écrans…</p>
         <ul class="etats-ecrans" role="list"></ul>
         <div data-ecrans-par-cle hidden>
