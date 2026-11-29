@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { afficherClassementDeSalle, decrireBarre, decrireClassementDeSalle, decrireConnexion, decrirePalmaresDeSalle, decrireTransition,
 	decrireVue, enumererInterpretes, libellesTransition }
 	from '../../src/main/resources/static/js/vue-commune.mjs';
+
+test('la Console conserve le libellé Équipe d’une Soirée existante', () => {
+	const vue = { soiree: { etat: 'OUVERTE', format: 'EQUIPE', pilotage: 'MANUEL' }, joueurs: [], classement: [] };
+	assert.equal(decrireVue(vue).resume, 'Ouverte · Équipe · Pilotage manuel');
+});
 import { creerDocument } from './karaoke-dom-factice.mjs';
 
 function creerZoneClassement() {

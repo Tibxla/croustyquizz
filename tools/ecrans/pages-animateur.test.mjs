@@ -114,7 +114,7 @@ test('la préparation d’une Soirée enregistrée indique sa Salle', () => {
 	assert.equal(vue.resume, 'Box du fond · Solo · Pilotage manuel');
 });
 
-test('une ouverture refusée pour Salle occupée propose de préparer une Soirée ailleurs', async t => {
+function documentPreparation() {
 	const document = creerDocument();
 	for (const [, balise, id] of preparation.matchAll(/<(\w+)[^<>]*\bid="([^"]+)"/g)) {
 		const noeud = document.createElement(balise);
@@ -123,6 +123,38 @@ test('une ouverture refusée pour Salle occupée propose de préparer une Soiré
 	}
 	const element = id => document.querySelector(`#${id}`);
 	document.getElementById = element;
+	element('choix-salles').append(document.createElement('legend'));
+	for (const [, format, defaut] of preparation.matchAll(/<input type="radio" name="format" value="(\w+)"( checked)?>/g)) {
+		const carte = document.createElement('label');
+		const radio = document.createElement('input');
+		radio.setAttribute('name', 'format');
+		radio.value = format;
+		radio.checked = Boolean(defaut);
+		carte.append(radio);
+		element('creation').append(carte);
+	}
+	return document;
+}
+
+test('la création d’une Soirée propose uniquement le Format Solo, sélectionné par défaut', async t => {
+	const document = documentPreparation();
+	t.mock.method(globalThis, 'fetch', async route => {
+		if (route === '/api/animateurs/session') return Response.json({});
+		if (route === '/api/salles') return Response.json({ salles: [{ id: 'salle', nom: 'La Box' }] });
+		throw new Error(`Route inattendue : ${route}`);
+	});
+	globalThis.location = new URL('http://localhost/preparer-soiree.html');
+	t.after(() => { delete globalThis.location; });
+	await monterPreparation(document);
+	const formulaire = document.getElementById('creation');
+	assert.equal(formulaire.hidden, false);
+	assert.deepEqual(formulaire.querySelectorAll('input[name="format"]').map(radio => [radio.value, radio.checked]),
+		[['SOLO', true]]);
+});
+
+test('une ouverture refusée pour Salle occupée propose de préparer une Soirée ailleurs', async t => {
+	const document = documentPreparation();
+	const element = document.getElementById;
 	globalThis.location = new URL('http://localhost/preparer-soiree.html?soiree=s');
 	globalThis.history = { replaceState() {} };
 	t.after(() => {

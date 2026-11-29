@@ -1,6 +1,7 @@
 import { monterSelection } from './selection-console.mjs';
 import { decrireManche } from './vue-commune.mjs';
 import { monterReglagesFreestyle } from './modes/freestyle/reglages-console.mjs';
+import { limiterChoixDesModes } from './disponibilites.mjs';
 
 const estComposee = manche => manche.mode === 'BLIND_TEST' && manche.reglages?.source?.type === 'SELECTION';
 
@@ -71,6 +72,7 @@ export function monterProgramme(panneau, contexte) {
 	const element = nom => panneau.querySelector(`[data-${nom}]`);
 	const formulaire = element('ajout-manche');
 	const mode = element('mode-manche');
+	limiterChoixDesModes(mode);
 	const zonesDeReglages = Object.entries(REGLAGES_DES_MODES).filter(([, { zone }]) => zone)
 		.map(([modeDeJeu, { zone }]) => [modeDeJeu, element(zone)]);
 	const champAvecErreur = nom => ({ champ: element(nom), erreur: element(`${nom}-erreur`) });

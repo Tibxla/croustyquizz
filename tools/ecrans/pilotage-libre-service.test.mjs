@@ -7,11 +7,16 @@ const racine = '/api/soirees/box';
 const premiere = { soiree: { pilotage: 'LIBRE_SERVICE', etat: 'OUVERTE' },
 	libreService: { prochaineMancheId: 'premiere', musiqueAttente: 'JOUE', peutAjouterManche: true } };
 
-test('La Manette explique la limite et réactive l’ajout dès qu’une place se libère', () => {
+function banc() {
 	const document = creerDocument();
 	const panneau = document.createElement('details');
 	const dialogue = document.createElement('dialog');
 	const select = document.createElement('select');
+	for (const valeur of ['KARAOKE', 'BLIND_TEST', 'QUIZ']) {
+		const option = document.createElement('option');
+		option.value = valeur;
+		select.append(option);
+	}
 	const limite = document.createElement('p');
 	limite.setAttribute('data-libre-limite', '');
 	for (const action of ['AJOUTER', 'MUSIQUE']) {
@@ -28,7 +33,19 @@ test('La Manette explique la limite et réactive l’ajout dès qu’une place s
 	const pilotage = monterPilotageLibreService(panneau, {
 		soireeId: 'box', surEtatConnexion(rappel) { rappel('synchronisee'); return () => {}; },
 	});
+	return { ajouter, limite, pilotage, select };
+}
 
+test('la Manette en Libre-service propose le Karaoké et le Blind test', () => {
+	const { pilotage, select } = banc();
+	pilotage.afficher(premiere);
+	assert.deepEqual(select.children.map(option => option.value), ['KARAOKE', 'BLIND_TEST']);
+	assert.equal(select.value, 'KARAOKE');
+	pilotage.demonter();
+});
+
+test('La Manette explique la limite et réactive l’ajout dès qu’une place se libère', () => {
+	const { ajouter, limite, pilotage, select } = banc();
 	pilotage.afficher({ ...premiere, libreService: { ...premiere.libreService, peutAjouterManche: false } });
 	assert.equal(ajouter.hidden, false);
 	assert.equal(ajouter.disabled, true);
