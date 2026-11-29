@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,29 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	}
 
 	// --- Buzz et Proposition de titre ---
+
+	@Test
+	void laRevelationNommeTousLesArtistesLusALaPreparationSansChangerLeJugement() {
+		selection = List.of(GET_LUCKY, HALO, RESPECT);
+		blindTest = fabrique().creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> { }, false), REGLAGES);
+		blindTest.demarrer();
+		assertThat(blindTest.ouvrirMorceau(etape(), new ExtraitDeMorceau(LIEN, List.of("Daft Punk", "Pharrell Williams"))))
+				.isInstanceOf(Accepte.class);
+
+		Morceau prepare = blindTest.instantane().etat().selection().get(0);
+		assertThat(prepare.artistes()).containsExactly("Daft Punk", "Pharrell Williams");
+		@SuppressWarnings("unchecked")
+		Map<String, Object> console = (Map<String, Object>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(),
+				Destination.CONSOLE);
+		Map<?, ?> reponse = (Map<?, ?>) console.get("reponse");
+		assertThat(reponse.get("artiste")).isEqualTo("Daft Punk");
+		assertThat(reponse.get("artistes")).isEqualTo(List.of("Daft Punk", "Pharrell Williams"));
+
+		// Seul l'artiste principal est encore jugé (#327 jugera chacun).
+		buzz(LEA);
+		ResultatDeCommande jugement = valider(LEA, "", "Pharrell Williams");
+		assertThat(((AccuseProposition) ((Accepte) jugement).accuse()).artiste()).isEqualTo(VerdictChamp.FAUX);
+	}
 
 	@Test
 	void lePremierBuzzMetLExtraitEnPauseEtDonneLaMain() {

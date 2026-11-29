@@ -104,7 +104,7 @@ class BlindTestHttpTest {
 			return List.of(HALO, GET_LUCKY);
 		}
 		@Override public List<Morceau> morceauxDuGenre(long genreId) { return morceauxDePlaylist(genreId); }
-		@Override public Optional<URI> lienExtrait(long idDeezer) {
+		@Override public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 			liensDemandes.incrementAndGet();
 			if (pannesImprevues.getAndUpdate(reste -> Math.max(0, reste - 1)) > 0) {
 				throw new IllegalStateException("Panne imprévue du catalogue de test.");
@@ -117,8 +117,11 @@ class BlindTestHttpTest {
 			} finally {
 				liensRendus.incrementAndGet();
 			}
+			// Get Lucky a un artiste invité, lu comme chez Deezer à la préparation du Morceau (#326).
+			List<String> artistes = idDeezer == GET_LUCKY.idDeezer() ? List.of("Daft Punk", "Pharrell Williams") : List.of();
 			return sansExtrait.contains(idDeezer) ? Optional.empty()
-					: Optional.of(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac=" + Long.toHexString(idDeezer * 31)));
+					: Optional.of(new ExtraitDeMorceau(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac="
+							+ Long.toHexString(idDeezer * 31)), artistes));
 		}
 	}
 
@@ -209,6 +212,9 @@ class BlindTestHttpTest {
 		assertThat(console.path("blindtest").path("phase").asString()).isEqualTo("REVELATION");
 		assertThat(console.path("blindtest").path("joueursBloques").get(0).asString()).isEqualTo(lea.id().toString());
 		assertThat(console.path("blindtest").path("partiesTrouvees")).hasSize(2);
+		// La Révélation nomme tous les artistes lus à la préparation (#326), l'artiste principal en premier.
+		assertThat(console.path("blindtest").path("revelation").path("artistes").valueStream().map(JsonNode::asString))
+				.containsExactlyElementsOf(premier == GET_LUCKY ? List.of("Daft Punk", "Pharrell Williams") : List.of("Beyoncé"));
 		assertThat(points(console, "Sam")).isEqualTo(60);
 		assertThat(points(console, "Léa")).isEqualTo(40);
 
