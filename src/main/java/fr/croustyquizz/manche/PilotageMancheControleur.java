@@ -34,9 +34,13 @@ public class PilotageMancheControleur {
 		String route = "/api/soirees/" + soireeId + "/manches/" + mancheId + "/commandes";
 		var envoi = new EnvoiDeCommande(acteur, route, envoiId, intervention);
 		ResultatDeCommande resultat = socle.verrous().executer(soireeId, () -> {
+			boolean joueur = acteur.type() == Acteur.Type.JOUEUR;
+			if (joueur) {
+				pouvoirs.autoriser(acteur, Pouvoir.FILE_ATTENTE);
+			}
 			var service = services.pourManche(soireeId, mancheId);
-			if (acteur.type() == Acteur.Type.JOUEUR) {
-				verifierDelegue(acteur, intervention, service.mode());
+			if (joueur) {
+				verifierPilotageDelegue(intervention, service.mode());
 			}
 			if (soirees.estEnCours(soireeId)) {
 				return service.piloter(mancheId, envoi, intervention);
@@ -50,8 +54,7 @@ public class PilotageMancheControleur {
 	 * Un Joueur délégué du pouvoir FILE_ATTENTE (#67) ne fait que passer le Passage en cours d'une Manche de
 	 * Karaoké ; la pause, la reprise et la fin d'une Manche restent à l'Animateur. Refus sans reçu.
 	 */
-	private void verifierDelegue(Acteur acteur, InterventionDeManche intervention, ModeDeJeu mode) {
-		pouvoirs.autoriser(acteur, Pouvoir.FILE_ATTENTE);
+	private void verifierPilotageDelegue(InterventionDeManche intervention, ModeDeJeu mode) {
 		if (intervention.action() != InterventionDeManche.Action.PASSER_ETAPE || mode != ModeDeJeu.KARAOKE) {
 			throw new Refuse(403, "ACCES_REFUSE", "Ta Délégation permet seulement de passer le Passage en cours.").exception();
 		}

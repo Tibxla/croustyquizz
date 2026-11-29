@@ -75,6 +75,13 @@ test('Délégation : absente, la section reste cachée ; reçue, elle présente 
 	assert.match(zone.textContent, /Rien à gérer hors d’une Manche de Karaoké/);
 });
 
+test('Délégation : la File d’attente énumère les Interprètes à la française', () => {
+	const { zone, module } = banc();
+	const trio = passage('a', 1, { interpretes: ['Alizé', 'Basile', 'Chloé'].map(pseudo => ({ pseudo })) });
+	module.afficher(vue({ pouvoirs: ['FILE_ATTENTE'], fileAttente: file({ passagesEnAttente: [trio] }) }));
+	assert.match(zone.textContent, /Alizé, Basile et Chloé/);
+});
+
 test('Délégation : une commande part avec sa clé, sans succès anticipé, et une seule fois à la fois', async () => {
 	const { zone, envois, module, connecter } = banc();
 	module.afficher(vue({ pouvoirs: ['FILE_ATTENTE'], fileAttente: file() }));

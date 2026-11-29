@@ -155,6 +155,7 @@ final class VuesBlindTest {
 		Map<String, Object> vue = new LinkedHashMap<>();
 		vue.put("titre", morceau.titre());
 		vue.put("artiste", morceau.artiste());
+		vue.put("artistes", morceau.artistes());
 		vue.put("pochette", morceau.pochette() == null ? null : morceau.pochette().toString());
 		return vue;
 	}

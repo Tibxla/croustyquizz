@@ -20,7 +20,7 @@ class FournisseurDeBlocKaraokeTest {
 
     @Test void unePublicationLitLesParticipantsUneFoisPourTousLesPassagesEtToutesLesManettes() {
         UUID manche = parcours.demarrer();
-        var limite = new CorpsKaraoke.LimitePassages(4L);
+        var limite = new CorpsPassage.LimitePassages(4L);
         banc.service.reglerLimitePassages(manche, parcours.envoi(parcours.animateur, UUID.randomUUID(), "PUT", "/limite", limite), limite);
         parcours.inscrire(manche, 1);
         parcours.inscrire(manche, 2);
@@ -36,7 +36,7 @@ class FournisseurDeBlocKaraokeTest {
 
     @Test void ordreEffectifPersonnelEtTroisProchainesSansSecrets() throws Exception {
         UUID manche = parcours.demarrer();
-        var limite = new CorpsKaraoke.LimitePassages(3L);
+        var limite = new CorpsPassage.LimitePassages(3L);
         banc.service.reglerLimitePassages(manche, parcours.envoi(parcours.animateur, UUID.randomUUID(), "PUT", "/limite", limite), limite);
         var premier = parcours.inscrire(manche, 1);
         var second = parcours.inscrire(manche, 2);
@@ -44,7 +44,7 @@ class FournisseurDeBlocKaraokeTest {
         var autre = new Acteur(Acteur.Type.JOUEUR, joueursDe(parcours.soiree).get(1), parcours.soiree);
         var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(4));
         banc.service.inscrirePassage(manche, parcours.envoi(autre, corps.envoiId(), "POST", "/passages", corps), corps);
-        var priorite = new CorpsKaraoke.PrioritePassage(new CorpsKaraoke.Cible(troisieme.passageId(), 0L), true);
+        var priorite = new CorpsPassage.PrioritePassage(new CorpsPassage.Cible(troisieme.passageId(), 0L), true);
         banc.service.definirPrioritePassage(manche, parcours.envoi(parcours.animateur, UUID.randomUUID(), "PUT", "/priorite", priorite), priorite);
         var manette = (VuesKaraoke.BlocKaraokeManette) banc.bloc.fournir(parcours.soiree, Destination.joueur(parcours.joueur.identifiant()));
         assertThat(manette.mesPassagesEnAttente()).extracting(VuesKaraoke.PassageEnAttentePublic::passageId)
@@ -69,7 +69,7 @@ class FournisseurDeBlocKaraokeTest {
         var vide = (VuesKaraoke.BlocKaraokeConsole) banc.bloc.fournir(parcours.soiree, Destination.CONSOLE);
         assertThat(vide.peutGererFile() && vide.peutReglerLimite() && vide.peutRechercher()).isTrue();
         parcours.piloter(manche, InterventionDeManche.Action.METTRE_EN_PAUSE);
-        var limite = new CorpsKaraoke.LimitePassages(2L);
+        var limite = new CorpsPassage.LimitePassages(2L);
         banc.service.reglerLimitePassages(manche, parcours.envoi(parcours.animateur, UUID.randomUUID(), "PUT", "/limite", limite), limite);
         parcours.inscrire(manche, 1);
         var pause = (VuesKaraoke.BlocKaraokeConsole) banc.bloc.fournir(parcours.soiree, Destination.CONSOLE);
@@ -80,6 +80,43 @@ class FournisseurDeBlocKaraokeTest {
         assertThat(banc.json.readTree(banc.depot.charger(manche).getReglages()).path("limitePassagesEnAttente").asLong()).isEqualTo(1);
         banc.registre.retirer(manche);
         assertThat(banc.bloc.fournir(parcours.soiree, Destination.CONSOLE)).isEqualTo(pause);
+    }
+
+    @Test void leDepartDeLInviteLaisseSonInvitationExpireeSurLaManetteDeLInscripteur() {
+        UUID manche = parcours.demarrer();
+        UUID invite = joueursDe(parcours.soiree).get(1);
+        UUID tiers = joueursDe(parcours.soiree).get(2);
+        var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(1), List.of(invite));
+        var envoi = parcours.envoi(parcours.joueur, corps.envoiId(), "POST", "/passages", corps);
+        var resultat = (Accepte) banc.service.inscrirePassage(manche, envoi, corps);
+        UUID passage = ((AccusePassage) resultat.accuse()).passageId();
+        var instantane = (InstantaneKaraoke) banc.service.instantane(parcours.soiree, manche);
+        var file = FileAttente.depuis(instantane.file());
+        var maintenant = banc.horloge.maintenant();
+        file.retirerJoueurParti(invite, maintenant);
+        banc.ports.absents.add(invite);
+        var apresDepart = new InstantaneKaraoke(instantane.etatManche(), file.etat(), instantane.contenus());
+        var pseudos = banc.ports.pseudos(parcours.soiree);
+        var accords = new AccordsEnregistrement(true, Map.of(parcours.joueur.identifiant(), List.of(passage)));
+        java.util.function.Supplier<VuesKaraoke.CataloguePourConsole> lireCatalogue = () -> {
+            throw new AssertionError("La projection Manette ne lit pas le catalogue de la Console.");
+        };
+
+        var manette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
+                Destination.joueur(parcours.joueur.identifiant()), pseudos, maintenant,
+                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE, accords, lireCatalogue);
+        assertThat(manette.mesPassagesEnAttente()).extracting(VuesKaraoke.PassageEnAttentePublic::passageId).containsExactly(passage);
+        assertThat(manette.mesAccordsEnregistrement()).containsExactly(passage);
+        assertThat(manette.invitationsEmises()).singleElement().satisfies(invitation -> {
+            assertThat(invitation.passageId()).isEqualTo(passage);
+            assertThat(invitation.etat()).isEqualTo(InvitationPassage.Etat.EXPIREE);
+            assertThat(invitation.invite()).isEqualTo(new VuesKaraoke.InterpretePublic(invite, "Joueur parti"));
+        });
+        var autreManette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
+                Destination.joueur(tiers), pseudos, maintenant, ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE,
+                ServiceKaraokeTest.CATALOGUE, accords, lireCatalogue);
+        assertThat(autreManette.invitationsEmises()).isEmpty();
+        assertThat(autreManette.mesAccordsEnregistrement()).isEmpty();
     }
 
     @Test void retardataireAutoriseEtJoueurAbsentSousQuotaRefuse() {
@@ -148,7 +185,7 @@ class FournisseurDeBlocKaraokeTest {
         var autre = new Acteur(Acteur.Type.JOUEUR, joueursDe(parcours.soiree).get(1), parcours.soiree);
         var inscription = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(2));
         banc.service.inscrirePassage(manche, parcours.envoi(autre, inscription.envoiId(), "POST", "/passages", inscription), inscription);
-        var appel = new CorpsKaraoke.AppelPassage(0L);
+        var appel = new CorpsPassage.AppelPassage(0L);
         banc.service.appelerPassage(manche, premier.passageId(),
                 parcours.envoi(parcours.animateur, UUID.randomUUID(), "POST", "/appel", appel), appel);
         var salle = (VuesKaraoke.BlocKaraokeSalle) banc.bloc.fournir(parcours.soiree, Destination.SALLE);
@@ -234,7 +271,7 @@ class FournisseurDeBlocKaraokeTest {
         assertThat(voteDe(parcours.joueur).peutVoter()).isFalse();
         assertThat(voteDe(votant).peutVoter()).isTrue();
         assertThat(voteDe(votant).maNote()).isNull();
-        assertThat(parcours.voter(manche, passage, votant, new CorpsKaraoke.VotePassage(UUID.randomUUID(), 3L, 4L)))
+        assertThat(parcours.voter(manche, passage, votant, new CorpsPassage.VotePassage(UUID.randomUUID(), 3L, 4L)))
                 .isInstanceOf(Accepte.class);
         assertThat(voteDe(votant).maNote()).isEqualTo(4);
         assertThat(voteDe(votant).peutVoter()).isFalse();
@@ -293,7 +330,9 @@ class FournisseurDeBlocKaraokeTest {
         var capture = new InstantaneKaraoke(EtatManche.EN_COURS, file.etat(), contenus, EtatCyclePassage.vide(),
                 Map.of(), null, new EtatVoteDuPublic(votes));
         var vue = (VuesKaraoke.BlocKaraokeConsole) VuesKaraoke.projeter(capture, Destination.CONSOLE, banc.ports.pseudos(parcours.soiree), maintenant,
-                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE);
+                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE,
+                new AccordsEnregistrement(true, Map.of()),
+                () -> new VuesKaraoke.CataloguePourConsole(List.of(), List.of()));
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::numero).containsExactly(4L, 3L, 2L);
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::etat).containsExactly("OUVERT", "OUVERT", "CLOS");
         assertThat(vue.votes().getLast().nombreVotes()).isZero();

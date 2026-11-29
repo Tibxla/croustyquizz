@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
 /** Déroulement des Passages à un seul Interprète sur des Instrumentales locales. */
-public final class DeroulementFreestyle implements DeroulementDeManche {
+public final class DeroulementFreestyle implements DeroulementDePassages {
     private static final String PASSAGE_APPELE = "passage-appele";
     private static final Set<Destination> ECRANS = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
 
@@ -71,6 +71,12 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         };
     }
 
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
+    }
+
     private ResultatDeCommande inscrire(InscrireFreestyle inscription) {
         var disponibles = reglages.selectionDisponible(inscription.instrumentalesDisponibles());
         if (inscription.instrumentaleId() != null) {
@@ -79,13 +85,15 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         if (disponibles.isEmpty()) {
             return new Refuse(422, "INSTRUMENTALE_INDISPONIBLE", "Aucune Instrumentale ne correspond à ce choix dans la sélection disponible.");
         }
-        List<Instrumentale> admissibles = disponibles.stream()
+        List<Instrumentale> assezLongues = disponibles.stream().filter(fiche -> fiche.couvre(reglages.nombreMesures())).toList();
+        if (assezLongues.isEmpty()) { return tropCourte(); }
+        List<Instrumentale> admissibles = assezLongues.stream()
                 .filter(fiche -> refusInscription(inscription.joueurId(), fiche) == null).toList();
-        if (admissibles.isEmpty()) { return refusInscription(inscription.joueurId(), disponibles.getFirst()); }
+        if (admissibles.isEmpty()) { return refusInscription(inscription.joueurId(), assezLongues.getFirst()); }
 
         Instrumentale instrumentale = admissibles.size() == 1 ? admissibles.getFirst()
                 : admissibles.get(hasard.nextInt(admissibles.size()));
-        var grille = compositeur.composer(reglages, instrumentale, inscription.motsDuTheme());
+        var grille = compositeur.composer(reglages, instrumentale, inscription.motsDuTheme(), hasard);
         if (grille.isEmpty()) {
             return new Refuse(422, "GRILLE_INDISPONIBLE", "Impossible de composer cette Grille de rimes.");
         }
@@ -97,6 +105,10 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         var resultat = commandesDeFile.inscrire(nouveau, inscription.envoiId());
         if (resultat instanceof Accepte) { contenus.put(nouveau.id(), new EtatFreestyle.Contenu(instrumentale, grille.get())); }
         return resultat;
+    }
+
+    static Refuse tropCourte() {
+        return new Refuse(422, "INSTRUMENTALE_TROP_COURTE", "Cette Instrumentale finit avant la Grille de rimes de la Manche.");
     }
 
     private Refuse refusInscription(UUID joueur, Instrumentale fiche) {
@@ -123,7 +135,8 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         if (file.trouver(appel.cible().passageId()) == null) { return introuvable(); }
         if (etatManche != EtatManche.EN_COURS || contexte.pilotageAutomatique()) { return incompatible(); }
         var resultat = cycle.appeler(appel.cible(), appel.recueLe(), identifiants);
-        return acquitterCycle(resultat, appel.envoiId(), appel.recueLe(), "APPELER", PASSAGE_APPELE);
+        if (resultat instanceof ResultatFile.Refus refus) { return refus.refus(); }
+        return cycle.acquitter(appel.envoiId(), appel.recueLe(), "APPELER", PASSAGE_APPELE);
     }
 
     private ResultatDeCommande confirmer(ConfirmerPresencePassage presence) {
@@ -131,12 +144,9 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         if (passage == null || !passage.interpretes().contains(presence.joueurId())) { return introuvable(); }
         if (etatManche != EtatManche.EN_COURS) { return incompatible(); }
         var resultat = cycle.demarrer(presence.cible(), presence.etapeId(), passage.duree(), presence.recueLe());
-        return acquitterCycle(resultat, presence.envoiId(), presence.recueLe(), "CONFIRMER_PRESENCE", "passage-demarre");
-    }
-
-    private ResultatDeCommande acquitterCycle(ResultatFile resultat, UUID envoiId, Instant recueLe, String action, String cause) {
         if (resultat instanceof ResultatFile.Refus refus) { return refus.refus(); }
-        return cycle.acquitter(envoiId, recueLe, action, cause);
+        vote.signalerDemarrage(passage.id());
+        return cycle.acquitter(presence.envoiId(), presence.recueLe(), "CONFIRMER_PRESENCE", "passage-demarre");
     }
 
     @Override public ResultatDeCommande mettreEnPause(CommandePilotage commande) {
@@ -184,9 +194,7 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
     }
 
     private void surCloturePassage(CloturePassage cloture) {
-        if (cloture.etat() == EtatPassage.TERMINE) {
-            vote.ouvrir(cloture.passageId(), cloture.instant(), false);
-        }
+        vote.ouvrirApresCloture(cloture, etatManche);
         if (TraceTerminale.FIN_PREVUE.equals(cloture.motif())) { evenementDuMinuteur = "passage-termine"; }
         if (TraceTerminale.ECHEANCE_APPEL.equals(cloture.motif())) { evenementDuMinuteur = "passage-saute"; }
     }

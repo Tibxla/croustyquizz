@@ -20,20 +20,25 @@ export const formaterMoyenne = moyenneDixiemes => formaterNote(formaterValeurMoy
 export const formaterNombreVotes = nombre => nombre === 0 ? 'Aucun vote' : `${nombre} vote${nombre > 1 ? 's' : ''}`;
 
 const listeInterpretes = new Intl.ListFormat('fr', { type: 'conjunction' });
-// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé ») ; à employer partout où ils sont listés (#237).
-export const enumererInterpretes = interpretes => listeInterpretes.format(interpretes.map(interprete => interprete.pseudo));
+export const decomposerEnumerationInterpretes = interpretes =>
+	listeInterpretes.formatToParts(interpretes.map(interprete => interprete.pseudo));
+// Énumère les pseudos des Interprètes à la française (« Alizé, Basile et Chloé »).
+export const enumererInterpretes = interpretes =>
+	decomposerEnumerationInterpretes(interpretes).map(({ value }) => value).join('');
 
-function decrireLignePalmares({ numero, rang, chanson, interpretes, nombreVotes, moyenneDixiemes }) {
+function decrireLignePalmares({ numero, rang, chanson, instrumentale, interpretes, interprete, nombreVotes, moyenneDixiemes }) {
+	const titre = (chanson ?? instrumentale).titre;
 	const position = rang === null ? `n° ${numero}` : `${rang}. n° ${numero}`;
-	const pseudos = enumererInterpretes(interpretes);
+	const participants = interpretes ?? [interprete];
+	const pseudos = enumererInterpretes(participants);
 	const votes = formaterNombreVotes(nombreVotes);
 	const moyenne = moyenneDixiemes === null ? null : formaterValeurMoyenne(moyenneDixiemes);
 	const resultat = moyenne === null ? votes : `${formaterNote(moyenne)} (${votes})`;
-	return { numero, rang, titre: chanson.titre, interpretes: pseudos, moyenne, votes,
-		texte: `${position} · ${chanson.titre} · ${pseudos} · ${resultat}` };
+	return { numero, rang, titre, interpretes: pseudos, nombreInterpretes: participants.length, moyenne, votes,
+		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 
-const decrirePalmares = vue => vue.palmaresKaraoke?.map(decrireLignePalmares) ?? null;
+const decrirePalmares = vue => (vue.palmaresFreestyle ?? vue.palmaresKaraoke)?.map(decrireLignePalmares) ?? null;
 
 function decrireRangPersonnel(vue) {
 	if (vue.soiree.format !== 'SOLO') return '';
@@ -52,7 +57,8 @@ export function decrireVue(vue) {
 			vue.soiree.pilotage === 'AUTOMATIQUE' ? 'Pilotage automatique' : 'Pilotage manuel'].join(' · '),
 		manche: terminee ? 'Soirée terminée' :
 			vue.mancheActive ? `${modes[vue.modeEnCours] ?? vue.modeEnCours} · Manche ${vue.mancheActive.ordre + 1} · ${etats[vue.mancheActive.etat] ?? vue.mancheActive.etat}` : 'En attente de la prochaine Manche',
-		attente: !terminee && vue.modeEnCours === null && palmares === null ? 'La prochaine Manche s’affichera ici.' : '',
+		attente: !terminee && vue.modeEnCours === null && palmares === null && !vue.transitionManche
+			? 'La prochaine Manche s’affichera ici.' : '',
 		titreJoueurs: `Joueurs (${vue.joueurs.length}) · ${vue.joueurs.filter(j => j.connecte).length} en ligne`,
 		joueurs: vue.joueurs.map(j => `${j.pseudo} · ${j.connecte ? 'connecté' : 'déconnecté'}`),
 		classement: vue.classement.map(decrireLigne),
@@ -72,7 +78,9 @@ export function decrireVue(vue) {
 const podiumFinal = vue => vue.soiree.etat === 'TERMINEE';
 export const decrirePalmaresDeSalle = vue => podiumFinal(vue) ? null : decrirePalmares(vue);
 
-// Le Palmarès du Karaoké, quand il est présent, prend la place du Classement de salle (Q24, #123), sauf devant le Podium final.
+// Le Palmarès du Karaoké ou du Freestyle, quand il est présent, prend la place du Classement de salle (Q24, #123),
+// sauf devant le Podium final.
+// Pendant une transition, le Classement passe sous l'annonce : trois lignes, et rien s'il est vide.
 export function decrireClassementDeSalle(vue) {
 	if (podiumFinal(vue)) {
 		const marches = [1, 2, 3]
@@ -80,7 +88,11 @@ export function decrireClassementDeSalle(vue) {
 			.filter(marche => marche.concurrents.length > 0);
 		return { titre: 'Podium final', podium: true, marches };
 	}
-	if (vue.palmaresKaraoke != null) return null;
+	if (vue.palmaresKaraoke != null || vue.palmaresFreestyle != null) return null;
+	if (vue.transitionManche) {
+		if (vue.classement.length === 0) return null;
+		return { titre: 'Classement général', podium: false, lignes: vue.classement.slice(0, 3).map(decrireLigne) };
+	}
 	if (vue.mancheActive || (vue.soiree.etat !== 'EN_COURS' && vue.classement.length === 0)) return null;
 	return { titre: 'Classement général · Top 10', podium: false, lignes: vue.classement.slice(0, 10).map(decrireLigne) };
 }
@@ -187,4 +199,25 @@ export function afficherClassementDeSalle(zone, vue, origine) {
 	liste.hidden = liste.childElementCount === 0;
 	zone.querySelector('p').hidden = !liste.hidden;
 	return true;
+}
+
+// Transition du Pilotage Automatique (#123). Le compte à rebours se cale sur l'heure du serveur : `maintenant`
+// vient de contexte.maintenantServeur(), jamais de l'horloge du téléphone.
+export function decrireTransition(vue, maintenant) {
+	const transition = vue.transitionManche;
+	if (!transition) return null;
+	const finDeSoiree = transition.modeSuivant === null;
+	return {
+		annonce: finDeSoiree ? 'Fin de la Soirée' : `Prochaine Manche : ${modes[transition.modeSuivant] ?? transition.modeSuivant}`,
+		restantSecondes: Math.max(0, Math.ceil((Date.parse(transition.finPrevueLe) - maintenant) / 1000)),
+		finDeSoiree,
+	};
+}
+
+// Textes de chaque écran : l'annonce, puis le délai qui change chaque seconde.
+export function libellesTransition(ecran, { annonce, restantSecondes, finDeSoiree }) {
+	const delai = `dans ${restantSecondes} s`;
+	if (ecran === 'console') return { annonce: `Transition : ${annonce}`, delai };
+	if (ecran === 'manette') return { annonce: finDeSoiree ? 'Fin de la Soirée' : 'Prochaine Manche', delai };
+	return { annonce, delai };
 }
