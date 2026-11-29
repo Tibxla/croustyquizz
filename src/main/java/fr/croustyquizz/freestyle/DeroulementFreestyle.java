@@ -17,7 +17,7 @@ import java.util.random.RandomGenerator;
  * Couplets d’un Passage à plusieurs suivent la chronologie du Passage : l’Horloge annonce le suivant une mesure
  * avant chaque changement, puis fait commencer son Couplet.
  */
-public final class DeroulementFreestyle implements DeroulementDeManche {
+public final class DeroulementFreestyle implements DeroulementDePassages {
     private static final String PASSAGE_APPELE = "passage-appele";
     private static final int NOMBRE_INTERPRETES_SOLO = 1;
     private static final Set<Destination> ECRANS = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
@@ -68,12 +68,6 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
         etatManche = EtatManche.EN_COURS;
     }
 
-    public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
-        Refuse refus = gardeCommune();
-        if (refus != null) { return refus; }
-        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
-    }
-
     @Override public ResultatDeCommande recevoir(ActionJoueur action) {
         Refuse refus = gardeCommune();
         if (refus != null) { return refus; }
@@ -86,6 +80,12 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
             case VoterPassage notation -> vote.recevoir(notation, etatManche == EtatManche.EN_PAUSE);
             case null, default -> incompatible();
         };
+    }
+
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
     }
 
     private ResultatDeCommande inscrire(InscrireFreestyle inscription) {

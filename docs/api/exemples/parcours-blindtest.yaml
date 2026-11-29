@@ -264,7 +264,7 @@ http:
     recueLe: 2026-11-25T20:10:09.000Z
     titre: FAUX
     artiste: JUSTE
-    pointsGagnes: 30
+    pointsGagnes: 40
 - nom: Répéter le même envoi rend l’accusé initial
   operationId: validerProposition
   acteur: lea
@@ -294,7 +294,7 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 1
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
         - concurrentId: 17400000-0000-4000-8000-000000000004
@@ -326,7 +326,7 @@ http:
             valeur: Beyoncé
             joueurId: 17400000-0000-4000-8000-000000000003
             pseudo: Léa
-            points: 30
+            points: 40
         arbitrage: null
         revelation: null
         peutBuzzer: false
@@ -394,13 +394,13 @@ http:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 70
+          points: 60
           bonnesReponses: 1
           tempsCumuleMs: 10200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a7
@@ -421,11 +421,13 @@ http:
             valeur: Halo
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
         arbitrage: null
         revelation: &a9
           titre: Halo
           artiste: Beyoncé
+          artistes:
+          - Beyoncé
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
         reponse: *a9
         joueursBloques:
@@ -436,13 +438,13 @@ http:
           pseudo: Léa
           titre: { saisie: "", verdict: FAUX, arbitre: false }
           artiste: { saisie: beyonce, verdict: JUSTE, arbitre: false }
-          points: 30
+          points: 40
         - propositionId: 17400000-0000-4000-8000-000000000082
           joueurId: 17400000-0000-4000-8000-000000000004
           pseudo: Sam
           titre: { saisie: halo, verdict: JUSTE, arbitre: false }
           artiste: { saisie: "", verdict: NON_DEMANDE, arbitre: false }
-          points: 70
+          points: 60
       karaoke: null
 - nom: "PASSER_ETAPE sans etapeId est refusé : il ne révélerait pas forcément le Morceau voulu"
   operationId: piloterManche
@@ -1093,13 +1095,13 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 170
+          points: 160
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1117,16 +1119,19 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
           - partie: ARTISTE
             valeur: Daft Punk
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 30
+            points: 40
         arbitrage: null
         revelation: 
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1148,13 +1153,13 @@ evenements:
         - concurrentId: 17400000-0000-4000-8000-000000000004
           nom: Sam
           rang: 1
-          points: 140
+          points: 120
           bonnesReponses: 2
           tempsCumuleMs: 16200
         - concurrentId: 17400000-0000-4000-8000-000000000003
           nom: Léa
           rang: 2
-          points: 30
+          points: 40
           bonnesReponses: 1
           tempsCumuleMs: 4200
       dernierBuzz: *a25
@@ -1172,7 +1177,7 @@ evenements:
             valeur: Get Lucky
             joueurId: 17400000-0000-4000-8000-000000000004
             pseudo: Sam
-            points: 70
+            points: 60
         arbitrage:
           partie: ARTISTE
           joueurId: 17400000-0000-4000-8000-000000000004
@@ -1181,6 +1186,9 @@ evenements:
         revelation:
           titre: Get Lucky
           artiste: Daft Punk
+          artistes:
+          - Daft Punk
+          - Pharrell Williams
           pochette: https://cdn-images.dzcdn.net/images/cover/fictive-get-lucky/250x250-000000-80-0-0.jpg
         lienExtrait: null
       karaoke: null
@@ -1226,7 +1234,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: *a9
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1251,16 +1259,18 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation:
       titre: Halo
       artiste: Beyoncé
+      artistes:
+      - Beyoncé
       pochette: https://cdn-images.dzcdn.net/images/cover/fictive-halo/250x250-000000-80-0-0.jpg
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
   valide: false
@@ -1325,7 +1335,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: null
     peutBuzzer: false
@@ -1358,7 +1368,7 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     arbitrage: null
     revelation: null
     peutBuzzer: true
@@ -1372,19 +1382,19 @@ cases:
     chemin:
     - peutBuzzer
     valeur: false
-- nom: L’artiste rapporte 30 points, pas 70
+- nom: L’artiste rapporte 40 points, pas 60
   schema: PartieTrouvee
   valeur:
     partie: ARTISTE
     valeur: Beyoncé
     joueurId: 17400000-0000-4000-8000-000000000003
     pseudo: Léa
-    points: 70
+    points: 60
   valide: false
   correction:
     chemin:
     - points
-    valeur: 30
+    valeur: 40
 - nom: Une pause de la Manche gèle l’échéance de saisie
   schema: MainBlindTest
   valeur:
@@ -1427,7 +1437,7 @@ cases:
   correction:
     chemin:
     - pointsGagnes
-    valeur: 30
+    valeur: 40
 - nom: Un Morceau sans extrait est annoncé à la salle
   schema: EvenementSalle
   valeur:
@@ -1453,7 +1463,7 @@ cases:
       valeur: Get Lucky
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation: null
     lienExtrait: null
@@ -1481,12 +1491,12 @@ cases:
       valeur: Beyoncé
       joueurId: 17400000-0000-4000-8000-000000000003
       pseudo: Léa
-      points: 30
+      points: 40
     - partie: TITRE
       valeur: Halo
       joueurId: 17400000-0000-4000-8000-000000000004
       pseudo: Sam
-      points: 70
+      points: 60
     arbitrage: null
     revelation: null
     lienExtrait: https://cdnt-preview.dzcdn.net/api/1/1/7/4/0/0/740e4bd2c1.mp3?hdnea=exp=1764101700~acl=*~hmac=4f2a9c
@@ -1628,3 +1638,17 @@ cases:
     chemin:
     - arbitrage
     valeur: null
+- nom: La Révélation nomme tous les artistes, l’artiste principal en premier
+  schema: RevelationMorceau
+  valeur:
+    titre: Get Lucky
+    artiste: Daft Punk
+    artistes: []
+    pochette: null
+  valide: false
+  correction:
+    chemin:
+    - artistes
+    valeur:
+    - Daft Punk
+    - Pharrell Williams

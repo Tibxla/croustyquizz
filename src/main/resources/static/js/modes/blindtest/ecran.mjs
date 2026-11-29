@@ -1,6 +1,6 @@
 import { creerSocle, ecrire, rendreParties, textePhase } from './commun.mjs';
 import { creerAudioExtrait, creerLecteurExtrait } from './lecteur-extrait.mjs';
-import { extraitJouable, extraitRestantMs, formaterSecondes, tempsRestantMs, texteArbitrage, texteNumero }
+import { extraitJouable, extraitRestantMs, formaterSecondes, nommerArtistes, tempsRestantMs, texteArbitrage, texteNumero }
 	from './logique.mjs';
 
 /** Événements qui animent leur élément ; une capture restaure le même état sans rien rejouer. */
@@ -114,7 +114,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 		revelation.hidden = !bloc.revelation;
 		if (bloc.revelation) {
 			ecrire(revelationTitre, bloc.revelation.titre);
-			ecrire(revelationArtiste, bloc.revelation.artiste);
+			ecrire(revelationArtiste, nommerArtistes(bloc.revelation));
 			const lien = bloc.revelation.pochette;
 			pochette.hidden = !lien;
 			if (lien && pochette.getAttribute('src') !== lien) pochette.setAttribute('src', lien);

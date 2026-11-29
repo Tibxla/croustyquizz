@@ -225,6 +225,9 @@ $defs:
         minLength: 1
       connecte:
         type: boolean
+        description: Vrai dès l’arrivée. Passe à faux à la fermeture de la dernière connexion STOMP de la Manette,
+          jusqu’à son retour. Ce changement est diffusé à la salle et à la Console. La Manette le lit dans sa
+          prochaine vue (README, « Vues par blocs »).
     required:
     - id
     - pseudo
@@ -1762,8 +1765,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - envoiId
@@ -1919,8 +1922,8 @@ $defs:
         type: integer
         enum:
         - 0
-        - 30
-        - 70
+        - 40
+        - 60
         - 100
     required:
     - propositionId
@@ -2018,8 +2021,8 @@ $defs:
       points:
         type: integer
         enum:
-        - 30
-        - 70
+        - 40
+        - 60
     required:
     - partie
     - valeur
@@ -2034,11 +2037,11 @@ $defs:
       then:
         properties:
           points:
-            const: 70
+            const: 60
       else:
         properties:
           points:
-            const: 30
+            const: 40
   RevelationMorceau:
     type: object
     additionalProperties: false
@@ -2049,6 +2052,17 @@ $defs:
       artiste:
         type: string
         minLength: 1
+        description: Artiste principal, toujours le premier d’artistes.
+      artistes:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        description: Tous les artistes du Morceau (rôles Main et Featured de Deezer), l’artiste principal en premier
+          (ADR 0009, point 6, n° 326). Lus à la préparation du Morceau ; avant, ou pour un Morceau préparé avant n° 326,
+          l’artiste principal seul.
+        items:
+          type: string
+          minLength: 1
       pochette:
         oneOf:
         - type: string
@@ -2057,6 +2071,7 @@ $defs:
     required:
     - titre
     - artiste
+    - artistes
     - pochette
   BlindTestCommun:
     type: object

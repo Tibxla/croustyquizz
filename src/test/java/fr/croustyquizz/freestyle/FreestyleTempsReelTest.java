@@ -7,6 +7,7 @@ import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.http.HttpMethod.PUT;
 
 import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.HorlogeFactice;
 import fr.croustyquizz.manche.RegistreServicesDeManche;
@@ -51,21 +52,23 @@ class FreestyleTempsReelTest {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired HorlogeFactice horloge;
+    @Autowired RegistreServicesDeManche modes;
     @Autowired SocleDeManche socle;
     @Autowired ServiceFreestyle service;
-    @Autowired RegistreServicesDeManche modes;
     @Autowired RegistreAbonnements abonnements;
+    private SessionAnimateurHttp animateur;
 
     @Test void uneSoireeEnregistreeJoueDeuxPassagesEtPublieLeurPalmaresSansPoints() throws Exception {
+        animateur = SessionAnimateurHttp.ouvrir(port, json);
         var soiree = appeler(POST, "/api/soirees", null,
                 Map.of("titre", "Freestyle du vendredi", "format", "SOLO", "pilotage", "MANUEL"), "creerSoiree", 201);
         String id = soiree.path("id").asString();
         String racine = "/api/soirees/" + id;
-        String animateur = "demo:ANIMATEUR:" + id + ":" + UUID.randomUUID();
-        String lecteur = appeler(POST, racine + "/acces-ecran", animateur, null, "creerAccesEcran", 200).path("cleEcran").asString();
-        String code = appeler(POST, racine + "/ouverture", animateur, null, "ouvrirSoiree", 200).path("codeAcces").asString();
-        String lea = rejoindre(code, "Léa");
-        String tom = rejoindre(code, "Tom");
+        String lecteur = appeler(POST, racine + "/acces-ecran", null, null, "creerAccesEcran", 200).path("cleEcran").asString();
+        String code = appeler(POST, racine + "/ouverture", null, null, "ouvrirSoiree", 200).path("codeAcces").asString();
+        var accesLea = rejoindre(code, "Léa");
+        String lea = accesLea.path("jetonReconnexion").asString();
+        String tom = rejoindre(code, "Tom").path("jetonReconnexion").asString();
         String catalogue = racine + "/freestyle/instrumentales";
         UUID fiche = UUID.fromString("70000000-0000-4000-8000-000000000004");
         UUID trop = UUID.fromString("70000000-0000-4000-8000-000000000009");
@@ -84,22 +87,22 @@ class FreestyleTempsReelTest {
         assertThat(appeler(PUT, catalogue, lecteur, declaration, "declarerInstrumentales", 200, cle)).isEqualTo(recu);
         assertThat(appeler(PUT, catalogue, lecteur, Map.of("lecteurId", premierEcran, "instrumentales", List.of()),
                 "declarerInstrumentales", 409, cle).path("code").asString()).isEqualTo("ENVOI_REUTILISE");
-        var consultees = appeler(GET, catalogue, animateur, null, "consulterInstrumentales", 200);
+        var consultees = appeler(GET, catalogue, null, null, "consulterInstrumentales", 200);
         assertThat(consultees.at("/instrumentales/0/titre").asString()).isEqualTo("À la lueur");
         assertThat(consultees.at("/instrumentales/0/dureeMs").asLong()).isEqualTo(95_000);
         var tropCourte = Map.of("theme", "VILLE", "schemaDeRimes", "ABAB", "difficulte", "PREMIER",
                 "nombreMesures", 8, "instrumentaleIds", List.of(fiche, trop));
-        assertThat(appeler(POST, racine + "/manches", animateur, Map.of("mode", "FREESTYLE", "reglages", tropCourte),
+        assertThat(appeler(POST, racine + "/manches", null, Map.of("mode", "FREESTYLE", "reglages", tropCourte),
                 "ajouterManche", 422).path("code").asString()).isEqualTo("INSTRUMENTALE_TROP_COURTE");
         var reglages = Map.of("theme", "VILLE", "schemaDeRimes", "ABAB", "difficulte", "PREMIER",
                 "nombreMesures", 8, "instrumentaleIds", List.of(fiche));
-        String manche = appeler(POST, racine + "/manches", animateur, Map.of("mode", "FREESTYLE", "reglages", reglages),
+        String manche = appeler(POST, racine + "/manches", null, Map.of("mode", "FREESTYLE", "reglages", reglages),
                 "ajouterManche", 201).path("id").asString();
         assertThat(manche).isNotBlank();
 
         // Le lancement de la Soirée relève de #12. La Manche démarre par la route du profil recette.
         jdbc.update("update soiree set etat = 'EN_COURS', debutee_le = now() where id = ?::uuid", id);
-        appeler(POST, "/api/test/soirees/" + id + "/manches/" + manche + "/demarrer", animateur, null, "demarrerMancheDeTest", 200);
+        appeler(POST, "/api/test/soirees/" + id + "/manches/" + manche + "/demarrer", null, null, "demarrerMancheDeTest", 200);
         String routeManche = racine + "/manches/" + manche;
         var websocket = new StandardWebSocketClient();
         var executeur = new SimpleAsyncTaskExecutor("freestyle-stomp-");
@@ -136,9 +139,11 @@ class FreestyleTempsReelTest {
             assertThat(messages.poll(300, TimeUnit.MILLISECONDS)).isNull();
             assertThat(appeler(GET, capture, lecteur, null, "retrouverEtatSalle", 200).at("/vue/freestyle/lecteurDesigneId")
                     .asString()).isEqualTo(secondEcran.toString());
-            jouer(routeManche, manche, animateur, lea, tom, fiche, 2, messages);
-            jouer(routeManche, manche, animateur, tom, lea, null, 5, messages);
-            appeler(POST, routeManche + "/commandes", animateur, Map.of("action", "TERMINER"), "piloterManche", 200);
+            UUID leaId = UUID.fromString(accesLea.at("/joueur/id").asString());
+            verifierDepartDUnInterprete(id, leaId, lea, lecteur, fiche, routeManche, capture, messages);
+            jouer(routeManche, manche, lea, tom, fiche, 2, messages);
+            jouer(routeManche, manche, tom, lea, null, 5, messages);
+            appeler(POST, routeManche + "/commandes", null, Map.of("action", "TERMINER"), "piloterManche", 200);
             var fin = evenement(messages, "manche-terminee");
             var palmares = fin.at("/donnees/palmaresFreestyle");
             assertThat(palmares.size()).isEqualTo(2);
@@ -149,7 +154,7 @@ class FreestyleTempsReelTest {
             var retrouvee = appeler(GET, capture, lecteur, null, "retrouverEtatSalle", 200);
             assertThat(retrouvee.path("revision")).isEqualTo(fin.path("revision"));
             assertThat(retrouvee.path("vue")).isEqualTo(fin.path("donnees"));
-            var console = appeler(GET, racine + "/etat/console", animateur, null, "retrouverEtatConsole", 200);
+            var console = appeler(GET, racine + "/etat/console", null, null, "retrouverEtatConsole", 200);
             assertThat(console.at("/vue/palmaresFreestyle")).isEqualTo(palmares);
         } finally {
             if (session != null && session.isConnected()) { session.disconnect(); }
@@ -159,13 +164,13 @@ class FreestyleTempsReelTest {
     }
 
     @Test void unTrioRappeSesCoupletsDansLOrdreTireEtLePublicDesigneLeMeilleurInterprete() throws Exception {
+        animateur = SessionAnimateurHttp.ouvrir(port, json);
         var soiree = appeler(POST, "/api/soirees", null,
                 Map.of("titre", "Freestyle à plusieurs", "format", "SOLO", "pilotage", "MANUEL"), "creerSoiree", 201);
         String id = soiree.path("id").asString();
         String racine = "/api/soirees/" + id;
-        String animateur = "demo:ANIMATEUR:" + id + ":" + UUID.randomUUID();
-        String lecteur = appeler(POST, racine + "/acces-ecran", animateur, null, "creerAccesEcran", 200).path("cleEcran").asString();
-        String code = appeler(POST, racine + "/ouverture", animateur, null, "ouvrirSoiree", 200).path("codeAcces").asString();
+        String lecteur = appeler(POST, racine + "/acces-ecran", null, null, "creerAccesEcran", 200).path("cleEcran").asString();
+        String code = appeler(POST, racine + "/ouverture", null, null, "ouvrirSoiree", 200).path("codeAcces").asString();
         var ines = acces(code, "Inès");
         var mael = acces(code, "Maël");
         var zoe = acces(code, "Zoé");
@@ -177,14 +182,14 @@ class FreestyleTempsReelTest {
                 "declarerInstrumentales", 200);
         var reglages = new HashMap<String, Object>(Map.of("theme", "VILLE", "schemaDeRimes", "ABAB", "difficulte", "TOUS",
                 "nombreMesures", 8, "mesuresParCouplet", 3, "instrumentaleIds", List.of(fiche)));
-        appeler(POST, racine + "/manches", animateur, Map.of("mode", "FREESTYLE", "reglages", reglages), "ajouterManche", 400);
+        appeler(POST, racine + "/manches", null, Map.of("mode", "FREESTYLE", "reglages", reglages), "ajouterManche", 400);
         reglages.put("mesuresParCouplet", 2);
-        var creee = appeler(POST, racine + "/manches", animateur, Map.of("mode", "FREESTYLE", "reglages", reglages),
+        var creee = appeler(POST, racine + "/manches", null, Map.of("mode", "FREESTYLE", "reglages", reglages),
                 "ajouterManche", 201);
         assertThat(creee.at("/reglages/mesuresParCouplet").asInt()).isEqualTo(2);
         String manche = creee.path("id").asString();
         jdbc.update("update soiree set etat = 'EN_COURS', debutee_le = now() where id = ?::uuid", id);
-        appeler(POST, "/api/test/soirees/" + id + "/manches/" + manche + "/demarrer", animateur, null, "demarrerMancheDeTest", 200);
+        appeler(POST, "/api/test/soirees/" + id + "/manches/" + manche + "/demarrer", null, null, "demarrerMancheDeTest", 200);
         String routeManche = racine + "/manches/" + manche;
         var websocket = new StandardWebSocketClient();
         var executeur = new SimpleAsyncTaskExecutor("freestyle-trio-");
@@ -229,9 +234,9 @@ class FreestyleTempsReelTest {
                         "numeroModification", reponse.getValue(), "reponse", "ACCEPTER"), "repondreInvitation", 200);
                 evenement(messages, "file-attente-modifiee");
             }
-            var console = appeler(GET, racine + "/etat/console", animateur, null, "retrouverEtatConsole", 200);
+            var console = appeler(GET, racine + "/etat/console", null, null, "retrouverEtatConsole", 200);
             assertThat(console.at("/vue/freestyle/passagesEnAttente/0/interpretes").size()).isEqualTo(3);
-            var appel = appeler(POST, passage + "/appel", animateur, Map.of("numeroModification", 2), "appelerPassage", 200);
+            var appel = appeler(POST, passage + "/appel", null, Map.of("numeroModification", 2), "appelerPassage", 200);
             evenement(messages, "passage-appele");
             appeler(POST, passage + "/presence", zoe.jeton(), Map.of("envoiId", UUID.randomUUID(), "numeroModification", 3,
                     "etapeId", appel.path("etapeId").asString()), "confirmerPresencePassage", 200);
@@ -279,12 +284,12 @@ class FreestyleTempsReelTest {
             assertThat(voix.findValuesAsString("pseudo")).containsExactly("Inès", "Maël", "Zoé");
             assertThat(voix.at("/2/nombreVoix").asInt()).isEqualTo(1);
 
-            appeler(POST, routeManche + "/commandes", animateur, Map.of("action", "TERMINER"), "piloterManche", 200);
+            appeler(POST, routeManche + "/commandes", null, Map.of("action", "TERMINER"), "piloterManche", 200);
             var palmares = evenement(messages, "manche-terminee").at("/donnees/palmaresFreestyle");
             assertThat(palmares.size()).isEqualTo(1);
             assertThat(palmares.at("/0/interprete/pseudo").asString()).isEqualTo("Zoé");
             assertThat(palmares.at("/0/nombreVictoires").asInt()).isEqualTo(1);
-            var lignes = appeler(GET, racine + "/etat/console", animateur, null, "retrouverEtatConsole", 200).at("/vue/palmaresFreestyle");
+            var lignes = appeler(GET, racine + "/etat/console", null, null, "retrouverEtatConsole", 200).at("/vue/palmaresFreestyle");
             assertThat(lignes.findValuesAsString("pseudo")).containsExactly("Zoé", "Inès", "Maël");
             assertThat(lignes.at("/1/rang").isNull()).isTrue();
         } finally {
@@ -295,13 +300,13 @@ class FreestyleTempsReelTest {
     }
 
     @Test void leDepartTransmetLePassageEtPublieLaFileMiseAJour() throws Exception {
+        animateur = SessionAnimateurHttp.ouvrir(port, json);
         var soiree = appeler(POST, "/api/soirees", null,
                 Map.of("titre", "Freestyle après un Départ", "format", "SOLO", "pilotage", "MANUEL"), "creerSoiree", 201);
         UUID soireeId = UUID.fromString(soiree.path("id").asString());
         String racine = "/api/soirees/" + soireeId;
-        String animateur = "demo:ANIMATEUR:" + soireeId + ":" + UUID.randomUUID();
-        String lecteur = appeler(POST, racine + "/acces-ecran", animateur, null, "creerAccesEcran", 200).path("cleEcran").asString();
-        String code = appeler(POST, racine + "/ouverture", animateur, null, "ouvrirSoiree", 200).path("codeAcces").asString();
+        String lecteur = appeler(POST, racine + "/acces-ecran", null, null, "creerAccesEcran", 200).path("cleEcran").asString();
+        String code = appeler(POST, racine + "/ouverture", null, null, "ouvrirSoiree", 200).path("codeAcces").asString();
         var inscrivant = acces(code, "Inès");
         var invite = acces(code, "Maël");
         var silencieuse = acces(code, "Zoé");
@@ -311,9 +316,9 @@ class FreestyleTempsReelTest {
                         "dureeMs", 95_000))), "declarerInstrumentales", 200);
         var reglages = Map.of("theme", "VILLE", "schemaDeRimes", "ABAB", "difficulte", "TOUS", "nombreMesures", 8,
                 "instrumentaleIds", List.of(fiche));
-        var manche = appeler(POST, racine + "/manches", animateur, Map.of("mode", "FREESTYLE", "reglages", reglages), "ajouterManche", 201);
+        var manche = appeler(POST, racine + "/manches", null, Map.of("mode", "FREESTYLE", "reglages", reglages), "ajouterManche", 201);
         UUID mancheId = UUID.fromString(manche.path("id").asString());
-        appeler(POST, racine + "/commandes", animateur, Map.of("action", "LANCER"), "piloterSoiree", 200);
+        appeler(POST, racine + "/commandes", null, Map.of("action", "LANCER"), "piloterSoiree", 200);
         String passages = racine + "/manches/" + mancheId + "/passages";
         String passageId = appeler(POST, passages, inscrivant.jeton(), Map.of("envoiId", UUID.randomUUID(), "instrumentaleId", fiche,
                 "invitesIds", List.of(invite.id(), silencieuse.id())), "inscrirePassage", 201).path("passageId").asString();
@@ -354,7 +359,7 @@ class FreestyleTempsReelTest {
             var salle = appeler(GET, racine + "/etat/salle", lecteur, null, "retrouverEtatSalle", 200);
             assertThat(salle.path("vue")).isEqualTo(publication.path("donnees"));
             assertThat(salle.path("revision")).isEqualTo(publication.path("revision"));
-            var console = appeler(GET, racine + "/etat/console", animateur, null, "retrouverEtatConsole", 200);
+            var console = appeler(GET, racine + "/etat/console", null, null, "retrouverEtatConsole", 200);
             assertThat(console.at("/vue/freestyle/invitationsEnAttente").isEmpty()).isTrue();
             var invitationsRecues = appeler(GET, racine + "/etat/manette", silencieuse.jeton(), null, "retrouverEtatManette", 200);
             assertThat(invitationsRecues.at("/vue/freestyle/invitationsRecues").isEmpty()).isTrue();
@@ -378,11 +383,24 @@ class FreestyleTempsReelTest {
     private record Joueur(UUID id, String jeton) { }
 
     private Joueur acces(String code, String pseudo) throws Exception {
-        var acces = appeler(POST, "/api/soirees/rejoindre", null, Map.of("codeAcces", code, "pseudo", pseudo), "rejoindreSoiree", 201);
+        var acces = rejoindre(code, pseudo);
         return new Joueur(UUID.fromString(acces.at("/joueur/id").asString()), acces.path("jetonReconnexion").asString());
     }
 
-    private void jouer(String racine, String manche, String animateur, String interprete, String votant,
+    private void verifierDepartDUnInterprete(String soiree, UUID joueur, String jeton, String lecteur, UUID fiche,
+            String routeManche, String capture, LinkedBlockingQueue<JsonNode> messages) throws Exception {
+        appeler(POST, routeManche + "/passages", jeton, Map.of("envoiId", UUID.randomUUID(), "instrumentaleId", fiche),
+                "inscrirePassage", 201);
+        assertThat(evenement(messages, "file-attente-modifiee").at("/donnees/freestyle/nombreEnAttente").asInt()).isEqualTo(1);
+
+        modes.retirerJoueurParti(UUID.fromString(soiree), joueur);
+
+        var depart = evenement(messages, "file-attente-modifiee");
+        assertThat(depart.at("/donnees/freestyle/nombreEnAttente").asInt()).isZero();
+        assertThat(appeler(GET, capture, lecteur, null, "retrouverEtatSalle", 200).path("vue")).isEqualTo(depart.path("donnees"));
+    }
+
+    private void jouer(String racine, String manche, String interprete, String votant,
             UUID instrumentale, int note, LinkedBlockingQueue<JsonNode> messages) throws Exception {
         var inscription = new HashMap<String, Object>();
         inscription.put("envoiId", UUID.randomUUID());
@@ -390,7 +408,7 @@ class FreestyleTempsReelTest {
         var recu = appeler(POST, racine + "/passages", interprete, inscription, "inscrirePassage", 201);
         String passage = racine + "/passages/" + recu.path("passageId").asString();
         evenement(messages, "file-attente-modifiee");
-        var appel = appeler(POST, passage + "/appel", animateur, Map.of("numeroModification", 0), "appelerPassage", 200);
+        var appel = appeler(POST, passage + "/appel", null, Map.of("numeroModification", 0), "appelerPassage", 200);
         evenement(messages, "passage-appele");
         appeler(POST, passage + "/presence", interprete, Map.of("envoiId", UUID.randomUUID(), "numeroModification", 1,
                 "etapeId", appel.path("etapeId").asString()), "confirmerPresencePassage", 200);
@@ -405,14 +423,14 @@ class FreestyleTempsReelTest {
         assertThat(capture.at("/vue/freestyle/grille/mots").size()).isEqualTo(8);
         if (instrumentale != null) {
             String etape = appel.path("etapeId").asString();
-            appeler(POST, racine + "/commandes", animateur, Map.of("action", "METTRE_EN_PAUSE", "etapeId", etape),
+            appeler(POST, racine + "/commandes", null, Map.of("action", "METTRE_EN_PAUSE", "etapeId", etape),
                     "piloterManche", 200);
             var pause = evenement(messages, "manche-en-pause");
             assertThat(pause.at("/donnees/freestyle/courant/etat").asString()).isEqualTo("EN_PAUSE");
             assertThat(pause.at("/donnees/freestyle/grille/mots")).isEqualTo(depart.at("/donnees/freestyle/grille/mots"));
             horloge.avancer(Duration.ofSeconds(20));
             assertThat(messages).isEmpty();
-            appeler(POST, racine + "/commandes", animateur, Map.of("action", "REPRENDRE", "etapeId", etape), "piloterManche", 200);
+            appeler(POST, racine + "/commandes", null, Map.of("action", "REPRENDRE", "etapeId", etape), "piloterManche", 200);
             evenement(messages, "manche-reprise");
         }
         horloge.avancer(Duration.ofMillis(16_250));
@@ -424,9 +442,8 @@ class FreestyleTempsReelTest {
         evenement(messages, "vote-clos");
     }
 
-    private String rejoindre(String code, String pseudo) throws Exception {
-        return appeler(POST, "/api/soirees/rejoindre", null, Map.of("codeAcces", code, "pseudo", pseudo), "rejoindreSoiree", 201)
-                .path("jetonReconnexion").asString();
+    private JsonNode rejoindre(String code, String pseudo) throws Exception {
+        return appeler(POST, "/api/soirees/rejoindre", null, Map.of("codeAcces", code, "pseudo", pseudo), "rejoindreSoiree", 201);
     }
 
     private JsonNode appeler(HttpMethod methode, String route, String secret, Object corps, String operation, int statut) throws Exception {
@@ -437,7 +454,8 @@ class FreestyleTempsReelTest {
             throws Exception {
         var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
         if (secret != null) { requete.header("Authorization", "Bearer " + secret); }
-        if (methode != GET) { requete.header("Idempotency-Key", cle.toString()).header("X-CSRF-TOKEN", "csrf_demo_000000000"); }
+        else if (!route.equals("/api/soirees/rejoindre")) { requete.headers(entetes -> entetes.addAll(animateur.entetes())); }
+        if (methode != GET) { requete.header("Idempotency-Key", cle.toString()); }
         if (corps != null) { requete.contentType(MediaType.APPLICATION_JSON).body(corps); }
         var reponse = requete.retrieve().onStatus(s -> s.isError(), (q, r) -> { }).toEntity(String.class);
         assertThat(reponse.getStatusCode().value()).as("%s %s", operation, reponse.getBody()).isEqualTo(statut);

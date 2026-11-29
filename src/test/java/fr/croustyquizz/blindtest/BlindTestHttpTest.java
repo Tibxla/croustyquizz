@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.Destination;
 import fr.croustyquizz.manche.HorlogeFactice;
@@ -80,6 +81,8 @@ class BlindTestHttpTest {
 	private final WsWebSocketContainer conteneur = new WsWebSocketContainer();
 	private final WebSocketStompClient stomp = new WebSocketStompClient(new StandardWebSocketClient(conteneur));
 	private final List<StompSession> sessions = new ArrayList<>();
+	/** Animateur du Lieu qui crée les Soirées : ses requêtes partent sans Bearer, avec sa session. */
+	private SessionAnimateurHttp proprietaire;
 	private final HttpClient clientHttp = HttpClient.newBuilder().connectTimeout(PLAFOND).build();
 	private final RestClient http = clientHttp(clientHttp);
 
@@ -104,7 +107,7 @@ class BlindTestHttpTest {
 			return List.of(HALO, GET_LUCKY);
 		}
 		@Override public List<Morceau> morceauxDuGenre(long genreId) { return morceauxDePlaylist(genreId); }
-		@Override public Optional<URI> lienExtrait(long idDeezer) {
+		@Override public Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 			liensDemandes.incrementAndGet();
 			if (pannesImprevues.getAndUpdate(reste -> Math.max(0, reste - 1)) > 0) {
 				throw new IllegalStateException("Panne imprévue du catalogue de test.");
@@ -117,9 +120,17 @@ class BlindTestHttpTest {
 			} finally {
 				liensRendus.incrementAndGet();
 			}
+			// Get Lucky a un artiste invité, lu comme chez Deezer à la préparation du Morceau (#326).
+			List<String> artistes = idDeezer == GET_LUCKY.idDeezer() ? List.of("Daft Punk", "Pharrell Williams") : List.of();
 			return sansExtrait.contains(idDeezer) ? Optional.empty()
-					: Optional.of(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac=" + Long.toHexString(idDeezer * 31)));
+					: Optional.of(new ExtraitDeMorceau(URI.create("https://cdnt-preview.dzcdn.net/extrait.mp3?hdnea=exp=1~hmac="
+							+ Long.toHexString(idDeezer * 31)), artistes));
 		}
+	}
+
+	@BeforeEach
+	void connecterLeProprietaire() throws Exception {
+		proprietaire = SessionAnimateurHttp.ouvrir(port, json);
 	}
 
 	@BeforeEach
@@ -186,13 +197,13 @@ class BlindTestHttpTest {
 		assertThat(manetteLea.path("monBrouillon").path("numero").asInt()).isEqualTo(2);
 		assertThat(manetteLea.path("monBrouillon").path("artiste").asString()).isEqualTo(premier.artiste().toLowerCase());
 
-		// Léa trouve l'artiste mais laisse le titre vide : 30 points, et elle est bloquée.
+		// Léa trouve l'artiste mais laisse le titre vide : 40 points, et elle est bloquée.
 		UUID envoiLea = UUID.randomUUID();
 		JsonNode accuse = verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
 				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200);
 		assertThat(accuse.path("titre").asString()).isEqualTo("FAUX");
 		assertThat(accuse.path("artiste").asString()).isEqualTo("JUSTE");
-		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(30);
+		assertThat(accuse.path("pointsGagnes").asInt()).isEqualTo(40);
 		assertThat(verifier("validerProposition", envoyer(HttpMethod.POST, proposition + "/proposition", lea.jeton(),
 				Map.of("envoiId", envoiLea, "titre", "", "artiste", premier.artiste()), null), 200)).isEqualTo(accuse);
 		verifierRefus("envoyerBuzz", buzzer(soiree, lea, mancheId, etape1, UUID.randomUUID()), 409, "BUZZ_NON_AUTORISE");
@@ -209,8 +220,11 @@ class BlindTestHttpTest {
 		assertThat(console.path("blindtest").path("phase").asString()).isEqualTo("REVELATION");
 		assertThat(console.path("blindtest").path("joueursBloques").get(0).asString()).isEqualTo(lea.id().toString());
 		assertThat(console.path("blindtest").path("partiesTrouvees")).hasSize(2);
-		assertThat(points(console, "Sam")).isEqualTo(70);
-		assertThat(points(console, "Léa")).isEqualTo(30);
+		// La Révélation nomme tous les artistes lus à la préparation (#326), l'artiste principal en premier.
+		assertThat(console.path("blindtest").path("revelation").path("artistes").valueStream().map(JsonNode::asString))
+				.containsExactlyElementsOf(premier == GET_LUCKY ? List.of("Daft Punk", "Pharrell Williams") : List.of("Beyoncé"));
+		assertThat(points(console, "Sam")).isEqualTo(60);
+		assertThat(points(console, "Léa")).isEqualTo(40);
 
 		// Morceau 2 : PASSER_ETAPE pendant la Révélation ; un Buzz parti pendant le Morceau 1 est périmé.
 		verifier("piloterManche", piloter(soiree, mancheId, "PASSER_ETAPE", etape1), 200);
@@ -595,7 +609,7 @@ class BlindTestHttpTest {
 		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, "/api/soirees", null,
 				Map.of("titre", "Blind test du mardi", "format", "SOLO", "pilotage", pilotage), null), 201);
 		UUID id = UUID.fromString(creation.path("id").asString());
-		String animateur = "demo:ANIMATEUR:" + id + ":" + UUID.randomUUID();
+		String animateur = null; // la session du propriétaire, pas de Bearer de démonstration
 		String route = "/api/soirees/" + id;
 		JsonNode ouverte = verifier("ouvrirSoiree", envoyer(HttpMethod.POST, route + "/ouverture", animateur,
 				null, UUID.randomUUID()), 200);
@@ -641,7 +655,8 @@ class BlindTestHttpTest {
 	private ResponseEntity<String> envoyer(HttpMethod methode, String route, String secret, Object corps, UUID cle) {
 		var requete = http.method(methode).uri("http://localhost:" + port + route);
 		if (secret != null) { requete.headers(entetes -> entetes.setBearerAuth(secret)); }
-		if (cle != null) { requete.header("Idempotency-Key", cle.toString()).header("X-CSRF-TOKEN", "demonstration"); }
+		else { requete.headers(entetes -> entetes.addAll(proprietaire.entetes())); }
+		if (cle != null) { requete.header("Idempotency-Key", cle.toString()); }
 		if (corps != null) { requete.contentType(MediaType.APPLICATION_JSON).body(corps); }
 		return requete.retrieve().onStatus(statut -> statut.isError(), (q, r) -> { }).toEntity(String.class);
 	}

@@ -963,6 +963,13 @@ class KaraokeTempsReelTest {
                 Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(2)), null), 201);
         lireTous(flux, "file-attente-modifiee");
 
+        String accord = racine + "/passages/" + passage + "/accord-enregistrement";
+        var choix = Map.of("accord", true, "numeroModification", 1);
+        KaraokeHttpTest.verifier("definirAccordEnregistrement", envoyer(HttpMethod.PUT, accord, inscrivant, choix, UUID.randomUUID()), 200);
+        KaraokeHttpTest.verifier("definirAccordEnregistrement", envoyer(HttpMethod.PUT, accord, invite, choix, UUID.randomUUID()), 200);
+        lireEvenement(manetteInscrivant, "accord-enregistrement-modifie");
+        lireEvenement(manetteInvite, "accord-enregistrement-modifie");
+
         // L'inscripteur exclu transmet le Passage au premier accepté ; l'Invitation qu'il avait émise expire.
         modes.retirerJoueurParti(soiree, inscrivant.identifiant());
         var vues = lireTous(flux, "file-attente-modifiee");
@@ -979,6 +986,8 @@ class KaraokeTempsReelTest {
         assertThat(vues.get(manetteInvite).at("/karaoke/invitationsEmises/0/invite/joueurId").asString())
                 .isEqualTo(silencieux.identifiant().toString());
         assertThat(vues.get(manetteInvite).at("/karaoke/invitationsEmises/0/etat").asString()).isEqualTo("EXPIREE");
+        assertThat(vues.get(manetteInscrivant).at("/karaoke/mesAccordsEnregistrement").size()).isZero();
+        assertThat(vues.get(manetteInvite).at("/karaoke/mesAccordsEnregistrement/0").asString()).isEqualTo(passage);
         var transmis = service.instantane(soiree, manche);
         socle.registre().retirer(manche);
         assertThat(service.instantane(soiree, manche)).isEqualTo(transmis);
