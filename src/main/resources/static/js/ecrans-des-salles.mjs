@@ -12,7 +12,8 @@ export function etatDeLEcran({ installe, connecte, lecteur }) {
 	return [
 		installe === undefined ? null : installe ? 'Écran installé' : 'Écran non installé',
 		connecte ? 'Connecté' : 'Non connecté',
-		lecteur && (lecteur.sonAutorise ? 'Son autorisé' : 'Son bloqué'),
+		lecteur?.sonAutorise && 'Son autorisé',
+		!connecte && lecteur?.sonAutorise === false && 'Son bloqué',
 		lecteur && (lecteur.sourceMusique === 'DOSSIER_DU_LIEU' ? 'Dossier du Lieu' : 'Bibliothèque de base'),
 		lecteur?.instrumentalesDeclarees === 1 ? '1 Instrumentale déclarée' :
 			lecteur?.instrumentalesDeclarees === 0 ? 'Aucune Instrumentale déclarée. Vérifie le dossier du Lieu.' :
@@ -31,11 +32,16 @@ const conseilsParIncident = {
 	INSTRUMENTALE_ILLISIBLE: 'Lecture de l’Instrumentale impossible. Vérifie son fichier ou passe au Passage suivant.',
 };
 
-export function conseilsLecteur(lecteur, installe) {
+export function sonDesEcransCoupe(ecrans) {
+	const connectes = ecrans.filter(ecran => ecran?.connecte);
+	return connectes.length > 0 && connectes.every(ecran => ecran.lecteur?.sonAutorise === false);
+}
+
+export function conseilsLecteur(lecteur, installe, { alerteDansLaBarre = false } = {}) {
 	if (!lecteur) return [];
 	const relancer = installe ? 'le raccourci d’installation' : 'le lien de préparation dans Chrome';
 	return [
-		!lecteur.sonAutorise && `Son bloqué. Relance l’Écran avec ${relancer} pour autoriser le son.`,
+		!lecteur.sonAutorise && `${alerteDansLaBarre ? '' : 'Son bloqué. '}Relance l’Écran avec ${relancer} pour autoriser le son.`,
 		lecteur.etatDossier === 'ATTENTE_ILLISIBLE' && 'Aucun morceau lisible dans Attente. Vérifie les fichiers dans le dossier du Lieu.',
 		lecteur.etatDossier === 'INACCESSIBLE' && 'Le dossier du Lieu est inaccessible. Sélectionne-le à nouveau lors de la mise en route.',
 		conseilsParIncident[lecteur.incidentManche],
@@ -132,11 +138,11 @@ function creerDialogue(document, actualiser) {
 	};
 }
 
-export function monterEcransDesSalles(document, { liste, salleCourante, soireeId } = {}) {
+export function monterEcransDesSalles(document, { liste, salleCourante, soireeId, alerteSon } = {}) {
 	const lignes = new Map();
 	const navigateur = document.defaultView;
 	const fin = new AbortController();
-	let etats = new Map(), enCours = false, ouvrir;
+	let etats = new Map(), ecransParCle = [], sonCoupe = false, enCours = false, ouvrir;
 	function ouvrirPour(...argumentsDialogue) {
 		ouvrir ??= creerDialogue(document, actualiser);
 		ouvrir(...argumentsDialogue);
@@ -144,8 +150,8 @@ export function monterEcransDesSalles(document, { liste, salleCourante, soireeId
 	const statut = liste?.querySelector('[data-etats-ecrans-statut]');
 	const zoneParCle = liste?.querySelector('[data-ecrans-par-cle]');
 
-	function actualiserConseils(aide, etat, installe) {
-		const conseils = etat?.connecte ? conseilsLecteur(etat.lecteur, installe) :
+	function actualiserConseils(aide, etat, installe, alerteDansLaBarre) {
+		const conseils = etat?.connecte ? conseilsLecteur(etat.lecteur, installe, { alerteDansLaBarre }) :
 			etat && (etat.installe || !installe) ? ['Vérifie le réseau de l’Écran et relance-le au besoin.'] : [];
 		const empreinte = JSON.stringify(conseils);
 		if (aide.getAttribute('data-conseils') === empreinte) return;
@@ -180,14 +186,14 @@ export function monterEcransDesSalles(document, { liste, salleCourante, soireeId
 			const texte = etat ? etatDeLEcran(etat) : 'État de l’Écran indisponible';
 			if (statut.textContent !== texte) statut.textContent = texte;
 			revoquer.hidden = !etat?.installe;
-			actualiserConseils(aide, etat, true);
+			actualiserConseils(aide, etat, true, salle.id === salleCourante && sonCoupe);
 		};
 		lignes.set(salle.id, { zone, actualiserLigne });
 		actualiserLigne();
 	}
 
 	function rendreParCle(ecrans) {
-		const empreinte = JSON.stringify(ecrans);
+		const empreinte = JSON.stringify([ecrans, sonCoupe]);
 		if (zoneParCle.dataset.etats === empreinte) return;
 		zoneParCle.dataset.etats = empreinte;
 		zoneParCle.hidden = ecrans.length === 0;
@@ -201,7 +207,7 @@ export function monterEcransDesSalles(document, { liste, salleCourante, soireeId
 			statut.textContent = etatDeLEcran(etat);
 			const aide = document.createElement('ul');
 			aide.className = 'etat-ecran__aide';
-			actualiserConseils(aide, etat, false);
+			actualiserConseils(aide, etat, false, sonCoupe);
 			ligne.append(nom, statut, aide);
 			return ligne;
 		}));
@@ -237,8 +243,10 @@ export function monterEcransDesSalles(document, { liste, salleCourante, soireeId
 		]);
 		enCours = false;
 		if (fin.signal.aborted) return;
-		if (parCle?.ok && Array.isArray(parCle.corps?.ecrans)) rendreParCle(parCle.corps.ecrans);
-		if (resultat.ok && Array.isArray(resultat.corps?.ecrans)) {
+		const sallesRecues = resultat.ok && Array.isArray(resultat.corps?.ecrans);
+		const parCleRecus = parCle?.ok && Array.isArray(parCle.corps?.ecrans);
+		if (parCleRecus) ecransParCle = parCle.corps.ecrans;
+		if (sallesRecues) {
 			etats = new Map(resultat.corps.ecrans.map(etat => [etat.salle.id, etat]));
 			if (statut) statut.hidden = true;
 			rendreListe();
@@ -246,6 +254,12 @@ export function monterEcransDesSalles(document, { liste, salleCourante, soireeId
 			statut.textContent = 'État des Écrans indisponible.';
 			statut.hidden = false;
 		}
+		if (alerteSon) {
+			sonCoupe = sallesRecues && parCleRecus && sonDesEcransCoupe([etats.get(salleCourante), ...ecransParCle]);
+			const texte = sonCoupe ? 'Son de l’Écran coupé' : '';
+			if (alerteSon.textContent !== texte) alerteSon.textContent = texte;
+		}
+		if (zoneParCle) rendreParCle(ecransParCle);
 		for (const [id, ligne] of lignes) {
 			if (ligne.zone.isConnected) ligne.actualiserLigne();
 			else lignes.delete(id);

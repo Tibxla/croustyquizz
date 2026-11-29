@@ -171,8 +171,13 @@ async function monterSoiree({ soireeId, installation }) {
 		monterInvitationConsole(element('inviter-animateur'), element('dialogue-invitation'),
 			{ retourFocus: element('menu-bouton') });
 		const liste = element('ecrans-des-salles');
+		const ouvrirEtats = element('ouvrir-etats-ecrans');
 		liste.hidden = false;
-		ecransDesSalles = monterEcransDesSalles(document, { liste, salleCourante: soiree.corps?.salle?.id, soireeId });
+		ouvrirEtats.hidden = false;
+		ouvrirEtats.addEventListener('click', () => { liste.open = true; });
+		ecransDesSalles = monterEcransDesSalles(document, {
+			liste, salleCourante: soiree.corps?.salle?.id, soireeId, alerteSon: element('barre-son-ecran'),
+		});
 		activerDeconnexion(transport.envoyer, () => arreterTout?.());
 		arreterMaintien = maintenirSession();
 	}

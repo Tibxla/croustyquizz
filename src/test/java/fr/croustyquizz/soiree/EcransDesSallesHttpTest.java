@@ -189,8 +189,10 @@ class EcransDesSallesHttpTest {
 		installe.setBearerAuth(appairer(appairage, 200).path("jeton").asString());
 		envoyer(HttpMethod.PUT, "/api/ecrans-de-salle/suivi", informe, installe, "suivreSalleInstallee", 200);
 		assertThat(etatEcran().path("lecteur")).isEqualTo(lecteur);
+		envoyer(GET, SALLES + "/ecrans", null, installe, "listerEcransDesSalles", 401);
 		envoyer(HttpMethod.PUT, suivi, informe, installe, signaler, 401);
 		suivre(installe, 200);
+		assertThat(etatEcran().path("lecteur").path("sonAutorise").asBoolean()).isTrue();
 		assertThat(etatEcran().path("lecteur").path("incidentManche").isNull()).isTrue();
 
 		session = SessionAnimateurHttp.ouvrir(port, json);

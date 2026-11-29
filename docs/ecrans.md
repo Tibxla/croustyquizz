@@ -52,9 +52,12 @@ rechargement pendant la Soirée reprend directement la scène ou le Podium.
 
 Dans « Écrans des Salles », la Console indique la connexion, l’état du son,
 la source de musique et les incidents du lecteur. Les Écrans ouverts par une
-clé apparaissent sous « Écrans ouverts par lien de Soirée ». Si le son reste
-bloqué, relance l’Écran avec le raccourci Chrome qui autorise le son. Pour un
-Écran ouvert par clé, ouvre le lien de préparation dans ce navigateur.
+clé apparaissent sous « Écrans ouverts par lien de Soirée ». Si tous les Écrans
+connectés de la Soirée signalent un blocage du son, la barre de pilotage affiche
+« Son de l’Écran coupé ». Dans « Plus », le lien « Écrans des Salles » ouvre le
+panneau et sa consigne. Relance l’Écran installé avec le raccourci Chrome qui
+autorise le son. Pour un Écran ouvert par clé, ouvre le lien de préparation dans
+ce navigateur.
 Si un dossier mémorisé devient inaccessible, la Bibliothèque de base prend
 le relais et la Console propose de sélectionner le dossier à nouveau. Un
 dossier sans morceau lisible dans `Attente` est signalé même quand un morceau
@@ -221,7 +224,13 @@ Tester Manette à 390 × 844, Console à 1440 × 900 et 1024 × 768, salle à 19
 4. **Écran de salle.** Soirée ouverte sans Manche : le titre, le talon au centre (« Scanne pour jouer », QR code, code, adresse) et les arrivées, qui se détachent quand un Joueur rejoint ; la colonne n'apparaît pas. Un Buzz hors Manche s'annonce en grand au centre pendant quatre secondes. Sur l’Écran installé, le son s’autorise à l’installation et son état se lit dans « Écrans des Salles » sur la Console. Avec une clé de Soirée, termine la mise en route avant le lancement. Vérifie l’état de cet Écran sous « Écrans ouverts par lien de Soirée » dans la Console. En Manche, la scène commence par le mode, le titre de la Soirée passe dans le pied et le talon revient en bas de colonne.
 5. **Freestyle.** Le nom de l'Interprète ouvre la zone principale ; « À venir » dit « Personne n'est inscrit. » ; sur la Manette, la ligne « Couplet … » disparaît à la fin du Passage et les boutons de désignation, un par ligne, ne débordent pas avec un pseudo long.
 
-Après le rechargement de l’Écran installé, « Écrans des Salles » indique « Son bloqué » si le navigateur n’autorise plus la lecture (#281, M12).
+**Son bloqué après rechargement (#289).** Ouvrir la Console à 1440 × 900.
+Recharger l’Écran installé à 1920 × 1080 avec la lecture automatique bloquée.
+Vérifier que la télé affiche la Soirée sans commande ni message audio.
+Attendre la mise à jour de la barre, puis ouvrir « Plus » → « Écrans des Salles »
+et vérifier la consigne sur la ligne de la Salle. Relancer l’Écran avec le
+raccourci d’installation et vérifier que l’alerte disparaît et que la ligne
+indique « Son autorisé ».
 
 Le contrat de module est documenté dans `AGENTS.md`, section « Coder un Mode de jeu ». `npm test --prefix tools/api` couvre contrats, synchronisation et logique des coquilles. `IdentiteDeTestParProfilTest` vérifie la route HTML en dev, recette, prod+recette, prod et sans profil de démonstration, sans Docker.
 
