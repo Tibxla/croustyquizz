@@ -436,13 +436,13 @@ après sa fin ou son saut. Un Passage simplement appelé ne le change pas.
 
 Le son d’un Enregistrement reste sur le téléphone de l’Interprète (ADR 0005). Les deux commandes
 d’Enregistrement transmettent l’autorisation de la Soirée ou l’accord de l’Interprète en
-`application/json` ou dans un type `application/` à suffixe `+json`. Le vérificateur contrôle
+`application/json` ou dans un type `application/` à suffixe `+json` (#239). Le vérificateur contrôle
 l’absence de dépôt audio dans tout le contrat HTTP.
 
 L’Animateur règle l’autorisation par `PUT M/autorisation-enregistrement` avec
 `AutorisationEnregistrement` (`{ "autorise": false }` pour interdire). Le réglage vaut pour toute
 la Soirée, toutes Manches confondues, et il est permis par défaut. La table réserve une colonne
-`lieu_id` que #180 remplira pour rattacher l’interdiction au Lieu. Un changement publie
+`lieu_id` pour un futur rattachement de l’interdiction au Lieu. Un changement publie
 `autorisation-enregistrement-modifiee` à la Console et à toutes les Manettes, jamais à la salle.
 Un réglage identique rend son reçu sans publication.
 

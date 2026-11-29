@@ -3193,7 +3193,7 @@ paths:
       summary: Autoriser ou interdire les Enregistrements pour la Soirée
       description: >-
         Seul l’Animateur règle l’autorisation depuis la Manche active de Karaoké. Le réglage vaut pour
-        toute la Soirée en attendant le Lieu (#180) et autorise les Enregistrements par défaut.
+        toute la Soirée et autorise les Enregistrements par défaut.
         Un changement utile publie autorisation-enregistrement-modifiee à la Console et aux Manettes.
         Une interdiction suspend les accords existants et arrête les prises sur les Manettes.
         Un rejeu identique rend le reçu initial sans publication.
