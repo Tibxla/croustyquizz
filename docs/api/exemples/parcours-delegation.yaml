@@ -92,6 +92,8 @@ http:
           dureeVoteMs: 30000
           dureeAffichageMoyenneMs: 10000
         votes: []
+        suggestions: []
+        chansonsFavorites: []
         invitationsEnAttente: []
         passagesEnAttente: &fileInitiale
         - &passageBasile

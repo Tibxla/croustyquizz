@@ -791,6 +791,8 @@ evenements:
         fichierLocal: null
         invitationsEnAttente: []
         enregistrementAutorise: false
+        suggestions: []
+        chansonsFavorites: []
 cases:
 - nom: Accord sans audio
   schema: AccordEnregistrement
@@ -1026,6 +1028,8 @@ cases:
     fichierLocal: null
     invitationsEnAttente: []
     enregistrementAutorise: false
+    suggestions: []
+    chansonsFavorites: []
     mesAccordsEnregistrement:
     - 98000000-0000-4000-8000-000000000041
   valide: false

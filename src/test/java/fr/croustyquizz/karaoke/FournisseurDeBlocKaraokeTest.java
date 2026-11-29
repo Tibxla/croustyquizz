@@ -98,10 +98,13 @@ class FournisseurDeBlocKaraokeTest {
         var apresDepart = new InstantaneKaraoke(instantane.etatManche(), file.etat(), instantane.contenus());
         var pseudos = banc.ports.pseudos(parcours.soiree);
         var accords = new AccordsEnregistrement(true, Map.of(parcours.joueur.identifiant(), List.of(passage)));
+        java.util.function.Supplier<VuesKaraoke.CataloguePourConsole> lireCatalogue = () -> {
+            throw new AssertionError("La projection Manette ne lit pas le catalogue de la Console.");
+        };
 
         var manette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
                 Destination.joueur(parcours.joueur.identifiant()), pseudos, maintenant,
-                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE, accords);
+                ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE, accords, lireCatalogue);
         assertThat(manette.mesPassagesEnAttente()).extracting(VuesKaraoke.PassageEnAttentePublic::passageId).containsExactly(passage);
         assertThat(manette.mesAccordsEnregistrement()).containsExactly(passage);
         assertThat(manette.invitationsEmises()).singleElement().satisfies(invitation -> {
@@ -111,7 +114,7 @@ class FournisseurDeBlocKaraokeTest {
         });
         var autreManette = (VuesKaraoke.BlocKaraokeManette) VuesKaraoke.projeter(apresDepart,
                 Destination.joueur(tiers), pseudos, maintenant, ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE,
-                ServiceKaraokeTest.CATALOGUE, accords);
+                ServiceKaraokeTest.CATALOGUE, accords, lireCatalogue);
         assertThat(autreManette.invitationsEmises()).isEmpty();
         assertThat(autreManette.mesAccordsEnregistrement()).isEmpty();
     }
@@ -328,7 +331,8 @@ class FournisseurDeBlocKaraokeTest {
                 Map.of(), null, new EtatVoteDuPublic(votes));
         var vue = (VuesKaraoke.BlocKaraokeConsole) VuesKaraoke.projeter(capture, Destination.CONSOLE, banc.ports.pseudos(parcours.soiree), maintenant,
                 ServiceKaraokeTest.PROPRIETES, ServiceKaraokeTest.SOURCE, ServiceKaraokeTest.CATALOGUE,
-                new AccordsEnregistrement(true, Map.of()));
+                new AccordsEnregistrement(true, Map.of()),
+                () -> new VuesKaraoke.CataloguePourConsole(List.of(), List.of()));
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::numero).containsExactly(4L, 3L, 2L);
         assertThat(vue.votes()).extracting(VuesKaraoke.VoteDuPassage::etat).containsExactly("OUVERT", "OUVERT", "CLOS");
         assertThat(vue.votes().getLast().nombreVotes()).isZero();

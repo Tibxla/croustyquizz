@@ -4,6 +4,7 @@ import fr.croustyquizz.manche.*;
 import fr.croustyquizz.passage.*;
 import java.time.*;
 import java.util.*;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -21,10 +22,15 @@ public final class VuesKaraoke {
                     OrigineChanson.de(chanson.chansonId()), catalogue.bibliotheque(chanson.chansonId()).orElse(null));
         }
     }
-    public record ResultatsChansons(UUID rechercheId, String recherche, List<ResumeChanson> chansons) {
-        public ResultatsChansons { chansons = List.copyOf(chansons); }
+    public record ResultatsChansons(UUID rechercheId, String recherche, List<ResumeChanson> chansons, List<String> ordrePertinence) {
+        public ResultatsChansons {
+            chansons = List.copyOf(chansons);
+            ordrePertinence = List.copyOf(ordrePertinence);
+        }
     }
     public record FicheChanson(ResumeChanson chanson, boolean inscriptionPossible, MotifIndisponibilite motifIndisponibilite) { }
+    public record SuggestionChansonConsole(UUID suggestionId, String titre, String artiste, long nombreJoueurs) { }
+    record CataloguePourConsole(List<SuggestionChansonConsole> suggestions, List<String> chansonsFavorites) { }
     public record InterpretePublic(UUID joueurId, String pseudo) { }
     /** Invitation en suspens, vue par la seule Console (#135). */
     public record InvitationEnAttente(UUID passageId, InterpretePublic invite) { }
@@ -58,7 +64,8 @@ public final class VuesKaraoke {
             List<PassageEnAttentePublic> passagesEnAttente, List<InvitationEnAttente> invitationsEnAttente, boolean peutGererFile, boolean peutReglerLimite, boolean peutRechercher,
             boolean lecteurDesigne, boolean peutAppeler, boolean peutPasser, boolean peutReprendre, boolean peutCaler,
             boolean peutReprendreEnParolesSeules, LectureDeChanson lecture, FichierAudioLocal fichierLocal,
-            List<VoteDuPassage> votes, boolean enregistrementAutorise) { }
+            List<VoteDuPassage> votes, boolean enregistrementAutorise,
+            List<SuggestionChansonConsole> suggestions, List<String> chansonsFavorites) { }
     public record BlocKaraokeManette(UUID mancheId, EtatManche etat, long limitePassagesEnAttente, long nombreEnAttente, long tourOuvert,
             UUID passagePrioritaireId, CourantPourFile courant, ConfigurationInterfaceKaraoke configurationInterface,
             List<PassageEnAttentePublic> prochainsPassages, long nombreAutresPassages,
@@ -87,8 +94,8 @@ public final class VuesKaraoke {
             long numeroModificationCalage, DemandePositionLecture demandePosition) { }
 
     public static Object projeter(InstantaneKaraoke instantane, Destination destination, Map<UUID, String> pseudos,
-            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source,
-            CatalogueDeBase catalogue, AccordsEnregistrement accords) {
+            Instant maintenant, ProprietesKaraoke proprietes, ProprietesSourceKaraoke source, CatalogueDeBase catalogue,
+            AccordsEnregistrement accords, Supplier<CataloguePourConsole> lireCatalogueConsole) {
         var etat = instantane.file();
         if (destination.type() == Destination.Type.JOUEUR && !pseudos.containsKey(destination.joueurId())) {
             throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Joueur introuvable.").exception();
@@ -121,17 +128,21 @@ public final class VuesKaraoke {
                     instantane.lecteurDesigneId(), lecturePublique,
                     lecture != null && projection.courant().etat() == EtatPassage.EN_COURS ? lecture.paroles() : null,
                     projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue));
-            case CONSOLE -> new BlocKaraokeConsole(etat.mancheId(), instantane.etatManche(), etat.limitePassagesEnAttente(), publics.size(),
-                    etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, publics,
-                    invitations(file, pseudos).stream().filter(InvitationPassage::enSuspens)
-                            .map(i -> new InvitationEnAttente(i.passageId(), interprete(i.inviteId(), pseudos))).toList(),
-                    true, true, true,
-                    instantane.lecteurDesigneId() != null,
-                    !instantane.pilotageAutomatique() && enCours && !projection.actif() && !publics.isEmpty(),
-                    projection.actif(), enPause && !lectureEnErreur, enCours && lecture != null
-                            && projection.courant().etat() == EtatPassage.EN_COURS && lecture.etat() == EtatLecture.DEMARREE,
-                    lectureEnErreur, lecturePublique, lecture == null ? null : lecture.fichier(),
-                    projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue), accords.autorise());
+            case CONSOLE -> {
+                var catalogueConsole = lireCatalogueConsole.get();
+                yield new BlocKaraokeConsole(etat.mancheId(), instantane.etatManche(), etat.limitePassagesEnAttente(), publics.size(),
+                        etat.tourOuvert(), etat.passagePrioritaireId(), courant, configuration, publics,
+                        invitations(file, pseudos).stream().filter(InvitationPassage::enSuspens)
+                                .map(i -> new InvitationEnAttente(i.passageId(), interprete(i.inviteId(), pseudos))).toList(),
+                        true, true, true,
+                        instantane.lecteurDesigneId() != null,
+                        !instantane.pilotageAutomatique() && enCours && !projection.actif() && !publics.isEmpty(),
+                        projection.actif(), enPause && !lectureEnErreur, enCours && lecture != null
+                                && projection.courant().etat() == EtatPassage.EN_COURS && lecture.etat() == EtatLecture.DEMARREE,
+                        lectureEnErreur, lecturePublique, lecture == null ? null : lecture.fichier(),
+                        projeterVotesPublics(instantane, file, pseudos, maintenant, catalogue), accords.autorise(),
+                        catalogueConsole.suggestions(), catalogueConsole.chansonsFavorites());
+            }
             case JOUEUR -> {
                 UUID joueur = destination.joueurId();
                 var personnels = publics.stream().filter(p -> p.interpretes().stream().anyMatch(i -> i.joueurId().equals(joueur))).toList();
