@@ -119,7 +119,7 @@ Signal envoyé depuis une Manette pour réclamer la parole pendant un Blind test
 _Éviter_ : clic, main levée
 
 **Proposition de titre** :
-Titre et artiste d'un Morceau tapés par le Joueur qui a la main, dans deux champs, et jugés par le serveur. Chaque partie juste rapporte ses points ; un champ faux ou vide bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
+Titre et artistes d'un Morceau tapés par le Joueur qui a la main, dans un champ Titre et un champ par artiste encore à trouver, et jugés par le serveur. Chaque partie juste (le titre, chaque artiste) rapporte ses points ; un titre faux ou vide, ou aucun artiste trouvé, bloque le Joueur jusqu'au Morceau suivant (ADR 0009). À ne pas confondre avec les propositions d'une Question de Quiz.
 _Éviter_ : réponse (réservé au Quiz), devinette
 
 **Révélation** :
