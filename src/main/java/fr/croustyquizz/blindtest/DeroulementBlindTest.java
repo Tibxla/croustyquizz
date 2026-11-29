@@ -51,6 +51,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 	private final JoueursPresents joueursPresents;
 	private final Supplier<UUID> identifiants;
 	private final CorrecteurTolerant correcteur = new CorrecteurTolerant();
+	private final AppariementDesArtistes appariement = new AppariementDesArtistes(correcteur);
 	private List<Morceau> morceaux;
 	/**
 	 * Points des Morceaux déjà quittés. Ceux du Morceau courant se déduisent de ses Propositions, pour qu'un arbitrage
@@ -207,7 +208,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 			// Rejeu en retard d'un brouillon déjà dépassé : ignoré, sans publication.
 			return new Accepte(null, Set.of(), BROUILLON_DEPOSE);
 		}
-		courant = courant.avecMain(main.avecBrouillon(depot.numero(), depot.brouillon()));
+		courant = courant.avecMain(main.avecBrouillon(depot.numero(), main.borne(depot.brouillon())));
 		// La vue n'est republiée qu'à la Manette de l'auteur, pour qu'un rechargement retrouve sa saisie.
 		return new Accepte(null, Set.of(Destination.joueur(depot.joueurId())), BROUILLON_DEPOSE);
 	}
@@ -220,7 +221,7 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		if (etatManche != EtatManche.EN_COURS) {
 			return incompatible("La Manche est en pause.");
 		}
-		Jugement jugement = juger(validation.proposition());
+		Jugement jugement = juger(courant.main().borne(validation.proposition()));
 		return new Accepte(new AccuseProposition(validation.envoiId(), validation.etapeId(), validation.recueLe(),
 				jugement.titre(), jugement.artiste(), jugement.points()), ECRANS, causeApresJugement());
 	}
@@ -252,7 +253,9 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		minuteur.annuler();
 		MainBlindTest main = courant.main();
 		Morceau morceau = morceau();
-		Set<PartieDuMorceau> demandees = main.demandeesParmi(courant.partiesDemandees(morceau.artistes()));
+		MainBlindTest.Formulaire formulaire = main.formulaire(courant.partiesDemandees(morceau.artistes()),
+				courant.artistesRestants(morceau.artistes()));
+		Set<PartieDuMorceau> demandees = formulaire.parties();
 		List<PartieTrouvee> trouvees = new ArrayList<>();
 		VerdictChamp titre = VerdictChamp.NON_DEMANDE;
 		if (demandees.contains(PartieDuMorceau.TITRE)) {
@@ -264,19 +267,13 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 						PartieDuMorceau.TITRE.points()));
 			}
 		}
-		boolean artistesDemandes = demandees.contains(PartieDuMorceau.ARTISTE);
+		boolean artistesDemandes = formulaire.demandeArtiste();
 		List<ArtistesJuges.ArtisteCredite> credits = new ArrayList<>();
 		if (artistesDemandes) {
-			List<String> restants = new ArrayList<>(main.artistesParmi(courant.artistesRestants(morceau.artistes())));
-			for (String saisie : proposition.artistes()) {
-				String trouve = premierJuste(saisie, restants);
-				if (trouve != null) {
-					restants.remove(trouve);
-					int points = part(morceau, trouve);
-					credits.add(new ArtistesJuges.ArtisteCredite(trouve, points, false));
-					trouvees.add(new PartieTrouvee(PartieDuMorceau.ARTISTE, trouve, main.joueurId(), main.pseudo(),
-							points));
-				}
+			for (String trouve : appariement.apparier(proposition.artistes(), formulaire.artistes())) {
+				int points = part(morceau, trouve);
+				credits.add(new ArtistesJuges.ArtisteCredite(trouve, points, false));
+				trouvees.add(new PartieTrouvee(PartieDuMorceau.ARTISTE, trouve, main.joueurId(), main.pseudo(), points));
 			}
 		}
 		PropositionJugee jugee = new PropositionJugee(propositionId(courant.etapeId(), main.joueurId()),
@@ -290,16 +287,6 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 			reprendreExtrait();
 		}
 		return new Jugement(titre, jugee.artistes().verdict(), gagnes);
-	}
-
-	/** Chaque champ Artiste se juge contre n'importe quel artiste encore demandé, une fois chacun (#327). */
-	private String premierJuste(String saisie, List<String> restants) {
-		for (String artiste : restants) {
-			if (correcteur.estJuste(saisie, artiste)) {
-				return artiste;
-			}
-		}
-		return null;
 	}
 
 	/** Part de cet artiste dans les points d'artiste, selon son rang dans le Morceau (ADR 0009, point 8). */

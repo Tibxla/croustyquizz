@@ -124,15 +124,11 @@ final class VuesBlindTest {
 		bloc.put("aLaMain", aLaMain);
 		// Le Joueur qui a la main voit les parties de son formulaire, celles qui seront jugées.
 		var encore = courant.partiesDemandees(morceau.artistes());
-		var demandees = aLaMain ? main.demandeesParmi(encore) : encore;
+		var formulaire = aLaMain ? main.formulaire(encore, courant.artistesRestants(morceau.artistes())) : null;
+		var demandees = aLaMain ? formulaire.parties() : encore;
 		bloc.put("champsDemandes", demandees.stream().sorted().map(Enum::name).toList());
-		// Un champ par artiste encore à trouver, pour le seul Joueur qui a la main (#327).
-		Integer champsArtiste = null;
-		if (aLaMain) {
-			champsArtiste = demandees.contains(PartieDuMorceau.ARTISTE)
-					? main.artistesParmi(courant.artistesRestants(morceau.artistes())).size() : 0;
-		}
-		bloc.put("champsArtiste", champsArtiste);
+		// Un champ par artiste de son formulaire encore à trouver, pour le seul Joueur qui a la main (#327).
+		bloc.put("champsArtiste", aLaMain ? formulaire.champsArtiste() : null);
 		bloc.put("monBrouillon", aLaMain && main.numeroBrouillon() > 0 ? brouillon(main) : null);
 	}
 

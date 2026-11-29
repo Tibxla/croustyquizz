@@ -875,6 +875,70 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	}
 
 	@Test
+	void uneValidationNeFaitPasJugerPlusDArtistesQueLeFormulaireNEnMontrait() {
+		demarrer();
+		buzz(LEA);
+
+		blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(), UUID.randomUUID(), etape(),
+				new BrouillonProposition("", List.of("Rihanna", "Beyoncé"))));
+
+		ArtistesJuges artistes = courant().propositions().getFirst().artistes();
+		assertThat(artistes.saisies()).containsExactly("Rihanna");
+		assertThat(artistes.verdict()).isEqualTo(VerdictChamp.FAUX);
+		assertThat(blindTest.points()).isEmpty();
+	}
+
+	@Test
+	void unBrouillonAuDelaDuFormulaireEstTronqueAvantDEtreJugeALEcheance() {
+		demarrer();
+		buzz(LEA);
+		blindTest.recevoir(new DeposerBrouillon(LEA, horloge.maintenant(), etape(), 1,
+				new BrouillonProposition("", List.of("", "Beyoncé"))));
+		assertThat(courant().main().brouillon().artistes()).containsExactly("");
+
+		horloge.avancer(Duration.ofSeconds(20));
+
+		assertThat(courant().propositions().getFirst().artistes().trouves()).isEmpty();
+		assertThat(blindTest.points()).isEmpty();
+	}
+
+	@Test
+	void unMorceauAOnzeArtistesNeDonneQueDixChampsQuiTrouventNImporteLequel() {
+		String[] artistes = { "Daft Punk", "Pharrell Williams", "Nile Rodgers", "Giorgio Moroder", "Julian Casablancas",
+				"Panda Bear", "Todd Edwards", "DJ Falcon", "Chilly Gonzales", "Paul Williams", "Omar Hakim" };
+		ouvrirFeaturing(GET_LUCKY, artistes);
+		buzz(LEA);
+		assertThat(vue(Destination.joueur(LEA)).get("champsArtiste")).isEqualTo(10);
+
+		blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(), UUID.randomUUID(), etape(),
+				new BrouillonProposition("", List.of("omar hakim", "", "", "", "", "", "", "", "", "", "daft punk"))));
+
+		assertThat(courant().propositions().getFirst().artistes().trouves())
+				.extracting(ArtistesJuges.ArtisteCredite::artiste).containsExactly("Omar Hakim");
+	}
+
+	@Test
+	void unFormulaireDontPlusAucunArtisteNeResteNeDemandeNiNeBloquePourLArtiste() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(SAM);
+		valider(SAM, "", "daft punk");
+		buzz(NOE);
+		valider(NOE, "", "Kanye");
+		buzz(LEA);
+		// Pendant la saisie de Léa, l'Animateur accorde Pharrell à Noé et rouvre Daft Punk, absent du formulaire de Léa.
+		arbitrerArtiste(etape(), NOE, PartieDuMorceau.ARTISTE, "Pharrell Williams", VerdictChamp.JUSTE);
+		arbitrerArtiste(etape(), SAM, PartieDuMorceau.ARTISTE, "Daft Punk", VerdictChamp.FAUX);
+
+		Map<String, Object> manette = vue(Destination.joueur(LEA));
+		assertThat(manette.get("champsDemandes")).isEqualTo(List.of("TITRE"));
+		assertThat(manette.get("champsArtiste")).isEqualTo(0);
+		AccuseProposition accuse = accuse(blindTest.recevoir(new ValiderProposition(LEA, horloge.maintenant(),
+				UUID.randomUUID(), etape(), new BrouillonProposition("get lucky", List.of()))));
+		assertThat(accuse.artiste()).isEqualTo(VerdictChamp.NON_DEMANDE);
+		assertThat(courant().bloques()).doesNotContain(LEA);
+	}
+
+	@Test
 	void uneMancheEnregistreeAvantLesArtistesSeRestaureAvecSesPointsEtResteArbitrable() {
 		demarrer();
 		horloge.avancer(Duration.ofSeconds(3));

@@ -28,7 +28,7 @@ public class BlindTestControleur {
 
 	private static final long NUMERO_MAX = 9_007_199_254_740_991L;
 	private static final int LONGUEUR_MAX = 200;
-	private static final int CHAMPS_ARTISTE_MAX = 10;
+	private static final int CHAMPS_ARTISTE_MAX = MainBlindTest.CHAMPS_ARTISTE_MAX;
 	private final ServiceBlindTest service;
 
 	public BlindTestControleur(ServiceBlindTest service) {

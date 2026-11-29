@@ -21,6 +21,26 @@ public record MainBlindTest(UUID joueurId, String pseudo, Delai saisie, long tem
 		BrouillonProposition brouillon, long numeroBrouillon, Set<PartieDuMorceau> demandees,
 		List<String> artistesDemandes) {
 
+	/** Au plus 10 champs Artiste, comme dans le contrat : un Morceau à onze artistes n'en donne pas plus. */
+	static final int CHAMPS_ARTISTE_MAX = 10;
+
+	/**
+	 * Formulaire de cette main, celui que la Manette affiche et que le jugement suit : les parties demandées au Buzz
+	 * encore à trouver, et les artistes demandés au Buzz encore à trouver. La partie Artiste n'est demandée que s'il en
+	 * reste un ; sinon elle n'est ni jugée, ni affichée.
+	 */
+	record Formulaire(Set<PartieDuMorceau> parties, List<String> artistes) {
+
+		boolean demandeArtiste() {
+			return parties.contains(PartieDuMorceau.ARTISTE);
+		}
+
+		int champsArtiste() {
+			return demandeArtiste() ? Math.min(artistes.size(), CHAMPS_ARTISTE_MAX) : 0;
+		}
+
+	}
+
 	public MainBlindTest {
 		Objects.requireNonNull(joueurId, "joueurId");
 		Objects.requireNonNull(pseudo, "pseudo");
@@ -63,6 +83,27 @@ public record MainBlindTest(UUID joueurId, String pseudo, Delai saisie, long tem
 			jugees.retainAll(demandees);
 		}
 		return jugees;
+	}
+
+	Formulaire formulaire(Set<PartieDuMorceau> encoreDemandees, List<String> artistesRestants) {
+		List<String> artistes = artistesParmi(artistesRestants);
+		Set<PartieDuMorceau> parties = demandeesParmi(encoreDemandees);
+		if (artistes.isEmpty()) {
+			parties.remove(PartieDuMorceau.ARTISTE);
+		}
+		return new Formulaire(parties, artistes);
+	}
+
+	/**
+	 * Champs Artiste donnés au Buzz, que ni un dépôt ni une validation ne dépassent : un Joueur ne fait pas juger plus de
+	 * noms que son formulaire n'en montrait. Un état d'avant #327 n'en donnait qu'un.
+	 */
+	int champsAuBuzz() {
+		return artistesDemandes == null ? 1 : Math.min(artistesDemandes.size(), CHAMPS_ARTISTE_MAX);
+	}
+
+	BrouillonProposition borne(BrouillonProposition proposition) {
+		return proposition.limiteeA(champsAuBuzz());
 	}
 
 	/** Un brouillon plus ancien que le brouillon retenu ne le remplace pas : un rejeu en retard est ignoré. */
