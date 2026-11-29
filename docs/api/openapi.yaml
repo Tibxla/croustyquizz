@@ -732,7 +732,8 @@ paths:
         dans les réglages, publiés à toutes les destinations. Une source que Deezer ne connaît pas, ou qui n’a
         pas assez de Morceaux jouables, donne 422 SOURCE_MUSICALE_INVALIDE, avec un detail qui dit quoi
         corriger. Deezer injoignable, en panne ou trop lent donne 503 SOURCE_MUSICALE_INDISPONIBLE. FREESTYLE reçoit
-        les identifiants choisis dans les fiches déclarées par l’Écran de salle pour cette Soirée. Une sélection qui
+        les identifiants choisis dans les fiches déclarées par l’Écran de salle pour cette Soirée. Son réglage mesuresParCouplet (#74), 4 par défaut,
+        doit diviser nombreMesures, sinon 422 DONNEES_INVALIDES. Une sélection qui
         ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Si la durée d’une
         Instrumentale sélectionnée ne couvre pas la Grille, départ du beat compris, le serveur répond
         422 INSTRUMENTALE_TROP_COURTE. Un mode ou des réglages hors schéma donnent 400 REQUETE_INVALIDE.
@@ -1086,7 +1087,8 @@ paths:
         un état de Soirée incompatible ou un Mode de jeu sans service donne 409 ETAT_INCOMPATIBLE.
         TERMINER : en Soirée EN_COURS, clôt la Manche active éventuelle sans etapeId, puis passe la Soirée à TERMINEE.
         La fin de Soirée publie soiree-terminee à la Console, à l’Écran de salle et à toutes les Manettes, avec
-        mancheActive et modeEnCours à null. En Manuel, la fin naturelle d’une Manche attend MANCHE_SUIVANTE. La correction
+        mancheActive et modeEnCours à null ; ensuite, la présence des Manettes n’est plus suivie ni publiée
+        (README, « Vues par blocs »). En Manuel, la fin naturelle d’une Manche attend MANCHE_SUIVANTE. La correction
         d’une Question attend PASSER_ETAPE avant la prochaine Question ; le serveur déclenche la correction à l’échéance
         ou sur PASSER_ETAPE. Idempotence selon Idempotency-Key.'
       tags:
@@ -2570,11 +2572,13 @@ paths:
         disponible pour le tirage, même refus. Une Instrumentale dont la durée ne couvre pas la Grille,
         départ du beat compris, n’est jamais tirée. Si elle est choisie explicitement, ou seule restante
         pour le tirage, la route renvoie 422 INSTRUMENTALE_TROP_COURTE. La fiche et la Grille sont figées
-        à l’inscription. Une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE.
+        à l’inscription. Une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE. Le Freestyle accepte les mêmes
+        invitesIds qu’au Karaoké, avec les mêmes refus après ceux de l’Instrumentale et de l’inscripteur (#74).
+        Un doublon en attente ou un quota atteint donne 409 PASSAGE_DEJA_INSCRIT ou LIMITE_ATTEINTE.
 
         Autres refus prévus dans les groupes N, V, X, D, T et S. La route peut renvoyer
         401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE,
-        409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE ou 503 SERVICE_INDISPONIBLE.
+        409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE ou 503 SERVICE_INDISPONIBLE. Un corps ne correspondant pas au Mode donne 400 REQUETE_INVALIDE.'
       tags:
       - Karaoké
       - Freestyle
@@ -2701,7 +2705,7 @@ paths:
     post:
       operationId: repondreInvitation
       summary: Accepter ou refuser son Invitation à un Passage en attente
-      description: 'Au Karaoké, Passages à plusieurs (#135, #138). Voir README.md, « Passages à plusieurs ».
+      description: 'Passages à plusieurs au Karaoké (#135, #138) et au Freestyle (#74). Voir README.md, « Passages à plusieurs ».
         Le Joueur authentifié répond à l’Invitation que l’inscripteur lui a adressée à l’inscription.
         ACCEPTER l’ajoute à la fin des Interprètes, dans l’ordre d’acceptation, et lui applique le doublon
         personnel, la limite de Passages en attente et la rotation : le Passage prend le Tour le plus tardif de
@@ -2718,6 +2722,7 @@ paths:
         LIMITE_ATTEINTE. 503 SERVICE_INDISPONIBLE sans reçu.'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - jetonJoueur: []
       parameters:
@@ -2780,13 +2785,14 @@ paths:
         Les vues de salle et de Console actualisent le nombre de votes et reçoivent la moyenne à la clôture.
         La moyenne vaut null si aucun vote n’a été reçu. Au Karaoké, la Manette reçoit aussi la moyenne.
         Au Freestyle, la moyenne figure également dans le Palmarès de fin de Manche.
+        Un Passage de Freestyle à plusieurs se vote par designerMeilleurInterprete (#74).
         Refus dans l’ordre : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE,
         403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE (Manche, portée ou présence),
         409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE
         (Manche terminée), 404 RESSOURCE_INTROUVABLE (Passage inconnu, avec reçu),
         409 ETAT_INCOMPATIBLE (pause), 409 VOTE_INTERDIT, 409 COMMANDE_PERIMEE,
-        409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE. En cas de panne, 503 SERVICE_INDISPONIBLE
-        sans reçu.
+        409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE, 422 DONNEES_INVALIDES (Passage de Freestyle à plusieurs).
+        En cas de panne, 503 SERVICE_INDISPONIBLE sans reçu.
         Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Karaoké
@@ -2841,6 +2847,84 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/meilleur-interprete:
+    post:
+      operationId: designerMeilleurInterprete
+      summary: Désigner le meilleur Interprète d’un Passage de Freestyle à plusieurs
+      description: >-
+        Freestyle à plusieurs (#74), README.md, section Freestyle, « Freestyle à plusieurs ». Pendant le Vote
+        du public d’un Passage à plusieurs Interprètes, chaque Joueur présent qui n’en fait pas partie désigne
+        une seule fois un seul de ses Interprètes ; ce choix remplace la note de 1 à 5. Le reçu est immuable et un
+        rejeu identique ne republie aucune vue. Chaque succès publie vote-enregistre sur la salle, la Console,
+        la Manette du votant et les Manettes déléguées. La salle et la Console y voient le nombre de votes,
+        puis les voix de chaque Interprète à vote-clos. Refus dans l’ordre : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE,
+        403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE (Manche, portée ou présence), 409 ENVOI_REUTILISE,
+        409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE (Manche terminée), 404 RESSOURCE_INTROUVABLE
+        (Passage inconnu, avec reçu), 409 ETAT_INCOMPATIBLE (pause), 409 VOTE_INTERDIT (le votant est Interprète
+        du Passage), 409 COMMANDE_PERIMEE, 409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE, 422 DONNEES_INVALIDES
+        (Passage à un seul Interprète, ou interpreteId absent de ses Interprètes, le votant compris). En cas de
+        panne, 503 SERVICE_INDISPONIBLE sans reçu.
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
+      tags:
+      - Freestyle
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: passageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/DesignationMeilleurInterprete
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseDesignation
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
         '429':
           $ref: '#/components/responses/Erreur429'
         '503':

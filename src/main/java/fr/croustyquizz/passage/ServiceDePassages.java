@@ -5,6 +5,7 @@ import static java.time.temporal.ChronoUnit.MICROS;
 import fr.croustyquizz.manche.*;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -81,7 +82,6 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
     /** Acceptation ou refus de son Invitation par le Joueur invité (#138). */
     public ResultatDeCommande repondreInvitation(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
             CorpsPassage.ReponseInvitation corps) {
-        if (mode() != ModeDeJeu.KARAOKE) { return introuvable(); }
         return socle.verrous().executer(envoi.acteur().soireeId(), () -> {
             verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
             verifierPortee(mancheId, passageId, envoi.acteur(), true);
@@ -99,6 +99,13 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
         return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
                 d.recevoir(new VoterPassage(envoi.acteur(), recueLe, envoi.envoiId(),
                         new CiblePassage(passageId, corps.numeroModification()), corps.note().intValue()))));
+    }
+    public ResultatDeCommande designerMeilleurInterprete(UUID mancheId, UUID passageId, EnvoiDeCommande envoi,
+            CorpsPassage.DesignationMeilleurInterprete corps) {
+        verifierEntree(mancheId, envoi, Acteur.Type.JOUEUR);
+        return executer(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
+                d.recevoir(new DesignerMeilleurInterprete(envoi.acteur(), recueLe, envoi.envoiId(),
+                        new CiblePassage(passageId, corps.numeroModification()), corps.interpreteId()))));
     }
     public ResultatDeCommande retirerPassage(UUID mancheId, UUID passageId, EnvoiDeCommande envoi, CorpsPassage.RetraitPassage corps) {
         verifierEntree(mancheId, envoi, Acteur.Type.ANIMATEUR);
@@ -191,6 +198,10 @@ public abstract class ServiceDePassages<R, E> extends ServiceDeManche<R, E> {
                 && file.invitations().stream().noneMatch(i -> i.passageId().equals(passageId) && i.inviteId().equals(joueur))) {
             throw introuvable().exception();
         }
+    }
+    /** Présence de tous les invités, lue sous le verrou de Soirée avant la décision du domaine. */
+    protected boolean invitesPresents(UUID soireeId, List<UUID> invites) {
+        return invites.stream().allMatch(id -> participants.estPresent(soireeId, id));
     }
     protected void verifierActivite(UUID soireeId, UUID mancheId) {
         if (!portee.estActive(soireeId, mancheId)) { throw inactive().exception(); }

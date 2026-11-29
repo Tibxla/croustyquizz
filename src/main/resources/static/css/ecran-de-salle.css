@@ -492,6 +492,10 @@
   padding: 0;
   list-style: none;
 }
+.salle--coquille .palmares[data-mode="freestyle"] ul {
+  max-block-size: 36vh;
+  overflow: auto;
+}
 .salle--coquille .palmares li {
   display: grid;
   grid-column: 1 / -1;

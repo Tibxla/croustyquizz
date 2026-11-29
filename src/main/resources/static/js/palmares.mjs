@@ -8,14 +8,15 @@ function creerElement(document, champ, valeur) {
 
 export function creerLignePalmaresSalle(document, { numero, rang, titre, interpretes, nombreInterpretes, moyenne, votes, texte }) {
 	const li = document.createElement('li');
-	li.setAttribute('data-teinte', String(numero % 4));
+	li.setAttribute('data-teinte', String((numero ?? rang ?? 0) % 4));
 	const presentation = document.createElement('div');
 	presentation.className = 'palmares__ligne';
 	presentation.setAttribute('aria-hidden', 'true');
 	if (rang !== null) presentation.append(creerElement(document, 'rang', `${rang}.`));
+	if (numero !== null) presentation.append(creerElement(document, 'numero', `n° ${numero}`));
 	const noms = creerElement(document, 'interpretes', interpretes);
 	noms.classList.toggle('palmares__interpretes--plusieurs', nombreInterpretes > 1);
-	presentation.append(creerElement(document, 'numero', `n° ${numero}`), noms, creerElement(document, 'chanson', titre));
+	presentation.append(noms, creerElement(document, 'chanson', titre));
 	if (moyenne !== null) {
 		// Le chiffre en grand, « sur 5 » en petit : la note tient dans sa colonne.
 		const note = document.createElement('span');
@@ -42,10 +43,12 @@ export function resumerPalmaresDeSalle(palmares) {
 	return { lignes, texteAutres: lignes.length > 0 && autres > 0 ? texteAutresPassages(autres) : '' };
 }
 
-export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares) {
+export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares, mode = 'karaoke') {
 	zone.hidden = palmares === null;
 	zone.parentNode.classList.toggle('salle__principal--palmares', !zone.hidden);
-	const { lignes, texteAutres } = resumerPalmaresDeSalle(palmares ?? []);
+	const { lignes, texteAutres } = mode === 'freestyle'
+		? { lignes: palmares ?? [], texteAutres: '' }
+		: resumerPalmaresDeSalle(palmares ?? []);
 	liste.replaceChildren(...lignes.map(ligne => creerLignePalmaresSalle(document, ligne)));
 	suite.textContent = texteAutres;
 	suite.hidden = texteAutres === '';

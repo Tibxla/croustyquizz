@@ -19,6 +19,7 @@ public final class RegistreServicesDeManche {
 	private final DepotDeManches depot;
 	private final VerrousSoiree verrous;
 	private final TransactionTemplate lecture;
+
 	public RegistreServicesDeManche(List<ServiceDeManche<?, ?>> services, DepotDeManches depot, VerrousSoiree verrous,
 			PlatformTransactionManager transactions) {
 		this.depot = depot;

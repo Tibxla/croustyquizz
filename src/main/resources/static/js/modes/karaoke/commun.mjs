@@ -264,7 +264,8 @@ export function creerInterface(zones, contexte, { annoncerConnexion = true, mode
 function voteAttendUnRecu(bloc, passageId, etatEnvoi) {
 	const vote = bloc.votes?.find(vote => vote.passageId === passageId);
 	// Le STOMP peut devancer le HTTP. Laisser arriver le reçu tant que son ticket est visible.
-	return vote && (etatEnvoi === 'en-cours' || (vote.etat === 'OUVERT' && vote.maNote == null));
+	// Une désignation du Freestyle (#74) s'enregistre dans monChoix, une note dans maNote.
+	return vote && (etatEnvoi === 'en-cours' || (vote.etat === 'OUVERT' && vote.maNote == null && vote.monChoix == null));
 }
 
 // Jusqu'à quatre pseudos : chacun se tronque seul, aucun ne disparaît, et le ticket garde les noms complets
@@ -314,20 +315,23 @@ export function invitesPossibles(joueurs, moi) {
 	return (joueurs ?? []).filter(joueur => joueur.id !== moi);
 }
 
-function creerChoixInvites(ui, moi) {
+/** Cases des invités possibles, communes aux Modes à Passages (#138, #74). */
+export function creerChoixInvites(ui, moi, { verbe = 'Chanter' } = {}) {
 	const { e, ecouter } = ui;
 	const element = e('div');
 	const groupe = e('fieldset', 'karaoke__invites');
-	const legende = e('legend', '', 'Chanter avec (trois au plus)');
+	const legende = e('legend', '', `${verbe} avec (trois au plus)`);
 	const aide = e('p', 'champ__aide', 'Chaque Joueur coché reçoit une Invitation et choisit de te rejoindre.');
 	groupe.append(legende, aide);
 	const cases = new Map();
-	const choisis = () => [...cases.values()].filter(({ choix }) => choix.checked).map(({ choix }) => choix.value);
+	const coches = () => [...cases.values()].filter(({ choix }) => choix.checked).map(({ choix }) => choix.value);
+	// Une liste masquée garde ses cases pour plus tard, mais n'invite personne en silence.
+	const choisis = () => (element.hidden ? [] : coches());
 	function limiter() {
-		const pleins = choisis().length >= NOMBRE_INVITES_MAX;
+		const pleins = coches().length >= NOMBRE_INVITES_MAX;
 		for (const { choix } of cases.values()) choix.disabled = pleins && !choix.checked;
 	}
-	function rendre() {
+	function rendre({ vider = false, desactiver = false, masquer = false } = {}) {
 		const candidats = invitesPossibles(ui.joueurs, moi);
 		const presents = new Set(candidats.map(joueur => joueur.id));
 		for (const [id, { ligne }] of cases) {
@@ -348,7 +352,9 @@ function creerChoixInvites(ui, moi) {
 			cases.set(joueur.id, { ligne, choix, pseudo });
 			ecouter(choix, 'change', limiter);
 		}
-		element.hidden = !cases.size;
+		if (vider) for (const { choix } of cases.values()) choix.checked = false;
+		groupe.disabled = desactiver;
+		element.hidden = masquer || !cases.size;
 		if (!cases.size) groupe.remove();
 		else if (!element.contains(groupe)) element.append(groupe);
 		limiter();

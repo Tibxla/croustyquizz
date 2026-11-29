@@ -46,6 +46,7 @@ public final class CommandesDeFileAttente {
                 commande.envoiId(), commande.recueLe(), commande.cible(), "DESINSCRIRE");
     }
 
+    /** Départ signalé par le serveur, sans reçu. Un refus évite de réécrire une File inchangée. */
     public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
         if (file.retirerJoueurParti(joueurId, recueLe) instanceof ResultatFile.SansEffet) {
             return new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Joueur n’a aucun Passage en attente ni Invitation en suspens.");

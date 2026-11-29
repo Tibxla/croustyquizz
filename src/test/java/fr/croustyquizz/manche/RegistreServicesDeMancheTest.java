@@ -16,9 +16,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+
 import fr.croustyquizz.tempsreel.VerrousSoiree;
 
-/** Routage des commandes vers les services de Manche et répartition du Départ vers les Manches actives. */
+/** Routage d'une Manche (#240) et répartition d'un Départ (#205) avec un gestionnaire de transactions factice. */
 class RegistreServicesDeMancheTest {
 	private static final UUID SOIREE = new UUID(0, 1);
 	private static final UUID JOUEUR = new UUID(0, 2);

@@ -51,7 +51,7 @@ function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 		for (const [nom, balise, valeur] of [
 			['instrumentales', 'div', ''], ['catalogue-etat', 'p', ''], ['catalogue-actualiser', 'button', ''],
 			['theme-rimes', 'select', 'VILLE'], ['schema-rimes', 'select', 'ABAB'],
-			['difficulte-rimes', 'select', 'PREMIER'], ['nombre-mesures', 'select', '16'],
+			['difficulte-rimes', 'select', 'PREMIER'], ['nombre-mesures', 'select', '16'], ['mesures-couplet', 'select', '2'],
 		]) {
 			const element = creer(nom, balise, zone);
 			element.value = valeur;
@@ -438,7 +438,7 @@ test('le programme ajoute et décrit une Manche de Freestyle avec les Instrument
 	b.zone.querySelector('[data-instrumentales]').dispatchEvent({ type: 'change' });
 	assert.equal(b.ajout.disabled, false);
 	b.formulaire.dispatchEvent({ type: 'submit' });
-	const reglages = { theme: 'VILLE', schemaDeRimes: 'ABAB', difficulte: 'PREMIER', nombreMesures: 16, instrumentaleIds: ['i'] };
+	const reglages = { theme: 'VILLE', schemaDeRimes: 'ABAB', difficulte: 'PREMIER', nombreMesures: 16, mesuresParCouplet: 2, instrumentaleIds: ['i'] };
 	assert.deepEqual(b.appels[1].args.slice(0, 3), ['POST', '/api/soirees/s/manches', { mode: 'FREESTYLE', reglages }]);
 	b.appels[1].resoudre({ statut: 201 });
 	await terminerMicrotaches();
