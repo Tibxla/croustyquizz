@@ -1,5 +1,8 @@
+import { monterSelection } from './selection-console.mjs';
 import { decrireManche } from './vue-commune.mjs';
 import { monterReglagesFreestyle } from './modes/freestyle/reglages-console.mjs';
+
+const estComposee = manche => manche.mode === 'BLIND_TEST' && manche.reglages?.source?.type === 'SELECTION';
 
 /**
  * Emplacement des réglages propres à chaque Mode de jeu (#9). Pour proposer un mode dans la Console, lui
@@ -18,8 +21,7 @@ export const REGLAGES_DES_MODES = {
 	BLIND_TEST: {
 		zone: 'reglages-blindtest',
 		lire: reglagesBlindTest,
-		decrire: ({ nombreMorceaux, source }) => nombreMorceaux === undefined ? ''
-			: `${nombreMorceaux} Morceau${nombreMorceaux === 1 ? '' : 'x'} · ${source.type === 'GENRE' ? 'genre' : 'playlist'} Deezer ${source.idDeezer}`,
+		decrire: decrireBlindTest,
 	},
 	KARAOKE: {
 		// Sans champ : le serveur applique sa limite de Passages en attente.
@@ -35,6 +37,13 @@ export const REGLAGES_DES_MODES = {
 	},
 };
 
+function decrireBlindTest({ nombreMorceaux, source }) {
+	if (nombreMorceaux === undefined) return '';
+	const morceaux = `${nombreMorceaux} Morceau${nombreMorceaux === 1 ? '' : 'x'}`;
+	if (source.type === 'SELECTION') return nombreMorceaux ? `${morceaux} · Sélection composée` : 'Sélection à composer';
+	return `${morceaux} · ${source.type === 'GENRE' ? 'genre' : 'playlist'} Deezer ${source.idDeezer}`;
+}
+
 function decrireReglages({ mode, reglages }) {
 	return REGLAGES_DES_MODES[mode]?.decrire(reglages) ?? '';
 }
@@ -47,7 +56,9 @@ function reglagesQuiz({ lireEntier }) {
 	return { nombreEtapes, tempsParEtapeSecondes };
 }
 
+/** Une Sélection composée n'a ni identifiant Deezer ni nombre : le serveur le déduit de la Sélection (#295). */
 function reglagesBlindTest({ element }) {
+	if (element('source-blindtest').value === 'SELECTION') return { source: { type: 'SELECTION' } };
 	return {
 		source: { type: element('source-blindtest').value, idDeezer: Number(element('id-deezer').value) },
 		nombreMorceaux: Number(element('nombre-morceaux').value),
@@ -65,6 +76,11 @@ export function monterProgramme(panneau, contexte) {
 	const champAvecErreur = nom => ({ champ: element(nom), erreur: element(`${nom}-erreur`) });
 	const champsAvecErreur = ['mode-manche', 'nombre-etapes', 'temps-par-etape'].map(champAvecErreur);
 	const erreurAjout = element('ajout-manche-erreur');
+	const source = element('source-blindtest');
+	// Une Sélection composée n'a ni identifiant Deezer ni nombre : le serveur le déduit de la Sélection (#295).
+	const champsDeezer = ['id-deezer', 'nombre-morceaux'].map(element).filter(Boolean)
+		.map(champ => (champ.parentNode?.classList?.contains('champ') ? champ.parentNode : champ));
+	const selection = monterSelection(panneau, contexte);
 	const ajout = element('soumettre-manche');
 	const liste = element('programme');
 	const zoneFreestyle = element(REGLAGES_DES_MODES.FREESTYLE.zone);
@@ -121,6 +137,9 @@ export function monterProgramme(panneau, contexte) {
 			if (!zone || zone === zoneFreestyle) continue;
 			zone.hidden = mode.value !== modeDeJeu;
 			zone.disabled = zone.hidden;
+		}
+		for (const champ of champsDeezer) {
+			champ.hidden = source?.value === 'SELECTION';
 		}
 		freestyle?.afficher(mode.value === 'FREESTYLE' && modifiable, synchronisee);
 		actualiserCommandes();
@@ -207,6 +226,20 @@ export function monterProgramme(panneau, contexte) {
 
 		const actions = document.createElement('div');
 		actions.className = 'programme__commandes';
+		if (estComposee(manche)) {
+			const composer = document.createElement('button');
+			composer.type = 'button';
+			composer.className = 'bouton';
+			composer.textContent = 'Composer';
+			composer.setAttribute('aria-label', `Composer la Sélection de la Manche ${manche.ordre + 1}`);
+			composer.setAttribute('aria-haspopup', 'dialog');
+			composer.setAttribute('data-action-programme', 'composer');
+			composer.setAttribute('data-manche', manche.id);
+			composer.addEventListener('click', () => {
+				if (peutEnvoyer()) selection.ouvrir(manche.id, composer);
+			});
+			actions.append(composer);
+		}
 		for (const [action, libelle, decalage] of [['monter', 'Monter', -1], ['descendre', 'Descendre', 1], ['retirer', 'Retirer', 0]]) {
 			const bouton = document.createElement('button');
 			bouton.type = 'button';
@@ -238,6 +271,7 @@ export function monterProgramme(panneau, contexte) {
 	});
 	formulaire.addEventListener('submit', ajouter);
 	mode.addEventListener('change', changerMode);
+	source?.addEventListener('change', actualiserReglages);
 	changerMode();
 
 	return {
@@ -273,6 +307,8 @@ export function monterProgramme(panneau, contexte) {
 			desabonner();
 			formulaire.removeEventListener('submit', ajouter);
 			mode.removeEventListener('change', changerMode);
+			source?.removeEventListener('change', actualiserReglages);
+			selection.demonter();
 			liste.replaceChildren();
 		},
 	};

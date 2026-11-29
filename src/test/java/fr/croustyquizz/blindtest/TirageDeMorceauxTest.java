@@ -117,12 +117,24 @@ class TirageDeMorceauxTest {
 
 	@Test
 	void bornesLesReglages() {
-		SourceDeMorceaux source = new SourceDeMorceaux(SourceDeMorceaux.Type.GENRE, 132);
+		SourceDeMorceaux source = new SourceDeMorceaux(SourceDeMorceaux.Type.GENRE, 132L);
 
 		assertThatThrownBy(() -> new ReglagesBlindTest(source, 0)).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> new ReglagesBlindTest(source, 51)).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> new SourceDeMorceaux(SourceDeMorceaux.Type.PLAYLIST, -1))
+		assertThatThrownBy(() -> new SourceDeMorceaux(SourceDeMorceaux.Type.PLAYLIST, -1L))
 				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void uneSelectionComposeeCommenceVideSansIdentifiantDeezerEtNeSeTirePas() {
+		assertThat(ReglagesBlindTest.composee(0).nombreMorceaux()).isZero();
+		assertThatThrownBy(() -> ReglagesBlindTest.composee(51)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new SourceDeMorceaux(SourceDeMorceaux.Type.SELECTION, 1L))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new SourceDeMorceaux(SourceDeMorceaux.Type.PLAYLIST, null))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new TirageDeMorceaux(new FauxCatalogueMusical(), new java.util.Random(1))
+				.tirer(ReglagesBlindTest.composee(1))).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	private static ReglagesBlindTest reglages(SourceDeMorceaux.Type type, long id, int nombre) {

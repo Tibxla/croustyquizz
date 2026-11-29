@@ -4,6 +4,7 @@ import static java.time.temporal.ChronoUnit.MICROS;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -62,6 +63,10 @@ public class ServiceDeManche<R, E> {
 		fabrique.reglagesCommuns(valeurs);
 		return new ManchePersistante(UUID.randomUUID(), soireeId, mode(), socle.json().writeValueAsString(valeurs),
 				socle.horloge().maintenant());
+	}
+	/** Ce qui manque à une Manche prête pour être jouée, dit à l'Animateur au lancement ; vide si elle est complète. */
+	public Optional<String> incompletude(ManchePersistante manche) {
+		return Optional.empty();
 	}
 	protected R resoudreReglages(Object reglages) {
 		return socle.json().convertValue(reglages, fabrique.typeReglages());

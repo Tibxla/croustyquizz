@@ -80,6 +80,137 @@ http:
     code: SOURCE_MUSICALE_INVALIDE
     detail: "Cette playlist n’a que 3 Morceaux jouables pour 10 demandés : demandes-en moins ou choisis une autre source."
     instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches
+- nom: "Préparer une Manche de Blind test sur une Sélection composée : ajoutée vide, sans appeler Deezer"
+  operationId: ajouterManche
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    mode: BLIND_TEST
+    reglages:
+      source:
+        type: SELECTION
+  statut: 201
+  reponse:
+    id: 17400000-0000-4000-8000-000000000003
+    ordre: 1
+    mode: BLIND_TEST
+    etat: EN_ATTENTE
+    reglages:
+      source:
+        type: SELECTION
+      nombreMorceaux: 0
+- nom: Chercher « daft punk » dans le catalogue, sans les Morceaux qui n’ont pas d’extrait
+  operationId: rechercherMorceaux
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+    recherche: daft punk
+    rechercheId: 17400000-0000-4000-8000-000000000030
+  statut: 200
+  reponse:
+    rechercheId: 17400000-0000-4000-8000-000000000030
+    morceaux:
+    - &getlucky
+      idDeezer: 67238735
+      titre: Get Lucky (feat. Pharrell Williams)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky.jpg
+    - &getluckyradio
+      idDeezer: 66609426
+      titre: Get Lucky (Radio Edit)
+      artiste: Daft Punk
+      pochette: https://cdn-images.example.test/cover/get-lucky-radio.jpg
+    - &onemoretime
+      idDeezer: 3135553
+      titre: One More Time
+      artiste: Daft Punk
+      pochette: null
+- nom: Composer la Sélection dans l’ordre choisi ; le serveur tient nombreMorceaux à jour
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: &selectioncomposee
+    version: 1
+    morceaux:
+    - *onemoretime
+    - *getlucky
+- nom: "Deux versions que la correction ne distingue pas : la Sélection reste inchangée"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 67238735
+    - 66609426
+  statut: 422
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 422
+    code: SELECTION_INVALIDE
+    detail: "« Get Lucky (Radio Edit) » de Daft Punk se confond avec « Get Lucky (feat. Pharrell Williams) » : garde l’un des deux."
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: Relire la Sélection après un rechargement de la Console
+  operationId: consulterSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Un second onglet parti de la version 0 : la Sélection reste celle du premier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 66609426
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: COMMANDE_PERIMEE
+    detail: La Sélection a changé depuis ta dernière lecture. Relis-la avant de la modifier.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000003/selection
+- nom: "Le même envoi rejoué rend la Sélection courante, sans la republier"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  parametres:
+    mancheId: 17400000-0000-4000-8000-000000000003
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+    - 67238735
+  statut: 200
+  reponse: *selectioncomposee
+- nom: "Une Manche tirée d’une playlist n’a pas de Sélection à composer"
+  operationId: composerSelection
+  acteur: animateur:17400000-0000-4000-8000-000000000006
+  requete:
+    version: 0
+    idsDeezer:
+    - 3135553
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Seule une Manche de Blind test sur une Sélection composée se compose Morceau par Morceau.
+    instance: /api/soirees/17400000-0000-4000-8000-000000000001/manches/17400000-0000-4000-8000-000000000002/selection
 - nom: L’Écran de salle reçoit le lien d’extrait, sans titre ni identifiant Deezer
   operationId: retrouverEtatSalle
   acteur: ecran
@@ -1652,3 +1783,82 @@ cases:
     valeur:
     - Daft Punk
     - Pharrell Williams
+- nom: Une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+  correction:
+    chemin:
+    - nombreMorceaux
+    valeur: 2
+- nom: Une Sélection composée ne nomme aucune playlist
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+      idDeezer: 1306931615
+    nombreMorceaux: 0
+  valide: false
+- nom: Une Sélection vide est publiée avec zéro Morceau
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 0
+  valide: true
+- nom: Les réglages publiés disent toujours le nombre de Morceaux
+  schema: ReglagesBlindTest
+  valeur:
+    source:
+      type: SELECTION
+  valide: false
+- nom: À l’ajout, une Sélection composée ne fixe pas son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: SELECTION
+    nombreMorceaux: 3
+  valide: false
+- nom: À l’ajout, une playlist demande son nombre de Morceaux
+  schema: ReglagesBlindTestDemandes
+  valeur:
+    source:
+      type: PLAYLIST
+      idDeezer: 1306931615
+  valide: false
+- nom: Un identifiant Deezer est un entier, jamais un nombre décimal
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135556.8
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135556
+- nom: La Sélection demandée porte la version relue
+  schema: SelectionDemandee
+  valeur:
+    idsDeezer:
+    - 3135553
+  valide: false
+- nom: La Sélection demandée ne répète aucun Morceau
+  schema: SelectionDemandee
+  valeur:
+    version: 1
+    idsDeezer:
+    - 3135553
+    - 3135553
+  valide: false
+  correction:
+    chemin:
+    - idsDeezer
+    valeur:
+    - 3135553
+    - 67238735

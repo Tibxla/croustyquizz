@@ -1,0 +1,10 @@
+{"data":[
+ {"id":3135553,"readable":true,"title":"One More Time","title_short":"One More Time",
+  "preview":"https://cdnt-preview.dzcdn.net/api/1/1/d/e/f/0/def.mp3?hdnea=exp=1764101700~acl=*~hmac=11",
+  "artist":{"id":27,"name":"Daft Punk"},"album":{"id":302127,"cover_medium":"https://e-cdns-images.dzcdn.net/images/cover/5a/250x250-000000-80-0-0.jpg"},"type":"track"},
+ {"id":916424,"readable":true,"title":"Morceau sans extrait","title_short":"Morceau sans extrait","preview":"",
+  "artist":{"id":27,"name":"Daft Punk"},"album":{"id":2},"type":"track"},
+ {"id":67238735,"readable":true,"title":"Get Lucky (Radio Edit - feat. Pharrell Williams and Nile Rodgers)","title_short":"Get Lucky",
+  "preview":"https://cdnt-preview.dzcdn.net/api/1/1/4/5/6/0/456.mp3?hdnea=exp=1764101700~acl=*~hmac=22",
+  "artist":{"id":27,"name":"Daft Punk"},"album":{"id":6575789},"type":"track"}
+],"total":3}
