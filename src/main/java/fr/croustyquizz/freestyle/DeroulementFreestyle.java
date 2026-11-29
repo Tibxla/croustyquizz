@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
 /** Déroulement des Passages à un seul Interprète sur des Instrumentales locales. */
-public final class DeroulementFreestyle implements DeroulementDeManche {
+public final class DeroulementFreestyle implements DeroulementDePassages {
     private static final String PASSAGE_APPELE = "passage-appele";
     private static final Set<Destination> ECRANS = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
 
@@ -69,6 +69,12 @@ public final class DeroulementFreestyle implements DeroulementDeManche {
             case VoterPassage notation -> vote.recevoir(notation, etatManche == EtatManche.EN_PAUSE);
             case null, default -> incompatible();
         };
+    }
+
+    @Override public ResultatDeCommande retirerJoueurParti(UUID joueurId, Instant recueLe) {
+        Refuse refus = gardeCommune();
+        if (refus != null) { return refus; }
+        return commandesDeFile.retirerJoueurParti(joueurId, recueLe);
     }
 
     private ResultatDeCommande inscrire(InscrireFreestyle inscription) {
