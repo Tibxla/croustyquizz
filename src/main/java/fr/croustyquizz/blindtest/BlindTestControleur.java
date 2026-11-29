@@ -1,6 +1,7 @@
 package fr.croustyquizz.blindtest;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.EnvoiDeCommande;
 import fr.croustyquizz.manche.ReponsesDeCommande;
@@ -81,9 +82,12 @@ public class BlindTestControleur {
 	/**
 	 * Corps ArbitrageSaisie du contrat ; NON_DEMANDE n'est pas un verdict qu'on puisse fixer, et seul l'arbitrage d'un
 	 * artiste nomme l'artiste attendu visé (#327).
+	 * {@code artiste} nul est omis à la sérialisation : un arbitrage de titre fait avant #327 garde son empreinte,
+	 * et son rejeu rend le reçu d'origine au lieu de 409 ENVOI_REUTILISE.
 	 */
 	public record Arbitrage(@NotNull UUID propositionId, @NotNull PartieDuMorceau partie,
-			@Size(min = 1, max = LONGUEUR_MAX) String artiste, @NotNull VerdictChamp verdict) {
+			@JsonInclude(JsonInclude.Include.NON_NULL) @Size(min = 1, max = LONGUEUR_MAX) String artiste,
+			@NotNull VerdictChamp verdict) {
 		public Arbitrage {
 			if (verdict == VerdictChamp.NON_DEMANDE) {
 				throw new IllegalArgumentException("Un arbitrage rend un champ juste ou faux.");
