@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/soirees/{soireeId}/manches/{mancheId}")
 public class KaraokeControleur {
     private static final String CLE_IDEMPOTENCE = "Idempotency-Key";
+    private static final String JSON_SUFFIXE = "application/*+json";
     private final ServiceKaraoke service;
     public KaraokeControleur(ServiceKaraoke service) { this.service = service; }
     @GetMapping("/chansons")
@@ -24,103 +25,45 @@ public class KaraokeControleur {
             @PathVariable String chansonId, Acteur acteur) {
         return lecture(service.consulterChanson(acteur, soireeId, mancheId, chansonId));
     }
-    @PostMapping("/passages")
-    public ResponseEntity<?> inscrirePassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @Valid @RequestBody CorpsKaraoke.InscriptionPassage corps,
+    @PostMapping("/suggestions")
+    public ResponseEntity<?> suggererChanson(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @Valid @RequestBody CorpsKaraoke.SuggestionChanson corps, @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
             Acteur acteur) {
         AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
-        String route = racine(soireeId, mancheId) + "/passages";
-        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
+        String route = racine(soireeId, mancheId) + "/suggestions";
+        var envoi = new EnvoiDeCommande(acteur, route, envoiId,
                 new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.inscrirePassage(mancheId, envoi, corps), route);
+        return ReponsesDeCommande.http(service.suggererChanson(mancheId, envoi, corps), route);
     }
-    @PostMapping("/passages/{passageId}/desinscription")
-    public ResponseEntity<?> desinscrirePassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId,
-            @Valid @RequestBody CorpsKaraoke.DesinscriptionPassage corps,
-            Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
-        String route = passage(soireeId, mancheId, passageId) + "/desinscription";
-        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
-                new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.desinscrirePassage(mancheId, passageId, envoi, corps), route);
-    }
-    @PostMapping("/passages/{passageId}/vote")
-    public ResponseEntity<?> voterPassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId, @Valid @RequestBody CorpsKaraoke.VotePassage corps, Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
-        String route = passage(soireeId, mancheId, passageId) + "/vote";
-        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(),
-                new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.voterPassage(mancheId, passageId, envoi, corps), route);
-    }
-    @PostMapping("/passages/{passageId}/retrait")
-    public ResponseEntity<?> retirerPassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId,
-            @Valid @RequestBody CorpsKaraoke.RetraitPassage corps,
-            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
-            Acteur acteur) {
+    @PostMapping("/suggestions/{suggestionId}/retrait")
+    public ResponseEntity<?> retirerSuggestionChanson(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @PathVariable UUID suggestionId, @Valid @RequestBody CorpsKaraoke.RetraitSuggestionChanson corps,
+            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId, Acteur acteur) {
         AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-        String route = passage(soireeId, mancheId, passageId) + "/retrait";
+        String route = racine(soireeId, mancheId) + "/suggestions/" + suggestionId + "/retrait";
         var envoi = new EnvoiDeCommande(acteur, route, envoiId,
                 new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.retirerPassage(mancheId, passageId, envoi, corps), route);
+        return ReponsesDeCommande.http(service.retirerSuggestionChanson(mancheId, suggestionId, envoi, corps), route);
     }
-    @PutMapping("/passages/{passageId}/placement")
-    public ResponseEntity<?> deplacerPassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId,
-            @Valid @RequestBody CorpsKaraoke.PlacementPassage corps,
-            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
-            Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, null); // Animateur ou Joueur délégué : le service tranche (#67).
-        String route = passage(soireeId, mancheId, passageId) + "/placement";
-        var envoi = new EnvoiDeCommande(acteur, route, envoiId,
-                new CorpsKaraoke.EmpreinteHttp(HttpMethod.PUT.name(), corps));
-        return ReponsesDeCommande.http(service.deplacerPassage(mancheId, passageId, envoi, corps), route);
-    }
-    @PutMapping("/file-attente/priorite")
-    public ResponseEntity<?> definirPrioritePassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @Valid @RequestBody CorpsKaraoke.PrioritePassage corps,
-            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
-            Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, null); // Animateur ou Joueur délégué : le service tranche (#67).
-        String route = racine(soireeId, mancheId) + "/file-attente/priorite";
-        var envoi = new EnvoiDeCommande(acteur, route, envoiId,
-                new CorpsKaraoke.EmpreinteHttp(HttpMethod.PUT.name(), corps));
-        return ReponsesDeCommande.http(service.definirPrioritePassage(mancheId, envoi, corps), route);
-    }
-    @PutMapping("/file-attente/limite")
-    public ResponseEntity<?> reglerLimitePassages(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @Valid @RequestBody CorpsKaraoke.LimitePassages corps,
-            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
-            Acteur acteur) {
+    @PutMapping("/chansons/{chansonId}/favori")
+    public ResponseEntity<?> definirFavoriChanson(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @PathVariable String chansonId, @Valid @RequestBody CorpsKaraoke.ChoixFavoriChanson corps,
+            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId, Acteur acteur) {
         AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-        String route = racine(soireeId, mancheId) + "/file-attente/limite";
+        String route = racine(soireeId, mancheId) + "/chansons/" + chansonId + "/favori";
         var envoi = new EnvoiDeCommande(acteur, route, envoiId,
                 new CorpsKaraoke.EmpreinteHttp(HttpMethod.PUT.name(), corps));
-        return ReponsesDeCommande.http(service.reglerLimitePassages(mancheId, envoi, corps), route);
+        return ReponsesDeCommande.http(service.definirFavoriChanson(mancheId, chansonId, envoi, corps), route);
     }
-    @PostMapping("/passages/{passageId}/appel")
-    public ResponseEntity<?> appelerPassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId,
-            @Valid @RequestBody CorpsKaraoke.AppelPassage corps,
-            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId,
-            Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, null); // Animateur ou Joueur délégué : le service tranche (#67).
-        String route = passage(soireeId, mancheId, passageId) + "/appel";
-        var envoi = new EnvoiDeCommande(acteur, route, envoiId, new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.appelerPassage(mancheId, passageId, envoi, corps), route);
-    }
-
-    @PostMapping("/passages/{passageId}/presence")
-    public ResponseEntity<?> confirmerPresencePassage(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
-            @PathVariable UUID passageId,
-            @Valid @RequestBody CorpsKaraoke.ConfirmationPresencePassage corps,
-            Acteur acteur) {
-        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
-        String route = passage(soireeId, mancheId, passageId) + "/presence";
-        var envoi = new EnvoiDeCommande(acteur, route, corps.envoiId(), new CorpsKaraoke.EmpreinteHttp(HttpMethod.POST.name(), corps));
-        return ReponsesDeCommande.http(service.confirmerPresencePassage(mancheId, passageId, envoi, corps), route);
+    @PutMapping(path = "/autorisation-enregistrement", consumes = {MediaType.APPLICATION_JSON_VALUE, JSON_SUFFIXE})
+    public ResponseEntity<?> reglerAutorisationEnregistrement(@PathVariable UUID soireeId, @PathVariable UUID mancheId,
+            @RequestBody CorpsKaraoke.AutorisationEnregistrement corps,
+            @RequestHeader(CLE_IDEMPOTENCE) UUID envoiId, Acteur acteur) {
+        AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
+        String route = racine(soireeId, mancheId) + "/autorisation-enregistrement";
+        var envoi = new EnvoiDeCommande(acteur, route, envoiId,
+                new CorpsKaraoke.EmpreinteHttp(HttpMethod.PUT.name(), corps));
+        return ReponsesDeCommande.http(service.reglerAutorisationEnregistrement(mancheId, envoi, corps), route);
     }
 
     @PutMapping("/lecteur")

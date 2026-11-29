@@ -733,8 +733,10 @@ paths:
         pas assez de Morceaux jouables, donne 422 SOURCE_MUSICALE_INVALIDE, avec un detail qui dit quoi
         corriger. Deezer injoignable, en panne ou trop lent donne 503 SOURCE_MUSICALE_INDISPONIBLE. FREESTYLE reçoit
         les identifiants choisis dans les fiches déclarées par l’Écran de salle pour cette Soirée. Une sélection qui
-        ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Un mode ou des réglages hors
-        schéma donnent 400 REQUETE_INVALIDE. Ces refus laissent le programme intact. Aucun Idempotency-Key ajouté à cette route.'
+        ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Si la durée d’une
+        Instrumentale sélectionnée ne couvre pas la Grille, départ du beat compris, le serveur répond
+        422 INSTRUMENTALE_TROP_COURTE. Un mode ou des réglages hors schéma donnent 400 REQUETE_INVALIDE.
+        Ces refus laissent le programme intact. Aucun Idempotency-Key ajouté à cette route.'
       tags:
       - Soirée
       security:
@@ -1150,7 +1152,10 @@ paths:
     post:
       operationId: piloterManche
       summary: Intervenir sur la Manche active
-      description: 'Uniquement la Manche active en Soirée EN_COURS. Animateur du Lieu, ou Joueur délégué avec le pouvoir FILE_ATTENTE (#67) pour la seule action PASSER_ETAPE d’une Manche de Karaoké ; toute autre action, tout autre Mode de jeu ou un pouvoir absent donnent 403 ACCES_REFUSE, sans reçu. Une nouvelle commande de Manche hors de cet
+      description: 'Uniquement la Manche active en Soirée EN_COURS. Animateur du Lieu, ou Joueur délégué
+        avec le pouvoir FILE_ATTENTE (#67) pour la seule action PASSER_ETAPE d’une Manche de Karaoké.
+        Toute autre action, tout autre Mode de jeu ou un pouvoir absent donnent 403 ACCES_REFUSE, sans reçu.
+        Le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
         état de Soirée donne 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Pour PASSER_ETAPE,
         après validation de etapeId, si phase est fournie et que le Mode de jeu déclare une phase courante
         différente, la commande reçoit 409 COMMANDE_PERIMEE, sans mutation de la Manche ni publication.
@@ -1847,15 +1852,18 @@ paths:
       operationId: attribuerDelegation
       summary: Attribuer ou modifier la Délégation d’un Joueur
       description: >
-        Animateur de la Soirée uniquement (#67) ; un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Remplace
-        l’ensemble des pouvoirs du Joueur, au plus une Délégation par Joueur, plusieurs Joueurs pouvant en avoir
-        une. Réglée par valeur, sans Idempotency-Key : le même ensemble réussit avec 200, sans publication. Un
-        changement publie delegation-modifiee sur la Console et les Manettes déléguées, chacune recevant sa propre
-        vue. La publication se fait sous le verrou de la Soirée : la commande suivante du Joueur suit déjà le
-        nouvel ensemble. Pouvoir inconnu, ensemble vide ou doublon : 400 REQUETE_INVALIDE.
-        Soirée inconnue, hors portée ou de démonstration, Joueur absent, exclu
-        ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE. Soirée terminée : 409 ETAT_INCOMPATIBLE. La Délégation
-        ne crée aucun compte ; elle est conservée avec la Soirée et effacée à sa fin.
+        Seul l’Animateur de la Soirée peut remplacer l’ensemble des pouvoirs du Joueur (#67).
+        Un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Plusieurs Joueurs peuvent avoir une Délégation,
+        à raison d’une par Joueur.
+        La commande est réglée par valeur, sans Idempotency-Key. Le même ensemble réussit avec 200,
+        sans publication. Un changement publie delegation-modifiee sur la Console et la seule Manette
+        de ce Joueur, qui reçoit sa propre vue. La publication a lieu sous le verrou de la Soirée.
+        La commande suivante du Joueur applique les nouveaux pouvoirs.
+        Un pouvoir inconnu, un ensemble vide ou un doublon donnent 400 REQUETE_INVALIDE.
+        Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur absent, exclu ou d’une autre Soirée
+        donnent 404 RESSOURCE_INTROUVABLE. L’attribution exige une Soirée OUVERTE ou EN_COURS. Dans les autres
+        états, elle donne 409 ETAT_INCOMPATIBLE. La Délégation ne crée aucun compte. Elle est conservée avec
+        la Soirée et effacée à sa fin.
       tags:
       - Délégation
       security:
@@ -1915,8 +1923,8 @@ paths:
       summary: Retirer la Délégation d’un Joueur
       description: >
         Animateur de la Soirée uniquement (#67). Le retrait vaut dès la commande suivante du Joueur, qui reçoit
-        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console, la Manette de ce Joueur, dont le champ
-        delegation devient null, et les autres Manettes déléguées, chacune avec sa propre vue.
+        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console et la seule Manette de ce Joueur,
+        qui reçoit sa propre vue avec le champ delegation à null.
         Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
         hors portée ou de démonstration, Joueur absent ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
       tags:
@@ -2071,12 +2079,15 @@ paths:
         extrémités supprimées, puis limite configurée 1..120 sans troncature ; vide, sans lettre ni
         chiffre Unicode ou trop longue : REQUETE_INVALIDE. rechercheId client renvoyé tel quel, sans
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
-        README ; interprétations distinctes et Chansons non inscriptibles conservées, seul le malformé
-        est exclu. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB ; ses Chansons
-        portent origine BIBLIOTHEQUE et passent en tête des résultats (ADR 0011). LRCLIB
-        indisponible : 200 avec les seules Chansons du catalogue qui correspondent,
-        SOURCE_PAROLES_INDISPONIBLE s’il n’y en a aucune. Aucun résultat : 200 chansons:[]. Aucune
-        publication. Animateur du Lieu ou Joueur
+        README. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB. ordrePertinence
+        donne les identifiants des résultats dans l’ordre du classement habituel, avec les Chansons
+        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris de la Soirée en tête
+        pour la Console et la Manette et conserve ce classement parmi les favoris et parmi les
+        autres Chansons. Les interprétations distinctes et les Chansons non inscriptibles sont
+        conservées, seules les entrées malformées sont exclues. Si LRCLIB est indisponible, la recherche
+        rend 200 avec les Chansons du catalogue qui correspondent ou SOURCE_PAROLES_INDISPONIBLE
+        si aucune ne correspond. Une recherche sans résultat rend 200 avec deux listes vides.
+        Aucune publication. Animateur du Lieu ou Joueur
         présent, retardataire compris. Refus (groupes N, V, T, S) : 400 REQUETE_INVALIDE, 401
         AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 503
         SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE ; aucun 422. Conditions de chaque code :
@@ -2206,6 +2217,236 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/suggestions:
+    post:
+      operationId: suggererChanson
+      summary: Suggérer une Chanson
+      description: >-
+        Joueur présent, retardataire compris, pendant une Manche de Karaoké active, pause comprise.
+        Titre et artiste de 1 à 120 points de code, bruts comme une fois nettoyés : NFC, blancs Unicode
+        regroupés, extrémités supprimées. REQUETE_INVALIDE pour un champ vide, trop long, qui contient encore un
+        caractère de contrôle ou de format (catégorie Cf, comme U+200B), ou dont la clé normalisée est vide
+        (ponctuation seule, par exemple). Dans la Soirée, la première graphie nettoyée est conservée.
+        La clé de regroupement applique NFKC, passe en minuscules et retire les diacritiques combinants
+        U+0300 à U+036F après décomposition NFD. Elle ramène les apostrophes et guillemets typographiques
+        (’ ‘ « » “ ”) à leur forme ASCII, supprime la ponctuation Unicode et regroupe à nouveau les blancs.
+        Un même Joueur ne compte qu’une fois. Sous le verrou de la Soirée, un Joueur participe à 5 groupes
+        ouverts au plus et la Soirée compte 50 groupes ouverts au plus : rejoindre un sixième groupe ou en
+        ouvrir un cinquante et unième rend 409 LIMITE_ATTEINTE, sans mutation ni publication. Rejoindre un
+        groupe existant reste possible quand la Soirée en compte 50 ; une demande déjà comptée est acceptée
+        sans effet. Publication suggestions-chansons-modifiees sur la seule Console lorsque le groupe ou son
+        compteur change. Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, LIMITE_ATTEINTE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SuggestionChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/suggestions/{suggestionId}/retrait:
+    post:
+      operationId: retirerSuggestionChanson
+      summary: Retirer une suggestion traitée
+      description: >-
+        Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. Le groupe doit appartenir
+        à la Soirée et porter le nombre de Joueurs affiché. Un compteur différent rend COMMANDE_PERIMEE.
+        Le retrait efface le groupe et ses demandes. Une nouvelle demande peut ensuite créer un nouveau groupe.
+        Publication suggestions-chansons-modifiees sur la seule Console.
+        Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/RetraitSuggestionChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/chansons/{chansonId}/favori:
+    put:
+      operationId: definirFavoriChanson
+      summary: Définir si une Chanson est favorite
+      description: >-
+        Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. L’ajout vérifie que la Chanson
+        existe dans le catalogue ; le retrait reste possible si la Chanson a disparu. Le favori est partagé
+        par les Manches de Karaoké de la Soirée, en attendant le rattachement au Lieu (#180).
+        Lorsque la préférence change, publication favoris-chansons-modifies sur la seule Console.
+        SOURCE_PAROLES_INDISPONIBLE si la source échoue lors de l’ajout.
+        Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: chansonId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChoixFavoriChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/freestyle/instrumentales:
     get:
       operationId: consulterInstrumentales
@@ -2244,11 +2485,15 @@ paths:
       summary: Remplacer les fiches d’Instrumentales disponibles
       description: >-
         Écran de salle de la Soirée, avant ou pendant son déroulement. Le serveur reçoit les seules
-        fiches et remplace la déclaration précédente. Deux fiches portant le même identifiant donnent
-        422 DONNEES_INVALIDES. Une déclaration identique est sans effet. Le rejeu d’un envoi restitue
-        le reçu sans publication ; réutiliser sa clé avec un autre corps donne 409 ENVOI_REUTILISE.
-        Soirée terminée, 409 ETAT_INCOMPATIBLE. Pendant une Manche active de Freestyle, un changement
-        publie instrumentales-modifiees. Les Passages déjà inscrits conservent leur fiche et leur Grille.
+        fiches et remplace la déclaration précédente. La fenêtre qui déclare, repérée par lecteurId,
+        devient le lecteur désigné du Freestyle : seule elle joue l’Instrumentale, les autres Écrans
+        de salle affichent la Grille. Deux fiches portant le même identifiant donnent
+        422 DONNEES_INVALIDES. Une déclaration identique venant du lecteur déjà désigné est sans effet.
+        Le rejeu d’un envoi restitue le reçu sans publication ni changement de lecteur ; réutiliser sa
+        clé avec un autre corps donne 409 ENVOI_REUTILISE. Soirée terminée, 409 ETAT_INCOMPATIBLE.
+        Pendant une Manche active de Freestyle, un changement de fiches publie instrumentales-modifiees
+        sur la Console et les Manettes déléguées. Si la sélection disponible change, toutes les
+        Manettes la reçoivent. Un changement de lecteur la publie sur la salle. Les Passages déjà inscrits conservent leur fiche et leur Grille.
       tags: [Freestyle]
       security:
       - cleEcran: []
@@ -2266,7 +2511,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ./schemas.yaml#/$defs/InstrumentalesDisponibles
+              $ref: ./schemas.yaml#/$defs/DeclarationInstrumentales
       responses:
         '200':
           description: Reçu de la déclaration.
@@ -2295,31 +2540,41 @@ paths:
     post:
       operationId: inscrirePassage
       summary: Inscrire son Passage
-      description: 'Karaoké ou Freestyle. Joueur présent, retardataire compris : eligiblePourMancheActive n’est jamais une
-        garde. Au Karaoké, chansonId de 1 à 128 caractères, sinon REQUETE_INVALIDE. Reçu consulté avant le métier,
+      description: >-
+        Karaoké ou Freestyle. Tout Joueur présent peut s’inscrire, retardataires compris et quelle que soit
+        la valeur de eligiblePourMancheActive. Le corps doit correspondre au Mode de la Manche, sinon
+        400 REQUETE_INVALIDE. Un doublon personnel en attente ou un quota EN_ATTENTE atteint donne
+        respectivement 409 PASSAGE_DEJA_INSCRIT ou 409 LIMITE_ATTEINTE.
+
+        Au Karaoké, chansonId de 1 à 128 caractères, sinon 400 REQUETE_INVALIDE. Reçu consulté avant le métier,
         source consultée hors verrou, revalidation sous verrou. Gardes dans l’ordre : sans voix, paroles
         non synchronisées (absentes et inconnues incluses), durée inconnue, doublon personnel en
-        attente, quota EN_ATTENTE. Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
+        attente et quota EN_ATTENTE de l’inscripteur seul, puis invités : invitesIds, facultatif, cite au
+        plus trois Joueurs distincts (sinon REQUETE_INVALIDE) ; 422 DONNEES_INVALIDES si l’inscripteur s’y
+        cite, 404 RESSOURCE_INTROUVABLE si un invité est absent ou exclu. Le Passage entre dans la File
+        avec son seul inscripteur et chaque invité reçoit une Invitation EN_ATTENTE.
+        Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
         sans consulter LRCLIB : elle reste inscriptible quand LRCLIB est indisponible (ADR 0011). Détail
         de la Chanson figé à l’inscription ; la même Chanson reste
         permise à deux Joueurs ; source audio et fichier local sans incidence. En Pilotage Automatique,
         si la Manche est EN_COURS et sans courant actif, le Passage en position 1 est appelé dans la
-        même mutation. Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) ; la vue publiée par
-        passage-appele décrit l’appel. Reçu et rejeu :
-        README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T,
-        S) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
-        RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE, 503
-        SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE. Propres à cette route : 409
-        PASSAGE_DEJA_INSCRIT (doublon personnel en attente), 409 LIMITE_ATTEINTE (quota EN_ATTENTE
-        atteint), 422 CHANSON_INDISPONIBLE (contenu inutilisable, detail motivé). Conditions de chaque
-        code : tableau des groupes de refus, README.md, section Karaoké, « Routes et codes de refus ».
+        même mutation. Les Invitations de ce Passage expirent dès son appel.
+        Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) et la vue publiée par
+        passage-appele décrit l’appel. Une Chanson inutilisable donne 422 CHANSON_INDISPONIBLE avec son
+        motif dans detail. Une source de paroles indisponible donne 503 SOURCE_PAROLES_INDISPONIBLE.
+        Voir « Commandes, compteurs et reçus » et « Routes et codes de refus » dans la section Karaoké du README.md.
+
         En Freestyle, instrumentaleId est obligatoire et null demande le hasard. Les fiches admissibles
         sont sélectionnées pour la Manche et disponibles dans la Soirée. Explicitement choisie, une
         Instrumentale non admissible à ce titre donne 422 INSTRUMENTALE_INDISPONIBLE ; sans fiche
-        disponible pour le tirage, même refus. Un doublon en attente ou un quota atteint donne 409
-        PASSAGE_DEJA_INSCRIT ou LIMITE_ATTEINTE. La fiche et la Grille sont figées à l’inscription ;
-        une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE. Le corps doit correspondre
-        au Mode de la Manche, sinon 400 REQUETE_INVALIDE.'
+        disponible pour le tirage, même refus. Une Instrumentale dont la durée ne couvre pas la Grille,
+        départ du beat compris, n’est jamais tirée. Si elle est choisie explicitement, ou seule restante
+        pour le tirage, la route renvoie 422 INSTRUMENTALE_TROP_COURTE. La fiche et la Grille sont figées
+        à l’inscription. Une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE.
+
+        Autres refus prévus dans les groupes N, V, X, D, T et S. La route peut renvoyer
+        401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE ou 503 SERVICE_INDISPONIBLE.
       tags:
       - Karaoké
       - Freestyle
@@ -2375,9 +2630,12 @@ paths:
     post:
       operationId: desinscrirePassage
       summary: Désinscrire son Passage en attente
-      description: 'Réservé au Joueur qui a inscrit le Passage ; l’attente d’un autre Joueur donne
-        RESSOURCE_INTROUVABLE. Garde du compteur de la cible ; cible sortie de l’attente :
-        COMMANDE_PERIMEE quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
+      description: 'Réservé aux Interprètes du Passage et à ses invités ; l’attente d’un autre Joueur donne
+        RESSOURCE_INTROUVABLE. L’inscripteur retire tout le Passage (RETIRE), et ses Invitations ouvertes
+        expirent ; un Interprète invité quitte seulement le Passage, qui reste EN_ATTENTE avec les autres,
+        reprend le Tour le plus tardif de ceux qui restent et peut avancer (#139). Garde du compteur de la
+        cible ; cible sortie de l’attente, ou invité qui n’est pas ou plus Interprète : COMMANDE_PERIMEE
+        quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
         Retirer la dernière attente ne termine pas la Manche. Reçu et rejeu : README.md, section
         Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P) : 400
         REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409
@@ -2439,6 +2697,79 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/invitation:
+    post:
+      operationId: repondreInvitation
+      summary: Accepter ou refuser son Invitation à un Passage en attente
+      description: 'Au Karaoké, Passages à plusieurs (#135, #138). Voir README.md, « Passages à plusieurs ».
+        Le Joueur authentifié répond à l’Invitation que l’inscripteur lui a adressée à l’inscription.
+        ACCEPTER l’ajoute à la fin des Interprètes, dans l’ordre d’acceptation, et lui applique le doublon
+        personnel, la limite de Passages en attente et la rotation : le Passage prend le Tour le plus tardif de
+        ses Interprètes et peut reculer. Les Tours sont recalculés dès l’acceptation, qui augmente une fois
+        le compteur du Passage accepté et celui de chaque autre attente dont le Tour change. Un refus de ces
+        gardes ne change rien et l’Invitation reste EN_ATTENTE. REFUSER clôt l’Invitation sans changer le compteur. Chaque succès publie
+        file-attente-modifiee sur les trois destinations, la salle sans aucune Invitation. Reçu et rejeu par
+        envoiId : README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus dans l’ordre (groupes N,
+        V, X, D, T, P) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
+        RESSOURCE_INTROUVABLE (Manche, portée, présence ou Joueur non invité à un Passage connu, sans reçu),
+        409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE (Manche terminée),
+        404 RESSOURCE_INTROUVABLE (Passage inconnu), 409 COMMANDE_PERIMEE (compteur, Passage sorti de l’attente,
+        Invitation déjà acceptée, refusée ou expirée), puis pour ACCEPTER 409 PASSAGE_DEJA_INSCRIT et 409
+        LIMITE_ATTEINTE. 503 SERVICE_INDISPONIBLE sans reçu.'
+      tags:
+      - Karaoké
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: passageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ReponseInvitation
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccusePassage
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/vote:
     post:
       operationId: voterPassage
@@ -2446,8 +2777,9 @@ paths:
       description: >-
         Un Joueur présent peut noter une seule fois un Passage dont il n’est pas Interprète.
         Le reçu est immuable et un rejeu identique ne republie aucune vue.
-        Les vues de salle et de Console actualisent le nombre de votes. La moyenne est publiée à la
-        clôture dans les trois vues, avec le nombre de votes, et vaut null si aucun vote n’a été reçu.
+        Les vues de salle et de Console actualisent le nombre de votes et reçoivent la moyenne à la clôture.
+        La moyenne vaut null si aucun vote n’a été reçu. Au Karaoké, la Manette reçoit aussi la moyenne.
+        Au Freestyle, la moyenne figure également dans le Palmarès de fin de Manche.
         Refus dans l’ordre : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE,
         403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE (Manche, portée ou présence),
         409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE
@@ -2511,6 +2843,131 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '429':
           $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/accord-enregistrement:
+    put:
+      operationId: definirAccordEnregistrement
+      summary: Donner ou retirer son accord pour enregistrer un Passage sur sa Manette
+      description: >-
+        Au Karaoké, l’Interprète donne ou retire son propre accord en attente ou après appel, jusqu’au départ du
+        Passage. Par défaut, aucun accord. Seule sa Manette reçoit accord-enregistrement-modifie
+        si son choix change. Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 409 ENREGISTREMENT_INTERDIT (nouvel accord pendant
+        l’interdiction de la Soirée ; le retrait reste accepté et publié),
+        409 COMMANDE_PERIMEE (Passage démarré, sorti de la File ou compteur dépassé),
+        503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: passageId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AccordEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAccordEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/autorisation-enregistrement:
+    put:
+      operationId: reglerAutorisationEnregistrement
+      summary: Autoriser ou interdire les Enregistrements pour la Soirée
+      description: >-
+        Seul l’Animateur règle l’autorisation depuis la Manche active de Karaoké. Le réglage vaut pour
+        toute la Soirée en attendant le Lieu (#180) et autorise les Enregistrements par défaut.
+        Un changement utile publie autorisation-enregistrement-modifiee à la Console et aux Manettes.
+        Une interdiction suspend les accords existants et arrête les prises sur les Manettes.
+        Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        403 CSRF_INVALIDE, 404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AutorisationEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAutorisationEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/retrait:
@@ -2598,7 +3055,9 @@ paths:
     put:
       operationId: deplacerPassage
       summary: Placer un Passage dans son Tour
-      description: 'Animateur du Lieu, ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. avant:null place en fin du Tour. Garde du compteur de la cible et
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage à placer. avant:null place en fin du Tour. Garde du compteur de la cible et
         de l’ancre ; ancre sortie du Tour depuis l’affichage : COMMANDE_PERIMEE. Geste déjà satisfait
         accepté sans incrément ni événement, seulement si la cible attend encore. Reçu et rejeu :
         README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P,
@@ -2684,7 +3143,9 @@ paths:
     put:
       operationId: definirPrioritePassage
       summary: Définir la priorité unique de la File d’attente
-      description: 'Animateur du Lieu, ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. true remplace l’unique priorité, placée juste après le courant ;
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage ciblé. true remplace l’unique priorité, placée juste après le courant ;
         false retire celle de la cible, sinon reste sans effet. L’ordre normal est conservé sous la
         priorité et rétabli au retrait ou au remplacement. Seuls les Passages affectés incrémentent leur
         compteur. Geste déjà satisfait accepté sans incrément ni événement, seulement pour une cible
@@ -3756,7 +4217,13 @@ paths:
       operationId: modererPhoto
       summary: Accepter ou refuser une photo en attente
       description: >-
-        Animateur de cette Soirée, ou Joueur délégué avec le pouvoir PHOTOS (#67), vérifié sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle. Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé ; une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement, sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key ; voir README.md.
+        Animateur de cette Soirée, ou Joueur délégué avec le pouvoir PHOTOS (#67), vérifié sous le verrou
+        de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur délégué a envoyé la photo
+        en attente. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle.
+        Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste
+        en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé.
+        Une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement,
+        sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Voir README.md.
       tags: [Photos]
       security:
       - sessionAnimateur: []

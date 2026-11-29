@@ -12,7 +12,6 @@ import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.ServiceDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.passage.ParticipantsDePassage;
-import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -141,7 +140,7 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	private void preparerMorceau(UUID soireeId, UUID mancheId, UUID etapeId, long idDeezer) {
 		try {
 			boolean sauter = echecs.getOrDefault(etapeId, 0) >= ECHECS_AVANT_SAUT;
-			Optional<URI> lien = sauter ? Optional.empty() : lienExtrait(idDeezer);
+			Optional<ExtraitDeMorceau> lien = sauter ? Optional.empty() : extrait(idDeezer);
 			appliquer(soireeId, mancheId, deroulement -> lien
 					.map(extrait -> ((DeroulementBlindTest) deroulement).ouvrirMorceau(etapeId, extrait))
 					.orElseGet(() -> ((DeroulementBlindTest) deroulement).sauterMorceau(etapeId)));
@@ -167,9 +166,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	}
 
 	/** Hors du verrou. Un Deezer en panne équivaut à un Morceau sans extrait : il sera sauté (ADR 0009, point 14). */
-	private Optional<URI> lienExtrait(long idDeezer) {
+	private Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 		try {
-			return catalogue.lienExtrait(idDeezer);
+			return catalogue.extrait(idDeezer);
 		} catch (SourceMusicaleIndisponible erreur) {
 			JOURNAL.warn("Lien d'extrait indisponible pour le Morceau Deezer {}", idDeezer, erreur);
 			return Optional.empty();

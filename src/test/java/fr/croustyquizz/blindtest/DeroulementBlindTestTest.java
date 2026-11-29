@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,29 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	}
 
 	// --- Buzz et Proposition de titre ---
+
+	@Test
+	void laRevelationNommeTousLesArtistesLusALaPreparationSansChangerLeJugement() {
+		selection = List.of(GET_LUCKY, HALO, RESPECT);
+		blindTest = fabrique().creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> { }, false), REGLAGES);
+		blindTest.demarrer();
+		assertThat(blindTest.ouvrirMorceau(etape(), new ExtraitDeMorceau(LIEN, List.of("Daft Punk", "Pharrell Williams"))))
+				.isInstanceOf(Accepte.class);
+
+		Morceau prepare = blindTest.instantane().etat().selection().get(0);
+		assertThat(prepare.artistes()).containsExactly("Daft Punk", "Pharrell Williams");
+		@SuppressWarnings("unchecked")
+		Map<String, Object> console = (Map<String, Object>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(),
+				Destination.CONSOLE);
+		Map<?, ?> reponse = (Map<?, ?>) console.get("reponse");
+		assertThat(reponse.get("artiste")).isEqualTo("Daft Punk");
+		assertThat(reponse.get("artistes")).isEqualTo(List.of("Daft Punk", "Pharrell Williams"));
+
+		// Seul l'artiste principal est encore jugé (#327 jugera chacun).
+		buzz(LEA);
+		ResultatDeCommande jugement = valider(LEA, "", "Pharrell Williams");
+		assertThat(((AccuseProposition) ((Accepte) jugement).accuse()).artiste()).isEqualTo(VerdictChamp.FAUX);
+	}
 
 	@Test
 	void lePremierBuzzMetLExtraitEnPauseEtDonneLaMain() {
@@ -200,14 +224,14 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 			assertThat(accepte.accuse()).isInstanceOfSatisfying(AccuseProposition.class, accuse -> {
 				assertThat(accuse.titre()).isEqualTo(VerdictChamp.JUSTE);
 				assertThat(accuse.artiste()).isEqualTo(VerdictChamp.FAUX);
-				assertThat(accuse.pointsGagnes()).isEqualTo(70);
+				assertThat(accuse.pointsGagnes()).isEqualTo(60);
 			});
 		});
 		MorceauEnCours courant = courant();
 		assertThat(courant.phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
 		assertThat(courant.lecture()).isEqualTo(new LectureExtrait(4000, horloge.maintenant()));
 		assertThat(courant.partiesTrouvees()).containsExactly(
-				new PartieTrouvee(PartieDuMorceau.TITRE, "Halo", LEA, "Léa", 70));
+				new PartieTrouvee(PartieDuMorceau.TITRE, "Halo", LEA, "Léa", 60));
 		assertThat(courant.partiesDemandees()).containsExactly(PartieDuMorceau.ARTISTE);
 		assertThat(courant.bloques()).containsExactly(LEA);
 		refusAttendu(buzz(LEA), "BUZZ_NON_AUTORISE");
@@ -222,13 +246,13 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 			AccuseProposition accuse = (AccuseProposition) accepte.accuse();
 			assertThat(accuse.titre()).isEqualTo(VerdictChamp.NON_DEMANDE);
 			assertThat(accuse.artiste()).isEqualTo(VerdictChamp.JUSTE);
-			assertThat(accuse.pointsGagnes()).isEqualTo(30);
+			assertThat(accuse.pointsGagnes()).isEqualTo(40);
 		});
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
 		assertThat(courant().bloques()).containsExactly(LEA);
 		assertThat(blindTest.points()).containsExactly(
-				new AttributionDePoints(LEA, 70, "Titre trouvé", true, 4000),
-				new AttributionDePoints(SAM, 30, "Artiste trouvé", true, 6000));
+				new AttributionDePoints(LEA, 60, "Titre trouvé", true, 4000),
+				new AttributionDePoints(SAM, 40, "Artiste trouvé", true, 6000));
 	}
 
 	@Test
@@ -241,7 +265,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		AccuseProposition accuse = (AccuseProposition) ((Accepte) resultat).accuse();
 		assertThat(accuse.titre()).isEqualTo(VerdictChamp.FAUX);
 		assertThat(accuse.artiste()).isEqualTo(VerdictChamp.JUSTE);
-		assertThat(accuse.pointsGagnes()).isEqualTo(30);
+		assertThat(accuse.pointsGagnes()).isEqualTo(40);
 		assertThat(courant().bloques()).containsExactly(LEA);
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
 	}
@@ -624,7 +648,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(restaure.instantane().courant().phase()).isEqualTo(PhaseBlindTest.PROPOSITION);
 		apresRedemarrage.avancer(Duration.ofMillis(1));
 		assertThat(restaure.instantane().courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
-		assertThat(restaure.points()).containsExactly(new AttributionDePoints(LEA, 70, "Titre trouvé", true, 5000));
+		assertThat(restaure.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 5000));
 	}
 
 	@Test
@@ -708,7 +732,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
 		assertThat(courant().partiesTrouvees()).extracting(PartieTrouvee::partie).containsExactly(PartieDuMorceau.TITRE);
 		assertThat(courant().bloques()).containsExactly(LEA);
-		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 70, "Titre trouvé", true, 0));
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 0));
 	}
 
 	@Test
@@ -722,7 +746,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 
 		assertThat(courant().propositions().getFirst().artiste()).isEqualTo(new ChampJuge("Queen B", VerdictChamp.FAUX, false));
 		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.REVELATION);
-		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 70, "Titre trouvé", true, 0));
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(LEA, 60, "Titre trouvé", true, 0));
 	}
 
 	@Test
@@ -818,7 +842,7 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 				.asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsEntry("peutBuzzer", false);
 		horloge.avancer(DeroulementBlindTest.DUREE_SAISIE);
 		assertThat(courant().propositions()).hasSize(2);
-		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(SAM, 70, "Titre trouvé", true, 0));
+		assertThat(blindTest.points()).containsExactly(new AttributionDePoints(SAM, 60, "Titre trouvé", true, 0));
 	}
 
 	/** Un Joueur débloqué mais déjà jugé ne peut plus buzzer : il compte avec les bloqués pour la Révélation. */
