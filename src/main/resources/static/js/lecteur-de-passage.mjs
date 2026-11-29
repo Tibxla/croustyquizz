@@ -7,7 +7,7 @@ export function creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }) {
 			try { return await sonde.charger(fichier); }
 			finally { if (cible === preparation) sonde.detruire(); }
 		},
-		async lire(positionInitiale) {
+		async lire(positionInitiale, enPause = () => false) {
 			const preparation = cible;
 			const autorise = await attendreSonDeManche();
 			if (!preparation || preparation !== cible) return;
@@ -22,7 +22,7 @@ export function creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }) {
 			const position = positionInitiale();
 			if (position === null) return;
 			lecteur.positionner(position);
-			await lecteur.lire();
+			if (!enPause()) await lecteur.lire();
 		},
 		pause: lecteur.pause,
 		reprendre: lecteur.reprendre,

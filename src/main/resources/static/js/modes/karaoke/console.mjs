@@ -5,6 +5,17 @@ import { preparerPlacement } from './placement.mjs';
 import { enumererInterpretes, formaterDecalage, formaterTempsRestant, passageActif } from './presentation.mjs';
 import { delaiAppelRestant, tempsAvantFinPrevue } from './paroles.mjs';
 import { delaiVoteRestant, formaterMoyenne, formaterNombreVotes } from './vote.mjs';
+import { fichierParUrl } from './fichiers.mjs';
+
+function libelleSourceMusicale(chanson, fichier) {
+	if (!fichier || !chanson) return 'Musique sur la télé';
+	if (chanson.origine === 'LRCLIB') return 'Musique : dossier du Lieu';
+	const libre = chanson.bibliotheque;
+	if (!libre) return 'Musique sur la télé';
+	const fichierLibre = fichierParUrl(libre.fichier, libre.tailleOctets);
+	return fichier.nom === fichierLibre.name && fichier.tailleOctets === fichierLibre.size
+		? 'Musique : Bibliothèque de base' : 'Musique : dossier du Lieu';
+}
 
 // Bornes du contrat : limitePassagesEnAttente vaut de 1 à 20 (docs/api/README.md, File d'attente).
 const LIMITE_PASSAGES_MAX = 20;
@@ -148,13 +159,13 @@ function installerPassage(ui, commande) {
 			phase.textContent = p ? phases[p.etat] : '';
 			if (enPause && p?.etat !== 'EN_PAUSE') phase.textContent = phase.textContent ? phase.textContent + ' · En pause' : 'En pause';
 			// La Console parle de musique, pas de fichier (#279, M10).
-			if (lecture?.source === 'FICHIER_LOCAL') source.textContent = 'Musique : ton dossier';
+			if (lecture?.source === 'FICHIER_LOCAL') source.textContent = libelleSourceMusicale(p?.chanson, bloc.fichierLocal);
 			else source.textContent = lecture ? motifsLecture[lecture.motifParolesSeules]
 				: p?.etat === 'APPELE' && bloc.lecteurDesigne ? 'Préparation de la musique…' : '';
 			if (lecture?.origineParoles === 'REPLI_INSCRIPTION') source.textContent += ' · Paroles d’origine : aucune version calée sur ta musique';
 			// Un motif de paroles seules suffit : la ligne de l'Écran ne le répète pas.
-			lecteur.textContent = bloc.lecteurDesigne ? 'La télé joue la musique'
-				: source.textContent.startsWith('Paroles seules') ? '' : 'Pas de musique sur l’Écran : paroles seules';
+			lecteur.textContent = lecture?.etat === 'EN_ERREUR' || source.textContent.startsWith('Paroles seules') ? ''
+				: bloc.lecteurDesigne ? 'La télé joue la musique' : 'Pas de musique sur l’Écran : paroles seules';
 			decalage.textContent = lecture ? `Décalage : ${formaterDecalage(lecture.decalageMs)}` : '';
 			mesure.textContent = lecture?.demandePosition ? 'Calage en attente de l’Écran de salle' : '';
 			const messageErreur = lecture?.etat === 'EN_ERREUR' ? 'Erreur de lecture : reprends en paroles seules ou passe le Passage.' : '';

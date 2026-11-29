@@ -13,23 +13,34 @@ const carteChanson = (zone, titre) => zone.querySelectorAll('button').find(b => 
 const capture = { source: 'capture', type: 'capture' }, evenement = { source: 'evenement', type: 'karaoke-file-modifiee' };
 const bouton = (zone, texte) => zone.querySelectorAll('button').find(b => b.textContent === texte);
 
-function bancLecteur({ bibliotheque, lecteurId = 'lecteur', soireeId, memoireLecteur } = {}) {
+function bancLecteur({ bibliotheque, lecteurId = 'lecteur', soireeId, memoireLecteur, refuserSon, refuserLecture, fichierIntrouvable } = {}) {
 	const appels = [], sonsDeManche = [], trames = new Map();
 	let numero = 0;
 	let sonDebloque = false;
 	const lecteur = {
-		debloquer: async () => { if (!sonDebloque) appels.push('son'); sonDebloque = true; },
+		debloquer: async () => {
+			if (refuserSon) throw new DOMException('Son refusé', 'NotAllowedError');
+			if (!sonDebloque) appels.push('son');
+			sonDebloque = true;
+		},
 		charger: async () => { appels.push('charger'); return { dureeMs: 2000 }; },
-		lire: async () => { appels.push('lire'); },
+		lire: async () => {
+			appels.push('lire');
+			if (refuserLecture) throw new DOMException('Lecture refusée', 'NotAllowedError');
+		},
 		pause: () => appels.push('pause'),
 		reprendre: async () => { appels.push('reprendre'); },
 		position: () => 1500,
+		positionner: position => appels.push(['position', position]),
 		surFin: () => () => {},
 		surErreur: () => () => {},
 		detruire: () => appels.push('libérer'),
 	};
 	const audioSalle = creerAudioSalle({ lecteur, lecteurId, bibliotheque,
-		sonde: { charger: async () => ({ dureeMs: 2000 }), detruire() {} },
+		sonde: { charger: async () => {
+			if (fichierIntrouvable) throw new Error('Fichier introuvable');
+			return { dureeMs: 2000 };
+		}, detruire() {} },
 		coordonner: surAttente => soireeId ? creerCoordinationSon({ verrous: navigator.locks,
 			canal: new BroadcastChannel(soireeId), ouverteA: performance.timeOrigin, id: lecteurId, soireeId, surAttente, memoireLecteur }) :
 			({ activer() {}, signalerSonDeManche: actif => sonsDeManche.push(actif),
@@ -559,7 +570,7 @@ test('Console : capacités et corps du Passage, calage affiché uniquement aprè
 	b.module.afficher(v, evenement);
 	assert.match(b.principale.textContent, /Fin prévue dans 27 s/);
 	// La Console parle de musique, pas de fichier (#279, M10).
-	assert.match(b.principale.textContent, /Musique : ton dossier/);
+	assert.match(b.principale.textContent, /Musique sur la télé/);
 	assert.match(b.principale.textContent, /La télé joue la musique/);
 	assert.doesNotMatch(b.principale.textContent, /A\.wav|Écran lecteur|Fichier local/);
 	bouton(b.principale, 'Pause').click();
@@ -668,6 +679,7 @@ test('salle : tickets actifs, animation unique, calage des lignes et reprise de 
 	const paroles = { parolesId: 'v1', dureeMs: 6000, lignes };
 	const lecture = { lectureId: 'l', source: 'PAROLES_SEULES', decalageMs: 0 };
 	afficher(courant('EN_COURS', { positionChronologiqueMs: 2300 }), capture, { paroles, lecture });
+	assert.ok(ticket.classList.contains('ticket--immobile'), 'la capture arrête aussi une animation déjà déclenchée');
 	assert.equal(lecteur.sonsDeManche.at(-1), true);
 	assert.deepEqual(b.principale.querySelectorAll('.paroles__ligne').map(p => p.textContent), ['Prélude', '<Chant>', 'Suivante', 'Dernière']);
 	assert.equal(b.principale.querySelector('.paroles__chante').textContent, '<Chant>');
@@ -1080,6 +1092,78 @@ test('salle : après rechargement sans dossier, le nouveau lecteur reprend l’a
 	{ source: 'evenement', type: 'passage-demarre' });
 	await terminerMicrotaches();
 	assert.ok(audio.appels.includes('lire'));
+});
+
+function bancRechargement(t, options) {
+	const audio = bancLecteur({ bibliotheque: AVEC_CHANSON, ...options });
+	const b = creerBanc((z, c) => ecran(z, c, audio), 'ECRAN');
+	t.after(() => b.module.demonter());
+	b.connecter('synchronisee');
+	b.contexte.maintenantServeur = () => heureAppel + 300;
+	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE',
+		bibliotheque: { fichier: '/bibliotheque/chansons/les-lucioles-la-lanterne.mp3', tailleOctets: 2400 } };
+	const bloc = vue({ lecteurDesigneId: 'lecteur', courant: courant('EN_COURS', { chanson, positionChronologiqueMs: 1000 }),
+		lecture: { lecteurId: 'lecteur', lectureId: 'l', source: 'FICHIER_LOCAL', etat: 'DEMARREE' },
+		paroles: { parolesId: 'paroles', dureeMs: 2000, lignes: [] } });
+	return { audio, b, bloc };
+}
+
+test('salle : une capture en plein Passage reprend la Chanson de la Bibliothèque de base à la position du serveur', async t => {
+	const { audio, b, bloc } = bancRechargement(t);
+	b.module.afficher(bloc, capture);
+	await audio.audioSalle.activerSon();
+	await terminerMicrotaches();
+	b.module.afficher(bloc, capture);
+	assert.deepEqual(audio.appels.filter(appel => appel === 'lire' || Array.isArray(appel)), [['position', 1300], 'lire']);
+	assert.equal(b.appels.length, 0);
+});
+
+test('salle : une capture en pause positionne la Chanson et attend la reprise pour la jouer', async t => {
+	const { audio, b, bloc } = bancRechargement(t);
+	b.module.afficher({ ...bloc, karaoke: { ...bloc.karaoke, etat: 'EN_PAUSE' } }, capture);
+	await audio.audioSalle.activerSon();
+	await terminerMicrotaches();
+	assert.ok(audio.appels.some(appel => Array.isArray(appel) && appel[1] === 1000));
+	assert.ok(!audio.appels.includes('lire'));
+	b.module.afficher(bloc, { source: 'evenement', type: 'manche-reprise' });
+	await terminerMicrotaches();
+	assert.ok(audio.appels.includes('reprendre'));
+});
+
+test('salle : une reprise impossible envoie une seule erreur pour la lecture d’origine', async t => {
+	for (const option of ['refuserSon', 'refuserLecture', 'fichierIntrouvable']) {
+		await t.test(option, async t => {
+			const { audio, b, bloc } = bancRechargement(t, { [option]: true });
+			b.module.afficher(bloc, capture);
+			await audio.audioSalle.activerSon();
+			await terminerMicrotaches();
+			b.module.afficher(bloc, capture);
+			assert.deepEqual(b.appels.map(appel => appel.args.slice(0, 3)), [
+				['POST', '/api/soirees/s/manches/m/passages/p/erreur-lecture', { lecteurId: 'lecteur', etapeId: 'etape', lectureId: 'l' }],
+			]);
+		});
+	}
+});
+
+test('Console : la source correspond au fichier joué et une erreur remplace l’annonce de lecture', t => {
+	const b = creerBanc(consoleKaraoke, 'ANIMATEUR');
+	t.after(() => b.module.demonter());
+	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE',
+		bibliotheque: { fichier: '/bibliotheque/chansons/la-lanterne.mp3', tailleOctets: 2400 } };
+	const lecture = { source: 'FICHIER_LOCAL', etat: 'DEMARREE' };
+	const afficher = (fichierLocal, etat = 'DEMARREE') => b.module.afficher(vue({
+		courant: courant('EN_COURS', { chanson }), lecteurDesigne: true, lecture: { ...lecture, etat }, fichierLocal,
+	}), capture);
+	const fichierLibre = { nom: 'la-lanterne.mp3', tailleOctets: 2400 };
+	afficher(fichierLibre);
+	assert.match(b.principale.textContent, /Musique : Bibliothèque de base/);
+	afficher({ ...fichierLibre, tailleOctets: 1234 });
+	assert.match(b.principale.textContent, /Musique : dossier du Lieu/);
+	afficher(null);
+	assert.match(b.principale.textContent, /Musique sur la télé/);
+	afficher(fichierLibre, 'EN_ERREUR');
+	assert.match(b.principale.textContent, /Erreur de lecture/);
+	assert.doesNotMatch(b.principale.textContent, /La télé joue la musique/);
 });
 
 test('salle : un lecteur d’un autre navigateur garde la désignation pendant son appel', async t => {
