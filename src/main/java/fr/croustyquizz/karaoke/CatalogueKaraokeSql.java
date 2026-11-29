@@ -7,7 +7,7 @@ import javax.sql.DataSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Suggestions et favoris de la Soirée, écrits dans la transaction du service du Karaoké. */
+/** Suggestions de la Soirée et favoris de son Lieu, écrits dans la transaction du service du Karaoké. */
 @Repository
 public class CatalogueKaraokeSql {
     private final JdbcClient sql;
@@ -87,14 +87,42 @@ public class CatalogueKaraokeSql {
     }
 
     List<String> favoris(UUID soireeId) {
-        return sql.sql("SELECT chanson_id FROM karaoke_favori_chanson WHERE soiree_id = ? ORDER BY chanson_id")
-                .param(soireeId).query(String.class).list();
+        return lieuDeLaSoiree(soireeId)
+                .map(lieuId -> sql.sql("SELECT chanson_id FROM karaoke_favori_chanson WHERE lieu_id = ? ORDER BY chanson_id")
+                        .param(lieuId).query(String.class).list())
+                .orElseGet(() -> sql.sql("""
+                        SELECT chanson_id FROM karaoke_favori_chanson_sans_lieu WHERE soiree_id = ? ORDER BY chanson_id
+                        """).param(soireeId).query(String.class).list());
     }
 
     boolean definirFavori(UUID soireeId, String chansonId, boolean favorite) {
+        var lieu = lieuDeLaSoiree(soireeId);
+        if (lieu.isEmpty()) {
+            String requete = favorite
+                    ? """
+                        INSERT INTO karaoke_favori_chanson_sans_lieu (soiree_id, chanson_id)
+                        VALUES (?, ?) ON CONFLICT DO NOTHING
+                        """
+                    : "DELETE FROM karaoke_favori_chanson_sans_lieu WHERE soiree_id = ? AND chanson_id = ?";
+            return sql.sql(requete).params(soireeId, chansonId).update() > 0;
+        }
         String requete = favorite
-                ? "INSERT INTO karaoke_favori_chanson (soiree_id, chanson_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
-                : "DELETE FROM karaoke_favori_chanson WHERE soiree_id = ? AND chanson_id = ?";
-        return sql.sql(requete).params(soireeId, chansonId).update() > 0;
+                ? "INSERT INTO karaoke_favori_chanson (lieu_id, chanson_id) VALUES (?, ?) ON CONFLICT DO NOTHING"
+                : "DELETE FROM karaoke_favori_chanson WHERE lieu_id = ? AND chanson_id = ?";
+        return sql.sql(requete).params(lieu.get(), chansonId).update() > 0;
+    }
+
+    private Optional<UUID> lieuDeLaSoiree(UUID soireeId) {
+        return sql.sql("SELECT lieu_id FROM soiree WHERE id = ? AND lieu_id IS NOT NULL")
+                .param(soireeId).query(UUID.class).optional();
+    }
+
+    List<UUID> autresSoireesEnCoursDuLieu(UUID soireeId) {
+        return sql.sql("""
+                SELECT cible.id
+                FROM soiree origine
+                JOIN soiree cible ON cible.lieu_id = origine.lieu_id
+                WHERE origine.id = ? AND cible.id <> origine.id AND cible.etat = 'EN_COURS'
+                """).param(soireeId).query(UUID.class).list();
     }
 }

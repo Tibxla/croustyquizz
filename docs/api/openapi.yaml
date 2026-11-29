@@ -20,6 +20,7 @@ tags:
 - name: Socle
 - name: Photos
 - name: Karaoké
+- name: Campagne SMS
 - name: Freestyle
 - name: Délégation
 paths:
@@ -386,6 +387,158 @@ paths:
             application/json:
               schema:
                 $ref: ./schemas.yaml#/$defs/Heure
+  /api/campagnes-sms/apercu:
+    post:
+      operationId: previsualiserCampagneSms
+      summary: Prévisualiser une Campagne SMS
+      description: >-
+        Calcule l’estimation et indique le mode d’envoi actif sans enregistrer de Campagne.
+        Le lien d’exemple est fictif. Un texte vide ou dépassant six segments avec le lien STOP donne 422.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/TexteCampagneSms
+      responses:
+        '200':
+          description: Aperçu de la Campagne.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ApercuCampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/campagnes-sms:
+    get:
+      operationId: listerCampagnesSms
+      summary: Lister les Campagnes SMS de son Lieu
+      description: >-
+        La liste est triée par date de demande décroissante et indique le mode d’envoi actif.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Liste des Campagnes avec leurs compteurs.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeCampagnesSms
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    post:
+      operationId: creerCampagneSms
+      summary: Envoyer ou programmer une Campagne SMS
+      description: >-
+        Le serveur retient les Contacts consentants à la création et vérifie leur éligibilité à l’envoi. Une clé déjà utilisée dans ce Lieu restitue la Campagne existante pour le même texte après nettoyage. Un texte différent pour la même clé ou l’absence de destinataires donne 409.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/TexteCampagneSms
+      responses:
+        '201':
+          description: Campagne enregistrée, en cours pour un envoi immédiat ou programmée pour un envoi différé. Les envois sont traités en arrière-plan.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CampagneSms
+        '200':
+          description: Campagne déjà créée avec cette clé.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/campagnes-sms/{campagneId}:
+    get:
+      operationId: consulterCampagneSms
+      summary: Consulter une Campagne SMS de son Lieu
+      description: >-
+        Une Campagne inconnue ou rattachée à un autre Lieu donne 404. Les numéros et les liens personnels restent privés.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: campagneId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Campagne avec les résultats individuels enregistrés, y compris les confirmations inconnues.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/DetailCampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/salles:
     get:
       operationId: listerSalles
@@ -2618,9 +2771,9 @@ paths:
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
         README. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB. ordrePertinence
         donne les identifiants des résultats dans l’ordre du classement habituel, avec les Chansons
-        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris de la Soirée en tête
-        pour la Console et la Manette et conserve ce classement parmi les favoris et parmi les
-        autres Chansons. Les interprétations distinctes et les Chansons non inscriptibles sont
+        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris du Lieu en tête
+        pour la Console et la Manette, ou les favoris de la Soirée si elle est sans Lieu. Chaque
+        groupe conserve le classement habituel. Les interprétations distinctes et les Chansons non inscriptibles sont
         conservées, seules les entrées malformées sont exclues. Si LRCLIB est indisponible, la recherche
         rend 200 avec les Chansons du catalogue qui correspondent ou SOURCE_PAROLES_INDISPONIBLE
         si aucune ne correspond. Une recherche sans résultat rend 200 avec deux listes vides.
@@ -2912,8 +3065,10 @@ paths:
       description: >-
         Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. L’ajout vérifie que la Chanson
         existe dans le catalogue ; le retrait reste possible si la Chanson a disparu. Le favori est partagé
-        par les Manches de Karaoké de la Soirée, en attendant le rattachement au Lieu (#180).
-        Lorsque la préférence change, publication favoris-chansons-modifies sur la seule Console.
+        par toutes les Soirées du Lieu. Il reste propre à la Soirée si elle est sans Lieu.
+        Lorsque la préférence change, publication favoris-chansons-modifies sur la Console de la Soirée
+        où le geste a lieu et sur celles des autres Soirées en cours du même Lieu qui ont une Manche
+        de Karaoké active.
         SOURCE_PAROLES_INDISPONIBLE si la source échoue lors de l’ajout.
         Idempotence selon Idempotency-Key, sans publication au rejeu.
         Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.

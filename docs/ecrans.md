@@ -118,7 +118,7 @@ Le test `SoireesDuLieuHttpTest` vérifie la route sur PostgreSQL contre le contr
 
 ## Recette des pages de l’Animateur hors Console (#282)
 
-L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation et les Salles du Lieu, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
+L’accueil (`/`), l’inscription, la connexion, les Soirées du Lieu, les Salles du Lieu, les Campagnes SMS et la préparation partagent `css/compte.css` : une colonne centrée, le mot-symbole en tête qui ramène à l’accueil et, une fois connecté, le menu du compte (`js/menu-compte.mjs`). Ce menu ouvre les Soirées du Lieu, la préparation, les Salles du Lieu et les Campagnes SMS, puis propose de se déconnecter. La page en cours porte `aria-current` et une coche. Le menu reprend le nom de la session déjà consultée par la page, sans nouvel appel. Après la création, la préparation (`js/preparation-soiree.mjs`) montre trois étapes (code d’accès, Écran de salle, Console d’animation) et une seule action citron selon l’état (`decrirePreparation`). `tools/ecrans/pages-animateur.test.mjs` couvre les libellés, la structure des pages, les choix et le menu au clavier.
 
 1. Déconnecté, ouvrir `/` : la page suit la charte (brun tabac, tutoiement) et propose deux tickets, « J’anime une Soirée » (vers `/soirees.html`, donc la connexion) et « Je rejoins une Soirée » (vers `/rejoindre.html`), plus « Crée-le » pour un Lieu sans compte.
 2. Sur la connexion et l’inscription, le mot-symbole ramène à l’accueil et « Rejoindre une Soirée » oriente un Joueur égaré. Après l’inscription, les Soirées du Lieu affichent « Ton Lieu est créé. » en vert d’eau.
@@ -737,6 +737,35 @@ de Léa, passe la première sur les deux Écrans, et un Écran rechargé retrouv
 L'affiche se vide après le dernier créneau. Couper les envois retire le champ des Manettes.
 Aucun des écrans ne déborde. Restent l'orientation EXIF, le HEIC, l'appareil photo sur
 téléphone et la lecture à 5 m.
+
+## Campagnes SMS (#33)
+
+1. Dans `/inscription.html`, crée un Lieu de test. Depuis **Soirées du Lieu**, ouvre **Campagnes SMS**.
+   Vérifie que le menu du compte propose aussi cette page et signale la page courante.
+2. Sans Contacts, vérifie le message sur le Consentement donné depuis la Manette. Rédige un SMS
+   puis clique sur **Prévisualiser**. Les compteurs évoluent pendant la saisie. L’aperçu affiche
+   la mention STOP avec un lien fictif, zéro destinataire et un coût de 0,00 €. L’envoi reste désactivé.
+3. Pour essayer l’envoi simulé, démarre localement avec le profil `dev` et la propriété
+   `croustyquizz.campagnes.contacts-demonstration=true`. Ouvre à nouveau la page et rédige un SMS.
+   L’aperçu compte trois Contacts fictifs. **Envoyer** ou **Programmer** ouvre une confirmation qui rappelle
+   le coût, les destinataires et le créneau en heure de Paris. Annule une première fois, puis confirme.
+   L’historique affiche la Campagne et ses compteurs. Une Campagne programmée garde ce statut jusqu’au créneau prévu.
+4. Sur téléphone, tablette et ordinateur, vérifie que le texte long et le lien STOP passent à la ligne,
+   que les commandes mesurent au moins 44 px et qu’Échap rend le focus au bouton qui a ouvert la confirmation.
+5. Saisis un texte de 98 caractères avec une apostrophe typographique `’` et des caractères GSM-7
+   pour le reste. Le compteur du brouillon indique trois segments avec le lien STOP d’exemple.
+   Clique sur **Remplacer les caractères spéciaux** : l’apostrophe droite ramène le brouillon à un
+   segment. Prévisualise à nouveau pour obtenir le nombre de segments calculé par le serveur.
+
+Le prestataire factice simule les envois sans connexion réseau. Les Contacts de démonstration sont
+réservés au développement et désactivés par défaut.
+
+### Recette avec Twilio
+
+1. Sur Render, active Twilio en recette avec le modèle d’essai par défaut, `sms_marketing_promotions`. [Configuration Render](deploiement.md#campagnes-sms-avec-twilio-en-recette-33).
+2. Vérifie le numéro de Tibxla dans Twilio au format `+33 6…` (sans le `0` après `+33`), puis inscris-le comme unique Contact consentant du Lieu de test (#32).
+3. Dans **Campagnes SMS**, vérifie le bandeau **Compte d’essai Twilio**. Prévisualise un texte court, vérifie que l’aperçu compte un destinataire et confirme pendant un créneau d’envoi.
+4. Dans l’historique, vérifie que la Campagne se termine avec un envoi accepté. Sur le téléphone de Tibxla, constate la réception du message type et la mention d’essai.
 
 ## Délégation (#67)
 
