@@ -43,7 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Banc de bout en bout du Pilotage Automatique (#123) : PostgreSQL, orchestrateur de Soirée de #183, Manches
  * factices d'une étape et horloge factice. Les vues sont lues par HTTP et validées contre le contrat.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "croustyquizz.quiz.actif=false")
 @ActiveProfiles("recette")
 @Import({TestcontainersConfiguration.class, SocleMancheJpaTest.Configuration.class})
 class PilotageAutomatiqueTest {

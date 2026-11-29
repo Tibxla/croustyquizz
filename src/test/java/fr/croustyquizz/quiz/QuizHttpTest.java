@@ -107,6 +107,15 @@ class QuizHttpTest {
 		ContratApi.verifier(CONTRAT, "envoyerReponse", reponse);
 		assertThat(reponse.getStatusCode().value()).isEqualTo(200);
 
+		// Capture Manette et Salle en QUESTION_OUVERTE validées contre le contrat
+		var captureManetteOuverte = envoyer(HttpMethod.GET, "/api/soirees/" + soiree + "/etat/manette", soiree, Acteur.Type.JOUEUR, null, null);
+		ContratApi.verifier(CONTRAT, "retrouverEtatManette", captureManetteOuverte);
+		assertThat(captureManetteOuverte.getStatusCode().value()).isEqualTo(200);
+
+		var captureSalleOuverte = envoyer(HttpMethod.GET, "/api/soirees/" + soiree + "/etat/salle", soiree, Acteur.Type.ECRAN, null, null);
+		ContratApi.verifier(CONTRAT, "retrouverEtatSalle", captureSalleOuverte);
+		assertThat(captureSalleOuverte.getStatusCode().value()).isEqualTo(200);
+
 		// 3. Répéter le même envoi (même envoiId et même contenu) -> idempotent
 		var repetition = envoyer(HttpMethod.POST, routeReponse, soiree, Acteur.Type.JOUEUR,
 				Map.of("envoiId", envoiId1.toString(), "propositionId", pJuste.toString()), envoiId1);
@@ -125,6 +134,15 @@ class QuizHttpTest {
 		horloge.avancer(Duration.ofSeconds(20));
 		InstantaneQuiz instantaneCorrigee = (InstantaneQuiz) serviceQuiz.instantane(soiree, mancheId);
 		assertThat(instantaneCorrigee.phase()).isEqualTo(PhaseQuiz.CORRECTION);
+
+		// Capture Manette et Salle en CORRECTION validées contre le contrat
+		var captureManetteCorrection = envoyer(HttpMethod.GET, "/api/soirees/" + soiree + "/etat/manette", soiree, Acteur.Type.JOUEUR, null, null);
+		ContratApi.verifier(CONTRAT, "retrouverEtatManette", captureManetteCorrection);
+		assertThat(captureManetteCorrection.getStatusCode().value()).isEqualTo(200);
+
+		var captureSalleCorrection = envoyer(HttpMethod.GET, "/api/soirees/" + soiree + "/etat/salle", soiree, Acteur.Type.ECRAN, null, null);
+		ContratApi.verifier(CONTRAT, "retrouverEtatSalle", captureSalleCorrection);
+		assertThat(captureSalleCorrection.getStatusCode().value()).isEqualTo(200);
 
 		// 6. Répéter le premier envoi APRÈS clôture -> retrouve le résultat initial
 		var repetitionApresCloture = envoyer(HttpMethod.POST, routeReponse, soiree, Acteur.Type.JOUEUR,
@@ -164,9 +182,10 @@ class QuizHttpTest {
 	})
 	@Import({
 			PilotageMancheControleur.class, ReponseQuizControleur.class, VuesControleur.class, ErreursHttp.class,
-			ConfigurationActeurHttp.class, AssembleurDeVues.class, PublicationDeVues.class, PublicationApresCommit.class,
+			ConfigurationActeurHttp.class, PublicationDeVues.class, PublicationApresCommit.class,
 			VerrousSoiree.class, RegistreDesDeroulements.class, RegistreDesEnvois.class, SocleDeManche.class,
-			RegistreServicesDeManche.class, RegistreAbonnements.class, DiffuseurStomp.class, QuizHttpTest.IdentitesFactices.class
+			RegistreServicesDeManche.class, RegistreAbonnements.class, DiffuseurStomp.class, QuizHttpTest.IdentitesFactices.class,
+			fr.croustyquizz.manche.PilotageDeSoireeDemonstration.class, fr.croustyquizz.tempsreel.EtatDeSoireeDemonstration.class
 	})
 	static class Configuration {
 
@@ -223,7 +242,9 @@ class QuizHttpTest {
 
 				@Override
 				public void enregistrer(UUID mancheId, Object instantane) {
-					if (instantane instanceof DeroulementQuiz deroulement) {
+					if (instantane instanceof InstantaneQuiz iq && iq.etatPersiste() != null) {
+						etatsPersistes.put(mancheId, iq.etatPersiste());
+					} else if (instantane instanceof DeroulementQuiz deroulement) {
 						etatsPersistes.put(mancheId, deroulement.etatPersiste());
 					}
 				}
@@ -250,14 +271,20 @@ class QuizHttpTest {
 		}
 
 		@Bean
-		FournisseurPartieCommune commun(StockageMancheFactice stockage, JsonMapper json) {
-			return new FournisseurCommunDemonstration(stockage, json);
+		FournisseurPartieCommune commun(StockageMancheFactice stockage, JsonMapper json, fr.croustyquizz.manche.PilotageDeSoiree pilotage) {
+			return new FournisseurCommunDemonstration(stockage, json, pilotage);
 		}
 
 		@Bean
 		FournisseurDeBloc blocQuiz(org.springframework.beans.factory.ObjectProvider<ServiceQuiz> service,
 				StockageMancheFactice stockage) {
 			return new FournisseurDeBlocQuiz(service::getObject, stockage);
+		}
+
+		@Bean
+		AssembleurDeVues assembleur(FournisseurPartieCommune commun, FournisseurDeBloc blocQuiz,
+				VerrousSoiree verrous, JsonMapper json) {
+			return new AssembleurDeVues(commun, List.of(blocQuiz), verrous, json);
 		}
 
 		@Bean

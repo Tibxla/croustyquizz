@@ -76,10 +76,10 @@ class ProgrammeSoireeHttpTest {
 	void unModeSansServiceRefuseLeLancementSansModifierLaSoiree() throws Exception {
 		String soiree = creerSoiree();
 		ajouter(soiree, KARAOKE);
-		ajouter(soiree, QUIZ);
+		ajouter(soiree, Map.of("mode", "BLIND_TEST", "reglages", Map.of("source", Map.of("type", "SELECTION"))));
 		ouvrir(soiree);
 		assertThat(piloter(soiree, "LANCER", UUID.randomUUID(), 409).path("code").asString())
-				.isEqualTo("ETAT_INCOMPATIBLE");
+				.isEqualTo("PROGRAMME_INCOMPLET");
 		assertThat(console(soiree).at("/vue/soiree/etat").asString()).isEqualTo("OUVERTE");
 		assertThat(console(soiree).at("/vue/mancheActive").isNull()).isTrue();
 	}

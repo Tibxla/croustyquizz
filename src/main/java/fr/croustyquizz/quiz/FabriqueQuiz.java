@@ -43,6 +43,9 @@ public final class FabriqueQuiz implements FabriqueDeDeroulement<ReglagesQuiz, E
 	@Override
 	public DeroulementQuiz restaurer(ContexteDeManche contexte, ReglagesQuiz reglages,
 			EtatQuizPersiste etat, EtatManche etatManche) {
+		if (etat == null) {
+			return creer(contexte, reglages);
+		}
 		return new DeroulementQuiz(contexte, etat);
 	}
 

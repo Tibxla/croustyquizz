@@ -2,12 +2,12 @@ package fr.croustyquizz.quiz;
 
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.EnvoiDeCommande;
-import fr.croustyquizz.manche.RegistreServicesDeManche;
 import fr.croustyquizz.manche.ReponsesDeCommande;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.tempsreel.AccesAuxVues;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ReponseQuizControleur {
 
-	private final RegistreServicesDeManche services;
+	private final ObjectProvider<ServiceQuiz> service;
 
-	public ReponseQuizControleur(RegistreServicesDeManche services) {
-		this.services = services;
+	public ReponseQuizControleur(ObjectProvider<ServiceQuiz> service) {
+		this.service = service;
 	}
 
 	@PostMapping("/api/soirees/{soireeId}/manches/{mancheId}/questions/{etapeId}/reponses")
@@ -33,8 +33,7 @@ public class ReponseQuizControleur {
 	) {
 		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.JOUEUR);
 		String route = "/api/soirees/" + soireeId + "/manches/" + mancheId + "/questions/" + etapeId + "/reponses";
-		ServiceQuiz service = (ServiceQuiz) services.pourManche(soireeId, mancheId);
-		ResultatDeCommande resultat = service.repondre(mancheId, new EnvoiDeCommande(acteur, route, saisie.envoiId(), saisie), etapeId, saisie.propositionId());
+		ResultatDeCommande resultat = service.getObject().repondre(mancheId, new EnvoiDeCommande(acteur, route, saisie.envoiId(), saisie), etapeId, saisie.propositionId());
 		return ReponsesDeCommande.http(resultat, route);
 	}
 }
