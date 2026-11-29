@@ -8,7 +8,9 @@ const FORME_CLE = /^[A-Za-z0-9_-]{43}$/;
 const PLAFOND_ATTEINT = 'Ce Lieu a déjà vingt invitations en cours. Attends qu’une invitation soit utilisée ou expire.';
 const LIEN_INVALIDE = 'Ce lien d’invitation est invalide, expiré ou déjà utilisé. Demande un nouveau lien à l’Animateur qui t’a invité.';
 
-export function monterInvitationConsole(bouton, dialogue, origine = location.origin, pressePapiers = navigator.clipboard) {
+export function monterInvitationConsole(bouton, dialogue, {
+	origine = location.origin, pressePapiers = navigator.clipboard, retourFocus = bouton,
+} = {}) {
 	const formulaire = dialogue.querySelector('form');
 	const email = formulaire.querySelector('input[name="email"]');
 	const creer = formulaire.querySelector('button[type="submit"]');
@@ -19,7 +21,7 @@ export function monterInvitationConsole(bouton, dialogue, origine = location.ori
 	let cycle = 0;
 
 	bouton.hidden = false;
-	bouton.addEventListener('click', () => ouvrirDialogue(dialogue, bouton));
+	bouton.addEventListener('click', () => ouvrirDialogue(dialogue, retourFocus));
 	dialogue.querySelector('[data-fermer-invitation]').addEventListener('click', () => dialogue.close());
 	dialogue.addEventListener('close', () => {
 		cycle++;

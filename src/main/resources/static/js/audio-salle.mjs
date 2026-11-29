@@ -5,6 +5,7 @@ import { CATALOGUE_VIDE, chargerBibliotheque, fusionnerMorceauxDAttente, morceau
 import { creerUuid } from './uuid.mjs';
 import { estFichierAudio } from './modes/karaoke/fichiers.mjs';
 import { creerLecteurLocal } from './modes/karaoke/lecteur-local.mjs';
+import { decrireSon } from './salle-accueil.mjs';
 
 // `dossier` garde les fichiers du Lieu (null sans dossier). `fichiers` est ce que lisent les modules : null tant que la
 // fenêtre n'est pas prête, [] quand « Activer le son » la rend prête avec les seules Chansons de la Bibliothèque de base.
@@ -187,9 +188,10 @@ export function monterAudioSalle(zone, soireeId, {
 	const choix = zone.querySelector('input');
 	const activer = zone.querySelector('[data-activer-son]');
 	const aide = zone.querySelector('[data-aide-son]');
-	const alerte = zone.querySelector('[data-son-bloque]');
+	const pastille = zone.querySelector('[data-son-etat]');
 	const credit = zone.querySelector('[data-credit-salle]') ?? document.querySelector('[data-credit-salle]');
 	let reprendreSon;
+	let soireeTerminee = false;
 	choisir.addEventListener('click', () => { void audio.activerSon(); choix.click(); });
 	activer.addEventListener('click', async () => {
 		const reprendre = reprendreSon;
@@ -200,22 +202,28 @@ export function monterAudioSalle(zone, soireeId, {
 		audio.choisirDossier(Array.from(choix.files));
 		choix.value = '';
 	});
-	function afficherBouton(sonDebloque) {
-		const avaitFocus = document.activeElement === activer;
-		// « Activer le son » se propose dès l'ouverture, pour la Bibliothèque de base et le Blind test.
+	function afficherCommandes({ sonDebloque, morceauxDuLieu }) {
+		const focus = document.activeElement;
 		activer.hidden = sonDebloque && !reprendreSon;
-		if (avaitFocus && activer.hidden) {
-			if (choisir.hidden) titrePodium?.focus();
-			else choisir.focus();
+		// La Bibliothèque de base laisse le choix d'ajouter un dossier du Lieu.
+		choisir.hidden = soireeTerminee || (sonDebloque && morceauxDuLieu);
+		if ((focus === activer && activer.hidden) || (focus === choisir && choisir.hidden)) {
+			const destination = soireeTerminee ? titrePodium : choisir.hidden ? pastille : choisir;
+			destination?.focus();
 		}
 	}
-	function afficher({ fichiers, dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche }) {
-		afficherBouton(sonDebloque);
-		alerte.hidden = sonDebloque || fichiers === null;
+	function afficher(etat) {
+		const { dossier, bibliotheque: libre, sonDebloque, morceauxDuLieu, morceauEnCours, creditDeManche } = etat;
+		const son = decrireSon(etat);
+		const attenteAbsente = dossier !== null && !morceauxDuLieu;
+		zone.dataset.etat = son.etat;
+		zone.dataset.attenteDossier = attenteAbsente ? 'absente' : 'disponible';
+		afficherCommandes(etat);
+		if (pastille.textContent !== son.pastille) pastille.textContent = son.pastille;
 		const nombre = dossier?.length;
 		const lieu = nombre === undefined ? '' : `${nombre} fichier${nombre > 1 ? 's' : ''} audio`;
-		let texteAide = libre ? (lieu ? `${lieu} en plus de la Bibliothèque de base` : 'Bibliothèque de base') : lieu;
-		if (dossier !== null && !morceauxDuLieu) {
+		let texteAide = libre ? (lieu ? `${lieu} en plus de la Bibliothèque de base` : 'Bibliothèque de base') : sonDebloque ? '' : lieu;
+		if (attenteAbsente) {
 			texteAide = libre ? 'Aucun morceau lisible dans Attente du dossier · Bibliothèque de base' : 'Aucun morceau lisible dans Attente';
 		}
 		if (aide.textContent !== texteAide) aide.textContent = texteAide;
@@ -246,11 +254,11 @@ export function monterAudioSalle(zone, soireeId, {
 		},
 		proposerActivationSon(rappel) {
 			reprendreSon = rappel;
-			afficherBouton(audio.etat().sonDebloque);
+			afficherCommandes(audio.etat());
 		},
 		masquerChoix(masquer) {
-			if (masquer && document.activeElement === choisir) titrePodium?.focus();
-			choisir.hidden = masquer;
+			soireeTerminee = masquer;
+			afficherCommandes(audio.etat());
 		},
 	};
 }

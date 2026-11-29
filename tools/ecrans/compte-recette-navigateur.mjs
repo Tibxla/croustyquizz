@@ -69,8 +69,9 @@ async page => {
 		await bouton('Créer la Soirée').click();
 		await bouton('Ouvrir aux Joueurs').click();
 		await navigateur.getByRole('link', { name: 'Ouvrir la Console d’animation' }).click();
-		await navigateur.waitForFunction(() => document.querySelector('[data-connexion]')?.textContent === 'Vue synchronisée');
+		await navigateur.waitForFunction(() => document.querySelector('[data-connexion]')?.textContent === 'En direct');
 		const consoleDemandee = new URL(navigateur.url());
+		await bouton('Plus').click();
 		await bouton('Se déconnecter').click();
 		await navigateur.waitForURL(adresse => adresse.pathname === '/connexion.html'
 			&& adresse.searchParams.get('retour') === consoleDemandee.pathname + consoleDemandee.search);

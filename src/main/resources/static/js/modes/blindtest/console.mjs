@@ -20,6 +20,7 @@ export function monter(zones, contexte, dependances = {}) {
 	pilotage.setAttribute('aria-label', 'Pilotage de la Manche');
 	const pause = bouton('Pause', () => piloter(bloc.etat === 'EN_PAUSE' ? 'REPRENDRE' : 'METTRE_EN_PAUSE'));
 	const terminer = bouton('Terminer la Manche', () => ouvrirDialogue(dialogue, terminer));
+	terminer.setAttribute('aria-haspopup', 'dialog');
 	const passer = bouton('Révéler le Morceau', () => piloter('PASSER_ETAPE'), 'bouton bouton--action');
 	pilotage.append(pause, terminer, passer);
 	const dialogue = e('dialog', 'dialogue');
@@ -30,7 +31,9 @@ export function monter(zones, contexte, dependances = {}) {
 	const annuler = bouton('Annuler', () => dialogue.close());
 	annuler.setAttribute('autofocus', '');
 	const confirmer = bouton('Terminer la Manche', () => { dialogue.close(); piloter('TERMINER'); }, 'bouton bouton--action');
-	dialogue.append(titreDialogue, explication, annuler, confirmer);
+	const actionsDialogue = e('div', 'dialogue__actions');
+	actionsDialogue.append(annuler, confirmer);
+	dialogue.append(titreDialogue, explication, actionsDialogue);
 
 	const entete = e('div', 'blindtest__entete');
 	const numero = e('p', 'blindtest__numero chiffres');

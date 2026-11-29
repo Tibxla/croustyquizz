@@ -117,6 +117,7 @@ export async function monterEcranInstalle(document, monterSoiree) {
 
 	scene.hidden = true;
 	accueil.hidden = false;
+	lire('instrumentales-salle').hidden = true;
 	let jeton = cle === null ? memoire.lire() : null;
 	if (cle === null && !jeton) {
 		message.textContent = 'Installe cet Écran depuis la Console d’animation.';

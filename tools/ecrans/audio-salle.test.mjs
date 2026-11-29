@@ -23,9 +23,9 @@ test('masquer le choix du dossier rend le focus au podium et l’activation du s
 	activer.setAttribute('data-activer-son', '');
 	const aide = document.createElement('p');
 	aide.setAttribute('data-aide-son', '');
-	const alerte = document.createElement('p');
-	alerte.setAttribute('data-son-bloque', '');
-	zone.append(choisir, activer, aide, alerte, document.createElement('input'));
+	const pastille = document.createElement('p');
+	pastille.setAttribute('data-son-etat', '');
+	zone.append(choisir, activer, aide, pastille, document.createElement('input'));
 	document.body.append(titre, zone);
 	const audio = monterAudioSalle(zone, 'soiree', { titrePodium: titre });
 	t.after(() => audio.detruire());
@@ -413,7 +413,7 @@ function ecranDeSalle(t, ouverteA, {
 	};
 	const ecran = {
 		choisir: element('button', 'data-choisir-dossier'), choix: element('input'), aide: element('p', 'data-aide-son'),
-		alerte: element('p', 'data-son-bloque'), activer: element('button', 'data-activer-son'),
+		pastille: element('p', 'data-son-etat'), activer: element('button', 'data-activer-son'),
 		credit: element('p', 'data-credit-salle'),
 	};
 	document.body.append(zone);
@@ -584,7 +584,7 @@ test('l’Écran de salle qui annule « Choisir le dossier » laisse jouer celui
 	await ancien.sonActive();
 	ancien.choisirDossier([morceauAttente('Ambiance'), { name: 'notes.txt', webkitRelativePath: 'Musique/notes.txt' }]);
 	assert.equal(await premiere, 'blob:Ambiance.ogg');
-	assert.equal(ancien.aide.textContent, '1 fichier audio');
+	assert.equal(ancien.pastille.textContent, 'Son activé · 1 morceau');
 	assert.equal(ancien.choix.value, '');
 	assert.equal((await candidaturesDe(ancien.salle.lecteurId)).length, 1);
 
@@ -596,8 +596,8 @@ test('l’Écran de salle qui annule « Choisir le dossier » laisse jouer celui
 	// Le sélecteur est annulé : aucun événement change.
 	await nouveau.sonActive();
 	assert.equal(nouveau.activer.hidden, true);
-	assert.equal(nouveau.alerte.hidden, true);
 	assert.equal(nouveau.aide.textContent, '');
+	assert.equal(nouveau.pastille.textContent, 'Son activé');
 	assert.deepEqual(await candidaturesDe(nouveau.salle.lecteurId), []);
 	await laisserPasser();
 	assert.equal(ancien.joue(), true, 'l’ancien Écran continue de jouer');
@@ -640,7 +640,7 @@ test('sans dossier, la Bibliothèque de base joue en attente dès le son activé
 test('l’Écran de salle affiche le crédit du morceau de la bibliothèque qui joue, jamais celui d’un fichier du Lieu', { timeout: 3000 }, async t => {
 	const ecran = ecranDeSalle(t, 100, { bibliotheque: Promise.resolve(CATALOGUE) });
 	assert.equal(ecran.activer.hidden, false, 'Activer le son se propose dès l’ouverture');
-	assert.equal(ecran.alerte.hidden, true);
+	assert.equal(ecran.pastille.textContent, 'Son coupé');
 	assert.equal(ecran.credit.hidden, true);
 	await new Promise(resolve => { const retirer = ecran.salle.surChangement(({ morceauxDisponibles }) => {
 		if (morceauxDisponibles) { retirer(); resolve(); } }); });
@@ -650,6 +650,8 @@ test('l’Écran de salle affiche le crédit du morceau de la bibliothèque qui 
 	assert.equal(await lecture, '/bibliotheque/attente/kevin-macleod-ambiance.mp3');
 	await terminerMicrotaches();
 	assert.equal(ecran.credit.hidden, false);
+	assert.equal(ecran.pastille.textContent, 'Son activé');
+	assert.equal(ecran.choisir.hidden, false, 'le dossier du Lieu reste facultatif');
 	assert.equal(ecran.credit.textContent, 'Musique : « Ambiance\u00a0», Kevin MacLeod · CC BY 4.0');
 	const relais = ecran.attendreLecture();
 	ecran.choisirDossier([{ name: 'Kevin MacLeod - Ambiance.ogg', webkitRelativePath: 'Musique/Attente/Kevin MacLeod - Ambiance.ogg' }]);
@@ -717,7 +719,7 @@ test('l’Écran de salle indique quand le dossier choisi ne fournit aucun morce
 	ecran.activer.click();
 	await ecran.sonActive();
 	ecran.choisirDossier([morceauAttente('Abîmé')]);
-	assert.equal(ecran.aide.textContent, '1 fichier audio');
+	assert.equal(ecran.aide.textContent, '');
 	await terminerMicrotaches();
 	assert.equal(ecran.aide.textContent, 'Aucun morceau lisible dans Attente');
 
@@ -727,7 +729,7 @@ test('l’Écran de salle indique quand le dossier choisi ne fournit aucun morce
 	const lecture = ecran.attendreLecture();
 	ecran.choisirDossier([morceauAttente('Ambiance')]);
 	assert.equal(await lecture, 'blob:Ambiance.ogg');
-	assert.equal(ecran.aide.textContent, '1 fichier audio');
+	assert.equal(ecran.aide.textContent, '');
 });
 
 test('la Bibliothèque de base reste disponible quand le dossier du Lieu n’a plus d’Attente lisible', { timeout: 3000 }, async t => {

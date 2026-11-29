@@ -1,4 +1,5 @@
 const INCONNU = "Confirmation indisponible : vérifie l'état affiché.";
+const RECU = 'C’est enregistré.';
 
 export function creerContexte({ acteur, soireeId, envoyer, resynchroniser, maintenantServeur, surEnvoi = () => {} }) {
 	let etat = 'synchronisation';
@@ -22,7 +23,8 @@ export function creerContexte({ acteur, soireeId, envoyer, resynchroniser, maint
 			// annoncer(reponse) peut masquer l'annonce finale si le module affiche lui-même cette réponse.
 			// effacerAnnonce() retire le statut d'un envoi fini, par exemple quand une saisie locale bloque l'envoi suivant ;
 			// il laisse « Envoi en cours… » tant qu'une commande annoncée attend sa réponse.
-			async envoyer(methode, chemin, corps, { annoncer = true, ...options } = {}) {
+			// { recu } : ce que la coquille annonce une fois l'envoi accepté (« Buzz envoyé. ») ; jamais de jargon de serveur.
+			async envoyer(methode, chemin, corps, { annoncer = true, recu = RECU, ...options } = {}) {
 				if (!annoncer || ['GET', 'HEAD'].includes(methode.toUpperCase())) return envoyer(methode, chemin, corps, options);
 				const numero = ++dernierEnvoi;
 				annonceEnVol = true;
@@ -36,7 +38,7 @@ export function creerContexte({ acteur, soireeId, envoyer, resynchroniser, maint
 						// peut suivre une commande appliquée ; on ne peut donc pas l'annoncer comme un refus.
 						if (typeof annoncer === 'function' && !annoncer(reponse)) surEnvoi(null);
 						else if (statut === 503 || (statut >= 500 && !corps?.code)) surEnvoi('inconnu', INCONNU);
-						else if (statut >= 200 && statut < 300) surEnvoi('accepte', 'Envoi accepté par le serveur.');
+						else if (statut >= 200 && statut < 300) surEnvoi(...(recu ? ['accepte', recu] : [null]));
 						else surEnvoi('refuse', corps?.detail ?? `Envoi refusé (HTTP ${statut}).`);
 					}
 					return reponse;

@@ -92,17 +92,16 @@ test('la coquille réaffiche le statut lors d’un refus de connexion pendant le
 
 	await import('../../src/main/resources/static/js/page.mjs');
 	const motif = 'Cette Soirée n’accepte pas d’Écran de démonstration.';
-	// Le statut porte la classe qui le masque pendant le Podium.
-	connexion.className = 'coupure coupure--synchronisee';
+	connexion.className = 'connexion connexion--synchronisee';
 	connexions[0].onStompError({ headers: { message: motif } });
 
-	assert.deepEqual(annonces, ['Synchronisation…', 'Connexion refusée.']);
+	assert.deepEqual(annonces, ['Connexion…', 'Connexion refusée.']);
 	assert.equal(connexion.className, 'coupure');
 	assert.deepEqual(erreur, { hidden: false, textContent: motif });
 	reprise.dispatchEvent(new Event('click'));
 	connexions[1].onWebSocketClose();
 	assert.deepEqual(annonces.slice(-2), [
-		'Synchronisation…', 'Connexion perdue. Reconnexion en cours… La vue affichée peut avoir changé.',
+		'Connexion…', 'Connexion perdue, on se reconnecte…',
 	]);
 });
 
@@ -138,7 +137,7 @@ test('la Console vérifie sa session si le serveur refuse son ancien jeton de d�
 });
 
 test('la coquille réaffiche le statut lors d’un échec au démarrage', async (t) => {
-	const connexion = { className: 'coupure coupure--synchronisee' };
+	const connexion = { className: 'connexion connexion--synchronisee' };
 	const erreur = { hidden: true };
 	const elements = { '[data-connexion]': connexion, '[data-erreur]': erreur };
 	remplacerGlobal(t, 'document', {
