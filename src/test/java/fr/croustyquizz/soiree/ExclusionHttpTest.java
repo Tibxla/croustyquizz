@@ -109,11 +109,11 @@ class ExclusionHttpTest {
 		assertThat(jdbc.queryForObject("select count(*) from tempsreel_delegation", Integer.class)).isZero();
 		verify(manches).retirerJoueurParti(UUID.fromString(soireeId), UUID.fromString(tomId));
 
-		// Réglée par valeur : une Exclusion répétée réussit, sans nouveau Départ.
+		// Réglée par valeur : une Exclusion répétée réussit sans publier, et relance le retrait des Manches, idempotent.
 		var repetee = exclure(soireeId, tomId, null);
 		ContratApi.verifier(CONTRAT, "exclureJoueur", repetee);
 		assertThat(repetee.getStatusCode().value()).isEqualTo(204);
-		verify(manches, times(1)).retirerJoueurParti(UUID.fromString(soireeId), UUID.fromString(tomId));
+		verify(manches, times(2)).retirerJoueurParti(UUID.fromString(soireeId), UUID.fromString(tomId));
 	}
 
 	@Test

@@ -18,7 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Exclusion d'un Joueur par l'Animateur (#11). Sous le verrou de la Soirée, une transaction marque le Joueur exclu,
  * publie {@link ExclusionDeJoueur} (la Délégation s'efface avec elle, les connexions de la Manette se ferment après
  * le commit) et republie la liste des Joueurs. Puis, toujours sous le verrou, le Départ retire le Joueur des Manches
- * actives : l'Exclusion est déjà validée, un échec à ce stade ne l'annule pas.
+ * actives : l'Exclusion est déjà validée, un échec à ce stade ne l'annule pas, et une Exclusion répétée relance
+ * ce retrait.
  */
 @Service
 public class ServiceDesExclusions {
@@ -47,14 +48,15 @@ public class ServiceDesExclusions {
 	}
 
 	/**
-	 * Exclut le Joueur de la Soirée. Exclure un Joueur déjà exclu ne change ni ne publie rien.
+	 * Exclut le Joueur de la Soirée. Exclure un Joueur déjà exclu ne change ni ne publie rien, mais relance son retrait
+	 * des Manches.
 	 *
 	 * @throws fr.croustyquizz.manche.RefusDeCommande 404 pour une Soirée inconnue ou un Joueur d'une autre Soirée,
 	 *                                                409 hors d'une Soirée ouverte ou en cours
 	 */
 	public void exclure(UUID soireeId, UUID joueurId) {
 		verrous.executer(soireeId, () -> {
-			boolean exclu = Boolean.TRUE.equals(transaction.execute(statut -> {
+			transaction.executeWithoutResult(statut -> {
 				Soiree soiree = soirees.verrouiller(soireeId)
 						.orElseThrow(() -> new Refuse(404, "RESSOURCE_INTROUVABLE", "Soirée introuvable.").exception());
 				Joueur joueur = joueurs.findById(joueurId).filter(trouve -> soireeId.equals(trouve.getSoireeId()))
@@ -63,17 +65,15 @@ public class ServiceDesExclusions {
 					throw new Refuse(409, "ETAT_INCOMPATIBLE",
 							"Seule une Soirée ouverte ou en cours permet d’exclure un Joueur.").exception();
 				}
-				if (!joueur.exclure()) {
-					return false;
+				if (joueur.exclure()) {
+					joueurs.saveAndFlush(joueur);
+					evenements.publishEvent(new ExclusionDeJoueur(soireeId, joueurId));
+					vues.publier(soireeId, JOUEURS_MODIFIES);
 				}
-				joueurs.saveAndFlush(joueur);
-				evenements.publishEvent(new ExclusionDeJoueur(soireeId, joueurId));
-				vues.publier(soireeId, JOUEURS_MODIFIES);
-				return true;
-			}));
-			if (exclu) {
-				manches.retirerJoueurParti(soireeId, joueurId);
-			}
+			});
+			// Relancé à chaque Exclusion, même répétée : si le retrait a échoué après un premier commit, un nouvel essai
+			// le refait. Il est idempotent, et ne publie que si une File change.
+			manches.retirerJoueurParti(soireeId, joueurId);
 			return null;
 		});
 	}
