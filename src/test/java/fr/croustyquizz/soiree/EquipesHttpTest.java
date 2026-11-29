@@ -2,6 +2,8 @@ package fr.croustyquizz.soiree;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -54,6 +56,46 @@ class EquipesHttpTest {
 		jdbc.update("delete from joueur");
 		jdbc.update("delete from equipe");
 		jdbc.update("delete from soiree");
+	}
+
+	@Test
+	void leClassementGeneralClasseLesEquipesQuiGardentLesPointsDUnMembreExclu() throws Exception {
+		JsonNode soiree = soireeOuverte("EQUIPE");
+		String id = soiree.path("id").asString();
+		String lea = rejoindre(soiree, "Léa");
+		String tom = rejoindre(soiree, "Tom");
+		String nina = rejoindre(soiree, "Nina");
+		String croustillants = verifier("creerEquipe",
+				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Croustillants"), lea), 201).path("id").asString();
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, equipe(id), Map.of("equipeId", croustillants), tom), 204);
+		String fondants = verifier("creerEquipe",
+				envoyer(HttpMethod.POST, equipes(id), Map.of("nom", "Les Fondants"), nina), 201).path("id").asString();
+		String manche = verifier("ajouterManche", envoyer(HttpMethod.POST, "/api/soirees/" + id + "/manches",
+				Map.of("mode", "BLIND_TEST"), null), 201).path("id").asString();
+
+		// Les Modes de jeu attribuent leurs Points aux Joueurs ; le Classement les compte à leur Équipe.
+		Map<String, UUID> ids = new HashMap<>();
+		for (JsonNode joueur : console(id).path("joueurs")) {
+			ids.put(joueur.path("pseudo").asString(), UUID.fromString(joueur.path("id").asString()));
+		}
+		jdbc.update("update manche_deroulement set points = ?::jsonb where manche_id = ?::uuid", json.writeValueAsString(
+				List.of(points(ids.get("Léa"), 100, 3000), points(ids.get("Tom"), 40, 2000),
+						points(ids.get("Nina"), 60, 1000))), manche);
+		// Tom est exclu : il quitte les listes, mais son Équipe garde ses 40 Points. L'Exclusion republie la vue.
+		verifier("exclureJoueur", envoyer(HttpMethod.PUT, "/api/soirees/" + id + "/exclusions/" + ids.get("Tom"),
+				null, null), 204);
+
+		JsonNode classement = console(id).path("classement");
+		assertThat(classement.valueStream().map(ligne -> ligne.path("concurrentId").asString()))
+				.containsExactly(croustillants, fondants);
+		assertThat(classement.valueStream().map(ligne -> ligne.path("nom").asString()))
+				.containsExactly("Les Croustillants", "Les Fondants");
+		assertThat(classement.valueStream().map(ligne -> ligne.path("points").asLong())).containsExactly(140L, 60L);
+	}
+
+	private static Map<String, Object> points(UUID joueur, int valeur, long tempsMs) {
+		return Map.of("concurrentId", joueur.toString(), "valeur", valeur, "motif", "Titre trouvé", "bonneReponse", true,
+				"tempsMs", tempsMs);
 	}
 
 	@Test
@@ -215,7 +257,7 @@ class EquipesHttpTest {
 		} else if (!jeton.isEmpty()) {
 			requete.header("Authorization", "Bearer " + jeton);
 		}
-		if (route.endsWith("/ouverture")) {
+		if (route.endsWith("/ouverture") || route.endsWith("/manches")) {
 			requete.header("Idempotency-Key", UUID.randomUUID().toString());
 		}
 		if (corps != null) {

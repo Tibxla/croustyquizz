@@ -43,13 +43,15 @@ class JoueurTest {
 	}
 
 	@Test
-	void unJoueurExcluQuitteSonEquipe() {
+	void unJoueurExcluGardeLEquipeASesPoints() {
 		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
-		joueur.rejoindre(UUID.randomUUID());
+		UUID croustillants = UUID.randomUUID();
+		joueur.rejoindre(croustillants);
 
 		joueur.exclure();
 
-		assertThat(joueur.getEquipeId()).isNull();
+		// Il disparaît des listes, mais ses Points restent comptés à son Équipe (#344).
+		assertThat(joueur.getEquipeId()).isEqualTo(croustillants);
 	}
 
 	@Test
