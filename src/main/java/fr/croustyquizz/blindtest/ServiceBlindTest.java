@@ -273,10 +273,10 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	/** Arbitrage de l'Animateur, dédupliqué par l'{@code Idempotency-Key} comme le pilotage (ADR 0009, point 15). */
 	public ResultatDeCommande arbitrer(UUID mancheId, UUID etapeId, EnvoiDeCommande envoi, UUID propositionId,
-			PartieDuMorceau partie, VerdictChamp verdict) {
+			PartieDuMorceau partie, String artiste, VerdictChamp verdict) {
 		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) ->
 				deroulement.commander(new ArbitrerProposition(envoi.acteur(), recueLe, envoi.envoiId(), etapeId,
-						propositionId, partie, verdict))));
+						propositionId, partie, artiste, verdict))));
 	}
 
 	private void verifierPresence(Acteur acteur) {

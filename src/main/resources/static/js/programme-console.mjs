@@ -27,7 +27,7 @@ export const REGLAGES_DES_MODES = {
 		// Sans champ : le serveur applique sa limite de Passages en attente.
 		lire: () => ({}),
 		decrire: ({ limitePassagesEnAttente: limite }) => limite === undefined ? ''
-			: `Jusqu’à ${limite} Passage${limite === 1 ? '' : 's'} en attente`,
+			: `${limite} Passage${limite === 1 ? '' : 's'} en attente au plus par Joueur`,
 	},
 	FREESTYLE: {
 		zone: 'reglages-freestyle',
@@ -115,7 +115,7 @@ export function monterProgramme(panneau, contexte) {
 		actualiserCommandes();
 		try {
 			const { statut, corps: reponse } = await contexte.envoyer(methode, route + chemin, corps, {
-				signal: annulation.signal,
+				signal: annulation.signal, recu: '',
 				annoncer: ({ statut }) => !aCorriger(statut) || !surRequeteInvalide || !ajoutAutorise || !encoreAffiche(),
 			});
 			if (annulation.signal.aborted) return;
@@ -142,7 +142,7 @@ export function monterProgramme(panneau, contexte) {
 		for (const champ of champsDeezer) {
 			champ.hidden = source?.value === 'SELECTION';
 		}
-		freestyle?.afficher(mode.value === 'FREESTYLE' && modifiable, synchronisee);
+		freestyle?.afficher(mode.value === 'FREESTYLE' && ajoutAutorise, synchronisee);
 		actualiserCommandes();
 	}
 
@@ -291,6 +291,9 @@ export function monterProgramme(panneau, contexte) {
 			element('programme-fige').hidden = ajoutAutorise;
 			element('programme-vide').hidden = programme.length > 0;
 			liste.replaceChildren(...programme.map((manche, index) => ligne(manche, index, programme)));
+			// Programme vide : ajouter une Manche est l'action du moment ; ensuite, c'est le lancement (#282).
+			ajout.classList.toggle('bouton--action', programme.length === 0);
+			if (!ajout.classList.contains('bouton')) ajout.classList.add('bouton');
 			actualiserReglages();
 
 			if ((!modifiable && focusListe) || (!ajoutAutorise && focusFormulaire)) {

@@ -285,11 +285,11 @@
 /* Entre deux Manches, la photo affichée garde la place restante, comme la zone du mode. */
 .salle--coquille .salle__principal > .photos--affiche { flex: 1 1 0; min-height: 0; }
 .salle--coquille .salle__principal > .salle__pied { position: static; margin-top: auto; }
-/* Le pied a trois places : le mot-symbole, un crédit éventuel (celui d'une Chanson, #271) sur une ligne
-   tronquée, puis le nom de l'écran. */
-.salle--coquille .salle__pied { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
-.salle--coquille .salle__pied > :not(.marque) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.salle--coquille .salle__pied > :last-child:not(.marque) { grid-column: 3; text-align: right; }
+.salle--coquille .salle__pied {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.35vw 1vw;
+}
 /* La colonne : le rouleau du mode, puis les Joueurs, puis le talon, toujours entier et figé en bas.
    Le rouleau passe avant les Joueurs ; ce qui ne tient pas est coupé avant le talon. */
 .salle--coquille .salle__cote { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -312,7 +312,6 @@
 .salle--coquille .mode__titre { font-size: 2.4vw; }
 .salle--coquille .mode__contenu { font-size: 1.5vw; max-height: 48vh; overflow: auto; }
 .salle--coquille .coquille__note { font-size: 1.2vw; }
-.salle--coquille .salle__pied { gap: 1vw; }
 .accueil__joueurs { display: grid; gap: 2.2vw; }
 .salle__classement h2 {
   margin: 0 0 0.8vw;
@@ -332,6 +331,10 @@
   font-variant-numeric: tabular-nums;
 }
 .salle__classement p { font-size: 1.65vw; color: var(--texte-2); }
+/* Mise en route du son (#281, I8) : un panneau d'installation posé au-dessus du pied tant que le son n'est pas
+   activé, sans pousser la scène ; ensuite, une pastille dans le pied. La salle ne touche pas l'écran. */
+.salle__pied-etat { display: flex; align-items: center; justify-content: flex-end; gap: 1.4vw; }
+.salle__audio:not([hidden]) { display: flex; align-items: center; gap: 1vw; min-width: 0; }
 
 /* Les résultats gardent assez de place pour les noms sur deux lignes et le pied de salle. */
 .salle--coquille .salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .palmares:not([hidden])) {
@@ -343,19 +346,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25vw 1.2vw;
-}
-.salle__principal:has(.salle__classement--podium) .coupure--synchronisee {
-  position: absolute;
-  clip-path: inset(50%);
-}
-.salle--coquille .salle__principal:has(.salle__classement--podium) {
-  padding-block-end: 5.2vw;
-}
-.salle__principal:has(.salle__classement--podium) .salle__audio {
-  justify-content: center;
-}
-.salle__principal:has(.salle__classement--podium) .salle__audio:not(:has(button:not([hidden]), p:not([hidden], :empty))) {
-  display: none;
 }
 .salle__principal:has(.salle__classement--podium) [data-manche],
 .salle__principal:has(.salle__classement--podium) .coquille__note:empty {
@@ -476,9 +466,165 @@
   }
 }
 
-.salle__audio:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65vw; }
-.salle__audio .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
+.salle__pied .bouton { font-size: clamp(0.875rem, 1vw, 1.125rem); }
 .salle__audio p:empty { display: none; }
+.salle__audio p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.salle__installation {
+  position: absolute;
+  z-index: 3;
+  left: 5vw;
+  bottom: 6vw;
+  display: grid;
+  gap: 0.8vw;
+  max-width: min(36vw, 34rem);
+  padding: 1.4vw 1.6vw;
+  border: 2px solid var(--fond-4);
+  border-radius: var(--rayon-grand);
+  background: var(--fond-2);
+  white-space: normal;
+  text-align: left;
+}
+.salle__installation h2 { margin: 0; font-size: clamp(1rem, 1.4vw, 1.5rem); }
+.salle__installation p { margin: 0; color: var(--texte-2); font-size: clamp(0.875rem, 1.1vw, 1.25rem); white-space: normal; }
+.salle__installation-commandes { display: flex; flex-wrap: wrap; gap: 0.6vw; }
+.salle__audio[data-etat="pret"] .salle__installation,
+.salle__principal:has(.salle__classement--podium) .salle__installation { display: contents; }
+.salle__audio[data-etat="pret"] .salle__installation > :not(.salle__installation-commandes),
+.salle__principal:has(.salle__classement--podium) .salle__installation > :not(.salle__installation-commandes) { display: none; }
+.salle__audio .salle__aide-son { max-width: 12vw; white-space: normal; font-size: 1.15vw; }
+.salle__audio[data-etat="pret"]:not([data-attente-dossier="absente"]) .salle__aide-son { display: none; }
+.salle__son { font-size: inherit; }
+.salle__audio[data-etat="installation"] .salle__son::before { background: var(--refus); }
+.salle__audio[data-etat="pret"] .salle__son::before { background: var(--eau); }
+.salle--coquille .salle__pied .connexion { font-size: inherit; }
+.salle__instrumentales {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6vw 1vw;
+  font-size: 1.15vw;
+  overflow-wrap: anywhere;
+}
+.salle__instrumentales:not(:has(p:not(:empty), button:not([hidden]))),
+.salle__instrumentales p:empty { display: none; }
+
+/* Coupure : le bandeau descend du pied en haut de la scène, sans pousser le pied (#279). */
+.salle__pied .coupure { position: absolute; z-index: 5; top: 2vw; left: 5vw; right: 5vw; white-space: normal; }
+
+/* En Manche, la scène commence par le mode ; le titre de la Soirée passe dans le pied (#281, #283). */
+.salle__principal:has(> .salle__transition:not([hidden])) > .coquille__commun,
+.salle--manche .salle__principal > .coquille__commun { display: none; }
+.salle__pied-titre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Hors Manche, l'étape de la Soirée se lit à 5 m comme le reste de la salle. */
+.salle--coquille .coquille__commun [data-manche] { font-size: 1.6vw; color: var(--texte-2); }
+
+/* Accueil (#281, I7) : hors Manche, le talon passe au centre, à côté des arrivées ; la colonne s'efface.
+   Le panneau de mise en route monte alors en haut à droite, à côté du titre, pour ne jamais couvrir le talon. */
+.salle--accueil .salle__installation { top: 1.6vw; right: 5vw; bottom: auto; left: auto; max-width: 44vw; padding: 0.8vw 1.2vw; gap: 0.5vw; }
+.salle--accueil .salle__installation > p { display: none; }
+.salle--accueil .salle__installation-commandes { flex-wrap: nowrap; }
+.salle--accueil:has(.salle__audio[data-etat="installation"]:not([hidden])) .salle__principal > .coquille__commun h1 { max-width: 46vw; }
+.salle--accueil .salle__scene { grid-template-columns: minmax(0, 1fr); }
+.salle--accueil .salle__cote { display: none; }
+.salle--accueil .salle__principal > .coquille__commun h1 { font-size: 3.6vw; }
+.salle--accueil .salle__principal > .coquille__commun [data-manche] { display: none; }
+.salle--coquille .salle__principal > .salle__accueil:not([hidden]) {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 44vw);
+  grid-template-rows: minmax(0, 1fr);
+  justify-content: center;
+  align-items: center;
+  gap: 4vw;
+}
+.salle__accueil .talon {
+  grid-template-columns: auto auto;
+  gap: 1.6vw 2.4vw;
+  padding: 2vw;
+  border-radius: 1.4vw;
+}
+.salle__accueil .talon__qr { width: min(30vh, 26vw); padding: 0.8vh; border-radius: 0.6vw; }
+.salle__accueil .talon .talon__invitation { font-size: 3.2vw; }
+.salle__accueil .talon .talon__aide { font-size: 1.8vw; }
+.salle__accueil .talon .talon__code { font-size: 6.4vw; }
+.salle__accueil .talon .talon__adresse { font-size: 1.8vw; }
+/* La colonne prend toute la hauteur de l'accueil ; la page n'y met que des rangées complètes, le titre reste entier. */
+.salle__arrivees { display: grid; align-self: stretch; align-content: safe center; gap: 1.2vw; min-width: 0; min-height: 0; overflow: hidden; }
+.salle__arrivees h2 { margin: 0; font: 800 2vw/1 var(--police-chiffres); letter-spacing: 0.12em; text-transform: uppercase; color: var(--texte-2); }
+.salle__personne { margin: 0; font-size: 2vw; color: var(--texte-2); }
+.salle__liste-arrivees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8vw; margin: 0; padding: 0; list-style: none; }
+.arrivee {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0.5vw 1vw;
+  border-radius: 0.5vw;
+  background: var(--teinte, var(--eau));
+  color: var(--encre);
+  font-size: 1.7vw;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arrivee:nth-child(4n + 2) { --teinte: var(--bleu); }
+.arrivee:nth-child(4n + 3) { --teinte: var(--rose); }
+.arrivee:nth-child(4n) { --teinte: var(--orange); }
+.arrivee--autres { background: var(--fond-3); color: var(--texte); }
+/* Une arrivée reçue par événement se détache du rouleau, comme un ticket. */
+.arrivee--nouvelle { animation: arrivee 900ms var(--sortie) both; }
+@keyframes arrivee {
+  from { opacity: 0; transform: translateY(1.2vw) rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Le Buzz s'annonce en grand au centre, quelques secondes (#281, M5). */
+.annonce-buzz {
+  position: absolute;
+  z-index: 4;
+  left: 5vw;
+  right: 5vw;
+  top: 50%;
+  margin: 0;
+  padding: 2vw 3vw;
+  transform: translateY(-50%);
+  border-radius: 1.4vw;
+  background: var(--orange);
+  color: var(--encre);
+  font-size: 5vw;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.annonce-buzz--entree { animation: annonce-buzz 600ms var(--sortie) both; }
+@keyframes annonce-buzz {
+  from { opacity: 0; transform: translateY(-50%) scale(0.85); }
+  to { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+/* Talon de colonne, en Manche : la phrase d'invitation sur toute la largeur, puis le QR code et le code. */
+.salle .talon__texte { display: grid; gap: 0.3vw; min-width: 0; }
+.salle .talon__invitation { font-weight: 700; font-size: 1.9vw; line-height: 1.1; }
+.salle__cote .talon { grid-template-columns: auto minmax(0, 1fr); }
+.salle__cote .talon__texte { display: contents; }
+.salle__cote .talon__invitation { grid-column: 1 / -1; grid-row: 1; }
+.salle__cote .talon__qr { grid-column: 1; grid-row: 2 / span 2; }
+.salle__cote .talon__aide { grid-column: 2; grid-row: 2; align-self: end; }
+.salle__cote .talon__code { grid-column: 2; grid-row: 3; align-self: start; }
+.salle__cote .talon__adresse { grid-row: 4; }
+/* Sans QR code (Soirée de démonstration), le texte reprend toute la largeur. */
+.salle__cote .talon:has(> [data-qr][hidden]) :is(.talon__aide, .talon__code) { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) {
+  .arrivee--nouvelle, .annonce-buzz--entree { animation-duration: 1ms; }
+}
 
 .salle__annonce-pilotage {
   align-self: flex-start;
@@ -492,29 +638,29 @@
   overflow-wrap: anywhere;
 }
 
-.salle__accueil {
+.salle__hors-soiree {
   min-height: 100dvh;
   display: grid;
   grid-template-rows: 1fr auto;
   padding: clamp(1rem, 4vw, 5rem);
 }
-.salle__accueil-contenu { align-self: center; }
-.salle__accueil h1 {
+.salle__hors-soiree-contenu { align-self: center; }
+.salle__hors-soiree h1 {
   max-width: 24ch;
   overflow-wrap: anywhere;
   font-size: clamp(2rem, 6vw, 7rem);
   line-height: 1.05;
   margin: 0;
 }
-.salle__accueil [data-salle-message] {
+.salle__hors-soiree [data-salle-message] {
   max-width: 28ch;
   font-size: clamp(1.5rem, 3.4vw, 4.25rem);
   margin: 0.45em 0;
 }
-.salle__installation { width: min(100%, 42rem); }
-.salle__installation h2 { margin-top: 0; }
-.salle__installation-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.salle__accueil .salle__pied { position: static; }
+.salle__appairage { width: min(100%, 42rem); }
+.salle__appairage h2 { margin-top: 0; }
+.salle__appairage-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.salle__hors-soiree .salle__pied { position: static; }
 
 .salle--coquille .salle__principal--palmares {
   gap: 0.5vw;
@@ -533,22 +679,29 @@
  * à l'échelle de la salle pour rester lisible à 5 m, sur une seule ligne. Seul le titre s'abrège : le guillemet fermant,
  * l'auteur et la licence, que CC BY exige, restent entiers.
  */
+.salle__pied-credits {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 1vw;
+}
 .salle__credit {
-  flex: 1;
   margin: 0;
   min-width: 0;
   font-size: 1.5vw;
   line-height: 1.2;
   white-space: nowrap;
 }
-.salle__credit:not([hidden]) { display: flex; justify-content: center; }
+.salle__credit:not([hidden]) { display: flex; }
 .salle__credit-titre { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .salle__credit-licence { flex: none; }
-/* Le crédit a besoin de la largeur du pied : le nom de l'écran s'efface tant qu'il est affiché, le lien des crédits reste. */
-.salle__pied:has(.salle__credit:not([hidden])) { column-gap: 0.55vw; }
-.salle__pied:has(.salle__credit:not([hidden])) .salle__pied-nom { display: none; }
-.salle__pied:has(.salle__credit:not([hidden])) .salle__credits { font-size: 1.15vw; }
-.salle__credits { color: inherit; }
+.salle__credits {
+  flex: none;
+  margin-inline-start: auto;
+  color: inherit;
+  font-size: 1.15vw;
+  white-space: nowrap;
+}
 
 /* Le titre du Podium reçoit le focus quand une commande audio disparaît. */
 #titre-classement:focus { outline: none; }
@@ -567,10 +720,6 @@
   padding: 0;
   list-style: none;
 }
-.salle--coquille .palmares[data-mode="freestyle"] ul {
-  max-block-size: 36vh;
-  overflow: auto;
-}
 .salle--coquille .palmares li {
   display: grid;
   grid-column: 1 / -1;
@@ -580,6 +729,13 @@
   padding: 0.3vw 1vw 0.3vw 2.5vw;
   border-radius: var(--rayon);
   background: var(--fond-1);
+}
+/* La salle reçoit au plus trois victoires et trois notes. Une victoire tient sur une seule ligne. */
+.salle--coquille .palmares[data-mode="freestyle"] li { padding-block: 0.5vw; }
+.salle--coquille .palmares[data-mode="freestyle"] .palmares__ligne:not(:has(.palmares__numero)) {
+  grid-template-columns: 4vw minmax(0, 1fr) auto auto;
+  grid-template-areas: "rang interpretes chanson votes";
+  column-gap: 1.2vw;
 }
 .salle--coquille .palmares li::before {
   position: absolute;

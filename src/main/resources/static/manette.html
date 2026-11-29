@@ -12,25 +12,32 @@
 </head>
 <body data-ecran="manette">
 <main class="manette">
-  <header class="coquille__entete"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Manette</span></header>
-  <p class="coupure" role="status" data-connexion>Synchronisation…</p>
-  <div class="coquille__commun">
-      <h1 data-titre tabindex="-1">Soirée</h1><p class="commun__resume" data-resume></p>
-      <p data-manche>En attente de la prochaine Manche</p>
-    </div>
-  <p class="commun__personnel" data-personnel></p>
+  <header class="manette__entete">
+    <span class="marque">Crousty<span class="marque__accent">Quizz</span></span>
+    <span class="manette__pseudo" data-pseudo></span>
+    <p class="connexion" role="status" data-connexion>Connexion…</p>
+    <button type="button" class="bouton manette__menu-bouton" data-menu-bouton><span class="icone icone--menu" aria-hidden="true"></span>Menu</button>
+  </header>
+  <div class="menu menu--manette" id="menu-manette" data-menu hidden>
+    <h1 class="menu__titre" data-titre>Soirée</h1>
+    <details class="replie"><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
+    <details class="replie"><summary>Classement général</summary><ol class="commun__liste" data-classement></ol></details>
+    <section class="photos--manette" data-photos aria-label="Photo de la salle" hidden></section>
+    <details class="replie delegation" data-delegation hidden></details>
+    <button type="button" class="bouton" data-reprise disabled><span class="icone icone--resynchroniser" aria-hidden="true"></span>Resynchroniser</button>
+  </div>
+  <p class="commun__personnel" data-personnel hidden></p>
   <p class="manette__transition" data-zone-transition hidden><span data-transition-annonce></span> <span class="chiffres" data-transition-delai></span></p>
-  <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p>
-  <details class="panneau manette__pilotage" data-libre-service open hidden>
+  <details class="panneau replie manette__pilotage" data-libre-service open hidden>
     <summary>La soirée</summary>
     <div class="manette__pilotage-actions">
       <button class="bouton bouton--action" type="button" data-libre-action="LANCER" hidden disabled>Lancer la Soirée</button>
       <button class="bouton bouton--action" type="button" data-libre-action="MANCHE_SUIVANTE" hidden disabled>Manche suivante</button>
       <button class="bouton" type="button" data-libre-action="METTRE_EN_PAUSE" hidden disabled>Mettre en pause</button>
-      <button class="bouton bouton--action" type="button" data-libre-action="REPRENDRE" hidden disabled>Reprendre</button>
+      <button class="bouton" type="button" data-libre-action="REPRENDRE" hidden disabled>Reprendre</button>
       <button class="bouton" type="button" data-libre-action="PASSER_ETAPE" hidden disabled>Passer le Passage</button>
-      <button class="bouton" type="button" data-libre-action="TERMINER" hidden disabled>Terminer la Manche</button>
       <button class="bouton" type="button" data-libre-action="MUSIQUE" hidden disabled>Couper la musique</button>
+      <button class="bouton" type="button" data-libre-action="TERMINER" hidden disabled>Terminer la Manche</button>
       <div class="champ manette__ajout-manche">
         <label for="mode-libre-service">Mode de jeu</label>
         <select id="mode-libre-service" disabled>
@@ -42,24 +49,20 @@
     </div>
     <dialog class="dialogue" aria-labelledby="titre-libre-confirmation">
       <h2 id="titre-libre-confirmation"></h2>
-      <form method="dialog" class="manette__confirmation">
+      <form method="dialog" class="dialogue__actions manette__confirmation">
         <button class="bouton" autofocus>Annuler</button>
         <button class="bouton bouton--action" type="button" data-libre-confirmer>Confirmer</button>
       </form>
     </dialog>
   </details>
-  <section class="panneau delegation" data-delegation hidden></section>
   <section class="coquille__mode" data-principale aria-label="Mode de jeu"></section>
   <p class="manette__aide" data-attente>La prochaine Manche s’affichera ici.</p>
   <div class="manette__enregistrements" data-enregistrements></div>
-  <section class="commun" aria-label="Joueurs et classement"><details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
-      <details><summary>Classement général</summary><ol class="commun__liste" data-classement></ol></details>
-      <p data-buzz>Aucun Buzz reçu</p></section>
-  <section class="photos--manette" data-photos aria-label="Photo de la salle" hidden></section>
+  <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p>
   <div class="manette__actions">
     <p class="envoi" role="status" data-envoi hidden></p>
+    <p class="manette__buzz" data-buzz hidden></p>
     <button type="button" class="bouton bouton--action bouton--grand" data-buzzer hidden disabled>Buzzer</button>
-    <button type="button" class="bouton" data-reprise disabled>Resynchroniser</button>
   </div>
   <section class="manette__contact" data-contact hidden>
     <p class="manette__aide" data-contact-fin hidden>La Soirée est terminée. Tu peux garder le lien avec le Lieu.</p>
@@ -99,7 +102,7 @@
       <button type="button" class="bouton" data-reessayer-contact hidden>Recharger le formulaire</button>
     </dialog>
   </section>
-  <noscript>Active JavaScript pour recevoir la Vue synchronisée.</noscript>
+  <noscript>Active JavaScript dans ton navigateur pour suivre la Soirée.</noscript>
 </main>
 </body>
 </html>

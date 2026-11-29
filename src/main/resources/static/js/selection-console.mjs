@@ -75,7 +75,7 @@ export function monterSelection(conteneur, contexte, { aleatoire = Math.random }
 	morceauxChoisis.setAttribute('aria-label', 'Morceaux de la Sélection, dans l’ordre de jeu');
 	morceauxChoisis.setAttribute('data-morceaux-selection', '');
 	const vide = e('p', 'console__note', 'Aucun Morceau : cherche un titre ou un artiste, puis ajoute-le.');
-	const actions = e('div', 'pilotage__confirmation');
+	const actions = e('div', 'dialogue__actions');
 	const relire = bouton('Relire la Sélection');
 	relire.setAttribute('data-relire-selection', '');
 	relire.hidden = true;

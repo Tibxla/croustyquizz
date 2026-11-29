@@ -112,7 +112,7 @@ export function creerEcranBlindTest(zones, contexte, { audio, verrous, intervall
 		animer(main, 'main', origine);
 		temps.hidden = bloc.phase !== 'EXTRAIT' && bloc.phase !== 'PROPOSITION';
 		rafraichirTemps();
-		const nouvelles = rendreParties(socle, parties, bloc.partiesTrouvees);
+		const nouvelles = rendreParties(socle, parties, bloc.partiesTrouvees, bloc.artistesRestants);
 		titreParties.hidden = parties.hidden;
 		// Une capture retire l'animation en cours ; une vue sans nouvelle partie ne la relance pas.
 		if (nouvelles || origine?.source !== 'evenement') animer(parties, 'parties', origine);

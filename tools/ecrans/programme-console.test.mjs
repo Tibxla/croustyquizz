@@ -433,7 +433,7 @@ test('les trois mutations de la Console passent par le transport de la session e
 		assert.equal(requete.csrf, 'csrf-session');
 		assert.equal(requete.autorisation, undefined);
 	}
-	assert.deepEqual(etats, ['en-cours', 'accepte', 'en-cours', 'accepte', 'en-cours', 'accepte']);
+	assert.deepEqual(etats, ['en-cours', null, 'en-cours', null, 'en-cours', null]);
 	assert.equal(b.captures(), 3);
 });
 
@@ -447,7 +447,7 @@ test('chaque Mode de jeu proposé par la Console remplit son emplacement de rég
 		if (zone) assert.match(page, new RegExp(`<fieldset[^>]* data-${zone}[ >]`));
 	}
 	assert.equal(REGLAGES_DES_MODES.QUIZ.decrire({ nombreEtapes: 1, tempsParEtapeSecondes: 20 }), '1 étape · 20 s par étape');
-	assert.equal(REGLAGES_DES_MODES.KARAOKE.decrire({ limitePassagesEnAttente: 2 }), 'Jusqu’à 2 Passages en attente');
+	assert.equal(REGLAGES_DES_MODES.KARAOKE.decrire({ limitePassagesEnAttente: 2 }), '2 Passages en attente au plus par Joueur');
 	assert.equal(REGLAGES_DES_MODES.QUIZ.decrire({}), '');
 });
 
@@ -505,4 +505,23 @@ test('un refus tardif de Freestyle passe par le bandeau si le nombre de mesures 
 	assert.equal(b.erreurAjout.hidden, true);
 	assert.deepEqual(b.annonces, ['en-cours', 'refuse']);
 	b.programme.demonter();
+});
+
+test('les réglages d’une Manche se lisent sans jargon (#279)', () => {
+	const b = banc();
+	b.afficher([{ ...manche('k', 0, 'KARAOKE'), reglages: { limitePassagesEnAttente: 1 } },
+		{ ...manche('l', 1, 'KARAOKE'), reglages: { limitePassagesEnAttente: 3 } }]);
+	assert.match(b.liste.textContent, /1 Passage en attente au plus par Joueur/);
+	assert.match(b.liste.textContent, /3 Passages en attente au plus par Joueur/);
+	assert.doesNotMatch(b.liste.textContent, /Jusqu’à/);
+});
+
+test('« Ajouter une Manche » n’est l’action citron que tant que le programme est vide (#282)', () => {
+	const b = banc();
+	b.connecter('synchronisee');
+	b.afficher([]);
+	assert.match(b.ajout.className, /bouton--action/);
+	b.afficher([manche('a', 0)]);
+	assert.doesNotMatch(b.ajout.className, /bouton--action/);
+	assert.match(b.ajout.className, /\bbouton\b/);
 });
