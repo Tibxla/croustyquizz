@@ -50,8 +50,8 @@ public class ConfigurationBlindTest {
 
 	@Bean
 	FournisseurDeBlocBlindTest fournisseurDeBlocBlindTest(DepotDeManches depot,
-			ObjectProvider<ServiceBlindTest> service, EquipesDesJoueurs equipes) {
-		return new FournisseurDeBlocBlindTest(depot, service, equipes);
+			ObjectProvider<ServiceBlindTest> service, EquipesDesJoueurs equipes, ParticipantsDePassage participants) {
+		return new FournisseurDeBlocBlindTest(depot, service, equipes, participants);
 	}
 
 }

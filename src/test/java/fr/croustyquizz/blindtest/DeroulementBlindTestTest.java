@@ -1310,6 +1310,39 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 		assertThat(buzz(SAM)).isInstanceOf(Accepte.class);
 	}
 
+	// --- Pseudo courant (#359) ---
+
+	@Test
+	void lesVuesAffichentLePseudoCourantDUnJoueurRenommeApresSonBuzz() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzz(LEA);
+		valider(LEA, "Get Lucky", "daft punk");
+		buzz(SAM);
+		// Léa et Sam changent de pseudo après leur Buzz, par exemple après un Avertissement (#31).
+		Map<UUID, String> pseudos = Map.of(LEA, "Léonie", SAM, "Samuel", NOE, "Noé");
+
+		Map<?, ?> console = (Map<?, ?>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), Destination.CONSOLE,
+				Map.of(), pseudos);
+		Map<?, ?> salle = (Map<?, ?>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), Destination.SALLE,
+				Map.of(), pseudos);
+
+		assertThat(((Map<?, ?>) salle.get("main")).get("pseudo")).isEqualTo("Samuel");
+		assertThat(pseudosDe(salle.get("partiesTrouvees"))).containsExactly("Léonie", "Léonie");
+		assertThat(pseudosDe(console.get("propositions"))).containsExactly("Léonie");
+	}
+
+	@Test
+	void unJoueurQuiNEstPlusPresentGardeLePseudoDeSonBuzz() {
+		demarrer();
+		buzz(LEA);
+
+		// Léa a été exclue : elle n'est plus parmi les pseudos courants, son pseudo enregistré reste affiché.
+		Map<?, ?> salle = (Map<?, ?>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), Destination.SALLE,
+				Map.of(), Map.of(SAM, "Sam", NOE, "Noé"));
+
+		assertThat(((Map<?, ?>) salle.get("main")).get("pseudo")).isEqualTo("Léa");
+	}
+
 	@Test
 	void lInstantaneGardeLaSelectionHorsDesReglages() {
 		demarrer();
@@ -1382,6 +1415,10 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 	private List<String> artistesDuMorceau() {
 		InstantaneBlindTest instantane = blindTest.instantane();
 		return instantane.etat().selection().get(instantane.courant().numero() - 1).artistes();
+	}
+
+	private static List<Object> pseudosDe(Object lignes) {
+		return ((List<?>) lignes).stream().<Object>map(ligne -> ((Map<?, ?>) ligne).get("pseudo")).toList();
 	}
 
 	private static String pseudo(UUID joueurId) {
