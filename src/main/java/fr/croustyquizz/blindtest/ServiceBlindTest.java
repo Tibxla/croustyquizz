@@ -48,6 +48,7 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	private final TirageDeMorceaux tirage;
 	private final ParticipantsDePassage participants;
 	private final Executor preparations;
+	private final EquipesDesJoueurs equipes;
 	/** Morceaux dont le lien est en cours de demande : une seule demande à la fois par Morceau. */
 	private final Set<UUID> enPreparation = ConcurrentHashMap.newKeySet();
 	/** Échecs imprévus consécutifs par Morceau : retirés dès que la préparation aboutit ou est abandonnée. */
@@ -57,8 +58,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	public ServiceBlindTest(FabriqueBlindTest fabrique, PersistanceBlindTestJpa persistance, SocleDeManche socle,
 			CatalogueMusical catalogue, TirageDeMorceaux tirage, ParticipantsDePassage participants,
-			Executor preparations) {
+			Executor preparations, EquipesDesJoueurs equipes) {
 		super(fabrique, persistance, socle);
+		this.equipes = equipes;
 		this.socle = socle;
 		this.persistance = persistance;
 		this.catalogue = catalogue;
@@ -247,8 +249,11 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 			if (!estPresent(acteur)) {
 				return absent();
 			}
+			// Format Équipe (#346) : le Buzz porte les coéquipiers, lus sous le verrou.
+			var coequipiers = EquipesDesJoueurs.coequipiers(equipes.equipeParJoueur(acteur.soireeId()),
+					acteur.identifiant());
 			ResultatDeCommande resultat = deroulement.recevoir(
-					new BuzzerMorceau(acteur.identifiant(), pseudo, recueLe, envoi.envoiId(), etapeId));
+					new BuzzerMorceau(acteur.identifiant(), pseudo, recueLe, envoi.envoiId(), etapeId, coequipiers));
 			if (resultat instanceof Accepte accepte && accepte.accuse() instanceof AccuseBuzz buzz) {
 				retenir.accept(buzz);
 			}

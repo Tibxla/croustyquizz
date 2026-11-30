@@ -1256,6 +1256,60 @@ class DeroulementBlindTestTest extends ContratDeroulementDeManche {
 				.isInstanceOf(IllegalStateException.class);
 	}
 
+	// --- Format Équipe (ADR 0015, point 8, #346) ---
+
+	private static final UUID CROUSTILLANTS = UUID.fromString("00000000-0000-0000-0000-0000000e0001");
+	private static final Map<UUID, UUID> EQUIPES = Map.of(LEA, CROUSTILLANTS, SAM, CROUSTILLANTS);
+
+	private ResultatDeCommande buzzEnEquipe(UUID joueurId) {
+		return blindTest.recevoir(new BuzzerMorceau(joueurId, pseudo(joueurId), horloge.maintenant(), UUID.randomUUID(),
+				etape(), EquipesDesJoueurs.coequipiers(EQUIPES, joueurId)));
+	}
+
+	@Test
+	void uneMauvaiseReponseBloqueToutLEquipeJusquAuMorceauSuivant() {
+		demarrer();
+		buzzEnEquipe(LEA);
+		valider(LEA, "Hello", "");
+
+		// Sam, coéquipier de Léa, ne buzze plus ; Noé, d'une autre Équipe ou seul, le peut.
+		refusAttendu(buzzEnEquipe(SAM), "BUZZ_NON_AUTORISE");
+		Map<?, ?> vueSam = (Map<?, ?>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), Destination.joueur(SAM),
+				EQUIPES);
+		assertThat(vueSam.get("bloque")).isEqualTo(true);
+		assertThat(vueSam.get("peutBuzzer")).isEqualTo(false);
+		assertThat(courant().bloques()).as("seul Léa est jugée fausse, pour la Console").containsExactly(LEA);
+		assertThat(buzzEnEquipe(NOE)).isInstanceOf(Accepte.class);
+	}
+
+	@Test
+	void uneEquipeDejaJugeeNeReprendPasLaMainMemeSansErreur() {
+		ouvrirFeaturing(GET_LUCKY, "Daft Punk", "Pharrell Williams");
+		buzzEnEquipe(LEA);
+		// Léa trouve le titre et un artiste sur deux : elle n'est pas bloquée, mais son Équipe a déjà proposé.
+		valider(LEA, "Get Lucky", "daft punk");
+		assertThat(courant().phase()).isEqualTo(PhaseBlindTest.EXTRAIT);
+		assertThat(courant().bloques()).isEmpty();
+
+		refusAttendu(buzzEnEquipe(SAM), "BUZZ_NON_AUTORISE");
+		Map<?, ?> vueSam = (Map<?, ?>) VuesBlindTest.projeter(MANCHE, blindTest.instantane(), Destination.joueur(SAM),
+				EQUIPES);
+		assertThat(vueSam.get("bloque")).isEqualTo(false);
+		assertThat(vueSam.get("peutBuzzer")).isEqualTo(false);
+		// Un Morceau compte au plus une bonne réponse par Équipe : Noé, seul, peut encore trouver Pharrell.
+		assertThat(buzzEnEquipe(NOE)).isInstanceOf(Accepte.class);
+	}
+
+	@Test
+	void enSoloLeBuzzDUnJoueurNeDependQueDeLui() {
+		demarrer();
+		buzz(LEA);
+		valider(LEA, "Hello", "");
+
+		// Sans Équipe, Sam joue pour son compte : le blocage de Léa ne le concerne pas.
+		assertThat(buzz(SAM)).isInstanceOf(Accepte.class);
+	}
+
 	@Test
 	void lInstantaneGardeLaSelectionHorsDesReglages() {
 		demarrer();

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -25,6 +26,12 @@ final class VuesBlindTest {
 
 	/** Bloc d'une destination, ou {@code null} avant le premier Morceau et après la fin. */
 	static Object projeter(UUID mancheId, InstantaneBlindTest instantane, Destination destination) {
+		return projeter(mancheId, instantane, destination, Map.of());
+	}
+
+	/** @param equipes Équipe de chaque Joueur en Format Équipe (#346), vide en Solo */
+	static Object projeter(UUID mancheId, InstantaneBlindTest instantane, Destination destination,
+			Map<UUID, UUID> equipes) {
 		MorceauEnCours courant = instantane.courant();
 		if (courant == null || instantane.etatManche() == EtatManche.TERMINEE) {
 			return null;
@@ -40,7 +47,8 @@ final class VuesBlindTest {
 				// Le texte saisi ne sort que vers la Console, pour l'arbitrage (ADR 0009, point 15).
 				bloc.put("propositions", courant.propositions().stream().map(VuesBlindTest::proposition).toList());
 			}
-			case JOUEUR -> completerManette(bloc, instantane.etatManche(), courant, morceau, destination.joueurId());
+			case JOUEUR -> completerManette(bloc, instantane.etatManche(), courant, morceau, destination.joueurId(),
+					equipes);
 			case TOUTES_LES_MANETTES -> throw new IllegalArgumentException("Chaque Manette reçoit sa propre vue.");
 		}
 		return bloc;
@@ -118,11 +126,13 @@ final class VuesBlindTest {
 	}
 
 	private static void completerManette(Map<String, Object> bloc, EtatManche etat, MorceauEnCours courant,
-			Morceau morceau, UUID joueurId) {
-		boolean bloque = courant.bloques().contains(joueurId);
+			Morceau morceau, UUID joueurId, Map<UUID, UUID> equipes) {
+		// Format Équipe (#346) : le blocage et le jugement d'un membre valent pour toute son Équipe.
+		Set<UUID> coequipiers = EquipesDesJoueurs.coequipiers(equipes, joueurId);
+		boolean bloque = coequipiers.stream().anyMatch(courant.bloques()::contains);
 		MainBlindTest main = courant.main();
 		boolean aLaMain = main != null && main.joueurId().equals(joueurId);
-		boolean dejaJuge = courant.ontPropose().contains(joueurId);
+		boolean dejaJuge = coequipiers.stream().anyMatch(courant.ontPropose()::contains);
 		bloc.put("peutBuzzer", courant.phase() == PhaseBlindTest.EXTRAIT && etat == EtatManche.EN_COURS && !bloque
 				&& !dejaJuge);
 		bloc.put("bloque", bloque);

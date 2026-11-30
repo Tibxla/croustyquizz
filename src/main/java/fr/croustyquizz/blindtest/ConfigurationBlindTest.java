@@ -38,8 +38,8 @@ public class ConfigurationBlindTest {
 	@Bean
 	ServiceBlindTest serviceBlindTest(FabriqueBlindTest fabrique, PersistanceBlindTestJpa persistance,
 			SocleDeManche socle, CatalogueMusical catalogue, TirageDeMorceaux tirage, ParticipantsDePassage participants,
-			@Qualifier("preparationsBlindTest") ExecutorService preparations) {
-		return new ServiceBlindTest(fabrique, persistance, socle, catalogue, tirage, participants, preparations);
+			@Qualifier("preparationsBlindTest") ExecutorService preparations, EquipesDesJoueurs equipes) {
+		return new ServiceBlindTest(fabrique, persistance, socle, catalogue, tirage, participants, preparations, equipes);
 	}
 
 	@Bean
@@ -50,8 +50,8 @@ public class ConfigurationBlindTest {
 
 	@Bean
 	FournisseurDeBlocBlindTest fournisseurDeBlocBlindTest(DepotDeManches depot,
-			ObjectProvider<ServiceBlindTest> service) {
-		return new FournisseurDeBlocBlindTest(depot, service);
+			ObjectProvider<ServiceBlindTest> service, EquipesDesJoueurs equipes) {
+		return new FournisseurDeBlocBlindTest(depot, service, equipes);
 	}
 
 }

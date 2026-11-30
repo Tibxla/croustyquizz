@@ -177,8 +177,9 @@ public final class DeroulementBlindTest implements DeroulementDeManche {
 		}
 		Instant maintenant = maintenant();
 		// L'extrait arrivé à 30 s ferme le Buzz, même si le rappel de fin d'extrait attend encore le verrou.
+		// Format Équipe (#346) : une Équipe dont un membre est bloqué ou déjà jugé ne reprend plus la main.
 		if (courant.phase() != PhaseBlindTest.EXTRAIT || etatManche != EtatManche.EN_COURS
-				|| neBuzzePlus(buzz.joueurId())
+				|| buzz.coequipiers().stream().anyMatch(this::neBuzzePlus)
 				|| courant.lecture().positionA(maintenant) >= LectureExtrait.DUREE_MS) {
 			return new Refuse(409, "BUZZ_NON_AUTORISE", "Le Buzz n'est pas ouvert pour ce Joueur.");
 		}
