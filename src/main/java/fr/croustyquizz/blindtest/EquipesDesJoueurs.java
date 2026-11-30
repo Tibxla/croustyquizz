@@ -18,6 +18,11 @@ public interface EquipesDesJoueurs {
 
 	Map<UUID, UUID> equipeParJoueur(UUID soireeId);
 
+	/** Vrai si la Soirée est en Format Équipe (ADR 0015). */
+	default boolean formatEquipe(UUID soireeId) {
+		return false;
+	}
+
 	/** Le Joueur et ses coéquipiers ; lui seul s'il n'a pas d'Équipe. */
 	static Set<UUID> coequipiers(Map<UUID, UUID> equipes, UUID joueurId) {
 		UUID equipe = equipes.get(joueurId);

@@ -157,6 +157,7 @@ class ResultatsSurLaManetteTest {
 	@TestConfiguration(proxyBeanMethods = false)
 	static class Resultats {
 		@Bean
+		@org.springframework.context.annotation.Primary
 		FauxResultats fauxResultats() {
 			return new FauxResultats();
 		}
