@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,13 +55,19 @@ public class PreparationDuLieu {
 		}
 	}
 
-	/** La Soirée comme consulterSoiree, et son programme dans l'ordre de jeu. */
-	public SoireeEtProgramme consulter(UUID lieuId, UUID soireeId) {
+	/**
+	 * La Soirée comme consulterSoiree, et son programme dans l'ordre de jeu. Tout se lit sous le verrou de la Soirée,
+	 * {@code completer} compris (la Sélection d'un Blind test) : une composition ou un retrait de la Console ne passe
+	 * jamais entre deux lectures.
+	 */
+	public SoireeEtProgramme consulter(UUID lieuId, UUID soireeId, UnaryOperator<JsonNode> completer) {
 		verifierDuLieu(lieuId, soireeId);
-		var soiree = json.valueToTree(DescriptionSoiree.de(service.consulter(soireeId)));
-		List<JsonNode> manches = programme.programme(soireeId).stream().map(manche -> (JsonNode) json.valueToTree(manche))
-				.toList();
-		return new SoireeEtProgramme(soiree, manches);
+		return verrous.executer(soireeId, () -> {
+			JsonNode soiree = json.valueToTree(DescriptionSoiree.de(service.consulter(soireeId)));
+			List<JsonNode> manches = programme.programme(soireeId).stream()
+					.map(manche -> completer.apply(json.valueToTree(manche))).toList();
+			return new SoireeEtProgramme(soiree, manches);
+		});
 	}
 
 	/** Demande au format de ajouterManche : {@code { mode, reglages }}, ou {@code { mode }} pour les réglages par défaut. */

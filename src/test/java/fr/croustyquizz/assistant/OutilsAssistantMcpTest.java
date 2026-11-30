@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -51,6 +53,7 @@ class OutilsAssistantMcpTest {
 
 	private static final Morceau GET_LUCKY = new Morceau(67238735, "Get Lucky", "Daft Punk", null);
 	private static final Morceau ONE_MORE_TIME = new Morceau(3135553, "One More Time", "Daft Punk", null);
+	private static final long PREMIER_MORCEAU_NUMEROTE = 1000;
 	private static final Pattern OUTIL_DOCUMENTE = Pattern.compile("^\\| `([a-z_]+)` \\|", Pattern.MULTILINE);
 
 	@LocalServerPort
@@ -90,7 +93,11 @@ class OutilsAssistantMcpTest {
 
 				@Override
 				public Optional<Morceau> morceau(long idDeezer) {
-					return connus.stream().filter(morceau -> morceau.idDeezer() == idDeezer).findFirst();
+					var connu = connus.stream().filter(morceau -> morceau.idDeezer() == idDeezer).findFirst();
+					if (connu.isEmpty() && idDeezer >= PREMIER_MORCEAU_NUMEROTE && idDeezer < PREMIER_MORCEAU_NUMEROTE + 100) {
+						return Optional.of(new Morceau(idDeezer, "Morceau " + idDeezer, "Artiste " + idDeezer, null));
+					}
+					return connu;
 				}
 
 				@Override
@@ -119,9 +126,10 @@ class OutilsAssistantMcpTest {
 		assertThat(soiree.path("format").asString()).isEqualTo("SOLO");
 		assertThat(soiree.path("pilotage").asString()).isEqualTo("MANUEL");
 
-		var quiz = reussite(claude, "ajouter_manche", Map.of("soireeId", soireeId, "mode", "QUIZ",
-				"reglages", Map.of("nombreEtapes", 10, "tempsParEtapeSecondes", 20)));
-		assertThat(quiz.path("mode").asString()).isEqualTo("QUIZ");
+		assertThat(claude.callTool(appel("ajouter_manche", Map.of("soireeId", soireeId, "mode", "QUIZ",
+				"reglages", Map.of("nombreEtapes", 10, "tempsParEtapeSecondes", 20))))).satisfies(refus("ETAT_INCOMPATIBLE"));
+		var karaoke = reussite(claude, "ajouter_manche", Map.of("soireeId", soireeId, "mode", "KARAOKE"));
+		assertThat(karaoke.path("mode").asString()).isEqualTo("KARAOKE");
 		var blindTest = reussite(claude, "ajouter_manche", Map.of("soireeId", soireeId, "mode", "BLIND_TEST",
 				"reglages", Map.of("source", Map.of("type", "SELECTION"))));
 		String mancheId = blindTest.path("id").asString();
@@ -140,7 +148,7 @@ class OutilsAssistantMcpTest {
 		var consultee = reussite(claude, "consulter_soiree", Map.of("soireeId", soireeId));
 		assertThat(consultee.path("soiree").path("id").asString()).isEqualTo(soireeId);
 		assertThat(consultee.path("manches").valueStream().map(manche -> manche.path("mode").asString()))
-				.containsExactly("QUIZ", "BLIND_TEST");
+				.containsExactly("KARAOKE", "BLIND_TEST");
 		assertThat(consultee.path("manches").get(1).path("morceaux").valueStream()
 				.map(morceau -> morceau.path("titre").asString())).containsExactly("Get Lucky", "One More Time");
 		assertThat(consultee.path("manches").get(0).has("morceaux")).isFalse();
@@ -150,6 +158,67 @@ class OutilsAssistantMcpTest {
 				.containsExactly(soireeId);
 		assertThat(reussite(claude, "lister_soirees", Map.of()).path("soirees").get(0).path("id").asString())
 				.isEqualTo(soireeId);
+
+		// Ce que l'Assistant a préparé se lance depuis la Console, sans retouche.
+		assertThat(http(HttpMethod.POST, "/api/soirees/" + soireeId + "/ouverture", rayen).getStatusCode().value())
+				.isEqualTo(200);
+		var lancement = commande(rayen, soireeId, "LANCER");
+		assertThat(lancement.getStatusCode().value()).as(lancement.getBody()).isEqualTo(200);
+	}
+
+	@Test
+	void uneSelectionPleineAccepteUnMorceauDejaPresentEtRefuseLeCinquanteEtUnieme() throws Exception {
+		var claude = connecter(cle(SessionAnimateurHttp.ouvrir(port, json)));
+		String soireeId = reussite(claude, "creer_soiree", Map.of("titre", "Cinquante")).path("id").asString();
+		String mancheId = reussite(claude, "ajouter_manche", Map.of("soireeId", soireeId, "mode", "BLIND_TEST",
+				"reglages", Map.of("source", Map.of("type", "SELECTION")))).path("id").asString();
+		List<Long> cinquante = LongStream.range(PREMIER_MORCEAU_NUMEROTE, PREMIER_MORCEAU_NUMEROTE + 50).boxed().toList();
+		var arguments = new HashMap<String, Object>(Map.of("soireeId", soireeId, "mancheId", mancheId));
+		arguments.put("idsDeezer", cinquante);
+		assertThat(reussite(claude, "ajouter_morceaux", arguments).path("morceaux")).hasSize(50);
+
+		arguments.put("idsDeezer", List.of(PREMIER_MORCEAU_NUMEROTE + 7));
+		assertThat(reussite(claude, "ajouter_morceaux", arguments).path("morceaux")).hasSize(50);
+		arguments.put("idsDeezer", List.of(PREMIER_MORCEAU_NUMEROTE + 50));
+		assertThat(claude.callTool(appel("ajouter_morceaux", arguments))).satisfies(refus("SELECTION_INVALIDE"));
+		var manche = reussite(claude, "consulter_soiree", Map.of("soireeId", soireeId)).path("manches").get(0);
+		assertThat(manche.path("morceaux")).hasSize(50);
+		assertThat(manche.path("reglages").path("nombreMorceaux").asInt()).isEqualTo(50);
+	}
+
+	@Test
+	void uneMancheDUnAutreLieuResteIntrouvableMemeSousUneSoireeDuLieu() throws Exception {
+		var claude = connecter(cle(SessionAnimateurHttp.ouvrir(port, json)));
+		var autre = connecter(cle(SessionAnimateurHttp.ouvrir(port, json)));
+		String soireeA = reussite(claude, "creer_soiree", Map.of("titre", "Chez A")).path("id").asString();
+		String soireeB = reussite(autre, "creer_soiree", Map.of("titre", "Chez B")).path("id").asString();
+		String mancheB = reussite(autre, "ajouter_manche", Map.of("soireeId", soireeB, "mode", "BLIND_TEST",
+				"reglages", Map.of("source", Map.of("type", "SELECTION")))).path("id").asString();
+		reussite(autre, "ajouter_morceaux", Map.of("soireeId", soireeB, "mancheId", mancheB,
+				"idsDeezer", List.of(GET_LUCKY.idDeezer())));
+
+		assertThat(claude.callTool(appel("chercher_morceaux", Map.of("soireeId", soireeA, "mancheId", mancheB,
+				"recherche", "daft")))).satisfies(refus("RESSOURCE_INTROUVABLE"));
+		assertThat(claude.callTool(appel("ajouter_morceaux", Map.of("soireeId", soireeA, "mancheId", mancheB,
+				"idsDeezer", List.of(ONE_MORE_TIME.idDeezer()))))).satisfies(refus("RESSOURCE_INTROUVABLE"));
+		assertThat(claude.callTool(appel("ajouter_morceaux", Map.of("soireeId", soireeB, "mancheId", mancheB,
+				"idsDeezer", List.of(ONE_MORE_TIME.idDeezer()))))).satisfies(refus("RESSOURCE_INTROUVABLE"));
+		assertThat(reussite(autre, "consulter_soiree", Map.of("soireeId", soireeB)).path("manches").get(0)
+				.path("morceaux").valueStream().map(morceau -> morceau.path("idDeezer").asLong()))
+				.containsExactly(GET_LUCKY.idDeezer());
+	}
+
+	@Test
+	void uneRequeteVenueDUnAutreSiteEstRefuseeMemeAvecUneCleValide() throws Exception {
+		String cle = cle(SessionAnimateurHttp.ouvrir(port, json));
+		assertThatThrownBy(() -> connecter(cle, "https://site-tiers.example")).isInstanceOf(RuntimeException.class);
+		var refus = RestClient.create("http://localhost:" + port).post().uri("/mcp")
+				.header("Authorization", "Bearer " + cle).header("Origin", "https://site-tiers.example").body(Map.of())
+				.retrieve().onStatus(HttpStatusCode::isError, (requete, reponse) -> { }).toEntity(String.class);
+		assertThat(refus.getStatusCode().value()).isEqualTo(403);
+		assertThat(json.readTree(refus.getBody()).path("code").asString()).isEqualTo("ACCES_REFUSE");
+		var memeSite = connecter(cle, "http://localhost:" + port);
+		assertThat(reussite(memeSite, "lister_soirees", Map.of()).path("soirees")).isEmpty();
 	}
 
 	@Test
@@ -204,6 +273,8 @@ class OutilsAssistantMcpTest {
 		String soireeId = reussite(claude, "creer_soiree", Map.of("titre", "Samedi")).path("id").asString();
 		assertThat(claude.callTool(appel("ajouter_manche", Map.of("soireeId", soireeId, "mode", "QUIZ"))))
 				.satisfies(refus("REQUETE_INVALIDE"));
+		assertThat(claude.callTool(appel("ajouter_manche", Map.of("soireeId", soireeId, "mode", "FREESTYLE"))))
+				.satisfies(refus("REQUETE_INVALIDE"));
 		String karaoke = reussite(claude, "ajouter_manche", Map.of("soireeId", soireeId, "mode", "KARAOKE"))
 				.path("id").asString();
 		assertThat(claude.callTool(appel("chercher_morceaux", Map.of("soireeId", soireeId, "mancheId", karaoke,
@@ -237,9 +308,16 @@ class OutilsAssistantMcpTest {
 	}
 
 	private McpSyncClient connecter(String cle) {
+		return connecter(cle, null);
+	}
+
+	private McpSyncClient connecter(String cle, String origine) {
 		var requete = HttpRequest.newBuilder();
 		if (cle != null) {
 			requete.header("Authorization", "Bearer " + cle);
+		}
+		if (origine != null) {
+			requete.header("Origin", origine);
 		}
 		var transport = HttpClientStreamableHttpTransport.builder("http://localhost:" + port).endpoint("/mcp")
 				.requestBuilder(requete).build();
@@ -259,6 +337,13 @@ class OutilsAssistantMcpTest {
 	private ResponseEntity<String> http(HttpMethod methode, String route, SessionAnimateurHttp session) {
 		return RestClient.create("http://localhost:" + port).method(methode).uri(route)
 				.headers(entetes -> entetes.addAll(session.entetes())).retrieve()
+				.onStatus(HttpStatusCode::isError, (requete, reponse) -> { }).toEntity(String.class);
+	}
+
+	private ResponseEntity<String> commande(SessionAnimateurHttp session, String soireeId, String action) {
+		return RestClient.create("http://localhost:" + port).post().uri("/api/soirees/" + soireeId + "/commandes")
+				.headers(entetes -> entetes.addAll(session.entetes())).header("Idempotency-Key", UUID.randomUUID().toString())
+				.body(Map.of("action", action)).retrieve()
 				.onStatus(HttpStatusCode::isError, (requete, reponse) -> { }).toEntity(String.class);
 	}
 

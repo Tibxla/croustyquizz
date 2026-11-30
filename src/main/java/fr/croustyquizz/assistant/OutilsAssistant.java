@@ -1,6 +1,5 @@
 package fr.croustyquizz.assistant;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,14 +60,11 @@ public class OutilsAssistant {
 	public CallToolResult consulterSoiree(McpTransportContext contexte,
 			@McpToolParam(description = SOIREE) String soireeId) {
 		return repondre(() -> {
-			var consultee = preparation.consulter(portee(contexte).lieuId(), uuid(soireeId));
-			List<JsonNode> manches = new ArrayList<>();
-			for (JsonNode manche : consultee.manches()) {
-				manches.add(avecSelection(uuid(soireeId), manche));
-			}
+			UUID soiree = uuid(soireeId);
+			var consultee = preparation.consulter(portee(contexte).lieuId(), soiree, manche -> avecSelection(soiree, manche));
 			var reponse = new LinkedHashMap<String, Object>();
 			reponse.put("soiree", consultee.soiree());
-			reponse.put("manches", manches);
+			reponse.put("manches", consultee.manches());
 			return reponse;
 		});
 	}
@@ -86,15 +82,19 @@ public class OutilsAssistant {
 	}
 
 	@McpTool(name = "ajouter_manche", description = "Ajoute une Manche à la fin du programme d'une Soirée en "
-			+ "Préparation ou Ouverte. Modes : QUIZ, BLIND_TEST, KARAOKE, FREESTYLE. Réglages : QUIZ exige "
-			+ "{\"nombreEtapes\": 1 à 100, \"tempsParEtapeSecondes\": 1 à 3600} ; BLIND_TEST prend "
-			+ "{\"source\": {\"type\": \"SELECTION\"}} pour composer Morceau par Morceau, ou {\"nombreMorceaux\": 1 à 50, "
-			+ "\"source\": {\"type\": \"PLAYLIST\" ou \"GENRE\", \"idDeezer\": n}} ; sans réglages, ceux par défaut du Mode."
+			+ "Préparation ou Ouverte. Modes : BLIND_TEST, KARAOKE, FREESTYLE ; QUIZ est refusé (ETAT_INCOMPATIBLE) tant "
+			+ "que son déroulement n'est pas livré. Réglages : KARAOKE, facultatifs, {\"limitePassagesEnAttente\": 1 à 20} ; "
+			+ "BLIND_TEST, facultatifs, {\"source\": {\"type\": \"SELECTION\"}} pour composer Morceau par Morceau ou "
+			+ "{\"nombreMorceaux\": 1 à 50, \"source\": {\"type\": \"PLAYLIST\" ou \"GENRE\", \"idDeezer\": n}} ; FREESTYLE, "
+			+ "obligatoires, {\"theme\": SOIREE|VILLE|SPORT, \"schemaDeRimes\": AABB|ABAB|AAAA, \"difficulte\": "
+			+ "TOUS|PREMIER|DERNIER|AUCUN, \"nombreMesures\": 8|16|32, \"mesuresParCouplet\": 2|4|8 (facultatif), "
+			+ "\"instrumentaleIds\": [UUID]}. Les Instrumentales viennent de l'Écran de salle et ne se voient que dans la "
+			+ "Console : sans leurs identifiants, demande à l'Animateur d'ajouter le Freestyle depuis sa Console."
 			+ SANS_IDEMPOTENCE)
 	public CallToolResult ajouterManche(McpTransportContext contexte,
 			@McpToolParam(description = SOIREE) String soireeId,
-			@McpToolParam(description = "QUIZ, BLIND_TEST, KARAOKE ou FREESTYLE.") String mode,
-			@McpToolParam(description = "Réglages du Mode de jeu ; facultatifs sauf pour le Quiz.", required = false)
+			@McpToolParam(description = "BLIND_TEST, KARAOKE ou FREESTYLE.") String mode,
+			@McpToolParam(description = "Réglages du Mode de jeu ; obligatoires pour le Freestyle.", required = false)
 			Map<String, Object> reglages) {
 		return repondre(() -> {
 			var demande = new LinkedHashMap<String, Object>();

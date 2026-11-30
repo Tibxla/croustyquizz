@@ -93,6 +93,8 @@ class ServiceProgramme {
 	 * même en Libre-service. Une Soirée d'un autre Lieu est introuvable.
 	 */
 	ProjectionManche ajouterPourLeLieu(UUID lieuId, UUID soireeId, DemandeDeManche demande) {
+		// La Console peut préparer un Quiz avant son déroulement ; l'Assistant ne prépare que ce qui se lance (#368).
+		modes.pourMode(demande.mode());
 		lecture.executeWithoutResult(statut -> {
 			Soiree soiree = duLieu(soirees.findById(soireeId), lieuId);
 			verifierModifiable(soiree, socle.depot().deLaSoiree(soireeId));

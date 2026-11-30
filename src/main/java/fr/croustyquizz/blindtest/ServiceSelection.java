@@ -69,7 +69,8 @@ public class ServiceSelection {
 		List<Morceau> selection = consulter(() -> {
 			try {
 				return composition.composer(idsDeezer, connus);
-			} catch (SelectionInvalide erreur) {
+			} catch (SelectionInvalide | IllegalArgumentException erreur) {
+				// Plus de 50 Morceaux ou un doublon : l'Assistant peut l'envoyer, le contrat HTTP l'écarte avant (#368).
 				throw new Refuse(422, "SELECTION_INVALIDE", erreur.getMessage()).exception(erreur);
 			}
 		});

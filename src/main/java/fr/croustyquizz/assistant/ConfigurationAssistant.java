@@ -1,6 +1,8 @@
 package fr.croustyquizz.assistant;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -49,7 +51,7 @@ public class ConfigurationAssistant {
 				.csrf(csrf -> csrf.disable())
 				.requestCache(cache -> cache.disable())
 				.logout(sortie -> sortie.disable())
-				.addFilterBefore(new FiltreCleDAssistant(cles, limites), AuthorizationFilter.class)
+				.addFilterBefore(new FiltreCleDAssistant(cles, limites, json), AuthorizationFilter.class)
 				.authorizeHttpRequests(acces -> acces.anyRequest().authenticated())
 				.exceptionHandling(refus -> refus
 						.authenticationEntryPoint((requete, reponse, erreur) -> refuser(json, requete, reponse))
@@ -59,32 +61,65 @@ public class ConfigurationAssistant {
 
 	private static void refuser(JsonMapper json, HttpServletRequest requete, HttpServletResponse reponse)
 			throws IOException {
-		var refus = new Refuse(401, "AUTHENTIFICATION_REQUISE", "Clé d’Assistant absente, invalide ou révoquée. "
-				+ "Génère une Clé dans la Console et colle-la dans ton Assistant.");
-		reponse.setStatus(refus.statutHttp());
 		reponse.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+		ecrire(json, requete, reponse, new Refuse(401, "AUTHENTIFICATION_REQUISE", "Clé d’Assistant absente, invalide "
+				+ "ou révoquée. Génère une Clé dans la Console et colle-la dans ton Assistant."));
+	}
+
+	private static void ecrire(JsonMapper json, HttpServletRequest requete, HttpServletResponse reponse, Refuse refus)
+			throws IOException {
+		reponse.setStatus(refus.statutHttp());
 		reponse.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
 		reponse.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
 		json.writeValue(reponse.getOutputStream(), Probleme.de(refus, requete.getRequestURI()));
 	}
 
 	/**
-	 * Compte la requête par adresse, puis l'authentifie quand son Bearer est une Clé d'Assistant non révoquée ; sinon la
-	 * laisse anonyme. Le seuil passe avant la base : une rafale de Clés inventées n'occupe pas les connexions des Soirées.
+	 * Une requête qui porte un en-tête Origin doit venir de l'adresse publique du serveur, telle que Tomcat la tire des
+	 * en-têtes X-Forwarded (Streamable HTTP, protection contre le DNS rebinding). Un client MCP n'en envoie pas ; une
+	 * page d'un autre site, si.
+	 */
+	static boolean origineAcceptee(String origine, HttpServletRequest requete) {
+		try {
+			URI uri = new URI(origine);
+			int port = uri.getPort() == -1 ? portParDefaut(uri.getScheme()) : uri.getPort();
+			return uri.getHost() != null && requete.getScheme().equalsIgnoreCase(uri.getScheme())
+					&& requete.getServerName().equalsIgnoreCase(uri.getHost()) && requete.getServerPort() == port;
+		} catch (URISyntaxException mauvaiseOrigine) {
+			return false;
+		}
+	}
+
+	private static int portParDefaut(String schema) {
+		return "https".equalsIgnoreCase(schema) ? 443 : 80;
+	}
+
+	/**
+	 * Compte la requête par adresse, refuse une origine étrangère, puis l'authentifie quand son Bearer est une Clé
+	 * d'Assistant non révoquée ; sinon la laisse anonyme. Le seuil et l'origine passent avant la base : une rafale de
+	 * Clés inventées n'occupe pas les connexions des Soirées.
 	 */
 	private static final class FiltreCleDAssistant extends OncePerRequestFilter {
 		private final ClesDAssistant cles;
 		private final LimiteDeRequetes limites;
+		private final JsonMapper json;
 
-		FiltreCleDAssistant(ClesDAssistant cles, LimiteDeRequetes limites) {
+		FiltreCleDAssistant(ClesDAssistant cles, LimiteDeRequetes limites, JsonMapper json) {
 			this.cles = cles;
 			this.limites = limites;
+			this.json = json;
 		}
 
 		@Override
 		protected void doFilterInternal(HttpServletRequest requete, HttpServletResponse reponse, FilterChain suite)
 				throws ServletException, IOException {
 			if (!limites.admettreAssistant(requete, reponse)) {
+				return;
+			}
+			String origine = requete.getHeader(HttpHeaders.ORIGIN);
+			if (origine != null && !origineAcceptee(origine, requete)) {
+				ecrire(json, requete, reponse, new Refuse(403, "ACCES_REFUSE",
+						"Le serveur MCP n’accepte pas les requêtes d’une page d’un autre site."));
 				return;
 			}
 			String autorisation = requete.getHeader(HttpHeaders.AUTHORIZATION);
