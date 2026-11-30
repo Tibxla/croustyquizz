@@ -176,6 +176,66 @@ $defs:
     - cle
     - nom
     - motDePasse
+  NomDeCleDAssistant:
+    type: object
+    additionalProperties: false
+    properties:
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 60
+        description: Nom choisi pour reconnaître l’Assistant, par exemple « Claude de Rayen ».
+    required:
+    - nom
+  CleDAssistant:
+    type: object
+    additionalProperties: false
+    description: Fiche d’une Clé d’Assistant, sans son secret.
+    properties:
+      id:
+        type: string
+        format: uuid
+      nom:
+        $ref: '#/$defs/NomDeCleDAssistant/properties/nom'
+      prefixe:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{6}$'
+        description: Six premiers caractères du secret, pour reconnaître la Clé collée dans un Assistant.
+      creePar:
+        type: string
+        minLength: 1
+        maxLength: 120
+        description: Nom de l’Animateur qui a généré la Clé.
+      creeeLe:
+        type: string
+        format: date-time
+      derniereUtilisation:
+        type: [string, 'null']
+        format: date-time
+        description: Dernière requête acceptée du serveur MCP avec cette Clé, à la minute près ; null si jamais utilisée.
+    required: [id, nom, prefixe, creePar, creeeLe, derniereUtilisation]
+  ListeClesDAssistant:
+    type: object
+    additionalProperties: false
+    properties:
+      cles:
+        type: array
+        maxItems: 20
+        items:
+          $ref: '#/$defs/CleDAssistant'
+    required:
+    - cles
+  CleDAssistantGeneree:
+    type: object
+    additionalProperties: false
+    properties:
+      cle:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{43}$'
+        description: Secret à coller dans l’Assistant, rendu une seule fois.
+      fiche:
+        $ref: '#/$defs/CleDAssistant'
+    required: [cle, fiche]
   NomDeSalle:
     type: object
     additionalProperties: false
