@@ -6,6 +6,8 @@ import { monterProgramme, REGLAGES_DES_MODES } from '../../src/main/resources/st
 import { creerTransport } from '../../src/main/resources/static/js/transport.mjs';
 import { creerDocument, terminerMicrotaches } from './karaoke-dom-factice.mjs';
 
+const pageConsole = readFileSync(new URL('../../src/main/resources/static/console.html', import.meta.url), 'utf8');
+
 function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 	const document = creerDocument();
 	const panneau = document.createElement('section');
@@ -18,6 +20,14 @@ function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 	};
 	const formulaire = creer('ajout-manche', 'form');
 	const mode = creer('mode-manche', 'select', formulaire);
+	const selecteur = pageConsole.match(/<select id="mode-manche"[\s\S]*?<\/select>/)[0];
+	for (const [, valeur, libelle] of selecteur.matchAll(/<option value="([A-Z_]+)">([^<]+)<\/option>/g)) {
+		const option = document.createElement('option');
+		option.value = valeur;
+		option.textContent = libelle;
+		mode.append(option);
+	}
+	mode.value = mode.querySelector('option').value;
 	const communs = creer('reglages-communs', 'fieldset', formulaire);
 	const nombre = creer('nombre-etapes', 'input', communs);
 	const temps = creer('temps-par-etape', 'input', communs);
@@ -76,6 +86,26 @@ function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 }
 
 const manche = (id, ordre, mode = 'QUIZ') => ({ id, ordre, mode, etat: 'EN_ATTENTE', reglages: {} });
+
+test('la Console propose le Blind test par défaut et affiche ses réglages', () => {
+	const b = banc();
+	b.afficher([]);
+	assert.deepEqual(b.mode.children.map(option => option.value), ['BLIND_TEST', 'KARAOKE', 'FREESTYLE']);
+	assert.equal(b.mode.value, 'BLIND_TEST');
+	assert.equal(b.blindTest.hidden, false);
+	assert.equal(b.blindTest.disabled, false);
+	assert.equal(b.communs.hidden, true);
+	assert.equal(b.communs.disabled, true);
+});
+
+test('une Manche de Quiz déjà au programme garde son libellé et peut être retirée', () => {
+	const b = banc();
+	b.afficher([manche('ancien-quiz', 0)]);
+	b.connecter('synchronisee');
+	assert.match(b.liste.textContent, /1\. Quiz · En attente/);
+	b.liste.querySelector('[data-action-programme="retirer"]').click();
+	assert.deepEqual(b.appels[0].args.slice(0, 2), ['DELETE', '/api/soirees/s/manches/ancien-quiz']);
+});
 
 test('pendant le Libre-service, seul le retrait des Manches désignées est proposé', () => {
 	const b = banc();
@@ -458,13 +488,12 @@ test('les trois mutations de la Console passent par le transport de la session e
 });
 
 test('chaque Mode de jeu proposé par la Console remplit son emplacement de réglages', () => {
-	const page = readFileSync(new URL('../../src/main/resources/static/console.html', import.meta.url), 'utf8');
-	const selecteur = page.match(/<select id="mode-manche"[\s\S]*?<\/select>/)[0];
+	const selecteur = pageConsole.match(/<select id="mode-manche"[\s\S]*?<\/select>/)[0];
 	const modes = [...selecteur.matchAll(/<option value="([A-Z_]+)"/g)].map(([, mode]) => mode);
 	assert.deepEqual(modes, ['QUIZ', 'BLIND_TEST', 'KARAOKE', 'FREESTYLE']);
 	assert.deepEqual(Object.keys(REGLAGES_DES_MODES).sort(), [...modes].sort());
 	for (const { zone } of Object.values(REGLAGES_DES_MODES)) {
-		if (zone) assert.match(page, new RegExp(`<fieldset[^>]* data-${zone}[ >]`));
+		if (zone) assert.match(pageConsole, new RegExp(`<fieldset[^>]* data-${zone}[ >]`));
 	}
 	assert.equal(REGLAGES_DES_MODES.QUIZ.decrire({ nombreEtapes: 1, tempsParEtapeSecondes: 20 }), '1 étape · 20 s par étape');
 	assert.equal(REGLAGES_DES_MODES.KARAOKE.decrire({ limitePassagesEnAttente: 2 }), '2 Passages en attente au plus par Joueur');

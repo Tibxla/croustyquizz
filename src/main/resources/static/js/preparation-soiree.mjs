@@ -5,6 +5,7 @@ import { appeler, appelerAvecCsrf, nouvelleCle } from './api.js';
 import { consulterSession, renvoyerVersConnexion } from './compte.mjs';
 import { monterMenuCompte } from './menu-compte.mjs';
 import { convertirHeureLocale } from './heure-de-fin.mjs';
+import { FORMATS_PROPOSES } from './disponibilites.mjs';
 
 const FORMATS = { SOLO: 'Solo', EQUIPE: 'Équipe' };
 const ETATS = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'En cours', TERMINEE: 'Terminée' };
@@ -83,7 +84,11 @@ export async function monterPreparation(document) {
 			return;
 		}
 		afficherChoixDesSalles(element('choix-salles'), liste.corps.salles);
-		element('creation').hidden = false;
+		const formulaire = element('creation');
+		for (const radio of formulaire.querySelectorAll('input[name="format"]')) {
+			if (!FORMATS_PROPOSES.includes(radio.value)) radio.parentNode.remove();
+		}
+		formulaire.hidden = false;
 	}
 
 	function afficher(nouvelle) {

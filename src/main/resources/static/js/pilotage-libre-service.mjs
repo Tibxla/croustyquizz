@@ -1,5 +1,6 @@
 import { nouvelleCle } from './api.js';
 import { ouvrirDialogue } from './dialogue.mjs';
+import { limiterChoixDesModes } from './disponibilites.mjs';
 
 const PASSAGE_ACTIF = ['APPELE', 'EN_COURS', 'EN_PAUSE'];
 const CONFIRMATIONS = { PASSER_ETAPE: 'Passer ce Passage ?', TERMINER: 'Terminer la Manche ?' };
@@ -70,6 +71,7 @@ export function monterPilotageLibreService(panneau, contexte) {
 	const boutons = [...panneau.querySelectorAll('[data-libre-action]')];
 	const resume = panneau.querySelector('summary');
 	const choixMode = panneau.querySelector('select');
+	limiterChoixDesModes(choixMode);
 	const ajouter = panneau.querySelector('[data-libre-action="AJOUTER"]');
 	const limite = panneau.querySelector('[data-libre-limite]');
 	const musique = panneau.querySelector('[data-libre-action="MUSIQUE"]');
