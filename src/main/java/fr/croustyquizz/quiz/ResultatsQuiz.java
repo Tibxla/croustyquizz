@@ -27,6 +27,16 @@ public final class ResultatsQuiz implements ResultatsDeSoiree {
 			return Optional.empty();
 		}
 		EtatQuizPersiste etat = instantane.etatPersiste();
+		fr.croustyquizz.quiz.AccuseReponse parJoueur = etat.accusesParJoueur().get(joueurId);
+		if (parJoueur != null && parJoueur.etapeId().equals(etat.etapeCouranteId())) {
+			return Optional.of(new AccuseReponse(
+					parJoueur.envoiId(),
+					parJoueur.reponseId(),
+					parJoueur.etapeId(),
+					parJoueur.propositionId(),
+					parJoueur.recueLe()
+			));
+		}
 		UUID propId = etat.reponsesParJoueur().get(joueurId);
 		if (propId == null) {
 			return Optional.empty();
