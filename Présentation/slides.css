@@ -71,6 +71,10 @@ figcaption strong {display:block;font:800 37px/1 Barlow;margin-bottom:8px}
 .flow > .mint {background:var(--mint)}
 .flow h3 {font-size:43px;margin:0 0 12px}
 .flow b {align-self:center;text-align:center}
+.briques {display:grid;grid-template-columns:1fr 1fr;column-gap:48px;row-gap:18px;margin:auto 0}
+.briques div {border-top:1px solid #998777;padding-top:10px}
+.briques dt {font:800 34px/1.05 Barlow,sans-serif;margin:0 0 6px}
+.briques dd {font-size:24px;line-height:1.16}
 .film-grid {display:grid;grid-template-columns: .68fr 1.32fr;gap:32px;align-items:center;flex:1}
 .film-grid p {font-size:30px;margin:0 0 22px}
 .film video,.print-shot {width:100%;aspect-ratio:16/9;background:#241a15;border-radius:6px}
@@ -78,7 +82,7 @@ figcaption strong {display:block;font:800 37px/1 Barlow;margin-bottom:8px}
 .film figcaption {font-size:20px;margin-top:8px}
 .end h2 {font-size:66px;margin:24px 0 16px}
 table {width:100%;border-collapse:collapse;font-size:23px}
-th,td {padding:8px 12px;text-align:left;border-bottom:1px solid #998777;line-height:1.12}
+th,td {padding:5px 12px;text-align:left;border-bottom:1px solid #998777;line-height:1.12}
 thead {background:var(--ink);color:var(--paper)}
 tbody th {width:26%}
 td {width:24.66%}
@@ -113,7 +117,7 @@ output {font-size:17px;min-width:64px;text-align:center;font-variant-numeric:tab
   .cover-copy p,.buzz p,.versions p,.line-note,.review > p:last-child,.chapter > p + p,.film-grid p {font-size:22px}
   .cover-art {position:relative;inset:auto;order:2;width:80%;transform:rotate(-4deg);margin:12px auto}
   .ticket {height:48px;font-size:32px}.ticket::before {display:none}.cover footer {order:3}
-  .trio,.duel,.buzz,.flow,.film-grid,.versions,.ai {display:grid;grid-template-columns:1fr;gap:16px;margin:0;padding:0}
+  .trio,.duel,.buzz,.flow,.briques,.film-grid,.versions,.ai {display:grid;grid-template-columns:1fr;gap:16px;margin:0;padding:0}
   .trio img,.duel img,.buzz > img {height:160px;width:100%;object-fit:contain}
   .duel figure + figure,.versions > div + div {border-left:0;padding-left:0}
   .versions > div,.versions > div + div,.flow > div {padding:15px}
