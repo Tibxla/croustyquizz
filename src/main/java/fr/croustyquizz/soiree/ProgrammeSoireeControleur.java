@@ -65,8 +65,7 @@ class ProgrammeSoireeControleur {
 		if (parDefaut && mode == ModeDeJeu.QUIZ) {
 			throw reglagesInvalides();
 		}
-		if (mode == ModeDeJeu.QUIZ && (reglages.size() != 2 || !entierPositif(reglages.path("nombreEtapes"), 100)
-				|| !entierPositif(reglages.path("tempsParEtapeSecondes"), 3600))) {
+		if (mode == ModeDeJeu.QUIZ && !reglagesQuizValides(reglages)) {
 			throw reglagesInvalides();
 		}
 		if (!parDefaut && mode == ModeDeJeu.BLIND_TEST && !reglagesBlindTestValides(reglages)) {
@@ -99,6 +98,46 @@ class ProgrammeSoireeControleur {
 			}
 		}
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.ordonner(soireeId, List.copyOf(ordre)));
+	}
+
+	private static boolean reglagesQuizValides(JsonNode reglages) {
+		final String cleVariante = "variante";
+		final String cleCategories = "categories";
+		final String cleDifficulte = "difficulte";
+		if (!entierPositif(reglages.path("nombreEtapes"), 100)
+				|| !entierPositif(reglages.path("tempsParEtapeSecondes"), 3600)) {
+			return false;
+		}
+		var clesAutorisees = java.util.Set.of("nombreEtapes", "tempsParEtapeSecondes", cleVariante, cleCategories, cleDifficulte);
+		for (String cle : reglages.propertyNames()) {
+			if (!clesAutorisees.contains(cle)) {
+				return false;
+			}
+		}
+		if (reglages.has(cleVariante)) {
+			JsonNode v = reglages.get(cleVariante);
+			if (!v.isString() || !java.util.Set.of("RAPIDITE", "POINTS_FIXES", "ELIMINATION").contains(v.asString(""))) {
+				return false;
+			}
+		}
+		if (reglages.has(cleDifficulte) && !reglages.get(cleDifficulte).isNull()) {
+			JsonNode d = reglages.get(cleDifficulte);
+			if (!d.isString() || !java.util.Set.of("FACILE", "MOYENNE", "DIFFICILE").contains(d.asString(""))) {
+				return false;
+			}
+		}
+		if (reglages.has(cleCategories)) {
+			JsonNode c = reglages.get(cleCategories);
+			if (!c.isArray() || c.size() > 20) {
+				return false;
+			}
+			for (JsonNode item : c) {
+				if (!item.isString() || item.asString("").isEmpty() || item.asString("").length() > 100) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	/**

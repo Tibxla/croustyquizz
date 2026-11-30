@@ -5921,6 +5921,182 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/quiz/questions:
+    get:
+      operationId: listerQuestionsBanque
+      summary: Lister les Questions de la banque de l'Animateur
+      tags:
+      - Quiz
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: categorie
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: difficulte
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - FACILE
+          - MOYENNE
+          - DIFFICILE
+      responses:
+        '200':
+          description: Liste des Questions.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/QuestionsPreparees
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+    post:
+      operationId: creerQuestionBanque
+      summary: Créer une Question dans la banque
+      tags:
+      - Quiz
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/QuestionSaisie
+      responses:
+        '201':
+          description: Question créée.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/QuestionPreparee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+  /api/quiz/questions/{questionId}:
+    put:
+      operationId: modifierQuestionBanque
+      summary: Modifier une Question de la banque
+      tags:
+      - Quiz
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/QuestionSaisie
+      responses:
+        '200':
+          description: Question modifiée.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/QuestionPreparee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+    delete:
+      operationId: supprimerQuestionBanque
+      summary: Supprimer une Question de la banque
+      tags:
+      - Quiz
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Question supprimée.
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/quiz/questions/import-csv:
+    post:
+      operationId: importerQuestionsCsv
+      summary: Importer un lot de Questions au format CSV
+      tags:
+      - Quiz
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ImportCsvSaisie
+      responses:
+        '200':
+          description: Rapport d'import CSV.
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/RapportImportCsv
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
 components:
   securitySchemes:
     sessionAnimateur:

@@ -22,11 +22,18 @@ import tools.jackson.databind.json.JsonMapper;
 public class ConfigurationQuiz {
 
 	@Bean
-	@ConditionalOnMissingBean(SourceDeQuestions.class)
-	SourceDeQuestions sourceDeQuestions(ObjectProvider<JdbcClient> jdbc) {
+	@ConditionalOnMissingBean(SourceDeQuestionsJdbc.class)
+	SourceDeQuestionsJdbc sourceDeQuestionsJdbc(ObjectProvider<JdbcClient> jdbc) {
 		JdbcClient client = jdbc.getIfAvailable();
-		if (client != null) {
-			return new SourceDeQuestionsJdbc(client);
+		return client != null ? new SourceDeQuestionsJdbc(client) : null;
+	}
+
+	@Bean
+	@ConditionalOnMissingBean(SourceDeQuestions.class)
+	SourceDeQuestions sourceDeQuestions(ObjectProvider<SourceDeQuestionsJdbc> jdbcSource) {
+		SourceDeQuestionsJdbc sourceJdbc = jdbcSource.getIfAvailable();
+		if (sourceJdbc != null) {
+			return sourceJdbc;
 		}
 		return (categories, difficulte, nombre) -> List.of(
 				creerQuestion("Quelle est la capitale de la France ?", "Culture générale", "Paris", "Lyon", "Marseille", "Lille"),
@@ -74,6 +81,12 @@ public class ConfigurationQuiz {
 				}
 			}
 		};
+	}
+
+	@Bean
+	@ConditionalOnMissingBean(ImportateurCsvQuestions.class)
+	ImportateurCsvQuestions importateurCsvQuestions() {
+		return new ImportateurCsvQuestions();
 	}
 
 	@Bean

@@ -611,6 +611,28 @@ $defs:
         type: integer
         minimum: 1
         maximum: 3600
+      variante:
+        type: string
+        enum:
+        - RAPIDITE
+        - POINTS_FIXES
+        - ELIMINATION
+        default: RAPIDITE
+      categories:
+        type: array
+        maxItems: 20
+        items:
+          type: string
+          minLength: 1
+          maxLength: 100
+      difficulte:
+        oneOf:
+        - type: string
+          enum:
+          - FACILE
+          - MOYENNE
+          - DIFFICILE
+        - type: 'null'
     required:
     - nombreEtapes
     - tempsParEtapeSecondes
@@ -6131,3 +6153,42 @@ $defs:
           required: [musiqueAttente]
     description: Délégation reçue par ce Joueur et les seules données de ses pouvoirs. Jamais de réponse de Quiz
       ou de Blind test, de clé d’Écran, de jeton, de lecture, de paroles ni de fichier local.
+  ImportCsvSaisie:
+    type: object
+    additionalProperties: false
+    properties:
+      contenuCsv:
+        type: string
+        minLength: 1
+    required:
+    - contenuCsv
+  LigneRefuseeCsv:
+    type: object
+    additionalProperties: false
+    properties:
+      numeroLigne:
+        type: integer
+        minimum: 1
+      contenu:
+        type: string
+      motif:
+        type: string
+        minLength: 1
+    required:
+    - numeroLigne
+    - contenu
+    - motif
+  RapportImportCsv:
+    type: object
+    additionalProperties: false
+    properties:
+      importees:
+        type: integer
+        minimum: 0
+      refusees:
+        type: array
+        items:
+          $ref: '#/$defs/LigneRefuseeCsv'
+    required:
+    - importees
+    - refusees

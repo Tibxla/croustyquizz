@@ -1299,6 +1299,116 @@ http:
   operationId: deconnecterAnimateur
   acteur: animateur
   statut: 204
+- nom: Lister les Questions de la banque
+  operationId: listerQuestionsBanque
+  acteur: animateur
+  statut: 200
+  reponse:
+    questions:
+    - id: 00000064-0000-4000-8000-000000000000
+      enonce: Combien font 2 + 2 ?
+      categorie: Calcul
+      difficulte: FACILE
+      source: ANIMATEUR
+      propositions:
+      - id: 000000c8-0000-4000-8000-000000000000
+        texte: '3'
+        position: 0
+      - id: 000000c9-0000-4000-8000-000000000000
+        texte: '4'
+        position: 1
+      - id: 000000ca-0000-4000-8000-000000000000
+        texte: '5'
+        position: 2
+      - id: 000000cb-0000-4000-8000-000000000000
+        texte: '6'
+        position: 3
+      propositionJusteId: 000000c9-0000-4000-8000-000000000000
+- nom: Créer une Question dans la banque
+  operationId: creerQuestionBanque
+  acteur: animateur
+  statut: 201
+  requete:
+    enonce: Combien font 3 + 3 ?
+    categorie: Calcul
+    difficulte: FACILE
+    propositions:
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    indexPropositionJuste: 1
+  reponse:
+    id: 00000067-0000-4000-8000-000000000000
+    enonce: Combien font 3 + 3 ?
+    categorie: Calcul
+    difficulte: FACILE
+    source: ANIMATEUR
+    propositions:
+    - id: 000000d6-0000-4000-8000-000000000000
+      texte: '5'
+      position: 0
+    - id: 000000d7-0000-4000-8000-000000000000
+      texte: '6'
+      position: 1
+    - id: 000000d8-0000-4000-8000-000000000000
+      texte: '7'
+      position: 2
+    - id: 000000d9-0000-4000-8000-000000000000
+      texte: '8'
+      position: 3
+    propositionJusteId: 000000d7-0000-4000-8000-000000000000
+- nom: Modifier une Question de la banque
+  operationId: modifierQuestionBanque
+  acteur: animateur
+  statut: 200
+  parametres:
+    questionId: 00000067-0000-4000-8000-000000000000
+  requete:
+    enonce: Combien font 3 + 4 ?
+    categorie: Calcul
+    difficulte: FACILE
+    propositions:
+    - '6'
+    - '7'
+    - '8'
+    - '9'
+    indexPropositionJuste: 1
+  reponse:
+    id: 00000067-0000-4000-8000-000000000000
+    enonce: Combien font 3 + 4 ?
+    categorie: Calcul
+    difficulte: FACILE
+    source: ANIMATEUR
+    propositions:
+    - id: 000000d6-0000-4000-8000-000000000000
+      texte: '6'
+      position: 0
+    - id: 000000d7-0000-4000-8000-000000000000
+      texte: '7'
+      position: 1
+    - id: 000000d8-0000-4000-8000-000000000000
+      texte: '8'
+      position: 2
+    - id: 000000d9-0000-4000-8000-000000000000
+      texte: '9'
+      position: 3
+    propositionJusteId: 000000d7-0000-4000-8000-000000000000
+- nom: Supprimer une Question de la banque
+  operationId: supprimerQuestionBanque
+  acteur: animateur
+  statut: 204
+  parametres:
+    questionId: 00000067-0000-4000-8000-000000000000
+- nom: Importer un CSV de Questions
+  operationId: importerQuestionsCsv
+  acteur: animateur
+  statut: 200
+  requete:
+    contenuCsv: "enonce;categorie;difficulte;prop1;prop2;prop3;prop4;bonneReponse\nQuestion ?;Sport;FACILE;A;B;C;D;A"
+  reponse:
+    importees: 1
+    refusees: []
 evenements:
 - nom: Arrivée des Joueurs
   canal: salle

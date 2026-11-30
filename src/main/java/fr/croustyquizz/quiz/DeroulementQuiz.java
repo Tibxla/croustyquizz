@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 public final class DeroulementQuiz implements DeroulementDeManche {
 
+	private static final int POINTS_FIXES_PAR_BONNE_REPONSE = 100;
 	private static final int POINTS_MIN_RAPIDITE = 50;
 	private static final int POINTS_BONUS_RAPIDITE = 50;
 	private static final Duration DELAI_CORRECTION_AUTOMATIQUE = Duration.ofSeconds(5);
@@ -30,10 +32,13 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 
 	private final ContexteDeManche contexte;
 	private final List<Question> questions;
+	private final VarianteQuiz varianteChoisie;
 	private final List<AttributionDePoints> pointsAttribues = new ArrayList<>();
 	private final Map<UUID, ReponseInterne> reponsesParJoueur = new HashMap<>();
 	private final Map<UUID, AccuseReponse> envoisParEnvoiId = new HashMap<>();
 	private final Map<UUID, AccuseReponse> accusesParJoueur = new HashMap<>();
+	private final Set<UUID> idsJoueursElimines = new HashSet<>();
+	private final Set<UUID> joueursPresents = new HashSet<>();
 
 	private int indexQuestion;
 	private UUID etapeId;
@@ -47,11 +52,23 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 	private boolean terminee;
 
 	public DeroulementQuiz(ContexteDeManche contexte, List<Question> questions) {
+		this(contexte, questions, VarianteQuiz.RAPIDITE, Set.of());
+	}
+
+	public DeroulementQuiz(ContexteDeManche contexte, List<Question> questions, VarianteQuiz variante) {
+		this(contexte, questions, variante, Set.of());
+	}
+
+	public DeroulementQuiz(ContexteDeManche contexte, List<Question> questions, VarianteQuiz variante, Set<UUID> joueursInitiaux) {
 		if (questions == null || questions.isEmpty()) {
 			throw new IllegalArgumentException("Une Manche de Quiz nécessite au moins une Question.");
 		}
 		this.contexte = contexte;
 		this.questions = List.copyOf(questions);
+		this.varianteChoisie = variante != null ? variante : VarianteQuiz.RAPIDITE;
+		if (joueursInitiaux != null) {
+			this.joueursPresents.addAll(joueursInitiaux);
+		}
 		this.etapeId = UUID.randomUUID();
 	}
 
@@ -63,6 +80,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		this.phase = etat.phase();
 		this.ouverteLe = etat.ouverteLe();
 		this.echeanceLe = etat.echeanceLe();
+		this.varianteChoisie = etat.variante() != null ? etat.variante() : VarianteQuiz.RAPIDITE;
 		this.dureePauseCumuleeMs = etat.dureePauseCumuleeMs();
 		this.miseEnPauseLe = etat.miseEnPauseLe();
 		if (etat.resteAuMomentDeLaPauseMs() != null) {
@@ -74,8 +92,11 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 			UUID joueur = entree.getKey();
 			long ecouleMs = etat.tempsEcouleParJoueurMs().getOrDefault(joueur, 0L);
 			this.reponsesParJoueur.put(joueur, new ReponseInterne(joueur, entree.getValue(), ecouleMs));
+			this.joueursPresents.add(joueur);
 		}
 		this.pointsAttribues.addAll(etat.points());
+		this.idsJoueursElimines.addAll(etat.joueursElimines());
+		this.joueursPresents.addAll(etat.joueursPresents());
 		this.terminee = (phase == PhaseQuiz.TERMINEE);
 
 		if (!this.terminee && this.phase == PhaseQuiz.QUESTION_OUVERTE && this.echeanceLe != null) {
@@ -109,6 +130,9 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 				rep,
 				envoisParEnvoiId,
 				pointsAttribues,
+				varianteChoisie,
+				idsJoueursElimines,
+				joueursPresents,
 				tempsParJoueur,
 				dureePauseCumuleeMs,
 				pauseLe,
@@ -118,6 +142,14 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 
 	public UUID etapeCouranteId() {
 		return etapeId;
+	}
+
+	public VarianteQuiz variante() {
+		return varianteChoisie;
+	}
+
+	public Set<UUID> joueursElimines() {
+		return Set.copyOf(idsJoueursElimines);
 	}
 
 	@Override
@@ -166,12 +198,10 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		long totalMs = contexte.reglages().tempsParEtape().toMillis();
 
 		for (ReponseInterne reponse : reponsesParJoueur.values()) {
-			if (reponse.propositionId().equals(q.propositionJusteId())) {
+			boolean estJuste = reponse.propositionId().equals(q.propositionJusteId());
+			if (estJuste) {
 				long elapsedMs = Math.max(0L, Math.min(totalMs, reponse.tempsEcouleMs()));
-				int valeur = POINTS_MIN_RAPIDITE;
-				if (totalMs > 0) {
-					valeur = (int) (POINTS_MIN_RAPIDITE + (POINTS_BONUS_RAPIDITE * (totalMs - elapsedMs)) / totalMs);
-				}
+				int valeur = calculerPoints(totalMs, elapsedMs);
 				pointsAttribues.add(new AttributionDePoints(
 						reponse.joueurId(),
 						valeur,
@@ -179,12 +209,33 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 						true,
 						elapsedMs
 				));
+			} else if (varianteChoisie == VarianteQuiz.ELIMINATION) {
+				idsJoueursElimines.add(reponse.joueurId());
+			}
+		}
+
+		if (varianteChoisie == VarianteQuiz.ELIMINATION) {
+			for (UUID joueur : joueursPresents) {
+				if (!reponsesParJoueur.containsKey(joueur)) {
+					idsJoueursElimines.add(joueur);
+				}
 			}
 		}
 
 		if (contexte.enchaineLesEtapes()) {
 			minuteur = contexte.horloge().programmer(DELAI_CORRECTION_AUTOMATIQUE, this::avancerDepuisCorrection);
 		}
+	}
+
+	private int calculerPoints(long totalMs, long elapsedMs) {
+		if (varianteChoisie == VarianteQuiz.POINTS_FIXES || varianteChoisie == VarianteQuiz.ELIMINATION) {
+			return POINTS_FIXES_PAR_BONNE_REPONSE;
+		}
+		int valeur = POINTS_MIN_RAPIDITE;
+		if (totalMs > 0) {
+			valeur = (int) (POINTS_MIN_RAPIDITE + (POINTS_BONUS_RAPIDITE * (totalMs - elapsedMs)) / totalMs);
+		}
+		return valeur;
 	}
 
 	private void avancerDepuisCorrection() {
@@ -210,11 +261,16 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 			AccuseReponse accuseDuJoueur = accusesParJoueur.get(envoi.joueurId());
 			if (existant.propositionId().equals(envoi.propositionId())
 					&& existant.etapeId().equals(envoi.etapeId())
-					&& accuseDuJoueur != null
-					&& accuseDuJoueur.envoiId().equals(envoi.envoiId())) {
+					&& ((accuseDuJoueur != null && accuseDuJoueur.envoiId().equals(envoi.envoiId()))
+						|| (reponsesParJoueur.containsKey(envoi.joueurId())
+							&& reponsesParJoueur.get(envoi.joueurId()).propositionId().equals(envoi.propositionId())))) {
 				return new Accepte(existant, Set.of(Destination.joueur(envoi.joueurId())), "reponse-enregistree");
 			}
 			return new Refuse(409, "ENVOI_REUTILISE", "Identifiant d'envoi réutilisé pour un autre contenu.");
+		}
+
+		if (varianteChoisie == VarianteQuiz.ELIMINATION && idsJoueursElimines.contains(envoi.joueurId())) {
+			return new Refuse(409, "ETAT_INCOMPATIBLE", "Le joueur a été éliminé de cette Manche de Quiz.");
 		}
 
 		if (phase != PhaseQuiz.QUESTION_OUVERTE) {
@@ -252,6 +308,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		envoisParEnvoiId.put(envoi.envoiId(), accuse);
 		accusesParJoueur.put(envoi.joueurId(), accuse);
 		reponsesParJoueur.put(envoi.joueurId(), new ReponseInterne(envoi.joueurId(), envoi.propositionId(), tempsActifMs));
+		joueursPresents.add(envoi.joueurId());
 
 		return new Accepte(accuse, Set.of(Destination.joueur(envoi.joueurId())), "reponse-enregistree");
 	}
@@ -338,41 +395,29 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		}
 
 		Question q = questions.get(indexQuestion);
-		List<PropositionPublique> propositions = q.propositions().stream()
-				.map(p -> new PropositionPublique(p.id(), p.texte()))
-				.toList();
-		QuestionPublique questionPublique = new QuestionPublique(
-				etapeId,
-				q.id(),
-				indexQuestion + 1,
-				questions.size(),
-				q.enonce(),
-				propositions
-		);
+		QuestionPublique qPub = new QuestionPublique(etapeId, q.id(), indexQuestion + 1, questions.size(), q.enonce(),
+				q.propositions().stream().map(p -> new PropositionPublique(p.id(), p.texte())).toList());
 
 		if (phase == PhaseQuiz.QUESTION_OUVERTE) {
-			return new InstantaneQuiz(phase, questionPublique, ouverteLe, echeanceLe, null, null, etatComplet);
+			return new InstantaneQuiz(phase, qPub, ouverteLe, echeanceLe, null, null, etatComplet);
 		}
 
 		if (phase == PhaseQuiz.EN_PAUSE) {
-			Long restant = resteAuMomentDeLaPause != null ? resteAuMomentDeLaPause.toMillis() : null;
-			return new InstantaneQuiz(phase, questionPublique, ouverteLe, echeanceLe, restant, null, etatComplet);
+			Long tempsRestantMs = resteAuMomentDeLaPause != null ? resteAuMomentDeLaPause.toMillis() : null;
+			return new InstantaneQuiz(phase, qPub, ouverteLe, echeanceLe, tempsRestantMs, null, etatComplet);
 		}
 
-		List<ReponseDistribution> repartition = q.propositions().stream()
+		List<ReponseDistribution> dist = q.propositions().stream()
 				.map(p -> {
-					int count = (int) reponsesParJoueur.values().stream().filter(r -> r.propositionId().equals(p.id())).count();
+					int count = (int) reponsesParJoueur.values().stream()
+							.filter(r -> r.propositionId().equals(p.id()))
+							.count();
 					return new ReponseDistribution(p.id(), count);
 				})
 				.toList();
-		CorrectionPublique correction = new CorrectionPublique(q.propositionJusteId(), repartition);
+		CorrectionPublique correction = new CorrectionPublique(q.propositionJusteId(), dist);
 
-		return new InstantaneQuiz(phase, questionPublique, ouverteLe, echeanceLe, null, correction, etatComplet);
-	}
-
-	@Override
-	public boolean estTerminee() {
-		return terminee;
+		return new InstantaneQuiz(phase, qPub, ouverteLe, echeanceLe, null, correction, etatComplet);
 	}
 
 	@Override
@@ -380,7 +425,12 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		return List.copyOf(pointsAttribues);
 	}
 
+	@Override
+	public boolean estTerminee() {
+		return terminee;
+	}
+
 	private ResultatDeCommande refusGenerique() {
-		return new Refuse(409, "ETAT_INCOMPATIBLE", "Action incompatible avec l'état courant de la Manche.");
+		return new Refuse(409, "ETAT_INCOMPATIBLE", "Action non autorisée dans l'état actuel de la Manche de Quiz.");
 	}
 }

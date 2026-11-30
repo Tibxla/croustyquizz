@@ -6,12 +6,22 @@ import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.FabriqueDeDeroulement;
 import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.ReglagesDeManche;
+import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class FabriqueQuiz implements FabriqueDeDeroulement<ReglagesQuiz, EtatQuizPersiste> {
 
+	private static final SecureRandom ALEA = new SecureRandom();
+
 	private final SourceDeQuestions sourceDeQuestions;
+	private final Map<UUID, Set<UUID>> questionsPoseesParSoiree = new ConcurrentHashMap<>();
 
 	public FabriqueQuiz(SourceDeQuestions sourceDeQuestions) {
 		this.sourceDeQuestions = sourceDeQuestions;
@@ -34,10 +44,56 @@ public final class FabriqueQuiz implements FabriqueDeDeroulement<ReglagesQuiz, E
 
 	@Override
 	public DeroulementQuiz creer(ContexteDeManche contexte, ReglagesQuiz reglages) {
-		List<Question> questions = sourceDeQuestions != null
-				? sourceDeQuestions.tirer(List.of(), Difficulte.FACILE, reglages.nombreEtapes())
-				: List.of();
-		return new DeroulementQuiz(contexte, questions);
+		List<String> categories = reglages != null ? reglages.categories() : List.of();
+		int nbEtapes = reglages != null ? reglages.nombreEtapes() : 1;
+		VarianteQuiz variante = reglages != null ? reglages.variante() : VarianteQuiz.RAPIDITE;
+		Difficulte difficulte = reglages != null ? reglages.difficulte() : null;
+
+		List<Question> questions = tirerSansDoublons(contexte.soireeId(), categories, difficulte, nbEtapes);
+		return new DeroulementQuiz(contexte, questions, variante);
+	}
+
+	private List<Question> tirerSansDoublons(UUID soireeId, List<String> categories, Difficulte difficulte, int nbEtapes) {
+		if (sourceDeQuestions == null) {
+			return List.of();
+		}
+		Set<UUID> dejaPosees = soireeId != null
+				? questionsPoseesParSoiree.computeIfAbsent(soireeId, k -> ConcurrentHashMap.newKeySet())
+				: Set.of();
+
+		List<Question> candidates = sourceDeQuestions.tirer(categories, difficulte, nbEtapes + dejaPosees.size());
+		List<Question> retenues = new ArrayList<>();
+		for (Question q : candidates) {
+			if (!dejaPosees.contains(q.id())) {
+				retenues.add(melangerPropositions(q));
+				if (retenues.size() == nbEtapes) {
+					break;
+				}
+			}
+		}
+		if (retenues.size() < nbEtapes) {
+			for (Question q : candidates) {
+				boolean dejaDansRetenues = retenues.stream().anyMatch(r -> r.id().equals(q.id()));
+				if (!dejaDansRetenues) {
+					retenues.add(melangerPropositions(q));
+					if (retenues.size() == nbEtapes) {
+						break;
+					}
+				}
+			}
+		}
+		if (soireeId != null) {
+			for (Question q : retenues) {
+				dejaPosees.add(q.id());
+			}
+		}
+		return retenues;
+	}
+
+	private static Question melangerPropositions(Question q) {
+		List<Proposition> melangees = new ArrayList<>(q.propositions());
+		Collections.shuffle(melangees, ALEA);
+		return new Question(q.id(), q.enonce(), q.categorie(), q.difficulte(), melangees, q.propositionJusteId());
 	}
 
 	@Override
