@@ -56,17 +56,17 @@ export function monterSignalementManette(zone, contexte) {
 		zone.hidden = !visible;
 		if (!visible) return;
 		const precedent = selectCible.value;
-		selectCible.replaceChildren(...autres.map(joueur => {
+		// Option vide d'abord : aucun Joueur n'est présélectionné, un tap distrait ne vise personne.
+		const vide = document.createElement('option');
+		vide.value = '';
+		vide.textContent = 'Choisis un Joueur';
+		selectCible.replaceChildren(vide, ...autres.map(joueur => {
 			const opt = document.createElement('option');
 			opt.value = joueur.id;
 			opt.textContent = joueur.pseudo;
 			return opt;
 		}));
-		if (autres.some(j => j.id === precedent)) {
-			selectCible.value = precedent;
-		} else {
-			selectCible.value = autres[0].id;
-		}
+		selectCible.value = autres.some(j => j.id === precedent) ? precedent : '';
 		bouton.setAttribute('aria-disabled', String(!peutSignaler()));
 	}
 
@@ -143,12 +143,17 @@ export function monterAvertissementManette(zone, contexte) {
 	input.setAttribute('required', '');
 	champ.append(label, input);
 
+	const erreur = document.createElement('p');
+	erreur.className = 'champ__erreur';
+	erreur.hidden = true;
+	erreur.id = 'erreur-pseudo-manette';
+	erreur.setAttribute('role', 'alert');
 	const bouton = document.createElement('button');
 	bouton.type = 'submit';
 	bouton.className = 'bouton bouton--action';
 	bouton.textContent = 'Valider mon nouveau pseudo';
 
-	formulaire.append(champ, bouton);
+	formulaire.append(champ, erreur, bouton);
 	zone.replaceChildren(titre, explication, formulaire);
 	zone.hidden = true;
 
@@ -162,10 +167,8 @@ export function monterAvertissementManette(zone, contexte) {
 		const averti = Boolean(vue?.averti) && vue?.soiree?.etat !== 'TERMINEE';
 		const etaitCache = zone.hidden;
 		zone.hidden = !averti;
-		const principale = document.querySelector('[data-principale]');
-		const actions = document.querySelector('.manette__actions');
-		if (principale) principale.hidden = averti;
-		if (actions) actions.hidden = averti;
+		// Le blocage visuel passe par une classe du body : les zones de la coquille et du mode ne sont pas touchées.
+		document.body.classList.toggle('manette--averti', averti);
 		if (!averti) return;
 		bouton.setAttribute('aria-disabled', String(!peutEnvoyer()));
 		if (etaitCache) {
@@ -184,12 +187,19 @@ export function monterAvertissementManette(zone, contexte) {
 		const annulation = new AbortController();
 		envoi = annulation;
 		bouton.setAttribute('aria-disabled', 'true');
+		erreur.hidden = true;
+		input.classList.remove('champ--erreur');
 		try {
 			const reponse = await contexte.envoyer('PUT', route, { pseudo },
-				{ signal: annulation.signal, recu: `Ton nouveau pseudo est ${pseudo}.` });
+				{ signal: annulation.signal, annoncer: false, recu: `Ton nouveau pseudo est ${pseudo}.` });
 			if (!annulation.signal.aborted && reponse.statut === 200) {
 				input.value = '';
 			} else if (!annulation.signal.aborted && reponse.statut >= 400) {
+				// Le refus s'affiche sous le champ, là où l'attention du Joueur se trouve.
+				erreur.textContent = reponse.corps?.detail ?? 'Ce pseudo n’est pas possible.';
+				erreur.hidden = false;
+				input.classList.add('champ--erreur');
+				input.setAttribute('aria-describedby', 'erreur-pseudo-manette');
 				input.focus();
 			}
 		} catch {
@@ -214,6 +224,7 @@ export function monterAvertissementManette(zone, contexte) {
 			envoi?.abort();
 			cycle.abort();
 			desabonner();
+			document.body.classList.remove('manette--averti');
 			zone.replaceChildren();
 			zone.hidden = true;
 		},

@@ -75,11 +75,12 @@ test('Manette : permet de signaler un autre Joueur et bloque l’écran lors d�
 
 	assert.equal(zoneSignalement.hidden, false);
 	assert.equal(zoneAvertissement.hidden, true);
-	assert.equal(principale.hidden, false);
+	assert.equal(document.body.classList.contains('manette--averti'), false);
 
 	// Léa ne voit que Tom dans la liste des Joueurs à signaler
 	const options = zoneSignalement.querySelectorAll('option');
-	assert.deepEqual(options.map(o => o.value), ['j-tom']);
+	assert.deepEqual(options.map(o => o.value), ['', 'j-tom']);
+	zoneSignalement.querySelector('select').value = 'j-tom'; // aucun Joueur n'est présélectionné
 
 	const inputMotif = zoneSignalement.querySelector('#signalement-motif');
 	inputMotif.value = 'Pseudo gênant';
@@ -91,7 +92,7 @@ test('Manette : permet de signaler un autre Joueur et bloque l’écran lors d�
 	// Réception d'un Avertissement : l'écran « Change de pseudo » bloque la Manette
 	avertissement.afficher({ ...vue, averti: true });
 	assert.equal(zoneAvertissement.hidden, false);
-	assert.equal(principale.hidden, true);
+	assert.equal(document.body.classList.contains('manette--averti'), true);
 
 	const inputPseudo = zoneAvertissement.querySelector('#nouveau-pseudo-manette');
 	inputPseudo.value = 'LéaSage';
@@ -103,7 +104,7 @@ test('Manette : permet de signaler un autre Joueur et bloque l’écran lors d�
 	// Une fois le nouveau pseudo accepté, la Manette débloque le jeu
 	avertissement.afficher({ ...vue, averti: false });
 	assert.equal(zoneAvertissement.hidden, true);
-	assert.equal(principale.hidden, false);
+	assert.equal(document.body.classList.contains('manette--averti'), false);
 
 	signalement.demonter();
 	avertissement.demonter();

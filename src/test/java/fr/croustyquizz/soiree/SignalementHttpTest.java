@@ -168,6 +168,12 @@ class SignalementHttpTest {
 
 		var etatConsole = envoyer(HttpMethod.GET, ROUTE_SOIREES + soireeId + "/etat/console", null, null);
 		assertThat(json.readTree(etatConsole.getBody()).at("/vue/signalements")).isEmpty();
+
+		// Le Signalement classé reste en base : Léa ne peut pas relancer le même
+		var resignalement = envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/signalements/" + tomId,
+				Map.of("motif", "Encore"), jetonLea);
+		assertThat(resignalement.getStatusCode().value()).isEqualTo(409);
+		assertThat(json.readTree(resignalement.getBody()).path("code").asString()).isEqualTo("SIGNALEMENT_DEJA_ENVOYE");
 	}
 
 	@Test

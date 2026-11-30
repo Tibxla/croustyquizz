@@ -9,6 +9,7 @@ create table signalement_joueur (
 	cible_id       uuid         not null references joueur (id) on delete cascade,
 	motif          varchar(120),
 	cree_le        timestamptz  not null,
+	traite_le       timestamptz,
 	constraint signalement_autre_joueur check (auteur_id <> cible_id)
 );
 

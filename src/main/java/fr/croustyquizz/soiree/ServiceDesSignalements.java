@@ -95,8 +95,8 @@ public class ServiceDesSignalements {
 		verrous.executer(soireeId, () -> {
 			transaction.executeWithoutResult(statut -> {
 				soireeActive(soireeId);
-				int supprimes = sql.sql("delete from signalement_joueur where soiree_id = ? and cible_id = ?")
-						.params(soireeId, cibleId).update();
+				int supprimes = sql.sql("update signalement_joueur set traite_le = ? where soiree_id = ? and cible_id = ? and traite_le is null")
+						.params(java.sql.Timestamp.from(horloge.instant()), soireeId, cibleId).update();
 				if (supprimes > 0) {
 					vues.publier(soireeId, SIGNALEMENTS_MODIFIES);
 				}
@@ -114,8 +114,8 @@ public class ServiceDesSignalements {
 				if (nouvellementAverti) {
 					joueurs.saveAndFlush(cible);
 				}
-				int supprimes = sql.sql("delete from signalement_joueur where soiree_id = ? and cible_id = ?")
-						.params(soireeId, cibleId).update();
+				int supprimes = sql.sql("update signalement_joueur set traite_le = ? where soiree_id = ? and cible_id = ? and traite_le is null")
+						.params(java.sql.Timestamp.from(horloge.instant()), soireeId, cibleId).update();
 				if (nouvellementAverti || supprimes > 0) {
 					vues.publier(soireeId, new Accepte(null,
 							Set.of(Destination.CONSOLE, Destination.joueur(cibleId)), "joueurs-modifies"));
@@ -168,7 +168,7 @@ public class ServiceDesSignalements {
 				select s.cible_id, j.pseudo, s.motif
 				from signalement_joueur s
 				join joueur j on j.id = s.cible_id
-				where s.soiree_id = ? and not j.exclu
+				where s.soiree_id = ? and s.traite_le is null and not j.exclu
 				order by s.cree_le asc, s.id asc
 				""").param(soireeId)
 				.query((rs, rowNum) -> new Ligne(
