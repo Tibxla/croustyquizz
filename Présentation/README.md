@@ -30,9 +30,7 @@ En cas de problème de lecture, ouvrir le film local correspondant. Si le partag
 
 ## Remettre les PDF
 
-Utiliser ces supports à quatre modes si la première Manche de Quiz entre dans la livraison et que l’Animateur peut la programmer depuis la Console. [Première Manche de Quiz](https://github.com/Tibxla/croustyquizz/pull/147) · [Choix du Quiz dans la Console](https://github.com/Tibxla/croustyquizz/pull/371)
-
-Les mesures du gel du 30 novembre correspondent au [commit a3b23a23](https://github.com/Tibxla/croustyquizz/commit/a3b23a23). Le tag v1.0.0 attend l’accord de Thibaud pour la livraison sur main. Les quatre liens de remise pourront être vérifiés après la publication des deux PDF sur la release.
+La v1.0.0 correspond au [commit 2fcab5d0](https://github.com/Tibxla/croustyquizz/commit/2fcab5d0) de develop, livré sur main le 30 novembre. Le workflow de livraison joint le dossier et les diapositives à la release du tag.
 
 - [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0)
 - [Diapositives dans Présentation au tag](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf)

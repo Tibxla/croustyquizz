@@ -95,7 +95,7 @@ La version finale réunit les quatre modes. Sur GitHub, chaque tag permet de ret
 
 ## 9 · Harris · 8:35 à 10:00 · De la PR à la recette
 
-Rayen prend l’issue 178, ouvre sa branche et décrit ses essais dans la PR 212. Au gel, on comptait 175 issues et 189 PR fusionnées. À chaque envoi, GitHub teste le jeu et les échanges entre écrans. Il vérifie le format des commits. CodeQL analyse le code. Dependabot ouvre les demandes de mise à jour des dépendances.
+Rayen prend l’issue 178, ouvre sa branche et décrit ses essais dans la PR 212. Le 30 novembre, on comptait 175 issues et 194 PR fusionnées. À chaque envoi, GitHub teste le jeu et les échanges entre écrans. Il vérifie le format des commits. CodeQL analyse le code. Dependabot ouvre les demandes de mise à jour des dépendances.
 
 Regardez « Activer le son ». Pendant sa relecture, Thibaud a vu que la télé demandait de cliquer sur un bouton qui avait disparu. Il a demandé une correction à Rayen, puis il a approuvé. Les relectures tournent entre nous. Rayen relit mes PR, Thibaud celles de Rayen, et je relis celles de Thibaud.
 
