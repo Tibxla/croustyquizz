@@ -9,7 +9,7 @@ Rayen Ndiaye, Harris Hamadache et Thibaud Thomas-Lamotte
 
 **Remise au jury** · [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0) · [Diapositives PDF dans Présentation](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf) · [Diapositives PDF de la release](https://github.com/Tibxla/croustyquizz/releases/download/v1.0.0/soutenance-v1.0.0.pdf).
 
-**Gel du 30 novembre 2026** · Les mesures ont été relevées avant l’intégration du Quiz, au [commit a3b23a23 de develop](https://github.com/Tibxla/croustyquizz/tree/a3b23a23152e58b8eda4d2f8e1033e609e5f1d7a). Le tag v1.0.0 reste à poser sur main après accord de Thibaud. Les liens de remise visent cette publication.
+**Version livrée le 30 novembre 2026** · La v1.0.0 réunit le code gelé et le Quiz, intégré le soir même. Sa CI fait passer 1 610 tests Java et 753 tests Node. Les mesures de couverture ci-dessous ont été relevées au gel du code, au [commit a3b23a23 de develop](https://github.com/Tibxla/croustyquizz/tree/a3b23a23152e58b8eda4d2f8e1033e609e5f1d7a), avant l’intégration du Quiz.
 
 </div>
 
