@@ -87,15 +87,15 @@ function banc({ envoyer, surEnvoi, avecFreestyle = false } = {}) {
 
 const manche = (id, ordre, mode = 'QUIZ') => ({ id, ordre, mode, etat: 'EN_ATTENTE', reglages: {} });
 
-test('la Console propose le Blind test par défaut et affiche ses réglages', () => {
+test('la Console propose les quatre Modes de jeu, le Quiz par défaut avec ses réglages', () => {
 	const b = banc();
 	b.afficher([]);
-	assert.deepEqual(b.mode.children.map(option => option.value), ['BLIND_TEST', 'KARAOKE', 'FREESTYLE']);
-	assert.equal(b.mode.value, 'BLIND_TEST');
-	assert.equal(b.blindTest.hidden, false);
-	assert.equal(b.blindTest.disabled, false);
-	assert.equal(b.communs.hidden, true);
-	assert.equal(b.communs.disabled, true);
+	assert.deepEqual(b.mode.children.map(option => option.value), ['QUIZ', 'BLIND_TEST', 'KARAOKE', 'FREESTYLE']);
+	assert.equal(b.mode.value, 'QUIZ');
+	assert.equal(b.blindTest.hidden, true);
+	assert.equal(b.blindTest.disabled, true);
+	assert.equal(b.communs.hidden, false);
+	assert.equal(b.communs.disabled, false);
 });
 
 test('une Manche de Quiz déjà au programme garde son libellé et peut être retirée', () => {
