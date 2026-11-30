@@ -252,6 +252,20 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.EN_ATTENTE);
     }
 
+    @Test
+    void appelleEtEnchaineLesPassagesEnLibreService() {
+        deroulement = creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, false, true));
+        deroulement.demarrer();
+        assertThat(inscrire(JOUEUR)).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("passage-appele"));
+        UUID premier = projection().courant().id();
+        assertThat(inscrire(SUIVANT)).isInstanceOfSatisfying(Accepte.class,
+                resultat -> assertThat(resultat.typeEvenement()).isEqualTo("file-attente-modifiee"));
+        accepter(deroulement.passerEtape(pilotage()), "passage-appele", true);
+        assertThat(passage(premier).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.APPELE);
+    }
+
     private void demarrerEnAutomatique() {
         deroulement = creer(new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, true));
         deroulement.demarrer();
@@ -332,8 +346,9 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         horloge.avancer(Duration.ofMinutes(5));
         assertThat(projection().etapeId()).isEqualTo(etapeApresFin);
         assertThat(passage(PASSAGE).traceTerminale().motif()).isEqualTo(TraceTerminale.FIN_LECTURE);
-        assertThat(passage(SUIVANT).etat()).isEqualTo(automatique ? EtatPassage.APPELE : EtatPassage.EN_ATTENTE);
-        assertThat(karaoke().causeDernierMinuteur()).isEqualTo("vote-clos");
+        assertThat(passage(SUIVANT).etat()).isEqualTo(automatique ? EtatPassage.SAUTE : EtatPassage.EN_ATTENTE);
+        assertThat(new FabriqueKaraoke(Duration.ofSeconds(30)).typeEvenementMinuteur(deroulement))
+                .isEqualTo(automatique ? "manche-terminee" : "vote-clos");
     }
 
     @Test
@@ -364,6 +379,116 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(recu.accuse()).isEqualTo(commande.accuse());
         assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.SAUTE);
         assertThat(passage(SUIVANT).etat()).isEqualTo(automatique ? EtatPassage.APPELE : EtatPassage.EN_ATTENTE);
+        assertThat(passage(PASSAGE).traceTerminale()).isEqualTo(new TraceTerminale(
+                "PASSE_PAR_ANIMATEUR", commande.acteur().identifiant(), commande.recueLe()));
+        assertThat(horloge.minuteursEnAttente()).isEqualTo(automatique ? 1 : 0);
+        assertThat(karaoke().instantane().voteDuPublic().votes()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void sauteALEcheanceSansVoteEtPublieLaCauseDuNouvelAppelSiLaFileAttend(boolean avecSuivant) {
+        ouvrirPremierPassage(true);
+        if (avecSuivant) { inscrire(SUIVANT); }
+
+        horloge.avancer(Duration.ofSeconds(30));
+
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(passage(PASSAGE).traceTerminale()).isEqualTo(new TraceTerminale("ECHEANCE_APPEL", null, horloge.maintenant()));
+        assertThat(karaoke().instantane().voteDuPublic().votes()).isEmpty();
+        assertThat(new FabriqueKaraoke(Duration.ofSeconds(30)).typeEvenementMinuteur(deroulement))
+                .isEqualTo(avecSuivant ? "passage-appele" : "manche-terminee");
+        assertThat(projection().courant().id()).isEqualTo(avecSuivant ? SUIVANT : PASSAGE);
+        assertThat(projection().etat()).isEqualTo(avecSuivant ? "APPELE" : "SAUTE");
+        assertThat(deroulement.estTerminee()).isEqualTo(!avecSuivant);
+        assertThat(finsSignalees).isEqualTo(avecSuivant ? 0 : 1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void laRepriseApresUnePauseALEcheanceSauteLePassageAussitot(boolean avecSuivant) {
+        // La pause arrive à l’échéance, avant le rappel du saut.
+        horloge.programmer(Duration.ofSeconds(30), () -> deroulement.mettreEnPause(pilotage()));
+        ouvrirPremierPassage(true);
+        if (avecSuivant) { inscrire(SUIVANT); }
+        horloge.avancer(Duration.ofSeconds(30));
+        assertThat(projection().etat()).isEqualTo("APPELE");
+        horloge.avancer(Duration.ofSeconds(10));
+
+        accepter(deroulement.reprendre(pilotage()), avecSuivant ? "passage-appele" : "manche-terminee", true);
+
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(passage(PASSAGE).traceTerminale()).isEqualTo(new TraceTerminale("ECHEANCE_APPEL", null, horloge.maintenant()));
+        assertThat(karaoke().instantane().voteDuPublic().votes()).isEmpty();
+        assertThat(projection().courant().id()).isEqualTo(avecSuivant ? SUIVANT : PASSAGE);
+        assertThat(projection().etat()).isEqualTo(avecSuivant ? "APPELE" : "SAUTE");
+        assertThat(deroulement.estTerminee()).isEqualTo(!avecSuivant);
+        assertThat(finsSignalees).isEqualTo(avecSuivant ? 0 : 1);
+    }
+
+    @Test
+    void laRepriseQuiSauteLeDernierPassageAttendLaClotureDuVoteDuPrecedent() {
+        // La pause arrive à l’échéance du suivant, qui est aussi celle du vote du premier Passage.
+        horloge.programmer(Duration.ofSeconds(210), () -> deroulement.mettreEnPause(pilotage()));
+        ouvrirPremierPassage(true);
+        confirmerCourant();
+        inscrire(SUIVANT);
+        horloge.avancer(Duration.ofSeconds(210));
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.APPELE);
+        assertThat(karaoke().instantane().voteDuPublic().votes()).isNotEmpty();
+        horloge.avancer(Duration.ofSeconds(10));
+
+        accepter(deroulement.reprendre(pilotage()), "manche-reprise", true);
+
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(projection().etat()).isEqualTo("SAUTE");
+        assertThat(deroulement.estTerminee()).isFalse();
+        assertThat(finsSignalees).isZero();
+        horloge.avancer(Duration.ofMillis(1));
+        assertThat(deroulement.estTerminee()).isTrue();
+        assertThat(finsSignalees).isEqualTo(1);
+    }
+
+    @Test
+    void laFinDeMancheNeLaissePasserNiDesignationNiDeclarationEnAutomatique() {
+        ouvrirPremierPassage(true);
+        designer(LECTEUR);
+        accepter(deroulement.terminer(pilotage()), "manche-terminee", true);
+        var preparation = preparationLocale(300_000L, OrigineParoles.VERSION_ADAPTEE, 0);
+
+        refuserSansMutation(() -> designer(AUTRE_LECTEUR), 409, "ETAT_INCOMPATIBLE", null);
+        refuserSansMutation(() -> declarer(cible(PASSAGE), ETAPE, LECTEUR, preparation), 409, "ETAT_INCOMPATIBLE", null);
+        assertThat(finsSignalees).isZero();
+    }
+
+    @Test
+    void confirmeEnAutomatiqueUneMillisecondeAvantLEcheance() {
+        ouvrirPremierPassage(true);
+        horloge.avancer(Duration.ofMillis(29_999));
+        confirmerCourant();
+        horloge.avancer(Duration.ofMillis(1));
+        assertThat(projection().etat()).isEqualTo("EN_COURS");
+        assertThat(horloge.minuteursEnAttente()).isEqualTo(1);
+    }
+
+    @Test
+    void refuseLaConfirmationALEcheanceAvantLeRappelSansMutation() {
+        horloge.programmer(Duration.ofSeconds(30), () -> {
+            var autre = new Acteur(Acteur.Type.JOUEUR, INCONNU, SOIREE);
+            refuserSansMutation(() -> confirmer(autre, cible(PASSAGE), ETAPE), 404, "RESSOURCE_INTROUVABLE", null);
+            refuserSansMutation(() -> confirmer(INTERPRETE, cible(PASSAGE), INCONNU), 409, "COMMANDE_PERIMEE", null);
+            refuserSansMutation(() -> confirmer(INTERPRETE, cible(PASSAGE), ETAPE), 409, "HORS_DELAI",
+                    "Le temps pour confirmer est écoulé.");
+            var tardive = new ConfirmerPresencePassage(INTERPRETE, horloge.maintenant().plusMillis(1),
+                    ENVOI, cible(PASSAGE), ETAPE);
+            refuserSansMutation(() -> deroulement.recevoir(tardive), 409, "HORS_DELAI", null);
+        });
+        ouvrirPremierPassage(true);
+
+        horloge.avancer(Duration.ofSeconds(30));
+
+        assertThat(projection().etat()).isEqualTo("SAUTE");
+        assertThat(karaoke().causeDernierMinuteur()).isEqualTo("passage-saute");
     }
 
     @ParameterizedTest
@@ -403,11 +528,116 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(projection().actif()).isFalse();
         assertThat(deroulement.estTerminee()).isFalse();
 
+        horloge.avancer(Duration.ofSeconds(1));
         assertThat(inscrire(SUIVANT)).isInstanceOfSatisfying(Accepte.class, accepte ->
                 assertThat(accepte.typeEvenement()).isEqualTo(automatique ? "passage-appele" : "file-attente-modifiee"));
         assertThat(passage(SUIVANT).etat()).isEqualTo(automatique ? EtatPassage.APPELE : EtatPassage.EN_ATTENTE);
         assertThat(karaoke().instantane().voteDuPublic().votes()).singleElement()
                 .satisfies(vote -> assertThat(vote.ouvert()).isTrue());
+        horloge.avancer(Duration.ofSeconds(29));
+        assertThat(karaoke().causeDernierMinuteur()).isEqualTo("vote-clos");
+        assertThat(passage(SUIVANT).etat()).isEqualTo(automatique ? EtatPassage.APPELE : EtatPassage.EN_ATTENTE);
+        assertThat(deroulement.estTerminee()).isFalse();
+        assertThat(finsSignalees).isZero();
+    }
+
+    @Test
+    void leDernierPassageSauteAttendEncoreLeVoteDuPrecedent() {
+        ouvrirPremierPassage(true);
+        confirmerCourant();
+        inscrire(SUIVANT);
+        horloge.avancer(Duration.ofMinutes(3));
+        accepter(deroulement.passerEtape(pilotage()), "passage-saute", true);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(deroulement.estTerminee()).isFalse();
+        assertThat(finsSignalees).isZero();
+
+        horloge.avancer(Duration.ofSeconds(30));
+
+        assertThat(deroulement.estTerminee()).isTrue();
+        assertThat(finsSignalees).isEqualTo(1);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.SAUTE);
+    }
+
+    @Test
+    void uneMancheAutomatiqueDemarreeSansInscriptionResteOuverte() {
+        demarrerEnAutomatique();
+        horloge.avancer(Duration.ofHours(1));
+        accepter(deroulement.commander(new ReglerLimitePassages(pilotage().acteur(), horloge.maintenant(), ENVOI, 3)),
+                "limite-passages-modifiee", true);
+        assertThat(karaoke().instantane().etatManche()).isEqualTo(EtatManche.EN_COURS);
+        assertThat(finsSignalees).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, false", "true, true", "false, false"})
+    void passerLeDernierEnPauseAttendLaRepriseAvantDeTerminer(boolean automatique, boolean erreurLecture) {
+        ouvrirPremierPassage(automatique);
+        if (erreurLecture) {
+            designer(LECTEUR);
+            declarerLocale(300_000L, OrigineParoles.VERSION_ADAPTEE, 0);
+            confirmerCourant();
+            accepter(signaler(Signal.ERREUR, PASSAGE, ETAPE, lecture().lectureId(), LECTEUR), LECTURE_MODIFIEE, true);
+        } else {
+            accepter(deroulement.mettreEnPause(pilotage()), "manche-en-pause", true);
+        }
+        accepter(deroulement.passerEtape(pilotage()), "passage-saute", true);
+        horloge.avancer(Duration.ofMinutes(1));
+        assertThat(karaoke().instantane().etatManche()).isEqualTo(EtatManche.EN_PAUSE);
+        assertThat(finsSignalees).isZero();
+
+        var commande = pilotage();
+        var reprise = accepter(deroulement.reprendre(commande), automatique ? "manche-terminee" : "manche-reprise", true);
+        assertThat(reprise.accuse()).isEqualTo(commande.accuse());
+        assertThat(reprise.statutHttp()).isEqualTo(200);
+        assertThat(deroulement.estTerminee()).isEqualTo(automatique);
+        assertThat(finsSignalees).isEqualTo(automatique ? 1 : 0);
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.SAUTE);
+    }
+
+    @Test
+    void retirerLeSeulPassageEnAttenteLaisseLeChantPuisLeVoteSePoursuivre() {
+        ouvrirPremierPassage(true);
+        confirmerCourant();
+        inscrire(SUIVANT);
+        accepter(deroulement.commander(new RetirerPassage(pilotage().acteur(), horloge.maintenant(),
+                ENVOI, cible(SUIVANT))), "file-attente-modifiee", true);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.RETIRE);
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.EN_COURS);
+        assertThat(deroulement.estTerminee()).isFalse();
+
+        horloge.avancer(Duration.ofMinutes(3));
+        assertThat(deroulement.estTerminee()).isFalse();
+        assertThat(finsSignalees).isZero();
+        horloge.avancer(Duration.ofSeconds(30));
+        assertThat(deroulement.estTerminee()).isTrue();
+        assertThat(finsSignalees).isEqualTo(1);
+        assertThat(passage(SUIVANT).etat()).isEqualTo(EtatPassage.RETIRE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void lesDeuxOrdresDeFinDuDernierPassageNeSignalentLaFinDeMancheQuUneFois(boolean lecteurPremier) {
+        ouvrirPremierPassage(true);
+        designer(LECTEUR);
+        declarerLocale(300_000L, OrigineParoles.VERSION_ADAPTEE, 0);
+        confirmerCourant();
+        UUID lectureId = lecture().lectureId();
+        if (lecteurPremier) {
+            horloge.avancer(Duration.ofMillis(299_999));
+            accepter(signaler(Signal.FIN, PASSAGE, ETAPE, lectureId, LECTEUR), "passage-termine", true);
+            horloge.avancer(Duration.ofMillis(1));
+        } else {
+            horloge.avancer(Duration.ofMinutes(5));
+            refuserSansMutation(() -> signaler(Signal.FIN, PASSAGE, ETAPE, lectureId, LECTEUR),
+                    409, "COMMANDE_PERIMEE", null);
+        }
+        assertThat(passage(PASSAGE).traceTerminale().motif())
+                .isEqualTo(lecteurPremier ? TraceTerminale.FIN_LECTURE : TraceTerminale.FIN_PREVUE);
+        assertThat(karaoke().instantane().voteDuPublic().votes()).hasSize(1);
+        horloge.avancer(Duration.ofMinutes(1));
+        assertThat(deroulement.estTerminee()).isTrue();
+        assertThat(finsSignalees).isEqualTo(1);
     }
 
     @Test
@@ -469,6 +699,7 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         refuserSansMutation(() -> confirmer(INTERPRETE, new CiblePassage(PASSAGE, 0), ETAPE),
                 409, "COMMANDE_PERIMEE", null);
         horloge.avancer(Duration.ofSeconds(31));
+        assertThat(horloge.minuteursEnAttente()).isZero();
         CiblePassage appele = cible(PASSAGE);
         var recu = accepter(confirmer(INTERPRETE, appele, ETAPE), "passage-demarre", true);
         assertThat(recu.accuse()).isEqualTo(new AccuseCyclePassage(ENVOI, SOIREE, MANCHE, PASSAGE,
@@ -568,9 +799,26 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(karaoke().instantane().voteDuPublic().votes()).isEmpty();
     }
 
-    @Test
-    void laFinPrevueDuDernierPassageNeTerminePasLaManche() {
-        ouvrirPassage();
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void unPassageSauteParUnJoueurDelegueGardeSaTraceMemeEnFinAutomatique(boolean automatique) {
+        ouvrirPremierPassage(automatique);
+        confirmerCourant();
+        var delegue = new CommandePilotage(new Acteur(Acteur.Type.JOUEUR, INCONNU, SOIREE), UUID.randomUUID(),
+                horloge.maintenant());
+        var saut = accepter(deroulement.passerEtape(delegue), automatique ? "manche-terminee" : "passage-saute", true);
+        assertThat(saut.accuse()).isEqualTo(delegue.accuse());
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.SAUTE);
+        assertThat(passage(PASSAGE).traceTerminale()).isEqualTo(
+                new TraceTerminale("PASSE_PAR_DELEGUE", INCONNU, delegue.recueLe()));
+        assertThat(deroulement.estTerminee()).isEqualTo(automatique);
+        assertThat(finsSignalees).isEqualTo(automatique ? 1 : 0);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void laFinPrevueDuDernierPassageLaisseLeVoteSeCloreAvantUneFinAutomatique(boolean automatique) {
+        ouvrirPremierPassage(automatique);
         var fabrique = new FabriqueKaraoke(Duration.ofSeconds(30));
         assertThat(karaoke().causeDernierMinuteur()).isNull();
         confirmer(INTERPRETE, cible(PASSAGE), ETAPE);
@@ -591,20 +839,180 @@ class DeroulementKaraokeTest extends ContratDeroulementDeManche {
         assertThat(deroulement.recevoir(vote)).isEqualTo(new Accepte(
                 new AccuseVote(ENVOI, SOIREE, MANCHE, PASSAGE, 4, ouverture),
                 Set.of(Destination.SALLE, Destination.CONSOLE, Destination.joueur(INCONNU)), "vote-enregistre", 200));
-        horloge.avancer(Duration.ofSeconds(30));
-        assertThat(fabrique.typeEvenementMinuteur(deroulement)).isEqualTo("vote-clos");
+        horloge.avancer(Duration.ofMillis(29_999));
+        assertThat(deroulement.estTerminee()).isFalse();
+        assertThat(finsSignalees).isZero();
+        horloge.avancer(Duration.ofMillis(1));
+        assertThat(fabrique.typeEvenementMinuteur(deroulement)).isEqualTo(automatique ? "manche-terminee" : "vote-clos");
         assertThat(karaoke().instantane().voteDuPublic().votes()).containsExactly(
                 new EtatVotePassage(PASSAGE, ouverture, horloge.maintenant(), null, horloge.maintenant(),
                         List.of(new VoteRecu(INCONNU, 4, ouverture))));
         assertThat(deroulement.points()).isEmpty();
+        assertThat(deroulement.estTerminee()).isEqualTo(automatique);
+        assertThat(finsSignalees).isEqualTo(automatique ? 1 : 0);
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.TERMINE);
+    }
+
+    @Test
+    void unPassageAPlusieursSeConfirmeParNimporteQuelInterpreteEtRefuseLeVoteATous() {
+        deroulement.demarrer();
+        UUID invite = new UUID(0, 50);
+        UUID silencieux = new UUID(0, 51);
+        Acteur public_ = new Acteur(Acteur.Type.JOUEUR, new UUID(0, 52), SOIREE);
+        refuserSansMutation(() -> deroulement.recevoir(inscriptionAvecInvites("moi", List.of(invite, JOUEUR), true)),
+                422, "DONNEES_INVALIDES", null);
+        refuserSansMutation(() -> deroulement.recevoir(inscriptionAvecInvites("absent", List.of(invite), false)),
+                404, "RESSOURCE_INTROUVABLE", null);
+        accepter201(deroulement.recevoir(inscriptionAvecInvites(PASSAGE.toString(), List.of(invite, silencieux), true)));
+        assertThat(passage(PASSAGE).interpretes()).containsExactly(JOUEUR);
+
+        // La pause ne suspend pas les gestes de la File d’attente, réponses aux Invitations comprises.
+        accepter(deroulement.mettreEnPause(pilotage()), "manche-en-pause", true);
+        Accepte acceptation = accepter(repondre(invite, true), "file-attente-modifiee", true);
+        assertThat(acceptation.accuse()).isEqualTo(new AccusePassage(ENVOI, SOIREE, MANCHE, PASSAGE, 1, "ACCEPTER",
+                horloge.maintenant(), EtatPassage.EN_ATTENTE));
+        accepter(deroulement.reprendre(pilotage()), "manche-reprise", true);
+        refuserSansMutation(() -> repondre(new UUID(0, 53), true), 404, "RESSOURCE_INTROUVABLE", null);
+        refuserSansMutation(() -> repondre(invite, false), 409, "COMMANDE_PERIMEE", null);
+
+        accepter(appeler(cible(PASSAGE)), "passage-appele", true);
+        assertThat(karaoke().instantane().file().invitations()).extracting(InvitationPassage::etat)
+                .containsExactly(InvitationPassage.Etat.ACCEPTEE, InvitationPassage.Etat.EXPIREE);
+        UUID etape = karaoke().instantane().cycle().etapeId();
+        var cibleAppel = cible(PASSAGE);
+        accepter(confirmer(new Acteur(Acteur.Type.JOUEUR, invite, SOIREE), cibleAppel, etape), "passage-demarre", true);
+        refuserSansMutation(() -> confirmer(INTERPRETE, cibleAppel, etape), 409, "COMMANDE_PERIMEE", null);
+        refuserSansMutation(() -> confirmer(new Acteur(Acteur.Type.JOUEUR, silencieux, SOIREE), cible(PASSAGE), etape),
+                404, "RESSOURCE_INTROUVABLE", null);
+        horloge.avancer(Duration.ofMinutes(3));
+        assertThat(passage(PASSAGE).etat()).isEqualTo(EtatPassage.TERMINE);
+        for (UUID interprete : List.of(JOUEUR, invite)) {
+            refuserSansMutation(() -> deroulement.recevoir(new VoterPassage(new Acteur(Acteur.Type.JOUEUR, interprete, SOIREE),
+                    horloge.maintenant(), ENVOI, cible(PASSAGE), 5)), 409, "VOTE_INTERDIT", null);
+        }
+        assertThat(deroulement.recevoir(new VoterPassage(public_, horloge.maintenant(), ENVOI, cible(PASSAGE), 5)))
+                .isInstanceOf(Accepte.class);
+    }
+
+    /** Départ d’un Interprète (#205) : sans reçu, même en pause, jamais sur le Passage déjà appelé, refusé s’il est sans effet. */
+    @Test
+    void leDepartDeLInscripteurTransmetLePassageAttenduEtEpargneLePassageAppele() {
+        deroulement.demarrer();
+        UUID invite = new UUID(0, 50);
+        UUID silencieux = new UUID(0, 51);
+        accepter201(deroulement.recevoir(inscriptionAvecInvites(PASSAGE.toString(), List.of(invite, silencieux), true)));
+        accepter(repondre(invite, true), "file-attente-modifiee", true);
+        accepter(deroulement.mettreEnPause(pilotage()), "manche-en-pause", true);
+
+        Accepte depart = accepter(karaoke().retirerJoueurParti(JOUEUR, horloge.maintenant()), "file-attente-modifiee", true);
+
+        assertThat(depart.accuse()).isNull();
+        assertThat(passage(PASSAGE).inscripteurId()).isEqualTo(invite);
+        assertThat(passage(PASSAGE).interpretes()).containsExactly(invite);
+        assertThat(karaoke().instantane().file().invitations()).extracting(InvitationPassage::etat)
+                .containsExactly(InvitationPassage.Etat.ACCEPTEE, InvitationPassage.Etat.EXPIREE);
+        // Un départ sans effet n'est pas accepté : le service ne réécrit pas la Manche pour rien.
+        refuserSansMutation(() -> karaoke().retirerJoueurParti(INCONNU, horloge.maintenant()), 409, "ETAT_INCOMPATIBLE",
+                "aucun Passage en attente");
+
+        accepter(deroulement.reprendre(pilotage()), "manche-reprise", true);
+        accepter(appeler(cible(PASSAGE)), "passage-appele", true);
+        refuserSansMutation(() -> karaoke().retirerJoueurParti(invite, horloge.maintenant()), 409, "ETAT_INCOMPATIBLE",
+                "aucun Passage en attente");
         deroulement.terminer(pilotage());
-        assertThat(fabrique.typeEvenementMinuteur(deroulement)).isEqualTo("manche-terminee");
+        refuserSansMutation(() -> karaoke().retirerJoueurParti(invite, horloge.maintenant()), 409, "ETAT_INCOMPATIBLE", null);
+    }
+
+    private InscrirePassage inscriptionAvecInvites(String chansonId, List<UUID> invites, boolean presents) {
+        UUID id = chansonId.equals(PASSAGE.toString()) ? PASSAGE : UUID.randomUUID();
+        var contenu = new ContenuKaraoke(new Chanson(chansonId, 42, "Titre", "Artiste", null, 180_000L,
+                EtatParoles.SYNCHRONISEES), List.of(new LigneParoles(12_000, "Des paroles")));
+        return new InscrirePassage(INTERPRETE, horloge.maintenant(), ENVOI, new FaitsInscription(id, 1), chansonId,
+                contenu, invites, presents);
+    }
+
+    private ResultatDeCommande repondre(UUID joueur, boolean accepte) {
+        return deroulement.recevoir(new RepondreInvitation(new Acteur(Acteur.Type.JOUEUR, joueur, SOIREE),
+                horloge.maintenant(), ENVOI, cible(PASSAGE), accepte));
+    }
+
+    private void accepter201(ResultatDeCommande resultat) {
+        assertThat(resultat).isInstanceOfSatisfying(Accepte.class, a -> assertThat(a.statutHttp()).isEqualTo(201));
     }
 
     private void ouvrirPassage() {
         deroulement.demarrer();
         inscrire(PASSAGE);
         accepter(appeler(cible(PASSAGE)), "passage-appele", true);
+    }
+
+    @Test
+    void lAccordDEnregistrementVautPourChaqueInterpreteJusquAuDepartSansToucherLInstantane() {
+        refuserSansMutation(() -> accorder(INTERPRETE, new CiblePassage(PASSAGE, 0), true, false, true),
+                409, "ETAPE_INACTIVE", null);
+        deroulement.demarrer();
+        inscrire(PASSAGE);
+        var avant = karaoke().instantane();
+        var accepte = (Accepte) accorder(INTERPRETE, cible(PASSAGE), true, false, true);
+        assertThat(accepte.typeEvenement()).isEqualTo("accord-enregistrement-modifie");
+        assertThat(accepte.aRepublier()).containsExactly(Destination.joueur(JOUEUR));
+        assertThat(accepte.accuse()).isEqualTo(new AccuseAccordEnregistrement(ENVOI, SOIREE, MANCHE, PASSAGE, true,
+                horloge.maintenant()));
+        assertThat(karaoke().instantane()).isEqualTo(avant);
+        // Un choix identique au précédent rend son reçu sans rien republier.
+        assertThat(((Accepte) accorder(INTERPRETE, cible(PASSAGE), true, true, true)).aRepublier()).isEmpty();
+
+        var autre = new Acteur(Acteur.Type.JOUEUR, new UUID(0, 99), SOIREE);
+        refuserSansMutation(() -> accorder(autre, cible(PASSAGE), true, false, true), 403, "ACCES_REFUSE", null);
+        refuserSansMutation(() -> accorder(INTERPRETE, new CiblePassage(INCONNU, 0), true, false, true),
+                404, "RESSOURCE_INTROUVABLE", null);
+        refuserSansMutation(() -> accorder(INTERPRETE, cible(PASSAGE), true, false, false),
+                409, "ENREGISTREMENT_INTERDIT", null);
+        // Pendant l'interdiction, le retrait reste accepté et republié : la vue montre l'accord suspendu.
+        var retrait = (Accepte) accorder(INTERPRETE, cible(PASSAGE), false, true, false);
+        assertThat(retrait.accuse()).isEqualTo(new AccuseAccordEnregistrement(ENVOI, SOIREE, MANCHE, PASSAGE, false,
+                horloge.maintenant()));
+        assertThat(retrait.typeEvenement()).isEqualTo("accord-enregistrement-modifie");
+        assertThat(retrait.aRepublier()).containsExactly(Destination.joueur(JOUEUR));
+        assertThat(karaoke().instantane()).isEqualTo(avant);
+        refuserSansMutation(() -> accorder(INTERPRETE, new CiblePassage(PASSAGE, 7), true, false, true),
+                409, "COMMANDE_PERIMEE", null);
+
+        accepter(appeler(cible(PASSAGE)), "passage-appele", true);
+        assertThat(accorder(INTERPRETE, cible(PASSAGE), false, true, true)).isInstanceOf(Accepte.class);
+        confirmerCourant();
+        refuserSansMutation(() -> accorder(INTERPRETE, cible(PASSAGE), true, false, true),
+                409, "COMMANDE_PERIMEE", null);
+        deroulement.terminer(pilotage());
+        refuserSansMutation(() -> accorder(INTERPRETE, cible(PASSAGE), true, false, true),
+                409, "ETAT_INCOMPATIBLE", null);
+    }
+
+    @Test
+    void lAccordRestePersonnelSansAppelerUnPassageEnPilotageAutomatique() {
+        deroulement.demarrer();
+        inscrire(PASSAGE);
+        var instantaneManuel = karaoke().instantane();
+        var contexte = new ContexteDeManche(SOIREE, MANCHE, reglages(), horloge, () -> finsSignalees++, true);
+        var fabrique = new FabriqueKaraoke(Duration.ofSeconds(30));
+        // Restaurer une File avec un Passage en attente, sans Passage courant.
+        var persiste = new EtatKaraokePersiste(instantaneManuel.file(), instantaneManuel.contenus());
+        deroulement = fabrique.restaurer(contexte, new ReglagesKaraoke(2), persiste, EtatManche.EN_COURS);
+        var avant = karaoke().instantane();
+
+        var resultat = accorder(INTERPRETE, cible(PASSAGE), true, false, true);
+
+        assertThat(resultat).isInstanceOfSatisfying(Accepte.class, accepte -> {
+            assertThat(accepte.typeEvenement()).isEqualTo("accord-enregistrement-modifie");
+            assertThat(accepte.aRepublier()).containsExactly(Destination.joueur(JOUEUR));
+        });
+        assertThat(karaoke().instantane()).isEqualTo(avant);
+    }
+
+    private ResultatDeCommande accorder(Acteur joueur, CiblePassage cible, boolean accord, boolean precedent,
+            boolean autorise) {
+        return deroulement.recevoir(new DefinirAccordEnregistrement(joueur.identifiant(), horloge.maintenant(), ENVOI,
+                cible, accord, precedent, autorise));
     }
 
     private ResultatDeCommande inscrire(UUID id) {

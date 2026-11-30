@@ -53,12 +53,12 @@ for (const [nom, validation] of validations) assert.ok(validation, `Schéma intr
 
 // Les schémas de préparation et d'accès ne doivent jamais devenir des
 // dépendances d'une vue publique, même comme propriété optionnelle.
-function dependances(nom, vues = new Set()) {
-  if (vues.has(nom)) return vues;
+function dependances(nom, vues = new Set(), exclus = new Set()) {
+  if (vues.has(nom) || exclus.has(nom)) return vues;
   vues.add(nom);
   function parcourir(value) {
     if (!value || typeof value !== 'object') return;
-    if (value.$ref?.startsWith('#/$defs/')) dependances(value.$ref.split('/').at(-1), vues);
+    if (value.$ref?.startsWith('#/$defs/')) dependances(value.$ref.split('/').at(-1), vues, exclus);
     for (const enfant of Object.values(value)) parcourir(enfant);
   }
   parcourir(schemas.$defs[nom]);
@@ -66,19 +66,40 @@ function dependances(nom, vues = new Set()) {
 }
 // Le fichier local ne sort que vers la Console. Paroles et lecture restent hors de la Manette pour la
 // légèreté de sa vue, pas pour le secret : la vue salle est lisible par un Joueur.
+// Le texte des Propositions de titre ne sort que vers la Console, pour l'arbitrage du Blind test.
 const interditsParVue = {
-  salle: ['FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg'],
-  console: ['ParolesDuPassage'],
-  joueur: ['LectureDeChanson', 'ParolesDuPassage', 'FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg'],
+  salle: ['FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg', 'InvitationEnAttente', 'InvitationEmise',
+    'InvitationRecue', 'InvitationRecueFreestyle', 'AccordEnregistrement', 'AccuseAccordEnregistrement', 'PropositionJugee',
+    'SignalementGroupe'],
+  console: ['ParolesDuPassage', 'InvitationEmise', 'InvitationRecue', 'InvitationRecueFreestyle',
+    'AccordEnregistrement', 'AccuseAccordEnregistrement'],
+  joueur: ['LectureDeChanson', 'ParolesDuPassage', 'FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg',
+    'InvitationEnAttente', 'PropositionJugee', 'SignalementGroupe'],
 };
+const secretsCommuns = ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
+  'AppairageEcranDeSalle', 'AccesEcranDeSalle',
+  'InscriptionAnimateur', 'MorceauDuCatalogue', 'ResultatsCatalogueMusical', 'SelectionComposee', 'SelectionDemandee',
+  'ContactDuLieu', 'ListeContacts', 'RecuInscriptionContact', 'InscriptionContact', 'DesinscriptionContact',
+  'ExportContactsCsv', 'NomDeCleDAssistant', 'CleDAssistant', 'ListeClesDAssistant', 'CleDAssistantGeneree'];
+// Seule la Délégation (#67) apporte à une Manette les photos en attente, sans leur JPEG : le reste de la vue
+// garde la règle commune, et la Délégation n’emprunte aucun bloc ni secret de la Console.
+const delegationManette = 'DelegationManette';
 for (const [vue, destination] of [['VueSalle', 'salle'], ['VueConsole', 'console'], ['VueManette', 'joueur'],
   ['EvenementSalle', 'salle'], ['EvenementConsole', 'console'], ['EvenementJoueur', 'joueur']]) {
-  const utilisees = dependances(vue);
-  for (const prive of ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
-    'InscriptionAnimateur', ...interditsParVue[destination]]) {
+  const utilisees = dependances(vue, new Set(), destination === 'joueur' ? new Set([delegationManette]) : new Set());
+  for (const prive of [...secretsCommuns, ...interditsParVue[destination]]) {
     assert.ok(!utilisees.has(prive), `${vue} contient un schéma interdit : ${prive}`);
   }
 }
+const deleguees = dependances(delegationManette);
+for (const prive of [...secretsCommuns, 'LectureDeChanson', 'ParolesDuPassage', 'FichierAudioLocal', 'ImageJpeg',
+  'InvitationEnAttente', 'InvitationEmise', 'InvitationRecue', 'InvitationRecueFreestyle', 'PropositionJugee',
+  'BlocKaraokeConsole', 'BlocBlindTestConsole', 'BlocPhotosConsole', 'VueConsole', 'EtatQuiz',
+  'AccordEnregistrement', 'AccuseAccordEnregistrement']) {
+  assert.ok(!deleguees.has(prive), `${delegationManette} contient un schéma interdit : ${prive}`);
+}
+assert.ok(dependances('VueSalle').has(delegationManette) === false
+  && dependances('VueConsole').has(delegationManette) === false, 'La Délégation de Manette ne sort que vers la Manette');
 
 function valider(schema, valeur, contexte) {
   const validation = validations.get(schema);
@@ -106,9 +127,18 @@ for (const [chemin, element] of Object.entries(ouvert.paths)) {
     assert.ok(operation.operationId, `${methode} ${chemin} sans operationId`);
     assert.ok(!operations.has(operation.operationId), `operationId dupliqué : ${operation.operationId}`);
     operations.set(operation.operationId, { ...operation, chemin, methode });
+    // Seules les photos de la salle (#72) déposent des octets : jamais de son (ADR 0005).
+    if (operation.requestBody) {
+      assert.ok(Object.keys(operation.requestBody.content).every((type) => ['application/json', 'image/jpeg'].includes(type)),
+        `${operation.operationId} : aucun dépôt audio dans le contrat HTTP`);
+    }
     const session = operation.security.some((securite) => 'sessionAnimateur' in securite);
+    // Une route d’Animateur ouverte au Joueur délégué (#67) garde le jeton CSRF de la session, facultatif
+    // seulement parce que le jeton Bearer du Joueur n’a pas de session à protéger.
+    const delegue = operation.security.some((securite) => 'jetonJoueur' in securite);
     if (session && ['post', 'put', 'patch', 'delete'].includes(methode)) {
-      assert.ok(operation.parameters?.some((p) => p.in === 'header' && p.name === 'X-CSRF-TOKEN' && p.required),
+      const csrf = operation.parameters?.find((p) => p.in === 'header' && p.name === 'X-CSRF-TOKEN');
+      assert.ok(csrf && (csrf.required || (delegue && /session Animateur/.test(csrf.description ?? ''))),
         `${operation.operationId} : protection CSRF manquante`);
     }
   }
@@ -121,10 +151,22 @@ assert.deepEqual([chansonIdChemin.minLength, chansonIdChemin.maxLength],
 assert.equal(chansonIdCorps.maxLength, 128, 'chansonId : 128 caractères au plus');
 assert.equal(ouvert.components.securitySchemes.jetonJoueur.scheme, 'bearer');
 assert.equal(ouvert.components.securitySchemes.cleEcran.scheme, 'bearer');
+assert.equal(ouvert.components.securitySchemes.jetonEcranDeSalle.scheme, 'bearer');
+assert.deepEqual([...operations.values()]
+  .filter(operation => operation.security.some(accès => 'jetonEcranDeSalle' in accès))
+  .map(operation => operation.operationId).sort(), [
+  'consulterPhoto', 'consulterQrCodeSoiree', 'declarerInstrumentales', 'declarerLectureChanson', 'designerLecteurChanson',
+  'releverPositionLecture', 'retrouverEtatSalle', 'signalerDisponibiliteMusiqueDAttente',
+  'signalerErreurLectureChanson', 'signalerFinLectureChanson', 'suivreSalleInstallee',
+].sort());
 assert.ok(Object.values(asynchrone.operations).every((operation) => operation.action === 'send'),
   'Le serveur ne reçoit aucune commande métier par STOMP.');
 
-const parcours = await Promise.all(['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke', 'musique-attente', 'blindtest', 'pilotage-manuel', 'photos'].map(async nom => ({
+const nomsParcours = ['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke',
+  'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'freestyle', 'freestyle-a-plusieurs', 'delegation',
+  'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms', 'contacts', 'heure-de-fin',
+  'exclusion', 'equipes', 'assistant', 'signalements'];
+const parcours = await Promise.all(nomsParcours.map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));
 const couvertes = new Set();
@@ -138,15 +180,60 @@ for (const { nom, exemples } of parcours) {
       ? `/topic/joueurs/${vue.joueurId}`
       : `/topic/soirees/${vue.soiree.id}/${canal}`;
     projections.push({ destination, vue, revision, instant: Date.parse(instant), contexte });
+    // Une Manette ne voit que ses propres Invitations. Au Karaoké, les Invitations
+    // expirées restent visibles après la sortie du Passage de la File.
+    const blocPassages = vue.karaoke ?? vue.freestyle;
+    const courant = blocPassages?.courant;
+    if (canal === 'joueur' && blocPassages) {
+      const siens = new Map(blocPassages.mesPassagesEnAttente.map(p => [p.passageId, p]));
+      for (const invitation of blocPassages.invitationsEmises) {
+        const attente = siens.get(invitation.passageId) ?? vue.karaoke?.prochainsPassages.find(p => p.passageId === invitation.passageId);
+        const passage = attente ?? (courant?.passageId === invitation.passageId ? courant : null);
+        if (!attente) {
+          assert.ok(vue.karaoke, `${contexte} : invitation émise pour le Passage d’autrui ou sorti de la File du Freestyle`);
+          assert.equal(invitation.etat, 'EXPIREE', `${contexte} : invitation encore visible hors de la File`);
+        }
+        if (passage) {
+          assert.equal(passage.interpretes[0].joueurId, vue.joueurId, `${contexte} : invitation émise pour le Passage d’autrui`);
+          assert.equal(passage.numero, invitation.numero, `${contexte} : numéro du Passage incohérent`);
+        }
+        assert.notEqual(invitation.invite.joueurId, vue.joueurId, `${contexte} : invitation émise vers soi`);
+      }
+      for (const invitation of blocPassages.invitationsRecues) {
+        assert.ok(!siens.has(invitation.passage.passageId), `${contexte} : invitation reçue pour un Passage personnel`);
+        assert.equal(invitation.inscrivant.joueurId, invitation.interpretes[0].joueurId,
+          `${contexte} : l’inscrivant n’est pas le premier Interprète`);
+      }
+    }
     // Le courant du Passage suit l'état de la Manche porté par le bloc : échéance d'appel nulle exactement
     // en pause, état EN_PAUSE seulement dans une Manche en pause.
-    const courant = vue.karaoke?.courant;
     if (courant) {
-      const enPause = vue.karaoke.etat === 'EN_PAUSE';
+      const enPause = blocPassages.etat === 'EN_PAUSE';
       if (courant.etat === 'APPELE') {
         assert.equal(courant.echeanceAppelLe === null, enPause, `${contexte} : échéance d'appel incohérente avec la pause`);
       }
       if (courant.etat === 'EN_PAUSE') assert.ok(enPause, `${contexte} : Passage EN_PAUSE hors d'une Manche en pause`);
+    }
+    // Couplets du Freestyle à plusieurs (#74) : l'ordre ne contient que les Interprètes du Passage, chaque
+    // Couplet revient au rang (numero − 1) mod n, et seule la Manette annoncée porte monCoupletAnnonce.
+    const couplets = vue.freestyle?.courant?.couplets;
+    if (couplets) {
+      const ids = couplets.ordre.map(i => i.joueurId);
+      assert.deepEqual([...ids].sort(), courant.interpretes.map(i => i.joueurId).sort(),
+        `${contexte} : ordre des Couplets différent des Interprètes`);
+      for (const couplet of [couplets.courant, couplets.suivant].filter(Boolean)) {
+        assert.equal(couplet.interprete.joueurId, ids[(couplet.numero - 1) % ids.length], `${contexte} : Couplet hors de l'ordre`);
+        assert.equal(couplet.premiereMesure, (couplet.numero - 1) * couplets.mesuresParCouplet + 1, `${contexte} : première mesure`);
+        assert.equal(couplet.derniereMesure, couplet.numero * couplets.mesuresParCouplet, `${contexte} : dernière mesure`);
+      }
+      assert.equal(couplets.suivant?.numero ?? null, couplets.courant.numero < couplets.nombreCouplets ? couplets.courant.numero + 1 : null,
+        `${contexte} : Couplet suivant incohérent`);
+      if (canal === 'joueur') {
+        assert.equal(vue.freestyle.monCoupletAnnonce,
+          couplets.suivantAnnonce && couplets.suivant?.interprete.joueurId === vue.joueurId, `${contexte} : annonce personnelle`);
+      }
+    } else if (canal === 'joueur' && vue.freestyle) {
+      assert.equal(vue.freestyle.monCoupletAnnonce, false, `${contexte} : annonce sans Couplets`);
     }
   }
 
@@ -208,9 +295,19 @@ for (const { nom, exemples } of parcours) {
         || etape.reponse?.code === 'ETAPE_INACTIVE';
       if (!transitoire && precedent) {
         if (empreinte === precedent.empreinte) {
-          assert.equal(etape.statut, precedent.statut, `${etape.nom} : statut répété modifié`);
-          assert.deepEqual(etape.reponse, precedent.corps, `${etape.nom} : reçu répété modifié`);
-        } else assert.equal(etape.reponse?.code, 'ENVOI_REUTILISE', `${etape.nom} : contenu réutilisé`);
+          if (etape.operationId === 'creerCampagneSms') {
+            assert.equal(etape.statut, 200, `${etape.nom} : consultation de la Campagne existante`);
+            for (const champ of ['id', 'texte', 'demandeeLe']) {
+              assert.equal(etape.reponse[champ], precedent.corps[champ], `${etape.nom} : ${champ} a changé`);
+            }
+          } else {
+            assert.equal(etape.statut, precedent.statut, `${etape.nom} : statut répété modifié`);
+            assert.deepEqual(etape.reponse, precedent.corps, `${etape.nom} : reçu répété modifié`);
+          }
+        } else {
+          const code = etape.operationId === 'creerCampagneSms' ? 'CLE_IDEMPOTENCE_REUTILISEE' : 'ENVOI_REUTILISE';
+          assert.equal(etape.reponse?.code, code, `${etape.nom} : contenu réutilisé`);
+        }
       } else if (!transitoire) reutilisations.set(cle, {
         empreinte, statut: etape.statut, corps: etape.reponse,
       });
@@ -275,7 +372,7 @@ for (const { nom, exemples } of parcours) {
       valider(schema, vue, `${schema} : bloc Quiz inchangé`);
       const validation = validations.get(schema);
       for (const modeEnCours of [null, 'QUIZ', 'BLIND_TEST', 'KARAOKE', 'FREESTYLE']) {
-        const sansQuiz = { ...vue, modeEnCours, ...(schema === 'VueManette' && modeEnCours === 'KARAOKE'
+        const sansQuiz = { ...vue, modeEnCours, ...(schema === 'VueManette' && ['KARAOKE', 'FREESTYLE'].includes(modeEnCours)
           ? { derniereReponse: null, resultatPersonnel: null } : {}) };
         delete sansQuiz.quiz;
         valider(schema, sansQuiz, `${schema} : ${modeEnCours}, bloc Quiz absent`);
@@ -316,23 +413,27 @@ for (const { nom, exemples } of parcours) {
 
   // Valider les échanges puis les livrer au vrai module ES de Vue synchronisée.
   const synchro = exemples.resynchronisation;
-  const canalSynchro = synchro.destination.endsWith('/salle') ? 'salle'
-    : synchro.destination.endsWith('/console') ? 'console' : 'joueur';
-  const [schemaEtat, schemaEvenement] = {
-    salle: ['EtatSalle', 'EvenementSalle'], console: ['EtatConsole', 'EvenementConsole'],
-    joueur: ['EtatManette', 'EvenementJoueur'],
-  }[canalSynchro];
-  valider(schemaEtat, synchro.etat, 'Capture de reconnexion');
-  retenirProjection(canalSynchro, synchro.etat.vue, synchro.etat.revision, synchro.etat.heureServeur,
-    'Capture de reconnexion');
-  assert.ok(synchro.etat.abonnementId);
-  for (const evenement of synchro.tampon) {
-    valider(schemaEvenement, evenement, 'Événement de reconnexion');
-    retenirProjection(canalSynchro, evenement.donnees, evenement.revision, evenement.emisLe,
-      'Événement de reconnexion');
-    assert.equal(evenement.soireeId, synchro.etat.vue.soiree.id);
+  if (synchro) {
+    const canalSynchro = synchro.destination.endsWith('/salle') ? 'salle'
+      : synchro.destination.endsWith('/console') ? 'console' : 'joueur';
+    const [schemaEtat, schemaEvenement] = {
+      salle: ['EtatSalle', 'EvenementSalle'], console: ['EtatConsole', 'EvenementConsole'],
+      joueur: ['EtatManette', 'EvenementJoueur'],
+    }[canalSynchro];
+    valider(schemaEtat, synchro.etat, 'Capture de reconnexion');
+    retenirProjection(canalSynchro, synchro.etat.vue, synchro.etat.revision, synchro.etat.heureServeur,
+      'Capture de reconnexion');
+    assert.ok(synchro.etat.abonnementId);
+    for (const evenement of synchro.tampon) {
+      valider(schemaEvenement, evenement, 'Événement de reconnexion');
+      retenirProjection(canalSynchro, evenement.donnees, evenement.revision, evenement.emisLe,
+        'Événement de reconnexion');
+      assert.equal(evenement.soireeId, synchro.etat.vue.soiree.id);
+    }
+    await rejouerReconnexion(synchro);
+  } else {
+    assert.equal(exemples.evenements.length, 0, `Parcours ${nom} : les événements exigent une resynchronisation.`);
   }
-  await rejouerReconnexion(synchro);
 
   // Les captures HTTP et événements d'une même destination décrivent une seule
   // chronologie. Les compteurs d'autres destinations restent indépendants.

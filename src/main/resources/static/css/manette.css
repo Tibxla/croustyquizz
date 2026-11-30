@@ -13,17 +13,46 @@
   font-size: 1.125rem;
 }
 
+/* En-tête d'une ligne (#280) : le mot-symbole, le pseudo, la pastille de connexion et le menu. */
 .manette__entete {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--espace-3);
+  gap: var(--espace-2);
   color: var(--texte-2);
-  font-size: 0.9375rem;
 }
-.manette__entete strong {
+.manette__entete .marque { flex: none; font-size: 1.0625rem; }
+.manette__pseudo {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--texte);
+  font-weight: 700;
 }
+/* Tout va bien : un point seul, son texte reste lu par le lecteur d'écran. */
+.manette__entete .connexion { font-size: 0; gap: 0; }
+/* Coupure : le bandeau prend toute la ligne sous l'en-tête. */
+.manette__entete .coupure { order: 1; flex-basis: 100%; }
+.manette__menu-bouton { flex: none; gap: var(--espace-2); padding-inline: var(--espace-3); }
+.manette__menu-bouton[aria-expanded="true"] { background: var(--fond-3); border-color: var(--texte-3); }
+
+/* Le menu regroupe les actions secondaires sous l'en-tête. */
+.menu--manette {
+  display: grid;
+  gap: var(--espace-3);
+  padding: var(--espace-4);
+  border: 1px solid var(--fond-4);
+  border-radius: var(--rayon-grand);
+  background: var(--fond-2);
+  box-shadow: var(--ombre);
+}
+.menu__titre { font-size: 1.25rem; text-wrap: balance; }
+.menu--manette .commun__liste { display: grid; gap: var(--espace-1); padding-bottom: var(--espace-2); }
+.menu--manette > .bouton { justify-content: flex-start; gap: var(--espace-2); }
+.manette__buzz { color: var(--texte-2); text-align: center; }
 
 .manette__titre {
   font-size: 1.5rem;
@@ -36,12 +65,35 @@
   color: var(--texte-2);
 }
 
+/* Transition entre Manches (#123). */
+.manette__transition {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.manette__transition .chiffres {
+  color: var(--orange);
+}
+
+/* L'action du moment reste à portée du pouce, collée en bas, zone de sécurité comprise (#280). */
 .manette__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--espace-2);
-  margin-top: auto;
+  margin: auto calc(-1 * var(--espace-4)) calc(-1 * (var(--espace-5) + env(safe-area-inset-bottom)));
+  padding: var(--espace-3) var(--espace-4) calc(var(--espace-4) + env(safe-area-inset-bottom));
+  background: var(--fond-0);
+}
+.manette__actions:not(:has(> :not([hidden]))) { display: none; }
+
+/* Aucun texte sous 16 px sur la Manette (#280, M1) : le corps y monte à 1,125rem. */
+.manette .champ__aide, .manette .ticket__quoi, .manette .karaoke__position, .manette .karaoke__attente,
+.manette .mon-ticket__etiquette--texte, .manette .karaoke__etat-invitations, .manette .commun__personnel {
+  font-size: 1rem;
 }
 
 /* Le ticket du Joueur : son numéro se lit de loin, d'un coup d'œil. La souche
@@ -113,4 +165,170 @@
   0% { transform: none; box-shadow: none; }
   30% { transform: translate(0, 2px) rotate(-0.4deg); }
   100% { transform: translate(-4px, 14px) rotate(-3deg); box-shadow: var(--ombre); }
+}
+
+.manette__pilotage {
+  gap: 0;
+  padding: 0 var(--espace-4);
+}
+.manette__pilotage-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espace-2);
+  padding-block: var(--espace-2) var(--espace-4);
+}
+.manette__pilotage-actions > .bouton { white-space: normal; padding-inline: var(--espace-2); }
+.manette__pilotage-actions > .bouton--action,
+.manette__pilotage-actions:not(:has([data-libre-action="TERMINER"]:not([hidden]))) > .bouton,
+.manette__ajout-manche { grid-column: 1 / -1; }
+.manette__ajout-manche {
+  margin-top: var(--espace-2);
+  padding-top: var(--espace-3);
+  border-top: 1px solid var(--fond-3);
+}
+.manette__confirmation {
+  margin-top: var(--espace-4);
+}
+
+.manette__contact {
+  font-size: 1rem;
+  border-top: 1px solid var(--fond-3);
+  padding-top: var(--espace-2);
+}
+.manette__contact .bouton--lien {
+  padding-inline: 0;
+  white-space: normal;
+  text-align: left;
+}
+
+.contact-dialogue {
+  overflow-wrap: anywhere;
+}
+.contact-dialogue__entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--espace-2);
+}
+.contact-dialogue__entete h2 {
+  align-self: center;
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.contact-dialogue__fermer {
+  flex: 0 0 44px;
+  padding-inline: 0;
+}
+.contact-dialogue__statut:empty {
+  margin: 0;
+}
+.contact-dialogue__formulaire,
+.contact-dialogue__noms {
+  display: grid;
+  gap: var(--espace-3);
+}
+.contact-dialogue__noms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.contact-dialogue__mention {
+  color: var(--texte-2);
+}
+.contact-dialogue__consentement {
+  display: flex;
+  align-items: center;
+  gap: var(--espace-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+.contact-dialogue__consentement input {
+  flex: 0 0 1.375rem;
+  block-size: 1.375rem;
+  accent-color: var(--citron);
+}
+
+/* Invités d'un Passage à plusieurs (#138, #74) : une ligne par Joueur, la case à
+   gauche du pseudo. Commun au Karaoké et au Freestyle, hors de tout « .champ ». */
+.karaoke__invites { display: grid; gap: var(--espace-2); margin: 0; padding: 0; border: 0; }
+.karaoke__invites legend { padding: 0; font-weight: 700; }
+.karaoke__invite { display: flex; gap: var(--espace-2); align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.karaoke__invite input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--citron); }
+/* « Tes Enregistrements » : présentés par le Karaoké pendant sa Manche, par la coquille sinon (#208).
+   Les règles vivent ici, car karaoke.css quitte la page avec le module. */
+.manette__enregistrements { display: contents; }
+.enregistrements,
+.enregistrements__liste {
+  display: grid;
+  gap: var(--espace-4);
+  min-width: 0;
+}
+.enregistrements__fichier {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.enregistrements__fichier a.bouton {
+  color: var(--texte);
+  text-decoration: none;
+  white-space: normal;
+}
+.enregistrements audio {
+  max-width: 100%;
+}
+
+/* Ta Délégation (#67) : les pouvoirs confiés par l'Animateur, au-dessus de la vue de jeu.
+   Un panneau comme ceux de la Console, en boutons ordinaires : le citron reste à l'action du jeu. */
+.delegation { overflow-wrap: anywhere; }
+.delegation__corps { padding-block: var(--espace-2); }
+.delegation__corps,
+.delegation__bloc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+}
+.delegation__bloc + .delegation__bloc {
+  padding-top: var(--espace-4);
+  border-top: 3px dotted var(--fond-4);
+}
+.delegation__bloc h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+/* Deux classes : photos.css, chargée après, donne à .photos__ligne une colonne de vignette. Ici, le texte du Passage
+   prend toute la largeur et ses boutons passent dessous, au lieu de l'écraser sur un téléphone. */
+.delegation .delegation__passage {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--espace-2);
+}
+.delegation__passage strong { font-variant-numeric: tabular-nums; }
+
+/* Écran d'Exclusion (#11) : l'annonce remplace la Manette, sans reprise possible. */
+.manette__exclusion { display: grid; gap: var(--espace-3); margin-block: var(--espace-4); text-align: center; }
+.manette__exclusion h1 { margin: 0; }
+.manette__exclusion h1:focus { outline: none; }
+
+/* Choix de l'Équipe (#342) : au-dessus de la Manche, tant que le Joueur peut choisir. */
+.manette__equipe { display: grid; gap: var(--espace-3); }
+.manette__equipe h2 { margin: 0; }
+.equipe__liste { display: grid; gap: var(--espace-2); margin: 0; padding: 0; list-style: none; }
+.equipe__liste .bouton { width: 100%; }
+.equipe__creation { display: grid; gap: var(--espace-2); }
+
+/* Gestion des Équipes par un Joueur délégué EQUIPES (#343) : le panneau de la Console, sans le réglage. */
+.manette__gestion-equipes { display: grid; gap: var(--espace-3); }
+.manette__gestion-equipes h2 { margin: 0; }
+.equipes-console__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+.equipes-console__ligne > span { flex: 1 1 auto; }
+.equipes-console__ligne + .equipes-console__ligne { margin-top: var(--espace-1); }
+.equipes-console__edition { display: flex; flex-wrap: wrap; gap: var(--espace-2); width: 100%; }
+.equipes-console__creation { display: grid; gap: var(--espace-2); }
+
+/* Avertissement (#31) : la Manette ne montre que l'écran de changement de pseudo ; les zones du mode ne sont pas modifiées. */
+.manette--averti [data-principale],
+.manette--averti .manette__actions {
+	display: none;
+}
+.champ__erreur {
+	margin: 0.25rem 0 0.5rem;
+	color: #b3261e;
 }

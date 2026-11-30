@@ -3,6 +3,7 @@ package fr.croustyquizz.tempsreel;
 import java.util.UUID;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.manche.PilotageDeSoiree;
 
 /** Vérifie la portée et le rôle avant consultation ou commande. */
 public final class AccesAuxVues {
@@ -14,6 +15,12 @@ public final class AccesAuxVues {
 		if (role != null && acteur.type() != role) {
 			throw new Refuse(403, "ACCES_REFUSE", "Cet accès ne permet pas cette opération.").exception();
 		}
+	}
+	public static void verifierPilotage(Acteur acteur, PilotageDeSoiree pilotage, boolean gesteOuvertAuxJoueurs) {
+		if (gesteOuvertAuxJoueurs && pilotage.joueurPeutPiloter(acteur)) {
+			return;
+		}
+		verifier(acteur, acteur.soireeId(), Acteur.Type.ANIMATEUR);
 	}
 	public static boolean autorise(Acteur acteur, String destination) {
 		return Canaux.salle(acteur.soireeId()).equals(destination)

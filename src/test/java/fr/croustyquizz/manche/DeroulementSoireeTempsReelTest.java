@@ -1,5 +1,7 @@
 package fr.croustyquizz.manche;
 
+import static fr.croustyquizz.Attentes.PLAFOND;
+import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -16,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.tomcat.websocket.WsWebSocketContainer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,13 +39,14 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.tempsreel.Canaux;
 import fr.croustyquizz.tempsreel.RegistreAbonnements;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "croustyquizz.quiz.actif=false")
 @ActiveProfiles("recette")
 @Import({TestcontainersConfiguration.class, SocleMancheJpaTest.Configuration.class})
 class DeroulementSoireeTempsReelTest {
@@ -51,6 +55,8 @@ class DeroulementSoireeTempsReelTest {
 	private static final String PILOTER_MANCHE = "piloterManche";
 	private static final String COMMANDES = "/commandes";
 	@LocalServerPort private int port;
+	/** Animateur du Lieu qui crée les Soirées : ses requêtes partent sans Bearer, avec sa session. */
+	private SessionAnimateurHttp proprietaire;
 	@Autowired private JsonMapper json;
 	@Autowired private Horloge horloge;
 	@Autowired private RegistreAbonnements abonnements;
@@ -58,6 +64,11 @@ class DeroulementSoireeTempsReelTest {
 	private final SimpleAsyncTaskExecutor executeur = new SimpleAsyncTaskExecutor("soiree-stomp-");
 	private final List<StompSession> sessions = new ArrayList<>();
 	private final List<WebSocketStompClient> clients = new ArrayList<>();
+
+	@BeforeEach
+	void connecterLeProprietaire() throws Exception {
+		proprietaire = SessionAnimateurHttp.ouvrir(port, json);
+	}
 
 	@AfterEach
 	void fermerLesConnexions() {
@@ -73,7 +84,7 @@ class DeroulementSoireeTempsReelTest {
 				Map.of("titre", "Soirée ouverte devant la salle", "format", "SOLO", "pilotage", "MANUEL"), null, 201);
 		UUID soiree = UUID.fromString(creation.path("id").asString());
 		String racine = "/api/soirees/" + soiree;
-		String animateur = "demo:ANIMATEUR:" + soiree + ":" + UUID.randomUUID();
+		String animateur = null; // la session du propriétaire, pas de Bearer de démonstration
 		String cleEcran = envoyer("creerAccesEcran", HttpMethod.POST, racine + "/acces-ecran", animateur, null, null, 200)
 				.path("cleEcran").asString();
 		var salle = abonner(cleEcran, Canaux.salle(soiree), "salle", "retrouverEtatSalle");
@@ -108,7 +119,7 @@ class DeroulementSoireeTempsReelTest {
 				Map.of("titre", "Soirée de deux Manches", "format", "SOLO", "pilotage", "MANUEL"), null, 201);
 		UUID soiree = UUID.fromString(creation.path("id").asString());
 		String racine = "/api/soirees/" + soiree;
-		String animateur = "demo:ANIMATEUR:" + soiree + ":" + UUID.randomUUID();
+		String animateur = null; // la session du propriétaire, pas de Bearer de démonstration
 		String seconde = ajouterManche(racine, animateur);
 		String premiere = ajouterManche(racine, animateur);
 		envoyer("ordonnerManches", HttpMethod.PUT, racine + "/ordre-des-manches", animateur,
@@ -176,6 +187,7 @@ class DeroulementSoireeTempsReelTest {
 
 		UUID cleFin = UUID.randomUUID();
 		var fin = commander(PILOTER_SOIREE, pilotageSoiree, animateur, "TERMINER", cleFin, 200);
+		var revisionsFinales = new ArrayList<Long>();
 		for (var ecran : fluxApresRechargement) {
 			lire(ecran, "manche-terminee");
 			var evenement = lire(ecran, "soiree-terminee");
@@ -183,11 +195,36 @@ class DeroulementSoireeTempsReelTest {
 			assertThat(evenement.at("/donnees/mancheActive").isNull()).isTrue();
 			assertThat(evenement.at("/donnees/modeEnCours").isNull()).isTrue();
 			assertThat(capturer(racine, ecran).path("vue")).isEqualTo(evenement.path("donnees"));
+			revisionsFinales.add(evenement.path("revision").asLong());
 		}
 		var refusee = commander(PILOTER_MANCHE, pilotageSeconde, animateur, "METTRE_EN_PAUSE", UUID.randomUUID(), 409);
 		assertThat(refusee.path("code").asString()).isEqualTo("ETAT_INCOMPATIBLE");
 		assertThat(commander(PILOTER_SOIREE, pilotageSoiree, animateur, "MANCHE_SUIVANTE", cleSuivante, 200)).isEqualTo(suivante);
 		assertThat(commander(PILOTER_SOIREE, pilotageSoiree, animateur, "TERMINER", cleFin, 200)).isEqualTo(fin);
+
+		horlogeFactice.avancer(Duration.ofHours(9));
+		var salleDansLaNuit = abonner(cleEcran, Canaux.salle(soiree), "salle", "retrouverEtatSalle");
+		var captureDeNuit = capturer(racine, salleDansLaNuit);
+		assertThat(captureDeNuit.at("/vue/soiree/etat").asString()).isEqualTo("TERMINEE");
+		assertThat(captureDeNuit.path("revision").asLong()).isEqualTo(revisionsFinales.get(1));
+
+		horlogeFactice.avancer(Duration.ofHours(15).minusMillis(1));
+		assertThat(capturer(racine, console).path("revision").asLong()).isEqualTo(revisionsFinales.getFirst());
+		assertThat(capturer(racine, manette).path("revision").asLong()).isEqualTo(revisionsFinales.getLast());
+		horlogeFactice.avancer(Duration.ofMillis(1));
+		for (var ecran : List.of(console, manette)) {
+			var repli = capturer(racine, ecran);
+			assertThat(repli.path("revision").asLong()).isZero();
+			assertThat(repli.at("/vue/soiree/etat").asString()).isEqualTo("TERMINEE");
+			assertThat(repli.at("/vue/classement")).isEqualTo(captureDeNuit.at("/vue/classement"));
+		}
+		// La clé d’Écran expire après 12 h. L’Animateur peut demander la capture de salle.
+		envoyer("reglerMusiqueDAttente", HttpMethod.PUT, racine + "/musique-attente", animateur,
+				Map.of("etat", "COUPEE"), null, 200);
+		var repliSalle = envoyer("retrouverEtatSalle", HttpMethod.GET, racine + "/etat/salle", animateur, null, null, 200);
+		assertThat(repliSalle.path("revision").asLong()).isZero();
+		assertThat(repliSalle.at("/vue/classement")).isEqualTo(captureDeNuit.at("/vue/classement"));
+		assertThat(repliSalle.at("/vue/musiqueAttente/etat").asString()).isEqualTo("COUPEE");
 	}
 
 	private void verifierDemarrage(List<Abonnement> flux, String manche, int ordre) throws InterruptedException {
@@ -216,6 +253,8 @@ class DeroulementSoireeTempsReelTest {
 		var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
 		if (jeton != null) {
 			requete.header("Authorization", "Bearer " + jeton);
+		} else {
+			requete.headers(entetes -> entetes.addAll(proprietaire.entetes()));
 		}
 		if (cle != null) {
 			requete.header("Idempotency-Key", cle.toString());
@@ -235,10 +274,14 @@ class DeroulementSoireeTempsReelTest {
 		var client = new WebSocketStompClient(websocket);
 		clients.add(client);
 		client.setMessageConverter(new JacksonJsonMessageConverter());
-		var connexion = new StompHeaders();
-		connexion.set("Authorization", "Bearer " + jeton);
+		var connexion = jeton == null ? proprietaire.connexionStomp() : new StompHeaders();
+		if (jeton != null) {
+			connexion.set("Authorization", "Bearer " + jeton);
+		}
+		var poigneeDeMain = jeton == null ? proprietaire.poigneeDeMain() : new WebSocketHttpHeaders();
 		var session = client.connectAsync("ws://localhost:" + port + "/ws",
-				new WebSocketHttpHeaders(), connexion, new StompSessionHandlerAdapter() { }).get(5, TimeUnit.SECONDS);
+				poigneeDeMain, connexion, new StompSessionHandlerAdapter() { })
+				.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 		sessions.add(session);
 		UUID id = UUID.randomUUID();
 		var entetes = new StompHeaders();
@@ -249,7 +292,7 @@ class DeroulementSoireeTempsReelTest {
 			@Override public Type getPayloadType(StompHeaders entetes) { return Map.class; }
 			@Override public void handleFrame(StompHeaders entetes, Object corps) { messages.add(json.valueToTree(corps)); }
 		});
-		await().atMost(Duration.ofSeconds(3)).until(() -> abonnements.estInstalle(id, canal));
+		await().atMost(PLAFOND).until(() -> abonnements.estInstalle(id, canal));
 		return new Abonnement(jeton, ecran, operation, id, session, messages);
 	}
 
@@ -259,7 +302,7 @@ class DeroulementSoireeTempsReelTest {
 	}
 
 	private static JsonNode lire(Abonnement abonne, String type) throws InterruptedException {
-		var evenement = abonne.messages().poll(3, TimeUnit.SECONDS);
+		var evenement = abonne.messages().poll(PLAFOND_SECONDES, TimeUnit.SECONDS);
 		assertThat(evenement).as("%s sur %s", type, abonne.ecran()).isNotNull();
 		assertThat(evenement.path("type").asString()).isEqualTo(type);
 		return evenement;

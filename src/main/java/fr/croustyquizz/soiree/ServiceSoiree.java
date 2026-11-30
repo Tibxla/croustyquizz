@@ -2,7 +2,9 @@ package fr.croustyquizz.soiree;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -16,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.tempsreel.PublicationDeVues;
 import fr.croustyquizz.tempsreel.VerrousSoiree;
 
@@ -49,11 +52,12 @@ public class ServiceSoiree {
 	private final TransactionTemplate nouvelleTransaction;
 	private final VerrousSoiree verrous;
 	private final PublicationDeVues vues;
+	private final ServiceSalles salles;
 	private final SecureRandom hasard = new SecureRandom();
 
 	ServiceSoiree(DepotDeSoirees depotDeSoirees, DepotDeJoueurs depotDeJoueurs, Clock horloge, TirageDeCode tirage,
 			FiltreDePseudos filtre, PlatformTransactionManager transactions, VerrousSoiree verrous,
-			PublicationDeVues vues) {
+			PublicationDeVues vues, ServiceSalles salles) {
 		this.depotDeSoirees = depotDeSoirees;
 		this.depotDeJoueurs = depotDeJoueurs;
 		this.horloge = horloge;
@@ -61,6 +65,7 @@ public class ServiceSoiree {
 		this.filtre = filtre;
 		this.verrous = verrous;
 		this.vues = vues;
+		this.salles = salles;
 		this.nouvelleTransaction = new TransactionTemplate(transactions);
 		this.nouvelleTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
@@ -72,13 +77,60 @@ public class ServiceSoiree {
 	 */
 	@Transactional
 	public Soiree creer(String titre, Format format, Pilotage pilotage) {
-		return depotDeSoirees.save(new Soiree(titre, format, pilotage, horloge.instant()));
+		return creer(titre, format, pilotage, null);
+	}
+
+	@Transactional
+	public Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId) {
+		return creer(titre, format, pilotage, lieuId, null);
+	}
+
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId) {
+		return creer(titre, format, pilotage, lieuId, salleId, null, horloge.instant());
+	}
+
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin,
+			Instant maintenant) {
+		return creer(titre, format, pilotage, lieuId, salleId, heureFin, maintenant, null);
+	}
+
+	/** Création sans heure de fin, avec le réglage de création des Équipes (#343). */
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId,
+			CreationEquipes creationEquipes) {
+		return creer(titre, format, pilotage, lieuId, salleId, null, horloge.instant(), creationEquipes);
+	}
+
+	/**
+	 * Le réglage de création des Équipes (#343) s'écrit dans la même transaction que la Soirée : il n'a de sens qu'en
+	 * Format Équipe, et nul vaut JOUEURS.
+	 */
+	@Transactional
+	Soiree creer(String titre, Format format, Pilotage pilotage, UUID lieuId, UUID salleId, Instant heureFin,
+			Instant maintenant, CreationEquipes creationEquipes) {
+		Salle salle = lieuId == null ? null : salles.choisir(lieuId, salleId);
+		Soiree soiree = new Soiree(titre, format, pilotage, maintenant, lieuId, salle);
+		if (heureFin != null) {
+			soiree.fixerHeureDeFin(heureFin, maintenant);
+		}
+		if (creationEquipes != null && format == Format.EQUIPE) {
+			soiree.reglerCreationEquipes(creationEquipes);
+		}
+		return depotDeSoirees.save(soiree);
 	}
 
 	/** @throws SoireeIntrouvable si aucune Soirée ne porte cet identifiant */
 	@Transactional(readOnly = true)
 	public Soiree consulter(UUID soireeId) {
 		return depotDeSoirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
+	}
+
+	/** Soirées du Lieu, passées et à venir, de la plus récemment créée à la plus ancienne. */
+	@Transactional(readOnly = true)
+	public List<Soiree> duLieu(UUID lieuId) {
+		return depotDeSoirees.findByLieuIdOrderByCreeeLeDescIdDesc(lieuId);
 	}
 
 	/** Distingue une Soirée enregistrée d'une Soirée fictive de démonstration. */
@@ -101,15 +153,13 @@ public class ServiceSoiree {
 	 * @throws SoireeDejaLancee  si la Soirée est en cours ou terminée
 	 */
 	public Soiree ouvrir(UUID soireeId) {
-		Ouverture ouverture = enregistrerOuverture(soireeId);
-		if (ouverture.nouvelle()) {
-			// L'ouverture est déjà validée. Capture la Console et la salle sous le verrou de la Soirée.
-			verrous.executer(soireeId, () -> {
+		return verrous.executer(soireeId, () -> {
+			Ouverture ouverture = enregistrerOuverture(soireeId);
+			if (ouverture.nouvelle()) {
 				vues.publier(soireeId, SOIREE_OUVERTE);
-				return null;
-			});
-		}
-		return ouverture.soiree();
+			}
+			return ouverture.soiree();
+		});
 	}
 
 	private Ouverture enregistrerOuverture(UUID soireeId) {
@@ -129,6 +179,9 @@ public class ServiceSoiree {
 		// Le verrou sérialise les ouvertures d'une même Soirée : la seconde la trouve ouverte et garde son code.
 		Soiree soiree = depotDeSoirees.verrouiller(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
 		if (soiree.getEtat() == EtatSoiree.PREPARATION) {
+			if (soiree.getSalle() != null) {
+				salles.verifierPourOuverture(soiree.getLieuId(), soiree.getSalle());
+			}
 			soiree.ouvrir(tirage.tirer(), horloge.instant());
 			// Écrit maintenant, pour qu'une collision lève ici une exception traduite par Spring.
 			depotDeSoirees.flush();
@@ -140,7 +193,7 @@ public class ServiceSoiree {
 
 	private record Ouverture(Soiree soiree, boolean nouvelle) { }
 
-	private static boolean violeIndex(Throwable refus, String index) {
+	static boolean violeIndex(Throwable refus, String index) {
 		for (Throwable cause = refus; cause != null; cause = cause.getCause()) {
 			if (cause instanceof ConstraintViolationException violation
 					&& index.equals(violation.getConstraintName())) {
@@ -177,6 +230,17 @@ public class ServiceSoiree {
 	 * @throws PseudoDejaPris    si un Joueur de la Soirée le porte déjà, même parti ou exclu
 	 */
 	public ArriveeDeJoueur rejoindre(String saisieDuCode, String pseudo) {
+		return rejoindre(saisieDuCode, pseudo, null);
+	}
+
+	/**
+	 * Arrivée depuis une Manette qui garde le jeton d'un Joueur précédent pour cette Soirée (#11) : s'il désigne un
+	 * Joueur exclu de la Soirée du code, l'arrivée est refusée, quel que soit le pseudo. Tout autre jeton est ignoré.
+	 *
+	 * @param jetonGarde jeton de reconnexion conservé par la Manette, ou {@code null}
+	 * @throws JoueurExclu si ce jeton désigne un Joueur exclu de cette Soirée
+	 */
+	public ArriveeDeJoueur rejoindre(String saisieDuCode, String pseudo, String jetonGarde) {
 		String code = CodeAcces.normaliser(saisieDuCode).orElseThrow(CodeAccesInvalide::new);
 		UUID soireeId = depotDeSoirees.findByCodeAccesAndEtatIn(code, EtatSoiree.AVEC_CODE_ACTIF)
 				.map(Soiree::getId)
@@ -187,6 +251,17 @@ public class ServiceSoiree {
 					.filter(Soiree::accepteLesArrivees)
 					.filter(active -> code.equals(active.getCodeAcces()))
 					.orElseThrow(CodeAccesInvalide::new);
+			if (jetonGarde != null && Secrets.aLaForme(jetonGarde)) {
+				Optional<Joueur> precedent = depotDeJoueurs.findByEmpreinteJeton(Secrets.empreinte(jetonGarde))
+						.filter(trouve -> soireeId.equals(trouve.getSoireeId()));
+				if (precedent.filter(Joueur::isExclu).isPresent()) {
+					throw new JoueurExclu();
+				}
+				if (precedent.filter(Joueur::isAverti).isPresent()) {
+					throw new Refuse(409, "JOUEUR_AVERTI",
+							"L'Animateur t'a demandé de changer de pseudo avant de continuer.").exception();
+				}
+			}
 			ArriveeDeJoueur arrivee = enregistrerArrivee(soiree, pseudo);
 			vues.publier(soireeId, JOUEURS_MODIFIES);
 			return arrivee;

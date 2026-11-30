@@ -18,6 +18,7 @@ const demarre = (champs = {}) => bloc(appel('p', { etat: 'EN_COURS', numeroModif
 
 function banc() {
 	let fin, erreur, refus, lectureEnAttente;
+	let blocagesSon = 0;
 	const commandes = [], gestes = [], chargements = [], etats = [];
 	const lecteur = {
 		debloquer: () => refus ? Promise.reject(refus) : Promise.resolve(),
@@ -34,8 +35,10 @@ function banc() {
 		lecteur, lecteurId: 'ici',
 		envoyer: (methode, chemin, corps) => new Promise((resolve, reject) => commandes.push({ methode, chemin, corps, resolve, reject })),
 		surEtat: etat => etats.push(etat),
+		surSonBloque: () => { blocagesSon++; },
 	});
 	return { cycle, commandes, gestes, chargements, etats, etat: () => cycle.etat().etat,
+		get blocagesSon() { return blocagesSon; },
 		fin: () => fin?.(), erreur: () => erreur?.(),
 		bloquer: () => { refus = new Error('Son bloqué'); }, debloquer: () => { refus = null; },
 		attendreLecture: promesse => { lectureEnAttente = promesse; },
@@ -361,19 +364,21 @@ test('pause, relevé unique, capture sans reprise et reprise sur transition obse
 });
 
 test('le refus de lire produit une erreur unique, la réponse tardive respecte une pause ou une clôture', async () => {
-	for (const issue of ['refus', 'pause', 'clôture']) {
+	for (const issue of ['refus', 'illisible', 'pause', 'clôture']) {
 		const b = await fichierPrepare();
 		let resoudre, rejeter;
 		b.attendreLecture(new Promise((resolve, reject) => { resoudre = resolve; rejeter = reject; }));
 		b.cycle.surVue(demarre(), evenement('passage-demarre'));
-		if (issue === 'refus') rejeter(new DOMException('Bloqué', 'NotAllowedError'));
+		const lectureEnEchec = issue === 'refus' || issue === 'illisible';
+		if (lectureEnEchec) rejeter(new DOMException('Lecture impossible', issue === 'refus' ? 'NotAllowedError' : 'NotSupportedError'));
 		if (issue === 'pause') b.cycle.surVue(demarre({ etat: 'EN_PAUSE' }), capture);
 		if (issue === 'clôture') b.cycle.surVue(bloc(appel('p', { etat: 'TERMINE' })), capture);
-		if (issue !== 'refus') resoudre();
+		if (!lectureEnEchec) resoudre();
 		await terminerMicrotaches();
-		assert.equal(b.etat(), { refus: 'erreur', pause: 'pause', clôture: 'pret' }[issue]);
+		assert.equal(b.etat(), { refus: 'erreur', illisible: 'erreur', pause: 'pause', clôture: 'pret' }[issue]);
 		assert.deepEqual(b.gestes, ['lire', issue === 'pause' ? 'pause' : 'libérer']);
-		assert.equal(b.commandes.filter(c => c.chemin.endsWith('/erreur-lecture')).length, Number(issue === 'refus'));
+		assert.equal(b.commandes.filter(c => c.chemin.endsWith('/erreur-lecture')).length, Number(lectureEnEchec));
+		assert.equal(b.blocagesSon, Number(issue === 'refus'));
 	}
 });
 
@@ -495,4 +500,80 @@ test('un nouvel appel capturé après une lecture déjà jouée réexamine sa vu
 	assert.equal(b.etat(), 'erreur');
 	assert.deepEqual(b.gestes.filter(g => g === 'lire'), ['lire']);
 	assert.equal(b.commandes.filter(c => c.chemin === '/passages/p2/erreur-lecture').length, 1);
+});
+
+test('sans fichier du Lieu, une Chanson de la Bibliothèque de base se prépare par son URL et se déclare comme un fichier local', async () => {
+	const libre = { fichier: '/bibliotheque/chansons/les-lucioles-la-lanterne.mp3', tailleOctets: 2400, licence: 'CC BY-SA 4.0',
+		urlLicence: 'https://creativecommons.org/licenses/by-sa/4.0/deed.fr', urlSource: 'https://example.org/la-lanterne' };
+	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE', bibliotheque: libre };
+	const b = await preparer([], appel('p', { chanson }));
+	assert.deepEqual(b.chargements[0].f, { name: 'les-lucioles-la-lanterne.mp3', size: 2400, url: libre.fichier });
+	b.chargements[0].resolve({ dureeMs: 4000 });
+	await terminerMicrotaches();
+	assert.deepEqual(b.commandes.at(-1).corps, { lecteurId: 'ici', etapeId: 'e-p', numeroModification: 1, source: 'FICHIER_LOCAL',
+		fichier: { nom: 'les-lucioles-la-lanterne.mp3', tailleOctets: 2400, dureeMs: 4000 }, motifParolesSeules: null });
+	// Le fichier du Lieu, s'il existe, l'emporte.
+	const lieu = { name: 'Les Lucioles - La lanterne.mp3', size: 99, webkitRelativePath: 'Musique/Les Lucioles - La lanterne.mp3' };
+	const avecDossier = await preparer([lieu], appel('p', { chanson }));
+	assert.equal(avecDossier.chargements[0].f, lieu);
+});
+
+test('sans dossier, une désignation perdue peut repartir à la vue suivante', async () => {
+	const b = banc();
+	const sansLecteur = bloc(null, null, { lecteurDesigneId: null });
+	b.cycle.reprendreDossier({ fichiers: [], dossier: null, sonDebloque: true, aEteLectrice: false });
+	b.cycle.surVue(sansLecteur, capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur']);
+	b.commandes[0].reject(new Error('Réseau coupé'));
+	await terminerMicrotaches();
+	assert.equal(b.commandes.length, 1, 'la réponse perdue ne déclenche aucune commande');
+	b.cycle.surVue(sansLecteur, capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur', '/lecteur']);
+	b.commandes[1].resolve({ statut: 200 });
+	await terminerMicrotaches();
+	b.cycle.surVue(sansLecteur, capture);
+	assert.equal(b.commandes.length, 2, 'un reçu 2xx attend la vue de désignation');
+});
+
+test('sans dossier, un geste peut relancer une désignation refusée même avec le son actif', async () => {
+	const b = banc();
+	b.cycle.reprendreDossier({ fichiers: [], dossier: null, sonDebloque: true, aEteLectrice: false });
+	b.cycle.surVue(bloc(null, null, { lecteurDesigneId: 'ailleurs' }), capture);
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur']);
+	b.commandes[0].resolve({ statut: 409 });
+	await terminerMicrotaches();
+	assert.equal(b.commandes.length, 1, 'le refus ne déclenche aucune commande');
+	await b.cycle.debloquer();
+	assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur', '/lecteur']);
+});
+
+test('un fichier du Lieu illisible laisse sa chance à la Bibliothèque de base avant les paroles seules', async () => {
+	const url = '/bibliotheque/chansons/la-lanterne.mp3';
+	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE',
+		bibliotheque: { fichier: url, tailleOctets: 2400 } };
+	const lieu = { name: 'Les Lucioles - La lanterne.mp3', size: 99 };
+	for (const lisible of [true, false]) {
+		const b = await preparer([lieu], appel('p', { chanson }));
+		assert.equal(b.chargements[0].f, lieu);
+		b.chargements[0].reject(new Error('Fichier du Lieu illisible'));
+		await terminerMicrotaches();
+		assert.equal(b.chargements[1]?.f.url, url);
+		assert.deepEqual(b.commandes.map(c => c.chemin), ['/lecteur'], 'attend le résultat de la bibliothèque');
+		if (lisible) b.chargements[1].resolve({ dureeMs: 4000 });
+		else b.chargements[1].reject(new Error('Fichier de la bibliothèque illisible'));
+		await terminerMicrotaches();
+		assert.equal(b.commandes.at(-1).chemin, '/passages/p/lecture');
+		assert.equal(b.commandes.at(-1).corps.source, lisible ? 'FICHIER_LOCAL' : 'PAROLES_SEULES');
+		assert.equal(b.commandes.at(-1).corps.motifParolesSeules, lisible ? null : 'FICHIER_ILLISIBLE');
+	}
+});
+
+test('un Passage inscrit avant le retrait de son entrée du catalogue se prépare en paroles seules', async () => {
+	const chanson = { titre: 'La lanterne', artiste: 'Les Lucioles', origine: 'BIBLIOTHEQUE', bibliotheque: null };
+	const homonyme = { name: 'Les Lucioles - La lanterne.mp3', size: 99 };
+	const b = await preparer([homonyme], appel('p', { chanson }));
+	assert.deepEqual(b.chargements, [], 'le fichier homonyme ne remplace pas l’enregistrement retiré');
+	assert.equal(b.commandes.at(-1).chemin, '/passages/p/lecture');
+	assert.equal(b.commandes.at(-1).corps.source, 'PAROLES_SEULES');
+	assert.equal(b.commandes.at(-1).corps.motifParolesSeules, 'FICHIER_ABSENT');
 });

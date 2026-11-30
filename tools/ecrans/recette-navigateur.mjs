@@ -53,16 +53,19 @@ async page => {
 		vue = { ...initiale, ...(ecran === 'console' ? { programme: [manche] } : {}),
 			...(ecran === 'manette' ? { joueurId, eligiblePourMancheActive: true, derniereReponse: null, resultatPersonnel: null } : {}) };
 		await page.goto(`${base}/test/identite.html?soiree=${soireeId}`);
-		await page.locator('select').selectOption(type);
+		await page.locator('#role').selectOption(type);
 		// L'Animateur et l'Écran ont normalement un UUID aléatoire ; fixer le hasard reste une frontière de test.
 		await page.evaluate(id => {
-			const octets = id.replaceAll('-', '').match(/../g).map(h => parseInt(h, 16));
-			crypto.getRandomValues = tableau => { tableau.set(octets); return tableau; };
+			crypto.randomUUID = () => id;
 		}, joueurId.replace('357e', '457e'));
 		// Pour ces deux rôles, l'UUID est choisi par le formulaire ; utiliser celui réellement déposé.
 		await page.locator('button[type=submit]').click();
 		await page.waitForURL(`**/${ecran}.html?**`);
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'Vue synchronisée');
+		if (ecran === 'ecran') {
+			await page.locator('[data-principale]').getByText(/Mode factice/).waitFor();
+		} else {
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		}
 		verifier(await page.locator('[data-principale]').innerText().then(t => t.includes('Mode factice')), 'Module factice monté');
 		for (const [width, height] of tailles) {
 			await page.setViewportSize({ width, height });
@@ -76,9 +79,18 @@ async page => {
 		publier({ ...vue, mancheActive: { ...manche, etat: 'EN_PAUSE' },
 			quiz: { phase: 'EN_PAUSE', question, tempsRestantMs: 10000 } }, 'manche-en-pause');
 		await page.waitForFunction(() => document.querySelector('[data-principale]').textContent.includes('EN_PAUSE'));
-		connexion.close();
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent.includes('Connexion perdue'));
-		await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'Vue synchronisée');
+		if (ecran === 'ecran') {
+			const recapture = page.waitForResponse(reponse => {
+				const url = new URL(reponse.url());
+				return url.pathname.endsWith('/etat/salle') && url.searchParams.has('abonnementId');
+			});
+			connexion.close();
+			await (await recapture).finished();
+		} else {
+			connexion.close();
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent.includes('Connexion perdue'));
+			await page.waitForFunction(() => document.querySelector('[data-connexion]').textContent === 'En direct');
+		}
 		publier({ ...vue, modeEnCours: null, mancheActive: null, quiz: null }, 'manche-terminee');
 		await page.waitForFunction(() => document.querySelector('[data-principale]').childElementCount === 0);
 		verifier(await page.locator('[data-titre]').innerText() === 'Soirée de démonstration', 'Partie commune conservée');

@@ -1,5 +1,6 @@
 package fr.croustyquizz.manche;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -18,7 +19,15 @@ public interface EtatDeSoiree {
 	/** La Soirée est lancée et pas encore terminée. */
 	boolean estEnCours(UUID soireeId);
 
+	/** La Soirée est en cours et son éventuelle Heure de fin n’est pas atteinte. */
+	default boolean peutEnchainer(UUID soireeId, Instant maintenant) {
+		return estEnCours(soireeId);
+	}
+
 	/** La Soirée est terminée. */
 	boolean estTerminee(UUID soireeId);
+
+	/** La Soirée est enregistrée et se trouve dans l’état {@code OUVERTE} ou {@code EN_COURS}. */
+	boolean accepteLesDelegations(UUID soireeId);
 
 }

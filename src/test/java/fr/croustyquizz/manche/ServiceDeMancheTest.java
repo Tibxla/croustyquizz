@@ -1,5 +1,8 @@
 package fr.croustyquizz.manche;
 
+import static fr.croustyquizz.Attentes.PLAFOND;
+import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
+import static fr.croustyquizz.Attentes.retenir;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -14,6 +17,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.transaction.TransactionSystemException;
 import fr.croustyquizz.tempsreel.DiffuseurFactice;
 
@@ -69,11 +75,99 @@ class ServiceDeMancheTest {
 	}
 
 	@Test
+	void passerEtapeRefuseUnePhasePerimeeSansChangerLInstantaneNiPublier() {
+		UUID manche = demarrer();
+		String route = "/commandes";
+		var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "QUESTION_OUVERTE");
+		var action = new DeroulementFactice.ActionFactice(banc.commun.joueurs(soiree).getFirst(), banc.horloge.maintenant());
+		assertThat(banc.service.executer(manche, banc.envoi(soiree, "/action", action),
+				() -> PreparationDeCommande.prete(d -> d.recevoir(action)))).isInstanceOf(Accepte.class);
+		Object avant = banc.service.instantane(soiree, manche);
+		int publications = banc.diffuseur.envois().size();
+
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passer), passer))
+				.isInstanceOfSatisfying(Refuse.class, refus -> {
+					assertThat(refus.statutHttp()).isEqualTo(409);
+					assertThat(refus.code()).isEqualTo("COMMANDE_PERIMEE");
+				});
+		assertThat(banc.service.instantane(soiree, manche)).isEqualTo(avant);
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+
+		var passerEnCorrection = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passerEnCorrection), passerEnCorrection))
+				.isInstanceOf(Accepte.class);
+		assertThat(((DeroulementFactice.Etat) banc.service.instantane(soiree, manche)).etape()).isEqualTo(2);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "REPRENDRE", "TERMINER"})
+	void lesAutresActionsAcceptentUnePhasePerimee(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		if (action == InterventionDeManche.Action.REPRENDRE) {
+			var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
+			assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", pause), pause))
+					.isInstanceOf(Accepte.class);
+		}
+
+		var intervention = new InterventionDeManche(action, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", intervention), intervention))
+				.isInstanceOf(Accepte.class);
+	}
+
+	@Test
+	void unePhaseNulleRejoueLAccuseDUnEnvoiSansPhase() {
+		UUID manche = demarrer();
+		var sansPhase = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null);
+		var envoi = banc.envoi(soiree, "/commandes", sansPhase);
+		var initial = banc.service.piloter(manche, envoi, sansPhase);
+		assertThat(initial).isInstanceOf(Accepte.class);
+		int publications = banc.diffuseur.envois().size();
+
+		var phaseNulle = banc.json.readValue("{\"action\":\"PASSER_ETAPE\",\"phase\":null}", InterventionDeManche.class);
+		var memeEnvoi = new EnvoiDeCommande(envoi.acteur(), envoi.route(), envoi.envoiId(), phaseNulle);
+		var repetition = banc.service.piloter(manche, memeEnvoi, phaseNulle);
+		assertThat(repetition).isInstanceOf(Accepte.class);
+		assertThat(banc.json.writeValueAsString(ReponsesDeCommande.corps(repetition, envoi.route())))
+				.isEqualTo(banc.json.writeValueAsString(ReponsesDeCommande.corps(initial, envoi.route())));
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"", " \t\n", "\u00A0\u202F"})
+	void unePhaseVideOuBlancheEstInvalide(String phase) {
+		assertThatThrownBy(() -> new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, phase))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@ParameterizedTest
+	@EnumSource(value = InterventionDeManche.Action.class, names = {"METTRE_EN_PAUSE", "TERMINER"})
+	void passerEtapeConserveLeRefusDEtatHorsEtapeActive(InterventionDeManche.Action action) {
+		UUID manche = demarrer();
+		String route = "/commandes";
+		var changerEtat = new InterventionDeManche(action, null);
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, changerEtat), changerEtat))
+				.isInstanceOf(Accepte.class);
+		Object avant = banc.service.instantane(soiree, manche);
+		int publications = banc.diffuseur.envois().size();
+
+		var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null, "CORRECTION");
+		assertThat(banc.service.piloter(manche, banc.envoi(soiree, route, passer), passer))
+				.isInstanceOfSatisfying(Refuse.class, refus -> {
+					assertThat(refus.statutHttp()).isEqualTo(409);
+					assertThat(refus.code()).isEqualTo("ETAT_INCOMPATIBLE");
+				});
+		assertThat(banc.service.instantane(soiree, manche)).isEqualTo(avant);
+		assertThat(banc.diffuseur.envois()).hasSize(publications);
+	}
+
+	@Test
 	void repeterUnPilotageRendLeRecuInitialSansRepublierMemeApresRestauration() {
 		UUID manche = demarrer();
 		var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
 		var envoi = banc.envoi(soiree, "/commandes", pause);
-		var initial = banc.service.piloter(manche, envoi, pause);
+		var ancienCorps = banc.json.readTree("{\"action\":\"METTRE_EN_PAUSE\",\"etapeId\":null}");
+		var ancienEnvoi = new EnvoiDeCommande(envoi.acteur(), envoi.route(), envoi.envoiId(), ancienCorps);
+		var initial = banc.service.piloter(manche, ancienEnvoi, pause);
 		int publications = banc.diffuseur.envois().size();
 		banc.registre.retirer(manche);
 		banc.horloge.avancer(Duration.ofHours(1));
@@ -215,15 +309,15 @@ class ServiceDeMancheTest {
 				var premier = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/lent", Map.of()),
 						() -> PreparationDeCommande.prete(d -> {
 							maximum.accumulateAndGet(simultanes.incrementAndGet(), Math::max); entree.countDown();
-							attendre(sortir); simultanes.decrementAndGet();
+							retenir(sortir); simultanes.decrementAndGet();
 							return new Refuse(409, "ETAT_INCOMPATIBLE", "Sans effet.");
 						})));
-				assertThat(entree.await(2, TimeUnit.SECONDS)).isTrue();
+				assertThat(entree.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
 				var filMinuteur = new AtomicReference<Thread>();
 				var minuteur = fils.submit(() -> { filMinuteur.set(Thread.currentThread()); banc.horloge.avancer(Duration.ofSeconds(20)); });
-				await().atMost(Duration.ofSeconds(2)).until(() -> filMinuteur.get() != null && filMinuteur.get().getState() == Thread.State.WAITING);
+				await().atMost(PLAFOND).until(() -> filMinuteur.get() != null && banc.verrous.estAttenduPar(soiree, filMinuteur.get()));
 				assertThat(minuteur.isDone()).isFalse();
-				sortir.countDown(); premier.get(2, TimeUnit.SECONDS); minuteur.get(2, TimeUnit.SECONDS);
+				sortir.countDown(); premier.get(PLAFOND_SECONDES, TimeUnit.SECONDS); minuteur.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 				assertThat(maximum).hasValue(1);
 				assertThat(((DeroulementFactice.Etat) banc.service.instantane(soiree, manche)).etape()).isEqualTo(2);
 			} finally { sortir.countDown(); }
@@ -241,13 +335,13 @@ class ServiceDeMancheTest {
 					filMinuteur.set(Thread.currentThread());
 					banc.horloge.avancer(Duration.ofSeconds(20));
 				});
-				await().atMost(Duration.ofSeconds(2)).until(() -> filMinuteur.get() != null
-						&& filMinuteur.get().getState() == Thread.State.WAITING);
+				await().atMost(PLAFOND).until(() -> filMinuteur.get() != null
+						&& banc.verrous.estAttenduPar(soiree, filMinuteur.get()));
 				var passer = new InterventionDeManche(InterventionDeManche.Action.PASSER_ETAPE, null);
 				assertThat(banc.service.piloter(manche, banc.envoi(soiree, "/commandes", passer), passer)).isInstanceOf(Accepte.class);
 				return rappel;
 			});
-			minuteur.get(2, TimeUnit.SECONDS);
+			minuteur.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 		}
 		assertThat(((DeroulementFactice.Etat) banc.service.instantane(soiree, manche)).etape()).isEqualTo(2);
 		assertThat(banc.diffuseur.envois()).hasSize(publications + 6);
@@ -262,6 +356,7 @@ class ServiceDeMancheTest {
 		var temps = new HorlogeFactice();
 		var filMinuteur = new AtomicReference<Thread>();
 		var expiration = new AtomicReference<java.util.concurrent.Future<?>>();
+		var verrousDeRestauration = new AtomicReference<fr.croustyquizz.tempsreel.VerrousSoiree>();
 		try (var fils = Executors.newSingleThreadExecutor()) {
 			Horloge immediate = new Horloge() {
 				@Override
@@ -272,12 +367,13 @@ class ServiceDeMancheTest {
 					var rappel = fils.submit(() -> { filMinuteur.set(Thread.currentThread()); action.run(); });
 					expiration.set(rappel);
 					// L'ordonnanceur a lancé le rappel avant que programmer ne rende la main à restaurer.
-					await().atMost(Duration.ofSeconds(2)).until(() -> filMinuteur.get() != null
-							&& filMinuteur.get().getState() == Thread.State.WAITING);
+					await().atMost(PLAFOND).until(() -> filMinuteur.get() != null
+							&& verrousDeRestauration.get().estAttenduPar(soiree, filMinuteur.get()));
 					return () -> rappel.cancel(false);
 				}
 			};
 			var restauration = new BancDuSocle(immediate);
+			verrousDeRestauration.set(restauration.verrous);
 			UUID manche = restauration.creer(soiree);
 			restauration.service.demarrer(manche, restauration.envoi(soiree, "/demarrer", Map.of()));
 			restauration.registre.retirer(manche);
@@ -285,7 +381,7 @@ class ServiceDeMancheTest {
 			int publications = restauration.diffuseur.envois().size();
 			restauration.service.instantane(soiree, manche);
 			assertThat(expiration.get()).isNotNull();
-			expiration.get().get(2, TimeUnit.SECONDS);
+			expiration.get().get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 			assertThat(((DeroulementFactice.Etat) restauration.service.instantane(soiree, manche)).etape()).isEqualTo(2);
 			assertThat(restauration.diffuseur.envois()).hasSize(publications + 6);
 			restauration.registre.retirer(manche);
@@ -303,18 +399,18 @@ class ServiceDeMancheTest {
 			try {
 				var premiere = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/premiere", Map.of()),
 						() -> PreparationDeCommande.prete(d -> {
-							ordre.add(1); entree.countDown(); attendre(sortir);
+							ordre.add(1); entree.countDown(); retenir(sortir);
 							return new Refuse(409, "ETAT_INCOMPATIBLE", "Sans effet.");
 						})));
-				assertThat(entree.await(2, TimeUnit.SECONDS)).isTrue();
+				assertThat(entree.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
 				var seconde = fils.submit(() -> {
 					secondFil.set(Thread.currentThread());
 					return banc.service.executer(manche, banc.envoi(soiree, "/seconde", Map.of()),
 							() -> PreparationDeCommande.prete(d -> { ordre.add(2); return new Refuse(409, "ETAT_INCOMPATIBLE", "Sans effet."); }));
 				});
-				await().atMost(Duration.ofSeconds(2)).until(() -> secondFil.get() != null && secondFil.get().getState() == Thread.State.WAITING);
+				await().atMost(PLAFOND).until(() -> secondFil.get() != null && banc.verrous.estAttenduPar(soiree, secondFil.get()));
 				assertThat(ordre).containsExactly(1);
-				sortir.countDown(); premiere.get(2, TimeUnit.SECONDS); seconde.get(2, TimeUnit.SECONDS);
+				sortir.countDown(); premiere.get(PLAFOND_SECONDES, TimeUnit.SECONDS); seconde.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 				assertThat(ordre).containsExactly(1, 2);
 			} finally { sortir.countDown(); }
 		}
@@ -327,14 +423,14 @@ class ServiceDeMancheTest {
 		try (var fils = Executors.newFixedThreadPool(2)) {
 			try {
 				var externe = fils.submit(() -> banc.service.executer(manche, banc.envoi(soiree, "/externe", Map.of()), () -> {
-					preparation.countDown(); attendre(finir);
+					preparation.countDown(); retenir(finir);
 					return PreparationDeCommande.refusee(new Refuse(404, "RESSOURCE_INTROUVABLE", "Contenu absent."));
 				}));
-				assertThat(preparation.await(2, TimeUnit.SECONDS)).isTrue();
+				assertThat(preparation.await(PLAFOND_SECONDES, TimeUnit.SECONDS)).isTrue();
 				var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
 				var autre = fils.submit(() -> banc.service.piloter(manche, banc.envoi(soiree, "/commandes", pause), pause));
-				assertThat(autre.get(2, TimeUnit.SECONDS)).isInstanceOf(Accepte.class);
-				finir.countDown(); assertThat(externe.get(2, TimeUnit.SECONDS)).isInstanceOf(Refuse.class);
+				assertThat(autre.get(PLAFOND_SECONDES, TimeUnit.SECONDS)).isInstanceOf(Accepte.class);
+				finir.countDown(); assertThat(externe.get(PLAFOND_SECONDES, TimeUnit.SECONDS)).isInstanceOf(Refuse.class);
 			} finally { finir.countDown(); }
 		}
 	}
@@ -356,7 +452,7 @@ class ServiceDeMancheTest {
 		var socle = new SocleDeManche(banc.verrous, banc.stockage, banc.stockage, banc.registre,
 				new RegistreDesEnvois(banc.stockage, banc.json),
 				new fr.croustyquizz.tempsreel.PublicationDeVues(banc.assembleur, banc.commun,
-						new fr.croustyquizz.tempsreel.PublicationApresCommit(), banc.diffuseur, evenement -> { }), banc.horloge, banc.json, soireeId -> false);
+						new fr.croustyquizz.tempsreel.PublicationApresCommit(), banc.diffuseur, evenement -> { }), banc.horloge, banc.json, soireeId -> false, java.util.List.of());
 		class ServiceAvecGarde extends ServiceDeManche<ModeFacticeDuSocle.Reglages, DeroulementFactice.Etat> {
 			ServiceAvecGarde() { super(banc.mode, banc.mode, socle); }
 			@Override protected Refuse verifierAvantPreparation(ManchePersistante manche, EnvoiDeCommande envoi, boolean demarrage) {
@@ -392,14 +488,57 @@ class ServiceDeMancheTest {
 		assertThat(banc.diffuseur.envois()).hasSize(avant);
 	}
 
+	@Test
+	void lObservateurApprendLaFinNaturelleUneSeuleFoisDansLaTransaction() {
+		var fins = new java.util.ArrayList<String>();
+		var bancObserve = new BancDuSocle(null, id -> false, java.util.List.of((soireeId, mancheId, maintenant) -> {
+			assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+					.isTrue();
+			fins.add(soireeId + "/" + mancheId + "/" + maintenant);
+		}));
+		UUID manche = bancObserve.creer(soiree);
+		bancObserve.service.demarrer(manche, bancObserve.envoi(soiree, "/demarrer", Map.of()));
+		var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
+		var reprise = new InterventionDeManche(InterventionDeManche.Action.REPRENDRE, null);
+		bancObserve.service.piloter(manche, bancObserve.envoi(soiree, "/commandes", pause), pause);
+		bancObserve.service.piloter(manche, bancObserve.envoi(soiree, "/commandes", reprise), reprise);
+		bancObserve.horloge.avancer(Duration.ofSeconds(40));
+		assertThat(fins).isEmpty();
+
+		bancObserve.horloge.avancer(Duration.ofSeconds(20));
+		assertThat(fins).containsExactly(soiree + "/" + manche + "/" + bancObserve.horloge.maintenant());
+		var terminer = new InterventionDeManche(InterventionDeManche.Action.TERMINER, null);
+		assertThat(bancObserve.service.piloter(manche, bancObserve.envoi(soiree, "/commandes", terminer), terminer))
+				.isInstanceOf(Refuse.class);
+		bancObserve.horloge.avancer(Duration.ofMinutes(5));
+		assertThat(fins).hasSize(1);
+	}
+
+	@Test
+	void lObservateurApprendLaFinCommandeeMaisPasLaClotureParLaSoiree() {
+		var fins = new java.util.ArrayList<UUID>();
+		var bancObserve = new BancDuSocle(null, id -> false,
+				java.util.List.of((soireeId, mancheId, maintenant) -> fins.add(mancheId)));
+		UUID terminee = bancObserve.creer(soiree);
+		bancObserve.service.demarrer(terminee, bancObserve.envoi(soiree, "/demarrer", Map.of()));
+		var terminer = new InterventionDeManche(InterventionDeManche.Action.TERMINER, null);
+		var envoi = bancObserve.envoi(soiree, "/commandes", terminer);
+		bancObserve.service.piloter(terminee, envoi, terminer);
+		bancObserve.service.piloter(terminee, envoi, terminer);
+		assertThat(fins).containsExactly(terminee);
+
+		// La fin de Soirée clôt sa Manche active sans ouvrir de transition (#123, question 1).
+		UUID close = bancObserve.creer(soiree);
+		bancObserve.service.demarrer(close, bancObserve.envoi(soiree, "/demarrer", Map.of()));
+		assertThat(bancObserve.service.terminerPourSoiree(close, bancObserve.envoi(soiree, "/cloture", terminer)))
+				.isInstanceOf(Accepte.class);
+		assertThat(fins).containsExactly(terminee);
+	}
+
 	private UUID demarrer() {
 		UUID manche = banc.creer(soiree);
 		assertThat(banc.service.demarrer(manche, banc.envoi(soiree, "/demarrer", Map.of()))).isInstanceOf(Accepte.class);
 		assertThat(banc.diffuseur.envois()).hasSize(6);
 		return manche;
-	}
-	private static void attendre(CountDownLatch verrou) {
-		try { assertThat(verrou.await(3, TimeUnit.SECONDS)).isTrue(); }
-		catch (InterruptedException interruption) { Thread.currentThread().interrupt(); throw new IllegalStateException(interruption); }
 	}
 }

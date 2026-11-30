@@ -3,6 +3,7 @@ package fr.croustyquizz.soiree;
 import static java.time.temporal.ChronoUnit.MICROS;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -23,6 +24,7 @@ import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.RegistreServicesDeManche;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.SocleDeManche;
+import fr.croustyquizz.tempsreel.AccesAuxVues;
 
 /** Sérialise les transitions de la Soirée et les commandes de Manche avec le même verrou. */
 @Service
@@ -44,14 +46,18 @@ class OrchestrateurDeSoiree {
 		var envoi = new EnvoiDeCommande(acteur, route, envoiId, commande);
 		UUID soireeId = acteur.soireeId();
 		return socle.verrous().executer(soireeId, () -> {
+			AccesAuxVues.verifierPilotage(acteur, socle.pilotage(), commande.action() != CommandeSoiree.Action.TERMINER);
 			ResultatDeCommande precedent = socle.envois().retrouver(envoi);
 			if (precedent != null) {
 				return precedent;
 			}
 			try {
+				if (acteur.type() == Acteur.Type.JOUEUR && commande.mancheId() == null) {
+					throw new Refuse(400, "REQUETE_INVALIDE", "Indique la Manche affichée sur ta Manette.").exception();
+				}
 				return switch (commande.action()) {
-					case LANCER -> lancer(soireeId, envoi);
-					case MANCHE_SUIVANTE -> avancer(soireeId, envoi);
+					case LANCER -> lancer(soireeId, envoi, commande.mancheId());
+					case MANCHE_SUIVANTE -> avancer(soireeId, envoi, commande.mancheId());
 					case TERMINER -> terminer(soireeId, envoi);
 				};
 			} catch (RefusDeCommande refus) {
@@ -68,23 +74,33 @@ class OrchestrateurDeSoiree {
 		return piloter(acteur, route, envoiId, commande);
 	}
 
-	private ResultatDeCommande lancer(UUID soireeId, EnvoiDeCommande envoi) {
+	private ResultatDeCommande lancer(UUID soireeId, EnvoiDeCommande envoi, UUID mancheId) {
 		ManchePersistante premiere = transaction.execute(statut -> {
 			Soiree soiree = verrouiller(soireeId);
+			Instant maintenant = socle.horloge().maintenant();
+			verifierAvantHeureDeFin(soiree, maintenant);
 			UUID cle = EnvoiDeManche.cle(envoi.acteur(), envoi.route(), envoi.envoiId());
 			if (soiree.getEtat() != EtatSoiree.OUVERTE && !soiree.reprendLancement(cle)) {
+				if (mancheId != null && soiree.getEtat() == EtatSoiree.EN_COURS) {
+					throw commandePerimee();
+				}
 				throw incompatible("La Soirée doit être ouverte pour être lancée.");
 			}
 			var programme = socle.depot().deLaSoiree(soireeId);
+			verifierCible(mancheId, programme.isEmpty() ? null : programme.getFirst());
 			if (programme.isEmpty()) {
 				throw new Refuse(409, "PROGRAMME_INCOMPLET", "Ajoute une Manche au programme avant de lancer la Soirée.").exception();
 			}
 			if (programme.stream().anyMatch(manche -> manche.getEtat() != EtatManche.PRETE)) {
 				throw incompatible("Une Manche du programme a déjà démarré.");
 			}
-			programme.forEach(manche -> modes.pourMode(manche.getMode()));
+			for (ManchePersistante manche : programme) {
+				modes.pourMode(manche.getMode()).incompletude(manche).ifPresent(manque -> {
+					throw new Refuse(409, "PROGRAMME_INCOMPLET", manque).exception();
+				});
+			}
 			if (soiree.getEtat() == EtatSoiree.OUVERTE) {
-				soiree.lancer(socle.horloge().maintenant().truncatedTo(MICROS), cle);
+				soiree.lancer(maintenant.truncatedTo(MICROS), cle);
 			}
 			return programme.getFirst();
 		});
@@ -92,15 +108,36 @@ class OrchestrateurDeSoiree {
 		return demarrer(premiere, envoi);
 	}
 
-	private ResultatDeCommande avancer(UUID soireeId, EnvoiDeCommande envoi) {
-		verifierEnCours(soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId)));
+	private ResultatDeCommande avancer(UUID soireeId, EnvoiDeCommande envoi, UUID mancheId) {
+		Soiree soiree = soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId));
+		verifierEnCours(soiree);
+		verifierAvantHeureDeFin(soiree, socle.horloge().maintenant());
 		var programme = socle.depot().deLaSoiree(soireeId);
+		var suivante = programme.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE).findFirst().orElse(null);
+		verifierCible(mancheId, suivante);
 		if (programme.stream().anyMatch(OrchestrateurDeSoiree::estActive)) {
+			if (mancheId != null) {
+				throw commandePerimee();
+			}
 			throw incompatible("Termine la Manche active avant de passer à la suivante.");
 		}
-		return programme.stream().filter(manche -> manche.getEtat() == EtatManche.PRETE).findFirst()
-				.map(manche -> demarrer(manche, envoi))
-				.orElseGet(() -> validerFin(soireeId, envoi));
+		if (suivante != null) {
+			return demarrer(suivante, envoi);
+		}
+		if (soiree.getPilotage() == Pilotage.LIBRE_SERVICE) {
+			throw incompatible("Ajoute une Manche au programme avant de continuer la Soirée.");
+		}
+		return validerFin(soireeId, envoi);
+	}
+
+	private static void verifierCible(UUID mancheId, ManchePersistante suivante) {
+		if (mancheId != null && (suivante == null || !mancheId.equals(suivante.getMancheId()))) {
+			throw commandePerimee();
+		}
+	}
+
+	private static RefusDeCommande commandePerimee() {
+		return new Refuse(409, "COMMANDE_PERIMEE", "La prochaine Manche a changé. Regarde le programme.").exception();
 	}
 
 	private ResultatDeCommande demarrer(ManchePersistante manche, EnvoiDeCommande envoi) {
@@ -109,6 +146,19 @@ class OrchestrateurDeSoiree {
 
 	private ResultatDeCommande terminer(UUID soireeId, EnvoiDeCommande envoi) {
 		verifierEnCours(soirees.findById(soireeId).orElseThrow(() -> new SoireeIntrouvable(soireeId)));
+		return clore(soireeId, envoi);
+	}
+
+	/** Appelé sous le verrou après relecture de l’échéance persistée. */
+	void terminerALEcheance(UUID soireeId, Instant echeance) {
+		var acteurInterne = new Acteur(Acteur.Type.ANIMATEUR, soireeId, soireeId);
+		UUID envoiId = UUID.nameUUIDFromBytes(("heure-fin:" + echeance).getBytes(StandardCharsets.UTF_8));
+		var envoi = new EnvoiDeCommande(acteurInterne, "/interne/soirees/" + soireeId + "/heure-fin", envoiId,
+				new CommandeSoiree(CommandeSoiree.Action.TERMINER));
+		clore(soireeId, envoi);
+	}
+
+	private ResultatDeCommande clore(UUID soireeId, EnvoiDeCommande envoi) {
 		var active = socle.depot().deLaSoiree(soireeId).stream().filter(OrchestrateurDeSoiree::estActive)
 				.findFirst().orElse(null);
 		if (active != null) {
@@ -125,7 +175,6 @@ class OrchestrateurDeSoiree {
 	private ResultatDeCommande validerFin(UUID soireeId, EnvoiDeCommande envoi) {
 		return transaction.execute(statut -> {
 			Soiree soiree = verrouiller(soireeId);
-			verifierEnCours(soiree);
 			var maintenant = socle.horloge().maintenant().truncatedTo(MICROS);
 			soiree.terminer(maintenant);
 			var resultat = new Accepte(new AccuseCommande(envoi.envoiId(), maintenant, soireeId),
@@ -151,6 +200,12 @@ class OrchestrateurDeSoiree {
 	private static void verifierEnCours(Soiree soiree) {
 		if (soiree.getEtat() != EtatSoiree.EN_COURS) {
 			throw incompatible("La Soirée doit être en cours.");
+		}
+	}
+
+	private static void verifierAvantHeureDeFin(Soiree soiree, Instant maintenant) {
+		if (soiree.aAtteintSonHeureDeFin(maintenant)) {
+			throw incompatible("L’Heure de fin de la Soirée est atteinte.");
 		}
 	}
 

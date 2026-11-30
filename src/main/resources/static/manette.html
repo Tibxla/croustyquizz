@@ -12,26 +12,121 @@
 </head>
 <body data-ecran="manette">
 <main class="manette">
-  <header class="coquille__entete"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Manette</span></header>
-  <p class="coupure" role="status" data-connexion>Synchronisation…</p>
-  <div class="coquille__commun">
-      <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
-      <p data-manche>En attente de la prochaine Manche</p>
+  <header class="manette__entete">
+    <span class="marque">Crousty<span class="marque__accent">Quizz</span></span>
+    <span class="manette__pseudo" data-pseudo></span>
+    <p class="connexion" role="status" data-connexion>Connexion…</p>
+    <button type="button" class="bouton manette__menu-bouton" data-menu-bouton><span class="icone icone--menu" aria-hidden="true"></span>Menu</button>
+  </header>
+  <div class="menu menu--manette" id="menu-manette" data-menu hidden>
+    <h1 class="menu__titre" data-titre>Soirée</h1>
+    <details class="replie"><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul><div data-signaler-manette hidden></div></details>
+    <details class="replie"><summary>Classement général</summary><ol class="commun__liste" data-classement></ol></details>
+    <section class="photos--manette" data-photos aria-label="Photo de la salle" hidden></section>
+    <details class="replie delegation" data-delegation hidden></details>
+    <a class="bouton" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
+    <button type="button" class="bouton" data-reprise disabled><span class="icone icone--resynchroniser" aria-hidden="true"></span>Resynchroniser</button>
+  </div>
+  <p class="commun__personnel" data-personnel hidden></p>
+  <p class="avertissement-fin" role="status" data-avertissement-fin></p>
+  <p class="manette__transition" data-zone-transition hidden><span data-transition-annonce></span> <span class="chiffres" data-transition-delai></span></p>
+  <details class="panneau replie manette__pilotage" data-libre-service open hidden>
+    <summary>La soirée</summary>
+    <div class="manette__pilotage-actions">
+      <button class="bouton bouton--action" type="button" data-libre-action="LANCER" hidden disabled>Lancer la Soirée</button>
+      <button class="bouton bouton--action" type="button" data-libre-action="MANCHE_SUIVANTE" hidden disabled>Manche suivante</button>
+      <button class="bouton" type="button" data-libre-action="METTRE_EN_PAUSE" hidden disabled>Mettre en pause</button>
+      <button class="bouton" type="button" data-libre-action="REPRENDRE" hidden disabled>Reprendre</button>
+      <button class="bouton" type="button" data-libre-action="PASSER_ETAPE" hidden disabled>Passer le Passage</button>
+      <button class="bouton" type="button" data-libre-action="MUSIQUE" hidden disabled>Couper la musique</button>
+      <button class="bouton" type="button" data-libre-action="TERMINER" hidden disabled>Terminer la Manche</button>
+      <div class="champ manette__ajout-manche">
+        <label for="mode-libre-service">Mode de jeu</label>
+        <select id="mode-libre-service" disabled>
+          <option value="KARAOKE">Karaoké</option>
+          <option value="BLIND_TEST">Blind test</option>
+        </select>
+        <button class="bouton" type="button" data-libre-action="AJOUTER" aria-describedby="limite-libre-service" disabled>Ajouter une Manche</button>
+        <p class="champ__aide" id="limite-libre-service" data-libre-limite role="status" hidden></p>
+      </div>
     </div>
-  <p class="commun__personnel" data-personnel></p>
+    <dialog class="dialogue" aria-labelledby="titre-libre-confirmation">
+      <h2 id="titre-libre-confirmation"></h2>
+      <form method="dialog" class="dialogue__actions manette__confirmation">
+        <button class="bouton" autofocus>Annuler</button>
+        <button class="bouton bouton--action" type="button" data-libre-confirmer>Confirmer</button>
+      </form>
+    </dialog>
+  </details>
+  <section class="panneau manette__equipe" data-equipe aria-label="Ton Équipe" hidden></section>
+  <section class="panneau manette__gestion-equipes" aria-labelledby="titre-gestion-equipes" data-gestion-equipes hidden>
+    <h2 id="titre-gestion-equipes">Gérer les Équipes</h2>
+    <ul class="commun__liste equipes-console__liste" data-liste-equipes></ul>
+    <form class="equipes-console__creation" data-creer-equipe>
+      <div class="champ">
+        <label for="nom-equipe-geree">Nom d’une nouvelle Équipe</label>
+        <input id="nom-equipe-geree" maxlength="30" autocomplete="off">
+      </div>
+      <button type="submit" class="bouton">Créer l’Équipe</button>
+    </form>
+  </section>
+  <dialog class="dialogue" aria-labelledby="titre-suppression-equipe" data-dialogue-suppression-equipe>
+    <h2 id="titre-suppression-equipe" data-titre-suppression-equipe>Supprimer cette Équipe ?</h2>
+    <p>Ses membres deviennent « sans Équipe » et en choisissent une autre.</p>
+    <div class="dialogue__actions">
+      <button type="button" class="bouton" data-annuler-suppression-equipe autofocus>Annuler</button>
+      <button type="button" class="bouton bouton--action" data-confirmer-suppression-equipe>Supprimer</button>
+    </div>
+  </dialog>
+  <section class="panneau manette__avertissement" data-avertissement-pseudo aria-label="Change de pseudo" hidden></section>
   <section class="coquille__mode" data-principale aria-label="Mode de jeu"></section>
   <p class="manette__aide" data-attente>La prochaine Manche s’affichera ici.</p>
+  <div class="manette__enregistrements" data-enregistrements></div>
   <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p>
-  <section class="commun" aria-label="La Soirée"><details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
-      <details><summary>Classement général</summary><ol class="commun__liste" data-classement></ol></details>
-      <p data-buzz>Aucun Buzz reçu</p></section>
-  <section class="photos--manette" data-photos aria-label="Photo de la salle" hidden></section>
   <div class="manette__actions">
     <p class="envoi" role="status" data-envoi hidden></p>
+    <p class="manette__buzz" data-buzz hidden></p>
     <button type="button" class="bouton bouton--action bouton--grand" data-buzzer hidden disabled>Buzzer</button>
-    <button type="button" class="bouton" data-reprise disabled>Resynchroniser</button>
   </div>
-  <noscript>Active JavaScript pour recevoir la Vue synchronisée.</noscript>
+  <section class="manette__contact" data-contact hidden>
+    <p class="manette__aide" data-contact-fin hidden>La Soirée est terminée. Tu peux garder le lien avec le Lieu.</p>
+    <button class="bouton bouton--lien" type="button">Recevoir les offres du Lieu par SMS</button>
+    <dialog class="dialogue contact-dialogue" aria-labelledby="titre-contact">
+      <div class="contact-dialogue__entete">
+        <h2 id="titre-contact" tabindex="-1" autofocus>Les offres du Lieu par SMS</h2>
+        <button type="button" class="bouton contact-dialogue__fermer" data-fermer-contact aria-label="Fermer le formulaire">
+          <span class="icone icone--fermer" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="contact-dialogue__statut" role="status" tabindex="-1" data-statut-contact></p>
+      <form class="contact-dialogue__formulaire" hidden>
+        <div class="contact-dialogue__noms">
+          <div class="champ">
+            <label for="contact-prenom">Prénom</label>
+            <input id="contact-prenom" name="prenom" autocomplete="given-name" maxlength="120" required>
+          </div>
+          <div class="champ">
+            <label for="contact-nom">Nom</label>
+            <input id="contact-nom" name="nom" autocomplete="family-name" maxlength="120" required>
+          </div>
+        </div>
+        <div class="champ">
+          <label for="contact-numero">Numéro de téléphone</label>
+          <input id="contact-numero" name="numero" type="tel" autocomplete="tel" maxlength="40"
+            aria-describedby="aide-numero-contact" required>
+          <p class="champ__aide" id="aide-numero-contact">Numéro mobile français, au format 06, 07 ou +33.</p>
+        </div>
+        <p class="contact-dialogue__mention" id="mention-contact" data-mention-contact></p>
+        <label class="contact-dialogue__consentement">
+          <input type="checkbox" name="consentement" aria-describedby="mention-contact" required>
+          <span data-declaration-contact></span>
+        </label>
+        <button type="submit" class="bouton bouton--action" data-envoyer-contact>M’inscrire aux offres</button>
+      </form>
+      <button type="button" class="bouton" data-reessayer-contact hidden>Recharger le formulaire</button>
+    </dialog>
+  </section>
+  <noscript>Active JavaScript dans ton navigateur pour suivre la Soirée.</noscript>
 </main>
 </body>
 </html>

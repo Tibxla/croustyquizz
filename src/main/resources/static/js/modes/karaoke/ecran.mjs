@@ -1,10 +1,13 @@
 import { creerInterface, creerTicket, creerUuid, texteAutresPassages } from './commun.mjs';
 import { creerCycleLecture } from './cycle-lecture.mjs';
-import { delaiAppelRestant, determinerLignes, positionChronologique } from './paroles.mjs';
-import { formaterTempsRestant, passageActif, teintePassage, libelleEtatTicketPublic } from './presentation.mjs';
+import { fichierParUrl } from './fichiers.mjs';
+import { determinerLignes, fenetreParoles, positionChronologique } from './paroles.mjs';
+import { enumererInterpretes, formaterTempsRestant, passageActif, teintePassage, libelleEtatTicketPublic } from './presentation.mjs';
 import { delaiVoteRestant, formaterMoyenne, formaterNombreVotes, votesVisiblesSalle } from './vote.mjs';
+import { creerAppelSalle, creerVoteSalle, voteAuCentre } from '../passage/salle.mjs';
 
 const designations = new WeakMap();
+const CLE_FICHIER = 'croustyquizz:fichier-karaoke';
 
 export function monter(zones, contexte) {
 	const document = zones.principale.ownerDocument;
@@ -21,10 +24,11 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	const { lecteur, lecteurId } = audio;
 	const designation = designations.get(audio) ?? { fichiers: null, aEteLectrice: false };
 	designations.set(audio, designation);
-	const ui = creerInterface(zones, contexte, { annoncerConnexion: false }), { e, ecouter } = ui;
+	const ui = creerInterface(zones, contexte), { e, ecouter } = ui;
 	const invitation = e('h2', 'karaoke__invitation'), prochain = e('div', 'karaoke__prochain');
-	const minutes = e('p', 'karaoke__delai chiffres'), paroles = e('div', 'karaoke__paroles');
-	ui.principale.append(invitation, prochain, minutes, paroles);
+	const paroles = e('div', 'karaoke__paroles');
+	const appelSalle = creerAppelSalle(ui), voteSalle = creerVoteSalle(ui);
+	ui.principale.append(appelSalle.element, voteSalle.element, invitation, prochain, paroles);
 	const listeVotes = e('div', 'karaoke__bandeaux-vote');
 	const bandeaux = new Map();
 	listeVotes.hidden = true;
@@ -32,28 +36,66 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	const titre = e('h2', '', 'Ensuite'), file = e('ol', 'rouleau'), autres = e('p');
 	ui.laterale.append(listeVotes, courantAffiche, titre, file, autres);
 
-	const autreLecteur = e('p', '', 'Un autre Écran de salle est désigné pour lire les Chansons.');
-	autreLecteur.hidden = true;
-	ui.principale.append(autreLecteur);
 	let cycle, requetes, ticketCourant, descriptionCourant, etiquetteCourant, blocAffiche, trame, versionParoles, lignes = [], indexAffiche;
-	let votesChronometres = false;
-	function actualiserDossier({ fichiers, sonDebloque } = audio.etat()) {
+	let votesChronometres = false, voteCentre = null;
+	function signalerIncident({ etat, relaisEchoue, autreLecteur }) {
+		audio.signalerIncidentManche?.(etat === 'erreur' || ui.bloc?.lecture?.etat === 'EN_ERREUR' ? 'CHANSON_ILLISIBLE' :
+			relaisEchoue ? 'RELAIS_CHANSON_EN_ECHEC' : autreLecteur ? 'AUTRE_LECTEUR_CHANSON' : null);
+	}
+	const restauration = {
+		memoriser(passageId, { nom, tailleOctets }, url) {
+			try { document.defaultView.sessionStorage.setItem(CLE_FICHIER, JSON.stringify({ lecteurId, passageId, nom, tailleOctets, url })); }
+			catch { /* Le stockage peut être indisponible. */ }
+		},
+		retrouver({ passageId, chanson }, fichiers) {
+			let memoire;
+			try { memoire = JSON.parse(document.defaultView.sessionStorage.getItem(CLE_FICHIER)); }
+			catch { /* Le stockage peut être indisponible. */ }
+			const libre = chanson.bibliotheque;
+			const fichierLibre = libre ? fichierParUrl(libre.fichier, libre.tailleOctets) : null;
+			if (memoire?.lecteurId !== lecteurId || memoire.passageId !== passageId) {
+				return audio.etat().dossier === null ? fichierLibre : null;
+			}
+			const correspond = fichier => fichier.name === memoire.nom && fichier.size === memoire.tailleOctets;
+			if (memoire.url) return fichierLibre?.url === memoire.url && correspond(fichierLibre) ? fichierLibre : null;
+			const candidats = fichiers.filter(correspond);
+			return candidats.length === 1 ? candidats[0] : null;
+		},
+		position(bloc, dureeMs) {
+			return positionChronologique({ ...bloc.courant, maintenant: contexte.maintenantServeur(),
+				enPause: bloc.etat === 'EN_PAUSE', dureeReferenceMs: dureeMs ?? bloc.paroles?.dureeMs ?? Infinity });
+		},
+		sonRefuse: () => audio.etat().sonRefuse,
+	};
+	function actualiserDossier({ fichiers, dossier, sonDebloque, sonRefuse } = audio.etat()) {
 		if (ui.synchronisee && fichiers !== designation.fichiers) {
 			designation.fichiers = fichiers;
-			cycle.choisirDossier(fichiers);
+			if (dossier === null && fichiers) {
+				cycle.reprendreDossier({ fichiers, dossier, sonDebloque, aEteLectrice: designation.aEteLectrice });
+				if (ui.bloc) cycle.surVue(ui.bloc);
+			} else cycle.choisirDossier(fichiers);
 		}
 		if (sonDebloque && !cycle.etat().sonDebloque) void cycle.debloquer({ attendreVue: () => !ui.synchronisee });
+		else if (sonRefuse && ui.synchronisee && ui.bloc && ['sans-dossier', 'son-bloque'].includes(cycle.etat().etat)) {
+			cycle.surVue(ui.bloc);
+		}
 	}
 	function monterCycle() {
 		requetes = new AbortController();
 		const signal = requetes.signal;
 		cycle = creerCycleLecture({
-			lecteur, lecteurId,
-			envoyer: (methode, chemin, corps) => contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
-				{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false }),
+			lecteur, lecteurId, restauration,
+			surSonBloque: audio.signalerBlocage,
+			attendreDisparitionLecteur: audio.attendreDisparitionLecteur,
+			peutDesigner: () => ui.synchronisee,
+			envoyer(methode, chemin, corps) {
+				if (chemin === '/lecteur') audio.memoriserDesignation?.();
+				return contexte.envoyer(methode, `${ui.racine()}${chemin}`, corps,
+					{ entetes: { 'Idempotency-Key': creerUuid() }, signal, annoncer: false });
+			},
 			surEtat(etat) {
 				designation.aEteLectrice = etat.aEteLectrice;
-				autreLecteur.hidden = !etat.autreLecteur;
+				signalerIncident(etat);
 			},
 		});
 		const dossier = audio.etat();
@@ -65,6 +107,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 	function detruireCycle() {
 		requetes.abort();
 		cycle.detruire();
+		audio.signalerIncidentManche?.(null);
 	}
 	monterCycle();
 	const retirerAudio = audio.surChangement(actualiserDossier);
@@ -91,9 +134,14 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		return { bandeau, numero, chanson, interpretes, invitationVote, moyenne, nombre, temps };
 	}
 	function rendreVotes(bloc, maintenant) {
-		const visibles = votesVisiblesSalle(bloc, maintenant);
+		// Le vote montré au centre (#278) ne se répète pas dans la colonne.
+		const visibles = votesVisiblesSalle(bloc, maintenant).filter(vote => vote.passageId !== voteCentre?.passageId);
 		const pause = bloc.etat === 'EN_PAUSE';
 		votesChronometres = false;
+		if (voteCentre) {
+			voteSalle.decompter(voteCentre, { enPause: pause, maintenant });
+			votesChronometres = !pause && delaiVoteRestant(voteCentre, maintenant, pause) > 0;
+		}
 		for (const id of bandeaux.keys()) {
 			if (!visibles.some(vote => vote.passageId === id)) bandeaux.delete(id);
 		}
@@ -106,7 +154,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 				fiche.bandeau.style.setProperty('--teinte', `var(--${teintePassage(vote.numero)})`);
 				fiche.numero.textContent = vote.numero;
 				fiche.chanson.textContent = vote.chanson.titre;
-				fiche.interpretes.textContent = vote.interpretes.map(interprete => interprete.pseudo).join(', ');
+				fiche.interpretes.textContent = enumererInterpretes(vote.interpretes);
 				fiche.invitationVote.hidden = fiche.temps.hidden = !ouvert;
 				fiche.moyenne.hidden = ouvert || vote.moyenneDixiemes == null;
 				fiche.moyenne.textContent = fiche.moyenne.hidden ? '' : formaterMoyenne(vote.moyenneDixiemes);
@@ -144,6 +192,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			etiquetteCourant = ticketCourant.querySelector('.karaoke__etat-ticket');
 			courantAffiche.replaceChildren(ticketCourant);
 		}
+		if (origine?.source === 'capture') ticketCourant?.classList.add('ticket--immobile');
 		if (etiquetteCourant) {
 			const libelle = libelleEtatTicketPublic(courant);
 			if (etiquetteCourant.textContent !== libelle) etiquetteCourant.textContent = libelle;
@@ -167,10 +216,11 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		paroles.style.setProperty('--teinte-passage', `var(--${teintePassage(courant.numero)})`);
 		if (indexEnCours === indexAffiche) return;
 		indexAffiche = indexEnCours;
-		const debut = avantPremiere ? 0 : Math.max(0, indexEnCours - 1);
-		const fin = avantPremiere ? 3 : indexEnCours + 3;
+		// Une ligne chantée longue laisse moins de voisines, pour que la zone principale ne déborde pas (#276).
+		const { debut, fin, longueur } = fenetreParoles(lignes, indexEnCours, avantPremiere);
+		const enCours = `paroles__ligne paroles__ligne--en-cours paroles__chante${longueur === 'tres-longue' ? ' paroles__ligne--longue' : ''}`;
 		paroles.replaceChildren(...lignes.slice(debut, fin).map((ligne, i) => e('p',
-			debut + i === indexEnCours ? 'paroles__ligne paroles__ligne--en-cours paroles__chante' : 'paroles__ligne', ligne.texte)));
+			debut + i === indexEnCours ? enCours : 'paroles__ligne', ligne.texte)));
 	}
 	function actualiserTemps() {
 		const bloc = ui.bloc;
@@ -178,11 +228,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		const maintenant = contexte.maintenantServeur();
 		rendreVotes(bloc, maintenant);
 		if (!passageActif(bloc.courant)) return;
-		if (!minutes.hidden) {
-			const restant = delaiAppelRestant({ ...bloc.courant, maintenant, enPause: bloc.etat === 'EN_PAUSE' });
-			const texte = formaterTempsRestant(restant);
-			if (minutes.textContent !== texte) minutes.textContent = texte;
-		}
+		if (!appelSalle.element.hidden) appelSalle.decompter(bloc.courant, { maintenant, enPause: bloc.etat === 'EN_PAUSE' });
 		rendreParoles(bloc);
 	}
 	function animer() {
@@ -212,27 +258,48 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 			if (!sonDeManche) void contexte.signalerSonDeManche(false);
 		}
 		actualiserDossier();
+		cycle.actualiserRelais();
+		signalerIncident(cycle.etat());
 		const enErreur = lecture?.etat === 'EN_ERREUR';
-		if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
-		else if (enErreur) invitation.textContent = "La musique ne se lance pas. L'Animateur choisit la suite.";
-		else if (appel) invitation.textContent = pause ? 'Prépare-toi · Pause' : 'Prépare-toi';
+		// Pendant le vote (#278), sans Passage en scène, la zone principale montre le vote ; le Passage suivant attend.
+		voteCentre = voteAuCentre(bloc.votes, actif);
+		const chansonVote = voteCentre?.chanson;
+		voteSalle.rendre(voteCentre, { enPause: pause, maintenant: contexte.maintenantServeur(),
+			contenu: chansonVote ? [chansonVote.titre, chansonVote.artiste].filter(Boolean).join(' · ') : '' });
+		if (voteCentre) invitation.textContent = '';
+		else if (!actif) invitation.textContent = passages.length ? 'Prépare-toi.' : 'Choisis ta Chanson sur ta Manette.';
+		else if (enErreur) invitation.textContent = 'Un instant…';
+		else if (appel) invitation.textContent = '';
 		else invitation.textContent = pause ? 'Pause' : '';
 		invitation.hidden = !invitation.textContent;
-		prochain.hidden = Boolean(actif) || !passages.length;
+		prochain.hidden = Boolean(actif) || Boolean(voteCentre) || !passages.length;
 		prochain.replaceChildren(...(prochain.hidden ? [] : [creerTicket(ui, passages[0])]));
-		minutes.hidden = !appel || enErreur;
+		// À l'appel (#277), la zone principale nomme les Interprètes et la Chanson ; le temps passe en second.
+		const chanson = actif?.chanson;
+		appelSalle.rendre(appel && !enErreur ? actif : null, { enPause: pause, maintenant: contexte.maintenantServeur(),
+			contenu: chanson ? [chanson.titre, chanson.artiste].filter(Boolean).join(' · ') : '' });
 		paroles.hidden = !actif || appel || enErreur || !bloc.paroles;
+		// Crédit exigé par la licence d'une Chanson de la Bibliothèque de base, pendant tout son Passage : la coquille
+		// l'affiche dans le pied à la place de celui de la Musique d'attente (ADR 0011).
+		const libre = actif && !appel && actif.chanson.origine === 'BIBLIOTHEQUE' ? actif.chanson.bibliotheque : null;
+		contexte.crediterSonDeManche(libre ? { nature: 'Chanson', titre: actif.chanson.titre, artiste: actif.chanson.artiste,
+			licence: libre.licence } : null);
 		if (paroles.hidden) {
 			paroles.replaceChildren();
 			versionParoles = indexAffiche = undefined;
 		}
 
 		rendreCourant(courant, origine);
-		const suivants = actif ? passages : passages.slice(1);
+		// Dans la colonne, un bandeau de vote prend la place d'un ticket ; deux bandeaux prennent celle du rouleau,
+		// résumé par « et N autres », pour garder le talon entier.
+		const enTete = actif || voteCentre ? passages : passages.slice(1);
+		const bandeauxColonne = votesVisiblesSalle(bloc, contexte.maintenantServeur()).filter(vote => vote !== voteCentre).length;
+		const suivants = enTete.slice(0, [3, 2][bandeauxColonne] ?? 0);
 		file.hidden = !suivants.length; titre.hidden = !suivants.length && !bloc.nombreAutresPassages;
 		file.replaceChildren(...suivants.map(p => { const li = e('li'); li.append(creerTicket(ui, p)); return li; }));
-		autres.hidden = !bloc.nombreAutresPassages;
-		autres.textContent = texteAutresPassages(bloc.nombreAutresPassages);
+		const nombreAutres = bloc.nombreAutresPassages + enTete.length - suivants.length;
+		autres.hidden = !nombreAutres;
+		autres.textContent = texteAutresPassages(nombreAutres);
 		actualiserTemps();
 		planifier();
 	};
@@ -240,6 +307,7 @@ export function creerEcranKaraoke(zones, contexte, dependances) {
 		if (trame !== undefined) cancelAnimationFrame(trame);
 		retirerAudio();
 		detruireCycle();
+		contexte.crediterSonDeManche(null);
 		void contexte.signalerSonDeManche(false);
 	};
 	return { afficher: ui.afficher, demonter: ui.demonter };

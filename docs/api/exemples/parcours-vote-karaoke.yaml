@@ -239,6 +239,70 @@ http:
     code: SERVICE_INDISPONIBLE
     detail: Le service est temporairement indisponible.
     instance: /api/soirees/98000000-0000-4000-8000-000000000001/manches/98000000-0000-4000-8000-000000000002/passages/98000000-0000-4000-8000-000000000041/vote
+- nom: Consultation du Palmarès complet par l’Animateur
+  operationId: consulterPalmaresKaraoke
+  acteur: animateur:11500000-0000-4000-8000-000000000098
+  parametres: { soireeId: 11700000-0000-4000-8000-000000000001 }
+  statut: 200
+  reponse:
+    soireeId: 11700000-0000-4000-8000-000000000001
+    lignes:
+    - passageId: 11700000-0000-4000-8000-000000000042
+      numero: 2
+      rang: 1
+      chanson: &chansonConsultee
+        chansonId: 63726f75-7374-7900-516b-24e8a9d3705e
+        titre: La Chanson fictive
+        artiste: Les Voix
+        album: null
+        dureeMs: 120000
+        etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
+      interpretes: &interpretesConsultes
+      - joueurId: 98000000-0000-4000-8000-000000000003
+        pseudo: Léa
+      nombreVotes: 1
+      moyenneDixiemes: 50
+    - passageId: 11700000-0000-4000-8000-000000000041
+      numero: 1
+      rang: 2
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 1
+      moyenneDixiemes: 40
+    - passageId: 11700000-0000-4000-8000-000000000044
+      numero: 4
+      rang: 3
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 1
+      moyenneDixiemes: 30
+    - passageId: 11700000-0000-4000-8000-000000000043
+      numero: 3
+      rang: null
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 0
+      moyenneDixiemes: null
+- nom: Consultation sans vote clos
+  operationId: consulterPalmaresKaraoke
+  acteur: animateur:11500000-0000-4000-8000-000000000098
+  statut: 200
+  reponse:
+    soireeId: 98000000-0000-4000-8000-000000000001
+    lignes: []
+- nom: Consultation du Palmarès refusée au Joueur
+  operationId: consulterPalmaresKaraoke
+  acteur: joueur:98000000-0000-4000-8000-000000000004
+  statut: 403
+  reponse:
+    type: about:blank
+    title: ACCES_REFUSE
+    status: 403
+    code: ACCES_REFUSE
+    detail: Cet accès ne permet pas cette opération.
+    instance: /api/soirees/98000000-0000-4000-8000-000000000001/palmares-karaoke
 evenements:
 - nom: passage-termine — salle
   canal: salle
@@ -290,6 +354,8 @@ evenements:
             album: null
             dureeMs: 205000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id011
           - joueurId: 98000000-0000-4000-8000-000000000003
             pseudo: Alizé
@@ -336,6 +402,8 @@ evenements:
             album: Album fictif
             dureeMs: 8000
             etatParoles: SYNCHRONISEES
+            origine: LRCLIB
+            bibliotheque: null
           interpretes: &id013
           - joueurId: 98000000-0000-4000-8000-000000000004
             pseudo: Basile
@@ -403,7 +471,10 @@ evenements:
             etat: ESTIMEE
             dureeMs: 0
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -475,6 +546,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -541,6 +614,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id014
         nombrePersonnelEnAttente: 1
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -667,7 +742,10 @@ evenements:
             etat: ESTIMEE
             dureeMs: 0
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -739,6 +817,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id018
         nombrePersonnelEnAttente: 1
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -865,7 +945,10 @@ evenements:
             etat: SUSPENDUE
             dureeMs: null
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -937,6 +1020,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1003,6 +1088,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id021
         nombrePersonnelEnAttente: 1
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1129,7 +1216,10 @@ evenements:
             etat: ESTIMEE
             dureeMs: 0
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: true
@@ -1201,6 +1291,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1267,6 +1359,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id024
         nombrePersonnelEnAttente: 1
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1369,7 +1463,10 @@ evenements:
         votes: *votesPendantAppel
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -1429,6 +1526,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1483,6 +1582,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id027
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1599,7 +1700,10 @@ evenements:
         votes: *votesPendantChant
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -1668,6 +1772,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1722,6 +1828,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id030
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1835,7 +1943,10 @@ evenements:
         votes: *votesSimultanes
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -1908,6 +2019,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -1975,6 +2088,8 @@ evenements:
           nombreVotes: null
         mesPassagesEnAttente: *id033
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -2088,7 +2203,10 @@ evenements:
         votes: *votesApresCloture
         passagesEnAttente: []
         peutGererFile: true
+        invitationsEnAttente: []
         peutReglerLimite: true
+        suggestions: []
+        chansonsFavorites: []
         peutRechercher: true
         lecteurDesigne: false
         peutAppeler: false
@@ -2161,6 +2279,8 @@ evenements:
           nombreVotes: 1
         mesPassagesEnAttente: []
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
@@ -2228,11 +2348,172 @@ evenements:
           nombreVotes: 1
         mesPassagesEnAttente: *id036
         nombrePersonnelEnAttente: 0
+        invitationsEmises: []
+        invitationsRecues: []
         peutRechercher: true
         peutInscrire: true
         motifInscriptionRefusee: null
         peutConfirmerPresence: false
+- nom: Palmarès complet à la fin de la Manche de Karaoké — salle
+  canal: salle
+  message:
+    type: manche-terminee
+    soireeId: 11700000-0000-4000-8000-000000000001
+    revision: 1
+    emisLe: '2026-11-18T21:15:00Z'
+    donnees:
+      soiree: &soireePalmares
+        id: 11700000-0000-4000-8000-000000000001
+        titre: Soirée fictive du Palmarès
+        format: SOLO
+        pilotage: MANUEL
+        etat: EN_COURS
+        codeAcces: VOTES7
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: null
+      modeEnCours: null
+      joueurs: *id005
+      classement: []
+      dernierBuzz: null
+      karaoke: null
+      palmaresKaraoke:
+      - &premierPalmares
+        passageId: 11700000-0000-4000-8000-000000000042
+        numero: 2
+        rang: 1
+        chanson: *id012
+        interpretes: *id013
+        nombreVotes: 1
+        moyenneDixiemes: 50
+      - &deuxiemePalmares
+        passageId: 11700000-0000-4000-8000-000000000041
+        numero: 1
+        rang: 2
+        chanson: *id010
+        interpretes: *id011
+        nombreVotes: 1
+        moyenneDixiemes: 40
+      - &troisiemePalmares
+        passageId: 11700000-0000-4000-8000-000000000044
+        numero: 4
+        rang: 3
+        chanson: *id012
+        interpretes: *id011
+        nombreVotes: 1
+        moyenneDixiemes: 30
+      - &sansVotePalmares
+        passageId: 11700000-0000-4000-8000-000000000043
+        numero: 3
+        rang: null
+        chanson: *id010
+        interpretes: *id013
+        nombreVotes: 0
+        moyenneDixiemes: null
+- nom: Palmarès complet à la fin de la Manche de Karaoké — console
+  canal: console
+  message:
+    type: manche-terminee
+    soireeId: 11700000-0000-4000-8000-000000000001
+    revision: 1
+    emisLe: '2026-11-18T21:15:00Z'
+    donnees:
+      soiree: *soireePalmares
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: null
+      modeEnCours: null
+      joueurs: *id005
+      classement: []
+      dernierBuzz: null
+      karaoke: null
+      programme:
+      - &mancheFiniePalmares
+        id: 11700000-0000-4000-8000-000000000002
+        ordre: 0
+        mode: KARAOKE
+        etat: TERMINEE
+        reglages: *id004
+      - id: 11700000-0000-4000-8000-000000000003
+        ordre: 1
+        mode: KARAOKE
+        etat: EN_ATTENTE
+        reglages: *id004
+      palmaresKaraoke:
+      - *premierPalmares
+      - *deuxiemePalmares
+      - *troisiemePalmares
+      - *sansVotePalmares
+- nom: Palmarès masqué au démarrage de la Manche suivante — salle
+  canal: salle
+  message:
+    type: manche-demarree
+    soireeId: 11700000-0000-4000-8000-000000000001
+    revision: 2
+    emisLe: '2026-11-18T21:16:00Z'
+    donnees:
+      soiree: *soireePalmares
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: &mancheSuivantePalmares
+        id: 11700000-0000-4000-8000-000000000003
+        ordre: 1
+        mode: KARAOKE
+        etat: EN_COURS
+        reglages: *id004
+      modeEnCours: KARAOKE
+      joueurs: *id005
+      classement: []
+      dernierBuzz: null
+      karaoke: null
+      palmaresKaraoke: null
+- nom: Palmarès masqué au démarrage de la Manche suivante — console
+  canal: console
+  message:
+    type: manche-demarree
+    soireeId: 11700000-0000-4000-8000-000000000001
+    revision: 2
+    emisLe: '2026-11-18T21:16:00Z'
+    donnees:
+      soiree: *soireePalmares
+      musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+      mancheActive: *mancheSuivantePalmares
+      modeEnCours: KARAOKE
+      joueurs: *id005
+      classement: []
+      dernierBuzz: null
+      karaoke: null
+      palmaresKaraoke: null
+      programme: [*mancheFiniePalmares, *mancheSuivantePalmares]
 cases:
+- nom: Palmarès de fin de Soirée sur l’Écran de salle
+  schema: VueSalle
+  valeur:
+    soiree:
+      id: 11700000-0000-4000-8000-000000000001
+      titre: Soirée fictive du Palmarès
+      format: SOLO
+      pilotage: MANUEL
+      etat: TERMINEE
+      codeAcces: VOTES7
+    musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+    mancheActive: null
+    modeEnCours: null
+    joueurs: *id005
+    classement: []
+    dernierBuzz: null
+    karaoke: null
+    palmaresKaraoke: [*premierPalmares, *deuxiemePalmares, *troisiemePalmares]
+  valide: true
+- nom: Consultation sans champ lignes refusée
+  schema: PalmaresKaraoke
+  valeur:
+    soireeId: 11700000-0000-4000-8000-000000000001
+  valide: false
+- nom: Consultation avec une propriété inconnue refusée
+  schema: PalmaresKaraoke
+  valeur:
+    soireeId: 11700000-0000-4000-8000-000000000001
+    lignes: []
+    mancheId: 98000000-0000-4000-8000-000000000002
+  valide: false
 - nom: 'Note refusée : zéro'
   schema: VotePassage
   valeur:
@@ -2527,6 +2808,73 @@ cases:
       suivantDemarre: false
       moyenneDixiemes: 40
   valide: true
+- nom: Palmarès complet sur la salle, Passage sans vote compris
+  schema: VueSalle
+  valeur:
+    soiree: *soireePalmares
+    musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+    mancheActive: null
+    modeEnCours: null
+    joueurs: *id005
+    classement: []
+    dernierBuzz: null
+    karaoke: null
+    palmaresKaraoke:
+    - *premierPalmares
+    - *deuxiemePalmares
+    - *troisiemePalmares
+    - passageId: 11700000-0000-4000-8000-000000000045
+      numero: 5
+      chanson: *id010
+      interpretes: *id013
+      rang: 4
+      nombreVotes: 1
+      moyenneDixiemes: 20
+    - *sansVotePalmares
+  valide: true
+- nom: Rang refusé sans vote
+  schema: LignePalmaresKaraoke
+  valeur:
+    passageId: 11700000-0000-4000-8000-000000000043
+    numero: 3
+    chanson: *id010
+    interpretes: *id013
+    rang: 1
+    nombreVotes: 0
+    moyenneDixiemes: null
+  valide: false
+  correction:
+    chemin: [rang]
+    valeur: null
+- nom: Moyenne refusée sans vote dans le Palmarès
+  schema: LignePalmaresKaraoke
+  valeur:
+    passageId: 11700000-0000-4000-8000-000000000043
+    numero: 3
+    chanson: *id010
+    interpretes: *id013
+    rang: null
+    nombreVotes: 0
+    moyenneDixiemes: 30
+  valide: false
+  correction:
+    chemin: [moyenneDixiemes]
+    valeur: null
+- nom: Palmarès interdit sur une Manette
+  schema: VueManette
+  valeur:
+    soiree: *soireePalmares
+    mancheActive: null
+    modeEnCours: null
+    joueurs: *id005
+    classement: []
+    dernierBuzz: null
+    joueurId: 98000000-0000-4000-8000-000000000003
+    eligiblePourMancheActive: false
+    derniereReponse: null
+    resultatPersonnel: null
+    palmaresKaraoke: [*premierPalmares]
+  valide: false
 resynchronisation:
   destination: /topic/joueurs/98000000-0000-4000-8000-000000000004
   routeEtat: /api/soirees/98000000-0000-4000-8000-000000000001/etat/manette

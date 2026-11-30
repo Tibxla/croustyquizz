@@ -4,6 +4,7 @@ import static java.time.temporal.ChronoUnit.MICROS;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -11,11 +12,15 @@ import java.util.function.Supplier;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import fr.croustyquizz.tempsreel.GesteDePilotage;
+
 /**
  * Parcours unique : préparation, verrou de Soirée, transaction, domaine, persistance, publication après commit.
  * Chaque mode déclare un bean qui étend ce service et fournit sa fabrique et sa persistance JPA.
  */
 public class ServiceDeManche<R, E> {
+	private enum EffetSurManche { ENREGISTRER, TERMINER_AVEC_SOIREE, AUCUN }
+
 	private static final Set<Destination> TOUT = Set.of(Destination.SALLE, Destination.CONSOLE, Destination.TOUTES_LES_MANETTES);
 	private final FabriqueDeDeroulement<R, E> fabrique;
 	private final PersistanceDuMode<E> persistance;
@@ -61,6 +66,10 @@ public class ServiceDeManche<R, E> {
 		return new ManchePersistante(UUID.randomUUID(), soireeId, mode(), socle.json().writeValueAsString(valeurs),
 				socle.horloge().maintenant());
 	}
+	/** Ce qui manque à une Manche prête pour être jouée, dit à l'Animateur au lancement ; vide si elle est complète. */
+	public Optional<String> incompletude(ManchePersistante manche) {
+		return Optional.empty();
+	}
 	protected R resoudreReglages(Object reglages) {
 		return socle.json().convertValue(reglages, fabrique.typeReglages());
 	}
@@ -69,12 +78,13 @@ public class ServiceDeManche<R, E> {
 			d.demarrer();
 			return new Accepte(new AccuseCommande(envoi.envoiId(), recueLe, envoi.acteur().soireeId()),
 					TOUT, "manche-demarree");
-		}), EtatManche.EN_COURS, true);
+		}), EtatManche.EN_COURS, true, EffetSurManche.ENREGISTRER);
 	}
 	public ResultatDeCommande piloter(UUID mancheId, EnvoiDeCommande envoi, InterventionDeManche intervention) {
 		return traiter(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-				intervention.appliquer(d, new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))),
-				intervention.etatCible(), false);
+				intervention.appliquer(d, new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe),
+						socle.pilotage().estLibreService(envoi.acteur().soireeId()))),
+				intervention.etatCible(), false, EffetSurManche.ENREGISTRER);
 	}
 	ResultatDeCommande refuserPilotage(UUID mancheId, EnvoiDeCommande envoi, Refuse refus) {
 		return sousTransaction(envoi.acteur().soireeId(), mancheId, () -> {
@@ -85,10 +95,14 @@ public class ServiceDeManche<R, E> {
 		});
 	}
 
-	/** Clôture interne à la Soirée, quelle que soit l'étape de sa Manche active. */
+	/**
+	 * Clôture interne à la Soirée, quelle que soit l'étape de sa Manche active. La Soirée se termine juste après :
+	 * les observateurs de fin de Manche ne sont pas prévenus, aucune transition ne s'ouvre (#123).
+	 */
 	public final ResultatDeCommande terminerPourSoiree(UUID mancheId, EnvoiDeCommande envoi) {
 		return traiter(mancheId, envoi, () -> PreparationDeCommande.prete((d, recueLe) ->
-				d.terminer(new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))), EtatManche.TERMINEE, false);
+				d.terminer(new CommandePilotage(envoi.acteur(), envoi.envoiId(), recueLe))), EtatManche.TERMINEE, false,
+				EffetSurManche.TERMINER_AVEC_SOIREE);
 	}
 	/** La préparation externe est hors verrou ; sa fonction revalide ensuite le domaine sous verrou. */
 	public ResultatDeCommande executer(UUID mancheId, EnvoiDeCommande envoi, Supplier<PreparationDeCommande> preparer) {
@@ -96,17 +110,26 @@ public class ServiceDeManche<R, E> {
 	}
 	protected ResultatDeCommande executer(UUID mancheId, EnvoiDeCommande envoi,
 			Supplier<PreparationDeCommande> preparer, EtatManche etatApresAcceptation) {
-		return traiter(mancheId, envoi, preparer, etatApresAcceptation, false);
+		return traiter(mancheId, envoi, preparer, etatApresAcceptation, false, EffetSurManche.ENREGISTRER);
+	}
+	/**
+	 * Une commande de Soirée conserve les gardes et le reçu de la Manche active, sans modifier son cycle.
+	 * Le déroulement passé à la préparation vaut {@code null} dans ce chemin : elle ne doit pas l'utiliser.
+	 */
+	protected ResultatDeCommande executerPourSoiree(UUID mancheId, EnvoiDeCommande envoi,
+			Supplier<PreparationDeCommande> preparer) {
+		return traiter(mancheId, envoi, preparer, null, false, EffetSurManche.AUCUN);
 	}
 	private ResultatDeCommande traiter(UUID id, EnvoiDeCommande envoi, Supplier<PreparationDeCommande> preparer,
-			EtatManche cible, boolean demarrage) {
+			EtatManche cible, boolean demarrage, EffetSurManche effet) {
 		UUID soireeId = envoi.acteur().soireeId();
 		// Une répétition évite aussi un nouvel appel externe, sans retenir le verrou pendant la préparation.
 		ResultatDeCommande repetition = sousTransaction(soireeId, id, () -> {
 			ManchePersistante manche = charger(id, soireeId);
 			ResultatDeCommande recu = socle.envois().retrouver(envoi);
 			if (recu != null) { return recu; }
-			Refuse refus = verifierAvantPreparation(manche, envoi, demarrage);
+			Refuse refus = verifierPilotage(manche, envoi);
+			if (refus == null) { refus = verifierAvantPreparation(manche, envoi, demarrage); }
 			if (refus != null) { conserver(envoi, refus); }
 			return refus;
 		});
@@ -118,14 +141,20 @@ public class ServiceDeManche<R, E> {
 			if (dejaRecu != null) { return dejaRecu; }
 			ResultatDeCommande resultat = preparation.refus();
 			if (resultat == null) {
-				resultat = verifierEtat(manche, demarrage);
+				resultat = verifierPilotage(manche, envoi);
+				if (resultat == null) { resultat = verifierEtat(manche, demarrage); }
 				if (resultat == null) { resultat = verifierAvantPreparation(manche, envoi, demarrage); }
 				if (resultat == null) {
-					var deroulement = deroulement(manche);
+					var deroulement = effet == EffetSurManche.AUCUN ? null : deroulement(manche);
 					Instant recueLe = socle.horloge().maintenant().truncatedTo(MICROS);
 					resultat = preparation.appliquer().apply(deroulement, recueLe);
 					if (resultat instanceof Accepte accepte) {
-						enregistrer(manche, deroulement, cible, accepte, deroulement.instantane(), recueLe);
+						if (deroulement != null) {
+							enregistrer(manche, deroulement, cible, accepte, deroulement.instantane(), recueLe,
+									effet == EffetSurManche.ENREGISTRER, geste(envoi, demarrage));
+						} else if (!accepte.aRepublier().isEmpty()) {
+							socle.vues().publier(soireeId, accepte);
+						}
 					}
 				}
 			}
@@ -133,6 +162,29 @@ public class ServiceDeManche<R, E> {
 			return resultat;
 		});
 	}
+	private Refuse verifierPilotage(ManchePersistante manche, EnvoiDeCommande envoi) {
+		if (envoi.corps() instanceof InterventionDeManche intervention
+				&& (manche.getEtat() == EtatManche.TERMINEE || intervention.etatCible() == manche.getEtat())
+				&& socle.pilotage().estLibreService(manche.getSoireeId())) {
+			return InterventionDeManche.perimee();
+		}
+		return null;
+	}
+
+	private GesteDePilotage geste(EnvoiDeCommande envoi, boolean demarrage) {
+		if (envoi.acteur().type() != Acteur.Type.JOUEUR || !socle.pilotage().estLibreService(envoi.acteur().soireeId())) {
+			return null;
+		}
+		if (demarrage) {
+			return new GesteDePilotage(envoi.acteur().identifiant(), GesteDePilotage.Action.LANCER_MANCHE);
+		}
+		if (mode().aDesPassages() && envoi.corps() instanceof InterventionDeManche intervention
+				&& intervention.action() == InterventionDeManche.Action.PASSER_ETAPE) {
+			return new GesteDePilotage(envoi.acteur().identifiant(), GesteDePilotage.Action.PASSER_PASSAGE);
+		}
+		return null;
+	}
+
 	/**
 	 * Mutation décidée par le service lui-même, sans envoi ni reçu (par exemple après une préparation externe) :
 	 * verrou, transaction, domaine, persistance et publication, comme une commande. Une Manche qui n'est ni en cours
@@ -148,10 +200,17 @@ public class ServiceDeManche<R, E> {
 			var d = deroulement(manche);
 			ResultatDeCommande resultat = action.apply(d);
 			if (resultat instanceof Accepte accepte) {
-				enregistrer(manche, d, null, accepte, d.instantane(), socle.horloge().maintenant().truncatedTo(MICROS));
+				enregistrer(manche, d, null, accepte, d.instantane(), socle.horloge().maintenant().truncatedTo(MICROS), true, null);
 			}
 			return resultat;
 		});
+	}
+	/**
+	 * Départ d'un Joueur pendant la Manche, par Exclusion ou à sa demande (#205). Un mode qui garde des Joueurs
+	 * dans son état le redéfinit par {@link #appliquer} ; par défaut, il n'y a rien à retirer.
+	 */
+	public void retirerJoueurParti(UUID soireeId, UUID mancheId, UUID joueurId) {
+		// Aucun état commun ne retient le Joueur.
 	}
 	/** Refus de {@link #appliquer} pour une Manche ni en cours ni en pause ; un mode peut le préciser. */
 	protected Refuse refusHorsDeroulement(ManchePersistante manche) {
@@ -197,7 +256,7 @@ public class ServiceDeManche<R, E> {
 			boolean automatique = socle.pilotage().estAutomatique(manche.getSoireeId());
 			// Le service constate estTerminee et persiste la fin naturelle.
 			var contexte = new ContexteDeManche(manche.getSoireeId(), manche.getMancheId(), fabrique.reglagesCommuns(reglages),
-					horloge, () -> { }, automatique);
+					horloge, () -> { }, automatique, socle.pilotage().estLibreService(manche.getSoireeId()));
 			DeroulementDeManche d = manche.getEtat() == EtatManche.PRETE ? fabrique.creer(contexte, reglages)
 					: fabrique.restaurer(contexte, reglages, persistance.charger(manche.getMancheId()), manche.getEtat());
 			horloge.attacher(d);
@@ -216,7 +275,7 @@ public class ServiceDeManche<R, E> {
 			Object apres = d.instantane();
 			if (!Objects.equals(avant, apres)) {
 				enregistrer(manche, d, null, new Accepte(null, TOUT, fabrique.typeEvenementMinuteur(d)), apres,
-						socle.horloge().maintenant());
+						socle.horloge().maintenant(), true, null);
 			}
 			return null;
 		});
@@ -227,14 +286,28 @@ public class ServiceDeManche<R, E> {
 	}
 
 	private void enregistrer(ManchePersistante manche, DeroulementDeManche d, EtatManche cible, Accepte accepte,
-			Object instantane, Instant recueLe) {
+			Object instantane, Instant recueLe, boolean finObservee, GesteDePilotage geste) {
 		EtatManche etatParDefaut = cible == null ? manche.getEtat() : cible;
 		EtatManche etat = d.estTerminee() ? EtatManche.TERMINEE : etatApresAcceptation(etatParDefaut, instantane);
+		boolean fin = etat == EtatManche.TERMINEE && manche.getEtat() != EtatManche.TERMINEE;
+		boolean debut = manche.getEtat() == EtatManche.PRETE && etat != EtatManche.PRETE;
 		manche.changerEtat(etat, recueLe);
+		if (debut) {
+			socle.observateurs().forEach(o -> o.surDebutDeManche(manche.getSoireeId(), manche.getMancheId()));
+		}
+		if (fin && finObservee) {
+			// Avant la persistance et la publication : la vue publiée porte déjà ce que l'observateur enregistre.
+			Instant maintenant = socle.horloge().maintenant();
+			socle.observateurs().forEach(o -> o.surFinDeManche(manche.getSoireeId(), manche.getMancheId(), maintenant));
+		}
 		boolean classementModifie = manche.getMode().compteAuClassementGeneral() && manche.actualiserPoints(d.points());
 		persistance.enregistrer(manche.getMancheId(), instantane);
 		socle.depot().enregistrer(manche);
-		socle.vues().publier(manche.getSoireeId(), accepte, classementModifie);
+		if (geste == null) {
+			socle.vues().publier(manche.getSoireeId(), accepte, classementModifie);
+		} else {
+			socle.vues().publier(manche.getSoireeId(), accepte, classementModifie, geste);
+		}
 		apresEnregistrement(manche, instantane);
 	}
 	private <T> T sousTransaction(UUID soireeId, UUID mancheId, Supplier<T> action) {

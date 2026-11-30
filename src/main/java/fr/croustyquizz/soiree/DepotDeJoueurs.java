@@ -17,4 +17,7 @@ interface DepotDeJoueurs extends JpaRepository<Joueur, UUID> {
 	/** Vrai si un Joueur de la Soirée, même parti ou exclu, porte déjà ce pseudo. */
 	boolean existsBySoireeIdAndPseudoNormalise(UUID soireeId, String pseudoNormalise);
 
+	/** Vrai si un Joueur présent, non exclu, est encore membre de cette Équipe. */
+	boolean existsByEquipeIdAndExcluFalse(UUID equipeId);
+
 }

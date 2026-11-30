@@ -9,13 +9,14 @@ const ouverte = { soiree: { etat: 'OUVERTE' }, modeEnCours: null };
 function monter() {
 	const bouton = new EventTarget();
 	const envois = [];
-	const { contexte, changerEtat } = creerContexte({ soireeId: 's1', resynchroniser() {},
+	const annonces = [];
+	const { contexte, changerEtat } = creerContexte({ soireeId: 's1', resynchroniser() {}, surEnvoi: (...a) => annonces.push(a),
 		envoyer: (methode, route, corps, { signal }) => new Promise((resoudre, rejeter) => {
 			envois.push({ methode, route, corps, signal, resoudre, rejeter });
 		}),
 	});
 	const buzz = monterBuzz(bouton, contexte);
-	return { bouton, buzz, envois, changerEtat, cliquer: () => bouton.dispatchEvent(new Event('click')) };
+	return { bouton, buzz, envois, annonces, changerEtat, cliquer: () => bouton.dispatchEvent(new Event('click')) };
 }
 
 test('le Buzz apparaît hors Manche et attend une vue synchronisée', () => {
@@ -60,4 +61,53 @@ test('la Manette réessaie sur demande avec le même envoi après une confirmati
 	assert.notEqual(envois[2].corps.envoiId, id);
 	buzz.demonter();
 	assert.equal(envois[2].signal.aborted, true);
+});
+
+test('un Buzz accepté s’annonce comme tel, sans jargon (#279)', async () => {
+	const { buzz, changerEtat, cliquer, envois, annonces } = monter();
+	buzz.afficher(ouverte);
+	changerEtat('synchronisee');
+	cliquer();
+	envois[0].resoudre({ statut: 200, corps: {} });
+	await setImmediate();
+	assert.deepEqual(annonces.at(-1), ['accepte', 'Buzz envoyé.']);
+	buzz.demonter();
+});
+
+test('un 429 de la limite de requêtes affiche son detail comme tout refus, sans réessai automatique', async () => {
+	const bouton = new EventTarget();
+	const envois = [];
+	const bandeau = [];
+	const { contexte, changerEtat } = creerContexte({ soireeId: 's1', resynchroniser() { throw new Error('Aucune recapture attendue.'); },
+		envoyer: (methode, route, corps) => new Promise(resoudre => { envois.push({ corps, resoudre }); }),
+		surEnvoi: (etat, detail) => bandeau.push({ etat, detail }),
+	});
+	const buzz = monterBuzz(bouton, contexte);
+	buzz.afficher(ouverte);
+	changerEtat('synchronisee');
+	bouton.dispatchEvent(new Event('click'));
+	const detail = 'Trop de requêtes en peu de temps. Réessaie dans 1 seconde.';
+	envois[0].resoudre({ statut: 429, corps: { status: 429, code: 'TROP_DE_REQUETES', detail } });
+	await setImmediate();
+	await setImmediate();
+
+	assert.deepEqual(bandeau.at(-1), { etat: 'refuse', detail });
+	assert.equal(envois.length, 1);
+	assert.equal(bouton.disabled, false);
+	assert.equal(bouton.textContent, 'Buzzer');
+	bouton.dispatchEvent(new Event('click'));
+	assert.notEqual(envois[1].corps.envoiId, envois[0].corps.envoiId);
+	buzz.demonter();
+});
+
+test('un téléphone en http:// buzze sans crypto.randomUUID, réservé aux contextes sécurisés', t => {
+	Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true });
+	t.after(() => { delete globalThis.crypto.randomUUID; });
+	const { buzz, changerEtat, cliquer, envois } = monter();
+	buzz.afficher(ouverte);
+	changerEtat('synchronisee');
+	cliquer();
+	assert.equal(envois.length, 1);
+	assert.match(envois[0].corps.envoiId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+	buzz.demonter();
 });

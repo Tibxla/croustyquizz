@@ -7,8 +7,11 @@ import static org.mockito.Mockito.doThrow;
 import fr.croustyquizz.ContratApi;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.*;
+import fr.croustyquizz.passage.CorpsPassage;
 import fr.croustyquizz.passage.PortsDePassageFactices;
+import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -68,6 +71,26 @@ class KaraokeHttpTest {
         verifier("consulterChanson", envoyer(HttpMethod.GET, racine + "/chansons/" + IdentifiantsChanson.encoder(1), joueur, null, null), 409);
     }
 
+    // Comme leurs voisines, les deux routes de l'Enregistrement lisent tout corps *+json (#239).
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"application/problem+json", "application/vnd.croustyquizz+json"})
+    void lEnregistrementLitLesCorpsPlusJsonCommeLesRoutesVoisines(String typeContenu) throws Exception {
+        UUID manche = demarrer(); String racine = racine(manche);
+        var type = MediaType.parseMediaType(typeContenu);
+        var inscription = envoyer(HttpMethod.POST, racine + "/passages", joueur,
+                Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(1)), null);
+        verifier("inscrirePassage", inscription, 201);
+        UUID passage = UUID.fromString(json.readTree(inscription.getBody()).path("passageId").asString());
+        var accord = envoyer(HttpMethod.PUT, racine + "/passages/" + passage + "/accord-enregistrement", joueur,
+                "{\"accord\":true,\"numeroModification\":0}", UUID.randomUUID(), type);
+        verifier("definirAccordEnregistrement", accord, 200);
+        assertThat(json.readTree(accord.getBody()).path("accord").asBoolean()).isTrue();
+        var autorisation = envoyer(HttpMethod.PUT, racine + "/autorisation-enregistrement", animateur,
+                "{\"autorise\":false}", UUID.randomUUID(), type);
+        verifier("reglerAutorisationEnregistrement", autorisation, 200);
+        assertThat(json.readTree(autorisation.getBody()).path("autorise").asBoolean(true)).isFalse();
+    }
+
     @Test void lesSchemasFermesEtEntiersStrictsPrecedentLIdentite() throws Exception {
         UUID manche = demarrer(); String racine = racine(manche);
         for (String corps : List.of("{}", "{\"envoiId\":null,\"chansonId\":\"x\"}",
@@ -91,6 +114,13 @@ class KaraokeHttpTest {
                 Map.of("envoiId", UUID.randomUUID(), "chansonId", "x".repeat(129)), null), 400);
         verifier("desinscrirePassage", envoyer(HttpMethod.POST, racine + "/passages/" + UUID.randomUUID() + "/desinscription", null,
                 Map.of("envoiId", UUID.randomUUID(), "numeroModification", "0"), null), 400);
+        // Une clé inconnue est refusée sur chacune des trois routes des suggestions et des favoris, avant l'identité.
+        refuser("suggererChanson", envoyer(HttpMethod.POST, racine + "/suggestions", null,
+                Map.of("titre", "Lune", "artiste", "Indochine", "pseudo", "Jo"), UUID.randomUUID()), 400, "REQUETE_INVALIDE");
+        refuser("retirerSuggestionChanson", envoyer(HttpMethod.POST, racine + "/suggestions/" + UUID.randomUUID() + "/retrait",
+                null, Map.of("nombreJoueurs", 1, "joueurId", UUID.randomUUID()), UUID.randomUUID()), 400, "REQUETE_INVALIDE");
+        refuser("definirFavoriChanson", envoyer(HttpMethod.PUT, racine + "/chansons/" + IdentifiantsChanson.encoder(1) + "/favori",
+                null, Map.of("favorite", true, "lieuId", UUID.randomUUID()), UUID.randomUUID()), 400, "REQUETE_INVALIDE");
     }
 
     @Test void lesBornesDeLaLimiteEtDeChansonIdSuiventLeContrat() throws Exception {
@@ -504,6 +534,28 @@ class KaraokeHttpTest {
         assertThat(service.instantane(soiree, manche)).isEqualTo(avant);
     }
 
+    @Test void leContratExposeLeRefusDeConfirmationALEcheanceEnAutomatique() throws Exception {
+        pilotage.choisir(soiree, true);
+        UUID manche = demarrer();
+        var horloge = (HorlogeFactice) serviceSocle().horloge();
+        var reponse = new AtomicReference<ResponseEntity<String>>();
+        // À instant égal, l’Horloge factice joue d’abord le rappel programmé avant l’inscription.
+        horloge.programmer(Duration.ofSeconds(30), () -> {
+            var cycle = ((InstantaneKaraoke) service.instantane(soiree, manche)).cycle();
+            String route = racine(manche) + "/passages/" + cycle.passageId() + "/presence";
+            reponse.set(envoyer(HttpMethod.POST, route, joueur,
+                    Map.of("envoiId", UUID.randomUUID(), "etapeId", cycle.etapeId(), "numeroModification", 1), null));
+        });
+        inscrire(manche, joueur, 1);
+        horloge.avancer(Duration.ofSeconds(30));
+
+        var refus = reponse.get();
+        refuser("confirmerPresencePassage", refus, 409, "HORS_DELAI");
+        assertThat(json.readTree(refus.getBody()).path("detail").asString()).isEqualTo("Le temps pour confirmer est écoulé.");
+        var apres = (InstantaneKaraoke) service.instantane(soiree, manche);
+        assertThat(apres.file().passages().getFirst().etat().name()).isEqualTo("SAUTE");
+    }
+
     private UUID inscrire(UUID manche, Acteur interprete, long chanson) throws Exception {
         var reponse = envoyer(HttpMethod.POST, racine(manche) + "/passages", interprete,
                 Map.of("envoiId", UUID.randomUUID(), "chansonId", IdentifiantsChanson.encoder(chanson)), null);
@@ -580,10 +632,13 @@ class KaraokeHttpTest {
     }
     String racine(UUID manche) { return "/api/soirees/" + soiree + "/manches/" + manche; }
     ResponseEntity<String> envoyer(HttpMethod methode, String route, Acteur acteur, Object corps, UUID id) {
+        return envoyer(methode, route, acteur, corps, id, MediaType.APPLICATION_JSON);
+    }
+    ResponseEntity<String> envoyer(HttpMethod methode, String route, Acteur acteur, Object corps, UUID id, MediaType typeContenu) {
         var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
         if (acteur != null) { requete.header("Authorization", "Bearer demo:" + acteur.type() + ":" + acteur.soireeId() + ":" + acteur.identifiant()); }
         if (id != null) { requete.header("Idempotency-Key", id.toString()).header("X-CSRF-TOKEN", "demonstration"); }
-        if (corps != null) { requete.contentType(MediaType.APPLICATION_JSON).body(corps); }
+        if (corps != null) { requete.contentType(typeContenu).body(corps); }
         return requete.retrieve().onStatus(s -> s.isError(), (q, r) -> { }).toEntity(String.class);
     }
     static void verifier(String operation, ResponseEntity<String> reponse, int statut) throws Exception {
@@ -600,10 +655,11 @@ class KaraokeHttpTest {
     public static class LiaisonSansBaseTest {
         @org.junit.jupiter.params.ParameterizedTest
         @org.junit.jupiter.params.provider.ValueSource(strings = {"application/json", "application/problem+json", "application/vnd.croustyquizz+json"})
-        void lesSixCorpsInvalidesSontRefusesAvantDeResoudreLIdentite(String typeContenu) throws Exception {
+        void lesCorpsInvalidesSontRefusesAvantDeResoudreLIdentite(String typeContenu) throws Exception {
             var banc = new ServiceKaraokeTest.BancKaraoke();
             var resolution = new java.util.concurrent.atomic.AtomicInteger();
-            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service))
+            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service),
+                            new fr.croustyquizz.passage.PassagesControleur((soiree, mancheId) -> banc.service))
                     .setControllerAdvice(new ErreursHttp())
                     .setMessageConverters(new ConvertisseurCorpsKaraoke(banc.json), new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(banc.json))
                     .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {
@@ -624,7 +680,30 @@ class KaraokeHttpTest {
                     new Cas(HttpMethod.POST, "/passages/" + UUID.randomUUID() + "/retrait", "retirerPassage", "{\"numeroModification\":\"0\"}"),
                     new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/placement", "deplacerPassage", "{\"numeroModification\":0,\"tour\":1}"),
                     new Cas(HttpMethod.PUT, "/file-attente/priorite", "definirPrioritePassage", "{\"passage\":null,\"prioritaire\":false}"),
-                    new Cas(HttpMethod.PUT, "/file-attente/limite", "reglerLimitePassages", "{\"limitePassagesEnAttente\":1.0}"));
+                    new Cas(HttpMethod.PUT, "/file-attente/limite", "reglerLimitePassages", "{\"limitePassagesEnAttente\":1.0}"),
+                    new Cas(HttpMethod.POST, "/suggestions", "suggererChanson",
+                            "{\"titre\":\"Lune\",\"artiste\":\"Indochine\",\"pseudo\":\"Jo\"}"),
+                    new Cas(HttpMethod.POST, "/suggestions", "suggererChanson",
+                            "{\"titre\":\"\\u200b\",\"artiste\":\"Indochine\"}"),
+                    new Cas(HttpMethod.POST, "/suggestions", "suggererChanson",
+                            "{\"titre\":\"" + "\\ufb2c".repeat(120) + "\",\"artiste\":\"Indochine\"}"),
+                    new Cas(HttpMethod.POST, "/suggestions/" + UUID.randomUUID() + "/retrait", "retirerSuggestionChanson",
+                            "{\"nombreJoueurs\":1,\"joueurId\":\"" + UUID.randomUUID() + "\"}"),
+                    new Cas(HttpMethod.PUT, "/chansons/" + IdentifiantsChanson.encoder(1) + "/favori", "definirFavoriChanson",
+                            "{\"favorite\":true,\"lieuId\":\"" + UUID.randomUUID() + "\"}"),
+                    new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement", "{}"),
+                    new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement",
+                            "{\"accord\":true}"),
+                    new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement",
+                            "{\"accord\":null,\"numeroModification\":0}"),
+                    new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement",
+                            "{\"accord\":true,\"numeroModification\":-3}"),
+                    new Cas(HttpMethod.PUT, "/passages/" + UUID.randomUUID() + "/accord-enregistrement", "definirAccordEnregistrement",
+                            "{\"accord\":true,\"numeroModification\":0,\"audio\":\"blob:x\"}"),
+                    new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement", "{}"),
+                    new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement", "{\"autorise\":null}"),
+                    new Cas(HttpMethod.PUT, "/autorisation-enregistrement", "reglerAutorisationEnregistrement",
+                            "{\"autorise\":true,\"lieuId\":\"x\"}"));
             for (var c : cas) {
                 var resultat = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(c.methode(), racine + c.route())
                         .header("Idempotency-Key", UUID.randomUUID()).contentType(typeContenu).content(c.corps())).andReturn();
@@ -633,11 +712,29 @@ class KaraokeHttpTest {
             }
             assertThat(resolution).hasValue(0);
         }
+        // Comme les corps voisins, ceux de l'Enregistrement se valident eux-mêmes, sans compter sur le convertisseur.
+        @Test void lesCorpsDeLEnregistrementRefusentUnChampManquantOuHorsBornes() {
+            List<org.assertj.core.api.ThrowableAssert.ThrowingCallable> invalides = List.of(
+                    () -> new CorpsPassage.AccordEnregistrement(null, 0L),
+                    () -> new CorpsPassage.AccordEnregistrement(true, null),
+                    () -> new CorpsPassage.AccordEnregistrement(true, -3L),
+                    () -> new CorpsPassage.AccordEnregistrement(true, 9007199254740992L),
+                    () -> new CorpsKaraoke.AutorisationEnregistrement(null),
+                    () -> new CorpsPassage.AccordEnregistrement(true, 0L).refuserChampInconnu("audio", "blob:x"),
+                    () -> new CorpsKaraoke.AutorisationEnregistrement(true).refuserChampInconnu("lieuId", "x"));
+            for (var invalide : invalides) {
+                assertThatThrownBy(invalide).isInstanceOfSatisfying(RefusDeCommande.class,
+                        refus -> assertThat(refus.refus().code()).isEqualTo("REQUETE_INVALIDE"));
+            }
+            assertThat(new CorpsPassage.AccordEnregistrement(false, 0L).accord()).isFalse();
+            assertThat(new CorpsKaraoke.AutorisationEnregistrement(false).autorise()).isFalse();
+        }
         @Test void lesHuitRoutesLientLesCorpsEtRendentLesReponsesDuService() throws Exception {
             var parcours = new ServiceKaraokeTest();
             UUID manche = parcours.demarrer();
             var banc = parcours.banc;
-            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service))
+            var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup(new KaraokeControleur(banc.service),
+                            new fr.croustyquizz.passage.PassagesControleur((soiree, mancheId) -> banc.service))
                     .setControllerAdvice(new ErreursHttp())
                     .setMessageConverters(new ConvertisseurCorpsKaraoke(banc.json), new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(banc.json))
                     .setCustomArgumentResolvers(new org.springframework.web.method.support.HandlerMethodArgumentResolver() {

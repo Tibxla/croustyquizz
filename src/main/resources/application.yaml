@@ -10,6 +10,23 @@ spring:
     # l'ordre de leurs horodatages : une migration plus ancienne que la dernière appliquée
     # doit passer partout, recette et production comprises (CONTRIBUTING.md, « Base de données »).
     out-of-order: true
+  ai:
+    mcp:
+      server:
+        # Serveur MCP de l'Assistant (ADR 0002 et 0016) : présent seulement avec l'Assistant, sans état, sous /mcp.
+        enabled: ${croustyquizz.assistant.actif:true}
+        name: croustyquizz
+        version: 1.0.0
+        protocol: STATELESS
+        type: SYNC
+        instructions: >-
+          Prépare les Soirées du Lieu de ta Clé d'Assistant : crée des Soirées, ajoute leurs Manches et compose les
+          Blind tests. Tu ne peux ni modifier ni supprimer : renvoie l'Animateur vers sa Console pour ça. Relis une
+          Soirée avec consulter_soiree avant de réessayer un ajout.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
   jpa:
     open-in-view: false
     hibernate:
@@ -25,10 +42,82 @@ server:
   # Render et Tailscale Funnel terminent le HTTPS puis relaient en HTTP : Tomcat reprend le schéma
   # et l'hôte publics de X-Forwarded-Proto et X-Forwarded-Host, sans quoi le QR code de l'Écran de
   # salle mènerait à une adresse http://. Seuls les relais d'adresse interne (127.0.0.1, réseaux
-  # privés) sont crus ; en développement, sans relais, rien ne change.
+  # privés) sont crus ; en développement, sans relais, rien ne change. La limite de requêtes s'appuie
+  # aussi sur l'adresse du client que Tomcat en tire (X-Forwarded-For), jamais sur l'en-tête brut.
   forward-headers-strategy: native
+  servlet:
+    session:
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: lax
 
 croustyquizz:
+  assistant:
+    # Serveur MCP et Clés d'Assistant (#28, ADR 0016), actifs partout depuis #365. false les retire sans
+    # redéployer de code (CROUSTYQUIZZ_ASSISTANT_ACTIF=false) : ni routes des Clés, ni /mcp.
+    actif: true
+  contacts:
+    adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
+  campagnes:
+    twilio:
+      account-sid: ${TWILIO_ACCOUNT_SID:}
+      auth-token: ${TWILIO_AUTH_TOKEN:}
+      numero-expediteur: ${TWILIO_NUMERO_EXPEDITEUR:}
+      modele-essai: ${TWILIO_MODELE_ESSAI:sms_marketing_promotions}
+  tempsreel:
+    delai-eviction-vues: 24h
+  # Limite de requêtes (#4, #238) : une rafale, puis un jeton regagné à chaque intervalle, par seuil et par clé.
+  # Justification de chaque seuil dans ReglagesDesLimites ; réglage dans docs/deploiement.md.
+  limites:
+    actif: true
+    # Chaque table est plafonnée. À 200 octets par clé, 13 tables de 20 000 clés représentent environ 52 Mo.
+    plafond-cles: 20000
+    # Par jeton. La Manette attend la réponse avant un nouveau Buzz : 5 par seconde reste hors de portée d'un doigt.
+    buzz:
+      rafale: 10
+      intervalle: 200ms
+    # Par jeton et par action (brouillon, Proposition, Vote, Réponse) ; le brouillon part au plus toutes les 500 ms.
+    reponses:
+      rafale: 20
+      intervalle: 100ms
+    # Par adresse IP, seuls les codes inconnus (404), comptés après la réponse : le bon code n'est jamais refusé ici.
+    codes-inconnus:
+      rafale: 20
+      intervalle: 3s
+    # Par adresse IP, toutes les arrivées : deux salles de 60 Joueurs derrière un même Wi-Fi. Borne aussi le
+    # rythme des essais de code d'un script : 20 par minute parmi 10^9 codes, une dizaine d'années pour en trouver un.
+    arrivees:
+      rafale: 120
+      intervalle: 3s
+    # Par adresse IP, toutes Soirées confondues : l'Animateur ouvre un ou deux Écrans de salle.
+    acces-ecran:
+      rafale: 10
+      intervalle: 6s
+    # Par clé d'Écran : l'Écran de salle ne charge le QR code qu'au changement de code.
+    qr-code:
+      rafale: 10
+      intervalle: 1s
+    connexion-adresse:
+      rafale: 20
+      intervalle: 3s
+    connexion-email:
+      rafale: 5
+      intervalle: 30s
+    inscription-adresse:
+      rafale: 20
+      intervalle: 30s
+    # Par adresse IP : une salle peut s’inscrire d’un coup, puis les essais sont espacés.
+    inscription-contact:
+      rafale: 60
+      intervalle: 6s
+    # Par adresse IP, avant toute recherche de Clé d'Assistant : un Assistant enchaîne quelques dizaines d'appels.
+    assistant:
+      rafale: 120
+      intervalle: 500ms
+  manche:
+    # Transition du Pilotage Automatique entre deux Manches (#123).
+    dureeTransitionSecondes: 15
   passage:
     limitePassagesEnAttente: 1
     delaiAppelSecondes: 30

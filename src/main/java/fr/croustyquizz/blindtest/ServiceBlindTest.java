@@ -12,7 +12,6 @@ import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.ServiceDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.passage.ParticipantsDePassage;
-import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +48,7 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	private final TirageDeMorceaux tirage;
 	private final ParticipantsDePassage participants;
 	private final Executor preparations;
+	private final EquipesDesJoueurs equipes;
 	/** Morceaux dont le lien est en cours de demande : une seule demande à la fois par Morceau. */
 	private final Set<UUID> enPreparation = ConcurrentHashMap.newKeySet();
 	/** Échecs imprévus consécutifs par Morceau : retirés dès que la préparation aboutit ou est abandonnée. */
@@ -58,8 +58,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	public ServiceBlindTest(FabriqueBlindTest fabrique, PersistanceBlindTestJpa persistance, SocleDeManche socle,
 			CatalogueMusical catalogue, TirageDeMorceaux tirage, ParticipantsDePassage participants,
-			Executor preparations) {
+			Executor preparations, EquipesDesJoueurs equipes) {
 		super(fabrique, persistance, socle);
+		this.equipes = equipes;
 		this.socle = socle;
 		this.persistance = persistance;
 		this.catalogue = catalogue;
@@ -70,19 +71,40 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 
 	// --- Ajout de la Manche ---
 
-	/** Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. */
+	/**
+	 * Tire les Morceaux hors du verrou ; la sélection s'enregistre avec la Manche, jamais dans ses réglages. Une
+	 * Sélection composée (#295) part vide, sans appeler le catalogue : l'Animateur la compose ensuite.
+	 */
 	@Override
 	public AjoutDeManche preparerAjout(UUID soireeId, Object reglages) {
+		String source = socle.json().valueToTree(reglages).path("source").path("type").asString("");
+		if (SourceDeMorceaux.Type.SELECTION.name().equals(source)) {
+			// Sans étape, la Manche ne passe pas par les réglages communs : le lancement la refuse tant qu'elle est vide.
+			ManchePersistante composee = new ManchePersistante(UUID.randomUUID(), soireeId, mode(),
+					socle.json().writeValueAsString(ReglagesBlindTest.composee(0)), socle.horloge().maintenant());
+			return new AjoutDeManche(composee, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), List.of()));
+		}
 		ReglagesBlindTest valeurs = resoudreReglages(reglages);
 		List<Morceau> selection;
 		try {
 			selection = tirage.tirer(valeurs);
+		} catch (SourceMusicaleInvalide erreur) {
+			throw new Refuse(422, "SOURCE_MUSICALE_INVALIDE", erreur.getMessage()).exception(erreur);
 		} catch (SourceMusicaleIndisponible erreur) {
 			throw new Refuse(503, "SOURCE_MUSICALE_INDISPONIBLE",
 					"Le catalogue musical ne répond pas. Réessaie dans un instant.").exception(erreur);
 		}
 		ManchePersistante manche = preparer(soireeId, reglages);
 		return new AjoutDeManche(manche, ajoutee -> persistance.enregistrerSelection(ajoutee.getMancheId(), selection));
+	}
+
+	/** Une Sélection composée vide ne se joue pas : le lancement de la Soirée la refuse (#295). */
+	@Override
+	public Optional<String> incompletude(ManchePersistante manche) {
+		ReglagesBlindTest reglages = socle.json().readValue(manche.getReglages(), ReglagesBlindTest.class);
+		return reglages.nombreMorceaux() == 0
+				? Optional.of("Compose la Sélection de chaque Manche de Blind test avant de lancer la Soirée.")
+				: Optional.empty();
 	}
 
 	// --- Préparation de chaque Morceau ---
@@ -139,7 +161,7 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	private void preparerMorceau(UUID soireeId, UUID mancheId, UUID etapeId, long idDeezer) {
 		try {
 			boolean sauter = echecs.getOrDefault(etapeId, 0) >= ECHECS_AVANT_SAUT;
-			Optional<URI> lien = sauter ? Optional.empty() : lienExtrait(idDeezer);
+			Optional<ExtraitDeMorceau> lien = sauter ? Optional.empty() : extrait(idDeezer);
 			appliquer(soireeId, mancheId, deroulement -> lien
 					.map(extrait -> ((DeroulementBlindTest) deroulement).ouvrirMorceau(etapeId, extrait))
 					.orElseGet(() -> ((DeroulementBlindTest) deroulement).sauterMorceau(etapeId)));
@@ -165,9 +187,9 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	}
 
 	/** Hors du verrou. Un Deezer en panne équivaut à un Morceau sans extrait : il sera sauté (ADR 0009, point 14). */
-	private Optional<URI> lienExtrait(long idDeezer) {
+	private Optional<ExtraitDeMorceau> extrait(long idDeezer) {
 		try {
-			return catalogue.lienExtrait(idDeezer);
+			return catalogue.extrait(idDeezer);
 		} catch (SourceMusicaleIndisponible erreur) {
 			JOURNAL.warn("Lien d'extrait indisponible pour le Morceau Deezer {}", idDeezer, erreur);
 			return Optional.empty();
@@ -224,8 +246,14 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 		Acteur acteur = envoi.acteur();
 		verifierPresence(acteur);
 		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> {
+			if (!estPresent(acteur)) {
+				return absent();
+			}
+			// Format Équipe (#346) : le Buzz porte les coéquipiers, lus sous le verrou.
+			var coequipiers = EquipesDesJoueurs.coequipiers(equipes.equipeParJoueur(acteur.soireeId()),
+					acteur.identifiant());
 			ResultatDeCommande resultat = deroulement.recevoir(
-					new BuzzerMorceau(acteur.identifiant(), pseudo, recueLe, envoi.envoiId(), etapeId));
+					new BuzzerMorceau(acteur.identifiant(), pseudo, recueLe, envoi.envoiId(), etapeId, coequipiers));
 			if (resultat instanceof Accepte accepte && accepte.accuse() instanceof AccuseBuzz buzz) {
 				retenir.accept(buzz);
 			}
@@ -237,8 +265,10 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 	public ResultatDeCommande deposerBrouillon(UUID mancheId, UUID etapeId, Acteur acteur, long numero,
 			BrouillonProposition brouillon) {
 		verifierPresence(acteur);
-		return appliquer(acteur.soireeId(), mancheId, deroulement -> deroulement.recevoir(new DeposerBrouillon(
-				acteur.identifiant(), socle.horloge().maintenant(), etapeId, numero, brouillon)));
+		return appliquer(acteur.soireeId(), mancheId, deroulement -> estPresent(acteur)
+				? deroulement.recevoir(new DeposerBrouillon(acteur.identifiant(), socle.horloge().maintenant(), etapeId,
+						numero, brouillon))
+				: absent());
 	}
 
 	/** Validation de la Proposition de titre, dédupliquée par l'{@code envoiId} du corps. */
@@ -246,15 +276,37 @@ public class ServiceBlindTest extends ServiceDeManche<ReglagesBlindTest, EtatBli
 			BrouillonProposition proposition) {
 		Acteur acteur = envoi.acteur();
 		verifierPresence(acteur);
-		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) ->
-				deroulement.recevoir(new ValiderProposition(acteur.identifiant(), recueLe, envoi.envoiId(), etapeId,
-						proposition))));
+		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> estPresent(acteur)
+				? deroulement.recevoir(new ValiderProposition(acteur.identifiant(), recueLe, envoi.envoiId(), etapeId,
+						proposition))
+				: absent()));
 	}
 
+	/** Arbitrage de l'Animateur, dédupliqué par l'{@code Idempotency-Key} comme le pilotage (ADR 0009, point 15). */
+	public ResultatDeCommande arbitrer(UUID mancheId, UUID etapeId, EnvoiDeCommande envoi, UUID propositionId,
+			PartieDuMorceau partie, String artiste, VerdictChamp verdict) {
+		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) ->
+				deroulement.commander(new ArbitrerProposition(envoi.acteur(), recueLe, envoi.envoiId(), etapeId,
+						propositionId, partie, artiste, verdict))));
+	}
+
+	/** Refus rapide, avant le verrou ; la commande revérifie sous le verrou (Exclusion, #11). */
 	private void verifierPresence(Acteur acteur) {
-		if (!participants.estPresent(acteur.soireeId(), acteur.identifiant())) {
-			throw new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.").exception();
+		if (!estPresent(acteur)) {
+			throw absent().exception();
 		}
+	}
+
+	/**
+	 * Relu sous le verrou de la Soirée : un Joueur exclu entre la vérification d'entrée et la commande n'est ni jugé ni
+	 * ne prend la main (#11). Le refus ne change rien à la Manche.
+	 */
+	private boolean estPresent(Acteur acteur) {
+		return participants.estPresent(acteur.soireeId(), acteur.identifiant());
+	}
+
+	private static Refuse absent() {
+		return new Refuse(404, "RESSOURCE_INTROUVABLE", "Manche ou Joueur introuvable.");
 	}
 
 }

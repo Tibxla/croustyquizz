@@ -1,3 +1,5 @@
+import { creerUuid } from './uuid.mjs';
+
 export function monterBuzz(bouton, contexte) {
 	let disponible = false;
 	let synchronisee = false;
@@ -13,11 +15,12 @@ export function monterBuzz(bouton, contexte) {
 
 	async function buzzer() {
 		if (bouton.disabled) return;
-		envoiId ??= crypto.randomUUID();
+		// creerUuid fonctionne aussi sur un téléphone en http:// (réseau local).
+		envoiId ??= creerUuid();
 		requete = new AbortController();
 		actualiser();
 		try {
-			const { statut, corps } = await contexte.envoyer('POST', route, { envoiId }, { signal: requete.signal });
+			const { statut, corps } = await contexte.envoyer('POST', route, { envoiId }, { signal: requete.signal, recu: 'Buzz envoyé.' });
 			if (statut === 503 || (statut >= 500 && !corps?.code)) contexte.resynchroniser();
 			else envoiId = undefined;
 		} catch (erreur) {

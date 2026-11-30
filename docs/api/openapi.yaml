@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: CroustyQuizz — contrats du Quiz et du Karaoké
+  title: CroustyQuizz — contrats du Quiz, du Karaoké et du Freestyle
   version: 0.1.0
   description: 'Contrat cible à relire (#34, #82, #98), pas une déclaration d’endpoints déjà déployés.
     Format Solo, Pilotage Manuel, Quiz, File d’attente et cycle du Passage du Karaoké ; socle de Buzz
-    inclus. README.md fait partie du contrat.'
+    inclus. README.md fait partie du contrat. Le Freestyle (#70) étend le socle des Passages.'
 servers:
 - url: http://localhost:8080
   description: Développement local
@@ -20,13 +20,19 @@ tags:
 - name: Socle
 - name: Photos
 - name: Karaoké
+- name: Campagne SMS
+- name: Contact du Lieu
+- name: Freestyle
+- name: Délégation
+- name: Assistant
 paths:
   /api/csrf:
     get:
       operationId: obtenirCsrf
       summary: Obtenir le jeton CSRF de la session navigateur
       description: Accessible avant connexion. Peut créer une session anonyme et son cookie JSESSIONID. Le jeton
-        reste dans le navigateur ; ne jamais le publier dans un événement.
+        reste dans le navigateur ; ne jamais le publier dans un événement. La Console en session appelle cette
+        opération avant chaque CONNECT STOMP et avant l’unique nouvelle tentative d’une mutation refusée avec 403 CSRF_INVALIDE.
       tags:
       - Accès
       security: []
@@ -46,16 +52,21 @@ paths:
   /api/animateurs:
     post:
       operationId: inscrireAnimateur
-      summary: Créer un Lieu et son premier Animateur
-      description: 'Inscription initiale atomique ; ne rattache jamais à un Lieu existant fourni par le visiteur.
-        Le mot de passe est haché côté serveur et absent des réponses. L’invitation d’autres Animateurs relève d’une
-        extension de #5.'
+      summary: Créer un Lieu et ouvrir la session de son premier Animateur
+      description: >-
+        Inscription initiale atomique d’un Lieu et de son premier Animateur. L’e-mail est unique sans distinction
+        de casse (409 EMAIL_DEJA_UTILISE). Ce 409 révèle qu’un compte existe pour cet e-mail : sans confirmation
+        par e-mail, l’inscription ne peut pas répondre de façon neutre. Le mot de passe est haché côté serveur et
+        absent des réponses. Une fois le compte créé, le serveur ouvre la session Animateur et renouvelle
+        JSESSIONID. Récupérer ensuite un nouveau jeton CSRF. Les Animateurs suivants du Lieu arrivent par
+        invitation (creerInvitationAnimateur). Au-delà de la limite d’inscription par adresse IP,
+        429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Accès
       security: []
       responses:
         '201':
-          description: Opération réussie.
+          description: Lieu et compte créés, session ouverte.
           headers:
             Cache-Control:
               description: Toujours no-store, notamment pour les secrets, vues et corrections.
@@ -63,10 +74,14 @@ paths:
                 type: string
                 const: no-store
             Location:
-              description: URI de la ressource créée, sans secret.
+              description: URI de la session, sans secret.
               schema:
                 type: string
-                format: uri-reference
+                const: /api/animateurs/session
+            Set-Cookie:
+              description: JSESSIONID renouvelé, HttpOnly, SameSite=Lax, Secure en HTTPS.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -79,11 +94,15 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
       parameters:
       - name: X-CSRF-TOKEN
         in: header
         required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        description: Jeton obtenu par GET /api/csrf dans cette session. Le renouveler après l’inscription.
         schema:
           type: string
           minLength: 16
@@ -99,7 +118,10 @@ paths:
       summary: Connecter un Animateur
       description: 'Crée ou renouvelle la session JSESSIONID ; le navigateur conserve le cookie HttpOnly, SameSite=Lax,
         Secure en HTTPS. Récupérer un nouveau CSRF après connexion. Identifiants refusés : 401 IDENTIFIANTS_INVALIDES,
-        sans distinguer e-mail et mot de passe.'
+        sans distinguer e-mail et mot de passe. Une adresse IP qui a épuisé ses tentatives, ou un couple
+        e-mail normalisé et adresse IP qui a épuisé ses essais d’identification, reçoit 429 TROP_DE_REQUETES
+        avec Retry-After. Seuls les échecs d’identification alimentent le compteur du couple
+        (README.md, « Limite de requêtes »).'
       tags:
       - Accès
       security: []
@@ -128,6 +150,10 @@ paths:
           $ref: '#/components/responses/Erreur403'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
       parameters:
       - name: X-CSRF-TOKEN
         in: header
@@ -168,8 +194,7 @@ paths:
     delete:
       operationId: deconnecterAnimateur
       summary: Fermer la session Animateur
-      description: Invalide la session et ferme ses connexions STOMP ; récupérer un nouveau CSRF avant une nouvelle
-        connexion.
+      description: Invalide la session et ferme les connexions STOMP de la Console qui en dépendent ; récupérer un nouveau CSRF avant une nouvelle connexion.
       tags:
       - Accès
       security:
@@ -195,6 +220,154 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/animateurs/invitations:
+    post:
+      operationId: creerInvitationAnimateur
+      summary: Créer un lien d’invitation au Lieu de l’Animateur connecté
+      description: >-
+        La session détermine le Lieu. La clé n’est remise qu’à la création. La Console compose le lien
+        /invitation.html#cle=… et l’Animateur le transmet lui-même. La clé expire après sept jours.
+        Un e-mail déjà associé à un compte, quelle que soit sa casse, entraîne 409 EMAIL_DEJA_UTILISE.
+        La création efface les invitations expirées du Lieu ; vingt invitations en cours au plus par Lieu,
+        au-delà 409 LIMITE_ATTEINTE.
+      tags:
+      - Accès
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans la session courante.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationInvitationAnimateur
+      responses:
+        '201':
+          description: Invitation créée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/InvitationAnimateurCreee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/animateurs/invitations/consultation:
+    post:
+      operationId: consulterInvitationAnimateur
+      summary: Afficher le Lieu et l’e-mail de l’invitation
+      description: >-
+        Consultation accessible sans session ni CSRF. POST garde la clé dans le seul corps JSON.
+        L’invitation reste utilisable après consultation. Une clé inconnue, expirée ou déjà utilisée
+        entraîne 404 INVITATION_INVALIDE.
+      tags:
+      - Accès
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ConsultationInvitationAnimateur
+      responses:
+        '200':
+          description: Invitation disponible.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/InvitationAnimateur
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/animateurs/invitations/acceptation:
+    post:
+      operationId: accepterInvitationAnimateur
+      summary: Rejoindre le Lieu et ouvrir la session du nouvel Animateur
+      description: >-
+        La clé désigne le Lieu et l’e-mail du nouveau compte. La création du compte et l’utilisation unique
+        de la clé sont atomiques. Une clé inconnue, expirée ou déjà utilisée entraîne 404 INVITATION_INVALIDE.
+        Si l’e-mail a été inscrit entre-temps, la réponse est 409 EMAIL_DEJA_UTILISE. La réussite ouvre une
+        session Animateur et renouvelle JSESSIONID. Récupérer ensuite un nouveau CSRF.
+      tags:
+      - Accès
+      security: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf, accessible avant connexion.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AcceptationInvitationAnimateur
+      responses:
+        '201':
+          description: Compte créé et session ouverte.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Location:
+              description: URI de la session, sans secret.
+              schema:
+                type: string
+                const: /api/animateurs/session
+            Set-Cookie:
+              description: JSESSIONID renouvelé, HttpOnly, SameSite=Lax, Secure en HTTPS.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Animateur
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/heure:
     get:
       operationId: consulterHeure
@@ -216,11 +389,746 @@ paths:
             application/json:
               schema:
                 $ref: ./schemas.yaml#/$defs/Heure
+  /api/soirees/{soireeId}/contact:
+    get:
+      operationId: consulterInformationContact
+      summary: Lire la mention d’information du Lieu de la Soirée
+      description: Accessible au Joueur de cette Soirée, y compris après sa fin.
+      tags: [Contact du Lieu]
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Texte à afficher avant la case de Consentement.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: './schemas.yaml#/$defs/InformationContact' }
+        '400': { $ref: '#/components/responses/Erreur400' }
+        '401': { $ref: '#/components/responses/Erreur401' }
+        '403': { $ref: '#/components/responses/Erreur403' }
+        '404': { $ref: '#/components/responses/Erreur404' }
+    post:
+      operationId: inscrireContact
+      summary: Soumettre le formulaire d’inscription aux offres du Lieu
+      description: >-
+        Le jeton de Manette identifie le Joueur. Le Lieu vient de la Soirée, même terminée.
+        422 CONSENTEMENT_REQUIS si la case est absente ou décochée, NUMERO_INVALIDE si le numéro mobile
+        métropolitain est invalide, DONNEES_INVALIDES si le nom ou le prénom est invalide.
+        Si la mention a changé depuis son affichage, 409 MENTION_MODIFIEE et aucun enregistrement.
+        Un Contact actif conserve ses coordonnées, sa preuve de Consentement et son échéance.
+        Une opposition pour ce Lieu empêche tout enregistrement. Les trois cas (numéro nouveau,
+        actif ou désinscrit) donnent le même statut, le même corps et des délais de réponse comparables.
+        Chaque SMS composé par CroustyQuizz contient le lien personnel de désinscription.
+        En mode `TWILIO_ESSAI`, le destinataire reçoit le message type de Twilio.
+        429 TROP_DE_REQUETES après dépassement de la limite par adresse.
+      tags: [Contact du Lieu]
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './schemas.yaml#/$defs/InscriptionContact' }
+      responses:
+        '200':
+          description: Formulaire reçu, avec un accusé identique pour tous les numéros valides.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: './schemas.yaml#/$defs/RecuInscriptionContact' }
+        '400': { $ref: '#/components/responses/Erreur400' }
+        '401': { $ref: '#/components/responses/Erreur401' }
+        '403': { $ref: '#/components/responses/Erreur403' }
+        '404': { $ref: '#/components/responses/Erreur404' }
+        '409': { $ref: '#/components/responses/Erreur409' }
+        '422': { $ref: '#/components/responses/Erreur422' }
+        '429': { $ref: '#/components/responses/Erreur429' }
+  /api/contacts/desinscription:
+    post:
+      operationId: desinscrireContact
+      summary: Retirer son Consentement avec sa clé personnelle
+      description: >-
+        La clé vient du fragment de la page publique et voyage seulement dans le JSON.
+        La désinscription efface les coordonnées. Un nouvel appel avec la même clé confirme la
+        désinscription. Une clé inconnue, invalide ou expirée répond 404 LIEN_INVALIDE.
+      tags: [Contact du Lieu]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: './schemas.yaml#/$defs/DesinscriptionContact' }
+      responses:
+        '204':
+          description: Désinscription confirmée.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+        '400': { $ref: '#/components/responses/Erreur400' }
+        '404': { $ref: '#/components/responses/Erreur404' }
+  /api/contacts:
+    get:
+      operationId: listerContacts
+      summary: Lister les Contacts consentants de son Lieu
+      description: La session de l’Animateur détermine le Lieu. Les liens personnels sont exclus.
+      tags: [Contact du Lieu]
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Coordonnées et preuve de Consentement des Contacts actifs.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema: { $ref: './schemas.yaml#/$defs/ListeContacts' }
+        '401': { $ref: '#/components/responses/Erreur401' }
+  /api/contacts/export:
+    get:
+      operationId: exporterContacts
+      summary: Exporter les Contacts consentants de son Lieu en CSV
+      description: >-
+        Même sélection que la liste. UTF-8 avec BOM, séparateur virgule, champs entre guillemets,
+        protection contre l’interprétation des cellules comme formules de tableur.
+      tags: [Contact du Lieu]
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Fichier CSV des Contacts actifs.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+            Content-Disposition:
+              schema: { type: string, const: 'attachment; filename="contacts.csv"' }
+          content:
+            text/csv:
+              schema: { $ref: './schemas.yaml#/$defs/ExportContactsCsv' }
+        '401': { $ref: '#/components/responses/Erreur401' }
+  /api/campagnes-sms/apercu:
+    post:
+      operationId: previsualiserCampagneSms
+      summary: Prévisualiser une Campagne SMS
+      description: >-
+        Calcule l’estimation et indique le mode d’envoi actif sans enregistrer de Campagne.
+        Le lien d’exemple est fictif. Un texte vide ou dépassant six segments avec le lien STOP donne 422.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/TexteCampagneSms
+      responses:
+        '200':
+          description: Aperçu de la Campagne.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ApercuCampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/campagnes-sms:
+    get:
+      operationId: listerCampagnesSms
+      summary: Lister les Campagnes SMS de son Lieu
+      description: >-
+        La liste est triée par date de demande décroissante et indique le mode d’envoi actif.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Liste des Campagnes avec leurs compteurs.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeCampagnesSms
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    post:
+      operationId: creerCampagneSms
+      summary: Envoyer ou programmer une Campagne SMS
+      description: >-
+        Le serveur retient les Contacts consentants à la création et vérifie leur éligibilité à l’envoi. Une clé déjà utilisée dans ce Lieu restitue la Campagne existante pour le même texte après nettoyage. Un texte différent pour la même clé ou l’absence de destinataires donne 409.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/TexteCampagneSms
+      responses:
+        '201':
+          description: Campagne enregistrée, en cours pour un envoi immédiat ou programmée pour un envoi différé. Les envois sont traités en arrière-plan.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+            Location:
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CampagneSms
+        '200':
+          description: Campagne déjà créée avec cette clé.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/campagnes-sms/{campagneId}:
+    get:
+      operationId: consulterCampagneSms
+      summary: Consulter une Campagne SMS de son Lieu
+      description: >-
+        Une Campagne inconnue ou rattachée à un autre Lieu donne 404. Les numéros et les liens personnels restent privés.
+      tags: [Campagne SMS]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: campagneId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Campagne avec les résultats individuels enregistrés, y compris les confirmations inconnues.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/DetailCampagneSms
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/assistant/cles:
+    get:
+      operationId: listerClesDAssistant
+      summary: Lister les Clés d’Assistant du Lieu
+      description: >-
+        Le Lieu vient de la session. Tout Animateur du Lieu voit toutes ses Clés, de la plus récente à la plus
+        ancienne, sans jamais leur secret : le préfixe suffit à les reconnaître. Absente (404) tant que l’Assistant
+        n’est pas activé sur le serveur (croustyquizz.assistant.actif, ADR 0016).
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeClesDAssistant
+        '401':
+          $ref: '#/components/responses/Erreur401'
+    post:
+      operationId: genererCleDAssistant
+      summary: Générer une Clé d’Assistant pour le Lieu
+      description: >-
+        Le Lieu vient de la session, et l’Animateur connecté en devient le créateur. Le secret n’est rendu
+        qu’ici, une seule fois : le serveur n’en garde que l’empreinte. Le nom est nettoyé de ses espaces de bordure ;
+        vide ou trop long, 422 DONNEES_INVALIDES. Vingt Clés au plus par Lieu, au-delà 409 LIMITE_ATTEINTE.
+        La Clé n’expire pas : elle vaut jusqu’à sa révocation.
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeCleDAssistant
+      responses:
+        '201':
+          description: Clé générée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Location:
+              description: URI de la Clé générée.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CleDAssistantGeneree
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+  /api/assistant/cles/{cleId}:
+    delete:
+      operationId: revoquerCleDAssistant
+      summary: Révoquer une Clé d’Assistant du Lieu
+      description: >-
+        Tout Animateur du Lieu révoque n’importe quelle Clé du Lieu. Dès la réponse, la Clé est refusée par le
+        serveur MCP. Une Clé inconnue, déjà révoquée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: cleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Clé révoquée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/salles:
+    get:
+      operationId: listerSalles
+      summary: Lister les Salles de son Lieu
+      description: La première Salle est celle par défaut. Les Salles actives suivent leur ordre de création.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeSalles
+        '401':
+          $ref: '#/components/responses/Erreur401'
+    post:
+      operationId: declarerSalle
+      summary: Déclarer une Salle
+      description: Le Lieu vient de la session. Le nom est nettoyé de ses espaces de bordure. Un nom vide ou trop long donne 422 DONNEES_INVALIDES.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '201':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+            Location:
+              description: URI de la Salle créée.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Salle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeSalle
+  /api/salles/ecrans:
+    get:
+      operationId: listerEcransDesSalles
+      summary: Consulter l’état des Écrans des Salles du Lieu
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/EcransDesSalles
+        '401':
+          $ref: '#/components/responses/Erreur401'
+  /api/salles/{salleId}/ecran:
+    delete:
+      operationId: revoquerEcranDeSalle
+      summary: Révoquer l’Écran installé et annuler tout lien d’appairage en cours
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/salles/{salleId}/ecran/appairage:
+    post:
+      operationId: creerAppairageEcranDeSalle
+      summary: Créer un lien d’appairage à usage unique sans déconnecter l’Écran existant
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AppairageEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/ecrans-de-salle/appairage:
+    post:
+      operationId: appairerEcranDeSalle
+      summary: Installer ou remplacer l’Écran avec la clé d’appairage
+      tags:
+      - Soirée
+      security:
+      - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CleAppairageEcran
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccesEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+  /api/ecrans-de-salle/suivi:
+    put:
+      operationId: suivreSalleInstallee
+      summary: Signaler l’état du lecteur et retrouver la Soirée à afficher
+      tags:
+      - Soirée
+      security:
+      - jetonEcranDeSalle: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/EtatLecteurDeSalle
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SuiviEcranDeSalle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+  /api/salles/{salleId}:
+    patch:
+      operationId: renommerSalle
+      summary: Renommer une Salle
+      description: Une Salle inconnue, retirée ou appartenant à un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Salle
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeSalle
+    delete:
+      operationId: retirerSalle
+      summary: Retirer une Salle
+      description: Une Salle inconnue, retirée ou appartenant à un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+        Une Soirée en préparation, ouverte ou en cours dans cette Salle donne 409 SALLE_OCCUPEE. Si des Soirées sont
+        en préparation dans la Salle, le champ detail indique leur nombre. Retirer la dernière Salle donne
+        409 DERNIERE_SALLE. Les Soirées terminées gardent leur Salle dans leur description après son retrait.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '204':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      - name: salleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
   /api/soirees:
     get:
       operationId: listerSoirees
       summary: Lister les Soirées de son Lieu
-      description: Comprend les Soirées préparées, en cours et terminées de ce Lieu exclusivement.
+      description: Comprend les Soirées en préparation, ouvertes, en cours et terminées du Lieu de la session,
+        exclusivement ; les Soirées d’un autre Lieu et les anciennes Soirées sans Lieu n’y figurent jamais. Liste
+        triée de la plus récemment créée à la plus ancienne, éventuellement vide. Chaque Soirée indique sa Salle. Sans session, ou avec un en-tête
+        Bearer, 401 AUTHENTIFICATION_REQUISE.
       tags:
       - Soirée
       security:
@@ -242,11 +1150,14 @@ paths:
           $ref: '#/components/responses/Erreur401'
     post:
       operationId: creerSoiree
-      summary: Créer une Soirée avec son Format et son Pilotage
-      description: Le serveur affecte id, Lieu et état PREPARATION ; codeAcces est null jusqu’à ouverture. Format
-        SOLO ou EQUIPE, Pilotage MANUEL ou AUTOMATIQUE ; les deux sont enregistrés tels quels, le déroulement en Équipe
+      summary: Créer une Soirée dans une Salle avec son Format et son Pilotage
+      description: Le serveur affecte id, Lieu de la session et état PREPARATION ; codeAcces est null jusqu’à ouverture.
+        La Salle est celle désignée par salleId, ou la Salle par défaut du Lieu si le champ manque ou vaut null.
+        Une Salle inconnue, retirée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE. Format
+        SOLO ou EQUIPE, Pilotage MANUEL, AUTOMATIQUE ou LIBRE_SERVICE ; les deux sont enregistrés tels quels, le déroulement en Équipe
         (#26) et l’enchaînement automatique (#25) viennent ensuite. Un titre, un Format ou un Pilotage absent viole le
-        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long donne 422 DONNEES_INVALIDES.
+        schéma et donne 400 REQUETE_INVALIDE. Un titre vide après nettoyage ou trop long, ou une heureFin renseignée
+        qui n’est pas dans le futur selon l’Horloge du serveur, donne 422 DONNEES_INVALIDES.
       tags:
       - Soirée
       security:
@@ -268,7 +1179,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -299,7 +1210,7 @@ paths:
     get:
       operationId: consulterSoiree
       summary: Consulter une Soirée de son Lieu
-      description: Consulter une Soirée de son Lieu
+      description: La session est requise (401). Une Soirée inconnue, sans Lieu ou rattachée à un autre Lieu donne 404.
       tags:
       - Soirée
       security:
@@ -316,7 +1227,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -357,7 +1268,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -401,10 +1312,19 @@ paths:
         distinguer ces cas. Un pseudo vide ou trop long donne 422 DONNEES_INVALIDES ; un pseudo
         injurieux, même avec accents, majuscules ou chiffres à la place des lettres, donne 422 PSEUDO_REFUSE ; un
         pseudo déjà porté par un Joueur de la Soirée, sans tenir compte des accents, de la casse ni des espaces, donne
-        409 PSEUDO_DEJA_PRIS. Une arrivée publie joueurs-modifies à la salle, à la Console et aux Manettes.
+        409 PSEUDO_DEJA_PRIS. Une arrivée publie joueurs-modifies à la salle, à la Console et aux Manettes,
+        comme la fermeture de la dernière connexion STOMP de la Manette, puis son retour (README, « Vues par blocs »).
+        Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »). Toutes les arrivées
+        comptent, et un code inconnu reçoit 429 au lieu de 404 une fois les essais de code de l’adresse épuisés ; un code valide n’est jamais refusé pour ces essais.
+        La Manette envoie en Bearer le jeton qu’elle garde pour cette Soirée, s’il y en a un. S’il désigne un Joueur
+        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11) ; s’il désigne un
+        Joueur averti de cette Soirée, elle donne 409 JOUEUR_AVERTI (#31). Tout autre jeton,
+        inconnu ou d’une autre Soirée, est ignoré, et le Bearer seul ne rejoint jamais, sans le code et le pseudo.
       tags:
       - Soirée
-      security: []
+      security:
+      - {}
+      - jetonJoueur: []
       responses:
         '201':
           description: Opération réussie.
@@ -425,12 +1345,16 @@ paths:
                 $ref: ./schemas.yaml#/$defs/AccesJoueur
         '400':
           $ref: '#/components/responses/Erreur400'
+        '403':
+          $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
       requestBody:
         required: true
         content:
@@ -441,11 +1365,12 @@ paths:
     post:
       operationId: creerAccesEcran
       summary: Créer un accès de lecture pour l’Écran de salle
-      description: L’Animateur ouvre l’Écran de salle avec cette capacité limitée à sa Soirée. La clé expire à expireLe.
-        Elle lit la salle et les résultats et envoie les seules commandes du lecteur de l’Écran de salle (désignation,
-        déclaration, fin, erreur et relevé de position), sans aucune action de jeu ; elle ne donne accès ni à la
-        Console ni aux vues privées. Préférer un transfert par fragment URL, retirer ce fragment après lecture et ne
-        jamais inscrire la clé dans une chaîne de requête.
+      description: L’Animateur ouvre l’Écran de salle pour une Soirée de son Lieu (404 sinon). La clé expire à expireLe.
+        Elle lit la salle et les résultats, envoie les commandes du lecteur de l’Écran de salle (désignation,
+        déclaration, fin, erreur et relevé de position) et signale son état ainsi que la disponibilité de la
+        Musique d’attente. La clé est réservée à ces usages. Transférer la clé par fragment URL, retirer ce fragment
+        après lecture et ne jamais inscrire la clé dans une chaîne de requête.
+        Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Soirée
       security:
@@ -475,6 +1400,8 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
       parameters:
       - name: soireeId
         in: path
@@ -489,6 +1416,73 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/soirees/{soireeId}/suivi-ecrans:
+    get:
+      operationId: listerEcransParCleDeSoiree
+      summary: Consulter le son des Écrans ouverts par une clé de Soirée
+      description: Réservé à la session d’un Animateur du Lieu. Liste les accès encore valides, sans exposer leurs clés.
+      tags: [Soirée]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: État des Écrans ouverts par un lien de cette Soirée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/EcransParCleDeSoiree
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+    put:
+      operationId: signalerLecteurParCleDeSoiree
+      summary: Signaler l’état du lecteur ouvert par une clé de Soirée
+      description: La clé valide doit appartenir à la Soirée de la route. Chaque signal remplace le précédent pour cette clé.
+      tags: [Soirée]
+      security:
+      - cleEcran: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/EtatLecteurDeSalle
+      responses:
+        '204':
+          description: Signal enregistré.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
   /api/soirees/{soireeId}/qrcode:
     get:
       operationId: consulterQrCodeSoiree
@@ -498,13 +1492,15 @@ paths:
         le code d’accès n’est pas un secret. L’adresse reprend le schéma et l’hôte publics vus par le relais HTTPS,
         ainsi que le chemin de contexte de l’application. L’en-tête Adresse-Manette fournit cette adresse sans le
         fragment pour le talon. Une Soirée en PREPARATION ou TERMINEE, donc sans code utilisable, donne 409
-        SOIREE_NON_OUVERTE. Sans clé, 401
-        AUTHENTIFICATION_REQUISE ; la clé d’une autre Soirée donne 404 RESSOURCE_INTROUVABLE ; un jeton de Joueur, 403
-        ACCES_REFUSE. L’image se charge avec la clé dans Authorization, jamais dans l’URL.
+        SOIREE_NON_OUVERTE. Sans clé ni session, 401 AUTHENTIFICATION_REQUISE. Une clé hors de sa Soirée ou une session
+        hors de son Lieu donne 404 RESSOURCE_INTROUVABLE ; un jeton de Joueur de la Soirée donne 403 ACCES_REFUSE.
+        L’image se charge avec la clé dans Authorization, jamais dans l’URL.
+        Au-delà de la limite par clé d’Écran, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Soirée
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       - sessionAnimateur: []
       responses:
         '200':
@@ -535,6 +1531,8 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '429':
+          $ref: '#/components/responses/Erreur429'
       parameters:
       - name: soireeId
         in: path
@@ -545,18 +1543,33 @@ paths:
   /api/soirees/{soireeId}/manches:
     post:
       operationId: ajouterManche
-      summary: Ajouter une Manche de Quiz, de Blind test ou de Karaoké
-      description: 'PREPARATION ou OUVERTE uniquement, sinon 409 ETAT_INCOMPATIBLE. Le serveur ajoute la Manche
-        en fin de programme et publie programme-modifie sur la Console. KARAOKE résout la limite initiale
+      summary: Ajouter une Manche de Quiz, de Blind test, de Karaoké ou de Freestyle
+      description: 'PREPARATION ou OUVERTE, ou EN_COURS en Libre-service, sinon 409 ETAT_INCOMPATIBLE.
+        En Libre-service, un Joueur présent indique seulement le Mode de jeu (KARAOKE ou BLIND_TEST) et fournit Idempotency-Key.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        La Soirée garde au plus deux Manches en attente ajoutées par des Joueurs, tous Joueurs confondus.
+        À la limite, un nouvel ajout par un Joueur donne 409 LIMITE_ATTEINTE sans modifier le programme.
+        La limite est vérifiée avant la préparation externe puis sous le verrou à l’enregistrement.
+        L’Animateur peut aussi demander les réglages par défaut. Le serveur ajoute la Manche en fin de programme
+        et publie programme-modifie sur la Console et, en Libre-service, sur les Manettes. KARAOKE résout la limite initiale
         configurée si elle est absente. BLIND_TEST tire les Morceaux dans la playlist ou le genre Deezer, hors
         du verrou de la Soirée, parmi ceux qui ont un extrait ; la sélection reste privée et n’apparaît jamais
-        dans les réglages, publiés à toutes les destinations. Deezer indisponible ou source sans assez de
-        Morceaux jouables : 503 SOURCE_MUSICALE_INDISPONIBLE, rien n’est ajouté. Un mode ou des réglages hors
-        schéma donnent 400 REQUETE_INVALIDE. Aucun Idempotency-Key ajouté à cette route.'
+        dans les réglages, publiés à toutes les destinations. Une source que Deezer ne connaît pas, ou qui n’a
+        pas assez de Morceaux jouables, donne 422 SOURCE_MUSICALE_INVALIDE, avec un detail qui dit quoi
+        corriger. Deezer injoignable, en panne ou trop lent donne 503 SOURCE_MUSICALE_INDISPONIBLE. Une source
+        SELECTION, sans nombreMorceaux, n’appelle pas Deezer : la Manche est ajoutée avec une Sélection vide
+        (nombreMorceaux 0), composée ensuite par composerSelection. FREESTYLE reçoit
+        les identifiants choisis dans les fiches déclarées par l’Écran de salle pour cette Soirée. Son réglage mesuresParCouplet (#74), 4 par défaut,
+        doit diviser nombreMesures, sinon 422 DONNEES_INVALIDES. Une sélection qui
+        ne correspond plus aux fiches disponibles donne 422 INSTRUMENTALE_INDISPONIBLE. Si la durée d’une
+        Instrumentale sélectionnée ne couvre pas la Grille, départ du beat compris, le serveur répond
+        422 INSTRUMENTALE_TROP_COURTE. Un mode ou des réglages hors schéma donnent 400 REQUETE_INVALIDE.
+        Ces refus laissent le programme intact.'
       tags:
       - Soirée
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       responses:
         '201':
           description: Opération réussie.
@@ -591,10 +1604,17 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Requis pour un Joueur. Même auteur, route, clé et contenu rendent le reçu initial.
+        schema:
+          type: string
+          format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        required: false
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf ; renouveler après connexion/déconnexion.
         schema:
           type: string
           minLength: 16
@@ -603,14 +1623,16 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ./schemas.yaml#/$defs/CreationManche
+              $ref: ./schemas.yaml#/$defs/AjoutManche
   /api/soirees/{soireeId}/manches/{mancheId}:
     delete:
       operationId: retirerManche
-      summary: Retirer une Manche avant lancement
-      description: PREPARATION ou OUVERTE uniquement, sinon 409 ETAT_INCOMPATIBLE. Une Manche absente ou étrangère
-        à la Soirée donne 404 RESSOURCE_INTROUVABLE. Le serveur réindexe les positions et publie programme-modifie
-        sur la Console.
+      summary: Retirer une Manche en attente depuis la Console
+      description: L’Animateur peut retirer une Manche en PREPARATION ou OUVERTE avant tout démarrage de Manche.
+        En Libre-service et EN_COURS, il peut retirer une Manche en attente ajoutée par un Joueur.
+        Dans les autres cas, 409 ETAT_INCOMPATIBLE. Une cible absente ou étrangère à la Soirée donne
+        404 RESSOURCE_INTROUVABLE quand le retrait est ouvert. Le serveur réindexe les positions et publie
+        programme-modifie sur la Console et, en Libre-service, sur les Manettes.
       tags:
       - Soirée
       security:
@@ -827,15 +1849,209 @@ paths:
         schema:
           type: string
           format: uuid
+  /api/soirees/{soireeId}/manches/{mancheId}/catalogue:
+    get:
+      operationId: rechercherMorceaux
+      summary: Chercher des Morceaux dans le catalogue pour composer une Sélection
+      description: 'Animateur du Lieu, sur une Manche de Blind test de source SELECTION encore prête, Soirée en
+        PREPARATION ou OUVERTE (ADR 0009, point 1, #295). Saisie brute de 1 à 120 points de code ; NFC, espaces
+        regroupées et extrémités supprimées ; vide ou sans lettre ni chiffre : 400 REQUETE_INVALIDE. Rend au plus
+        20 Morceaux qui ont un extrait, dans l’ordre de pertinence du catalogue ; les Morceaux sans extrait sont
+        retirés, puisqu’ils seraient sautés en jeu. rechercheId client renvoyé tel quel, sans reçu, pour ignorer les
+        réponses tardives. Aucun résultat : 200 morceaux:[]. Aucune publication. Refus : 400 REQUETE_INVALIDE, 401
+        AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAT_INCOMPATIBLE (autre mode,
+        autre source, Soirée lancée), 503 SOURCE_MUSICALE_INDISPONIBLE.'
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: recherche
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description: Saisie brute, bornée en points de code avant nettoyage.
+      - name: rechercheId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: UUID client renvoyé tel quel ; aucun reçu.
+      responses:
+        '200':
+          description: Résultats de recherche corrélés par rechercheId.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ResultatsCatalogueMusical
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/selection:
+    put:
+      operationId: composerSelection
+      summary: Remplacer la Sélection d’une Manche de Blind test
+      description: 'Animateur du Lieu, sur une Manche de Blind test de source SELECTION encore prête, Soirée en
+        PREPARATION ou OUVERTE (ADR 0009, point 1, #295). Remplacement atomique et ordonné, de 0 à 50 Morceaux,
+        joués dans cet ordre. Le serveur redemande au catalogue, hors du verrou de la Soirée, chaque Morceau qui
+        n’est pas déjà dans la Sélection, au lieu de croire la Console. Il tient reglages.nombreMorceaux égal à
+        la taille de la Sélection et publie programme-modifie sur la Console ; une Sélection vide bloque le
+        lancement (409 PROGRAMME_INCOMPLET). La demande porte la version relue par la Console : sous le verrou,
+        une liste identique à la Sélection courante rend 200 sans écriture ni publication, avec la même version,
+        quelle que soit la version demandée, si bien que le même envoi répété rend le même résultat, sans
+        Idempotency-Key ; sinon une version qui n’est plus la courante reçoit 409 COMMANDE_PERIMEE, si bien que deux
+        onglets ou un envoi rejoué en retard n’écrasent jamais un changement plus récent ; sinon la Sélection est
+        remplacée et sa version augmente de 1. Les identifiants sont des entiers JSON : un nombre décimal ou une
+        chaîne reçoit 400. Refus, Sélection inchangée : 400 REQUETE_INVALIDE (hors schéma, identifiant répété),
+        401, 403, 404, 409 ETAT_INCOMPATIBLE (autre mode, autre source, Soirée lancée), 409 COMMANDE_PERIMEE
+        (version dépassée), 422 SELECTION_INVALIDE (Morceau inconnu ou sans extrait, ou deux Morceaux que la
+        correction ne distingue pas, avec un detail qui les nomme), 503 SOURCE_MUSICALE_INDISPONIBLE.'
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SelectionDemandee
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SelectionComposee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    get:
+      operationId: consulterSelection
+      summary: Relire la Sélection d’une Manche de Blind test
+      description: Vue privée réservée à un Animateur du Lieu, pour une Manche de Blind test de source SELECTION,
+        à tout moment, avec sa version, que composerSelection attend en retour. Aucune de ces structures n’est
+        diffusée à la salle ni aux Joueurs. Refus 400, 401, 403, 404,
+        409 ETAT_INCOMPATIBLE (autre mode, autre source).
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/SelectionComposee
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
   /api/soirees/{soireeId}/ouverture:
     post:
       operationId: ouvrirSoiree
       summary: Ouvrir la Soirée aux Joueurs
-      description: PREPARATION vers OUVERTE ; le serveur génère un code de 6 caractères unique parmi les Soirées
+      description: Soirée du Lieu de la session (404 sinon). PREPARATION vers OUVERTE ; le serveur génère un code de 6 caractères unique parmi les Soirées
         accessibles (OUVERTE et EN_COURS). Le serveur publie soiree-ouverte sur la Console et sur la salle lors de la transition, pour qu’un Écran ouvert pendant la préparation affiche le code et le QR code.
         Le programme peut être complété pendant l’accueil. La clé d’envoi garantit
         qu’une répétition ne régénère pas le code ; rouvrir une Soirée déjà OUVERTE la rend aussi inchangée. Soirée
-        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
+        EN_COURS ou TERMINEE donne 409 ETAT_INCOMPATIBLE. Si une autre Soirée est ouverte ou en cours dans la même
+        Salle, l’ouverture donne 409 SALLE_OCCUPEE et la Soirée reste en PREPARATION. Si sa Salle a été retirée,
+        l’ouverture donne 409 SALLE_RETIREE. Sans code libre après 20 tirages, 503 SERVICE_INDISPONIBLE ;
         la Soirée reste en PREPARATION et l’Animateur peut réessayer.
       tags:
       - Soirée
@@ -853,7 +2069,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ./schemas.yaml#/$defs/Soiree
+                $ref: ./schemas.yaml#/$defs/DescriptionSoiree
         '400':
           $ref: '#/components/responses/Erreur400'
         '401':
@@ -890,25 +2106,101 @@ paths:
         schema:
           type: string
           minLength: 16
+  /api/soirees/{soireeId}/heure-fin:
+    put:
+      operationId: modifierHeureDeFin
+      summary: Fixer ou modifier l’Heure de fin de la Soirée
+      description: >
+        Réservé à l’Animateur du Lieu, avec sa session et son jeton CSRF. Un Joueur ou un Écran de salle
+        reçoit 403 ACCES_REFUSE. L’heureFin, exprimée avec un décalage UTC, doit être dans le futur
+        selon l’Horloge du serveur. Une Soirée terminée répond 409 ETAT_INCOMPATIBLE.
+        Un changement est enregistré et publie heure-fin-modifiee aux trois destinations.
+        À l’échéance, même après redémarrage, la Soirée se termine et clôt sa Manche active éventuelle,
+        y compris en pause. Une Soirée encore en préparation ou ouverte se termine aussi.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID de l’envoi. Un rejeu identique renvoie le reçu initial, un autre contenu donne 409 ENVOI_REUTILISE.
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans la session de l’Animateur.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ModificationHeureDeFin
+      responses:
+        '200':
+          description: Heure validée. La Vue synchronisée reste la référence pour l’affichage.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/commandes:
     post:
       operationId: piloterSoiree
       summary: Lancer, enchaîner ou terminer la Soirée
-      description: 'LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
+      description: 'En Libre-service, un Joueur présent peut lancer la Soirée et la Manche suivante en nommant
+        la première Manche en attente (mancheId). Une cible changée donne 409 COMMANDE_PERIMEE. Un Joueur
+        reçoit 403 ACCES_REFUSE pour TERMINER, hors Libre-service ou s’il est exclu de cette Soirée.
+        En Libre-service, la Soirée se clôt par la commande TERMINER de l’Animateur ou à son Heure de fin.
+        LANCER : vérifie le programme, passe la Soirée d’OUVERTE à EN_COURS, puis démarre sa première Manche.
         Un programme vide donne 409 PROGRAMME_INCOMPLET. Ce code vise aussi les Manches de Quiz sans le nombre
-        de Questions prêtes prévu ; les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
+        de Questions prêtes prévu, et les Manches de Blind test de source SELECTION dont la Sélection est vide ;
+        les Manches de Karaoké et de Freestyle ne nécessitent pas de Questions.
         MANCHE_SUIVANTE : en Soirée EN_COURS sans Manche active, démarre la première Manche EN_ATTENTE dans
-        l’ordre enregistré, ou termine la Soirée si le programme est épuisé. Une Manche active (en cours ou en pause),
+        l’ordre enregistré, ou termine la Soirée si le programme est épuisé en Manuel ou Automatique. Une Manche active (en cours ou en pause),
         un état de Soirée incompatible ou un Mode de jeu sans service donne 409 ETAT_INCOMPATIBLE.
+        Dès l’Heure de fin, LANCER et MANCHE_SUIVANTE donnent 409 ETAT_INCOMPATIBLE pour toute nouvelle commande.
         TERMINER : en Soirée EN_COURS, clôt la Manche active éventuelle sans etapeId, puis passe la Soirée à TERMINEE.
         La fin de Soirée publie soiree-terminee à la Console, à l’Écran de salle et à toutes les Manettes, avec
-        mancheActive et modeEnCours à null. En Manuel, la fin naturelle d’une Manche attend MANCHE_SUIVANTE. La correction
+        mancheActive, modeEnCours et transitionManche à null ; ensuite, la présence des Manettes n’est plus suivie ni publiée
+        (README, « Vues par blocs »). En Manuel, la fin naturelle d’une Manche attend MANCHE_SUIVANTE. La correction
         d’une Question attend PASSER_ETAPE avant la prochaine Question ; le serveur déclenche la correction à l’échéance
         ou sur PASSER_ETAPE. Idempotence selon Idempotency-Key.'
       tags:
       - Soirée
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       responses:
         '200':
           description: Opération réussie.
@@ -953,8 +2245,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        required: false
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf ; renouveler après connexion/déconnexion.
         schema:
           type: string
           minLength: 16
@@ -968,21 +2260,38 @@ paths:
     post:
       operationId: piloterManche
       summary: Intervenir sur la Manche active
-      description: 'Uniquement la Manche active en Soirée EN_COURS. Une nouvelle commande de Manche hors de cet
-        état de Soirée donne 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Quiz :
+      description: 'Uniquement la Manche active en Soirée EN_COURS. L’Animateur du Lieu peut intervenir.
+        En Libre-service, un Joueur présent peut mettre en pause, reprendre, terminer la Manche ou passer le Passage actif
+        du Karaoké ou du Freestyle. Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        Une Manche déjà terminée, une pause ou reprise déjà appliquée ou un ancien etapeId
+        donnent 409 COMMANDE_PERIMEE en Libre-service. Hors Libre-service, un Joueur délégué avec le pouvoir FILE_ATTENTE
+        peut uniquement passer le Passage actif du Karaoké. Les commandes hors de ces droits donnent 403 ACCES_REFUSE, sans reçu.
+        Hors Libre-service, le pouvoir est vérifié avant de rechercher la Manche. Une nouvelle commande de Manche hors de cet
+        état de Soirée donne 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Pour PASSER_ETAPE,
+        après validation de etapeId, si phase est fournie et que le Mode de jeu déclare une phase courante
+        différente, la commande reçoit 409 COMMANDE_PERIMEE, sans mutation de la Manche ni publication.
+        METTRE_EN_PAUSE, REPRENDRE et TERMINER ignorent la phase lors du pilotage. Une phase à null équivaut
+        à une phase omise, y compris pour l’empreinte d’idempotence. Pour toute action, une phase vide ou
+        composée uniquement de blancs donne 400 REQUETE_INVALIDE. Quiz :
         METTRE_EN_PAUSE gèle une Question ouverte ; REPRENDRE rétablit son délai restant. PASSER_ETAPE clôt la
         Question ouverte et révèle la correction, ou passe de CORRECTION à la Question suivante ; après la dernière
         correction, termine la Manche. TERMINER arrête la Manche sans révéler une Question abandonnée ni lui
-        attribuer de points. etapeId absent ou non courant : 409 ETAPE_INACTIVE. Karaoké : etapeId est celui du
-        courant actif (APPELE, EN_COURS ou EN_PAUSE), créé à l’appel, et il est omis sans courant actif ; 409
-        ETAPE_INACTIVE s’il est absent ou différent avec un courant actif, présent sans courant actif, et pour
-        PASSER_ETAPE sans courant actif, etapeId omis ou non, même si le courant affiché est TERMINE ou SAUTE.
+        attribuer de points. etapeId absent ou non courant : 409 ETAPE_INACTIVE. Karaoké et Freestyle : etapeId est celui du
+        courant actif (APPELE, EN_COURS ou EN_PAUSE), créé à l’appel. Il est omis sans courant actif.
+        Un etapeId absent alors qu’il est attendu, ou un PASSER_ETAPE sans courant actif et sans etapeId,
+        donne 409 ETAPE_INACTIVE, même si le dernier Passage affiché est TERMINE ou SAUTE. Un etapeId
+        fourni qui ne correspond plus à un courant actif donne 409 COMMANDE_PERIMEE en Libre-service et
+        409 ETAPE_INACTIVE dans les autres Pilotages.
         METTRE_EN_PAUSE fige le délai d’appel restant ou la chronologie du Passage, REPRENDRE les restitue ; 409
-        ETAT_INCOMPATIBLE pour REPRENDRE pendant une lecture EN_ERREUR. PASSER_ETAPE saute le courant actif
-        (SAUTE, Tour conservé, passage-saute), et une Manche en pause le reste. TERMINER annule le courant actif
-        (ANNULE, Tour conservé, lecture arrêtée) et le bloc karaoke devient null. Conditions : README.md,
+        ETAT_INCOMPATIBLE au Karaoké pour REPRENDRE pendant une lecture EN_ERREUR. PASSER_ETAPE saute le courant actif
+        (SAUTE, Tour conservé), et une Manche en pause le reste. Le saut publie passage-saute, ou en Pilotage
+        Automatique ou Libre-service passage-appele si le suivant est appelé. En Pilotage Automatique, le saut peut
+        publier manche-terminee si la Manche de Karaoké se termine.
+        TERMINER annule le courant actif (ANNULE, Tour conservé, lecture arrêtée) et le bloc du Mode devient null.
+        Conditions : README.md,
         section Karaoké, « Passage : appel, lecture et calage ». Blind test : etapeId est toujours celui du Morceau
-        affiché, même révélé (absent ou différent : 409 ETAPE_INACTIVE). PASSER_ETAPE sur un Morceau en
+        affiché, même révélé. Omettre cet identifiant donne 409 ETAPE_INACTIVE. Un identifiant différent donne
+        409 COMMANDE_PERIMEE en Libre-service et 409 ETAPE_INACTIVE dans les autres Pilotages. PASSER_ETAPE sur un Morceau en
         PREPARATION, EXTRAIT ou PROPOSITION le termine et le révèle (morceau-revele, sans points pour une saisie
         en cours) ; pendant la REVELATION, il prépare le Morceau suivant (morceau-en-preparation) ou, après le
         dernier, termine la Manche (manche-terminee). METTRE_EN_PAUSE gèle l’extrait et, pendant une saisie, le
@@ -994,6 +2303,7 @@ paths:
       - Soirée
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       responses:
         '200':
           description: Opération réussie.
@@ -1044,8 +2354,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        required: false
+        description: Requis avec une session Animateur. Obtenu par GET /api/csrf. Les jetons Joueur et les jetons de démonstration en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -1066,7 +2376,9 @@ paths:
         contenu = 409 ENVOI_REUTILISE ; nouvel envoiId pour modifier la Réponse = 409 REPONSE_DEJA_ENREGISTREE.
         Déduplication conservée jusqu’à expiration de l’accès Joueur, au minimum jusqu’à la fin de la Soirée. L’accusé
         ne révèle pas la justesse. Une Question manquée ne peut être rejouée. Un Joueur arrivé pendant cette Manche
-        y répond aussitôt, Question en cours comprise s’il reste du temps (décision de #14).'
+        y répond aussitôt, Question en cours comprise s’il reste du temps (décision de #14).
+        En Format Équipe, un Joueur sans Équipe ne répond pas : 409 EQUIPE_REQUISE (ADR 0015), refus retenu pour son envoiId ; la première Réponse d’un membre engage toute l’Équipe (409 REPONSE_DEJA_ENREGISTREE pour un coéquipier).
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).'
       tags:
       - Quiz
       security:
@@ -1096,6 +2408,8 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '503':
           $ref: '#/components/responses/Erreur503'
       parameters:
@@ -1131,12 +2445,15 @@ paths:
         envoi porte un numero croissant et remplace le brouillon retenu, sans reçu ; la vue est republiée à la
         seule Manette de l’auteur (brouillon-depose, monBrouillon), pour qu’un rechargement retrouve sa saisie.
         Aucun Idempotency-Key : un numero qui ne dépasse pas celui du brouillon retenu est ignoré, sans
-        publication, toujours en 204, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent. Le
-        dépôt reste permis pendant une pause de la Manche. À l’échéance comptée par le serveur, le dernier
+        publication, en 204 hors pause, si bien qu’un envoi rejoué en retard n’écrase jamais un plus récent.
+        Pendant une pause de la Manche, la saisie est figée (n° 334) : la pause est vérifiée avant le numero, donc
+        tout dépôt, même d’un numero déjà retenu, reçoit 409. À l’échéance comptée par le serveur, le dernier
         brouillon retenu est jugé comme une validation, puis proposition-jugee, ou morceau-revele quand ce
         jugement termine le Morceau. Ordre des refus : Morceau qui n’est plus le Morceau affiché, 409
         COMMANDE_PERIMEE ; Joueur déjà jugé sur ce Morceau ou échéance atteinte, même avant le jugement, 409
-        HORS_DELAI ; Joueur sans la main, 409 ETAT_INCOMPATIBLE.'
+        HORS_DELAI ; Joueur sans la main, 409 ETAT_INCOMPATIBLE ; Manche en pause, 409 ETAT_INCOMPATIBLE, sans
+        changer le brouillon retenu.
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).'
       tags:
       - Blind test
       security:
@@ -1160,6 +2477,8 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '503':
           $ref: '#/components/responses/Erreur503'
       parameters:
@@ -1192,14 +2511,16 @@ paths:
       operationId: validerProposition
       summary: Valider sa Proposition de titre
       description: 'Le Joueur qui a la main valide sa Proposition de titre, jugée aussitôt (ADR 0009). Seuls les
-        champs encore demandés sont jugés ; une partie déjà trouvée vaut NON_DEMANDE. Titre juste 70 points,
-        artiste juste 30, au premier qui trouve chaque partie. Un champ demandé faux ou vide bloque le Joueur sur
+        champs encore demandés sont jugés ; une partie déjà trouvée vaut NON_DEMANDE. Titre juste 60 points,
+        artistes 40, partagés entre eux, au premier qui trouve chacun. Les champs Artiste au-delà de ceux donnés au
+        Buzz sont ignorés. Un champ demandé faux ou vide bloque le Joueur sur
         ce Morceau, l’extrait reprend et le Buzz se rouvre. Puis proposition-jugee, ou morceau-revele quand
         ce jugement termine le Morceau. Dédupliquer avant tout contrôle : même auteur, route et envoiId, même contenu =
         accusé original, même après la fin du Morceau ; même envoiId avec autre contenu = 409 ENVOI_REUTILISE.
         Ordre des refus : Morceau qui n’est plus le Morceau affiché (un Morceau révélé l’est encore), 409
         COMMANDE_PERIMEE ; Joueur déjà jugé sur ce Morceau ou échéance atteinte, même avant le jugement, 409
-        HORS_DELAI ; Joueur sans la main, ou Manche en pause, 409 ETAT_INCOMPATIBLE.'
+        HORS_DELAI ; Joueur sans la main, ou Manche en pause, 409 ETAT_INCOMPATIBLE.
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).'
       tags:
       - Blind test
       security:
@@ -1227,6 +2548,8 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '503':
           $ref: '#/components/responses/Erreur503'
       parameters:
@@ -1254,6 +2577,94 @@ paths:
           application/json:
             schema:
               $ref: ./schemas.yaml#/$defs/PropositionSaisie
+  /api/soirees/{soireeId}/manches/{mancheId}/morceaux/{etapeId}/arbitrage:
+    post:
+      operationId: arbitrerProposition
+      summary: Renverser le verdict d’un champ d’une Proposition de titre
+      description: 'Animateur du Lieu, en Pilotage Manuel (ADR 0009, point 15). Fixe le verdict JUSTE ou FAUX
+        d’un champ (TITRE, ARTISTE) d’une Proposition jugée sur le Morceau affiché, Révélation comprise, jusqu’à
+        PASSER_ETAPE ; la pause ne l’empêche pas. Accorder un champ : le Joueur gagne les points de la partie avec
+        son temps de Buzz d’origine, la partie est trouvée par lui, et il n’est plus bloqué si aucun de ses champs
+        ne reste faux ; si toutes les parties sont trouvées, la Révélation part aussitôt. Refuser un champ : points
+        retirés et Joueur bloqué ; avant la Révélation, la partie redevient demandée et le Morceau continue ; après,
+        la Révélation est maintenue. Puis verdict-renverse vers la salle, la Console et les Manettes, avec
+        blindtest.arbitrage, ou morceau-revele quand l’arbitrage termine le Morceau. Un champ qui a déjà ce verdict
+        est accepté sans changement ni événement (modifie false). Ordre des refus : Pilotage Automatique, 409
+        ETAT_INCOMPATIBLE (le verdict de la correction est définitif) ; Morceau qui n’est plus le Morceau affiché,
+        409 COMMANDE_PERIMEE ; Proposition inconnue sur ce Morceau, 404 RESSOURCE_INTROUVABLE ; champ non demandé,
+        champ vide à accorder, ou partie trouvée depuis par un autre Joueur, 409 ETAT_INCOMPATIBLE. Manche
+        terminée : 409 ETAT_INCOMPATIBLE ; pas encore commencée : 409 ETAPE_INACTIVE. Reçu et rejeu comme
+        piloterManche : même Idempotency-Key et même contenu, reçu initial ; autre contenu, 409 ENVOI_REUTILISE.
+        Autres refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 403 CSRF_INVALIDE,
+        503 SERVICE_INDISPONIBLE.'
+      tags:
+      - Blind test
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: etapeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session ; renouveler après connexion/déconnexion.
+        schema:
+          type: string
+          minLength: 16
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: UUID de l’envoi ; identité Animateur issue de la session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ArbitrageSaisie
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store, notamment pour les secrets, vues et corrections.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseArbitrage
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/buzz:
     post:
       operationId: envoyerBuzz
@@ -1268,12 +2679,17 @@ paths:
         Une Manche active autre que le Blind test (y compris en pause) donne 409 BUZZ_NON_AUTORISE.
         Pendant une Manche de Blind test (ADR 0009), le corps nomme mancheId et l’etapeId du Morceau visé
         (absents : 400 REQUETE_INVALIDE) et la route transmet le Buzz au déroulement de la Manche. Le premier
-        Buzz accepté d’un Joueur non bloqué, en phase EXTRAIT, lui donne la main, met l’extrait en pause et
+        Buzz accepté d’un Joueur ni bloqué ni déjà jugé sur ce Morceau, en phase EXTRAIT, lui donne la main, met l’extrait en pause et
         ouvre 20 s de saisie, puis buzz-recu ; rang est son ordre parmi les Buzz acceptés du Morceau. Cible qui
         n’est plus la Manche ou le Morceau affiché : 409 COMMANDE_PERIMEE, distinct des refus de jeu ; un
-        Morceau révélé reste le Morceau affiché jusqu’au suivant. Joueur bloqué, main déjà prise, Manche en
+        Morceau révélé reste le Morceau affiché jusqu’au suivant. Joueur bloqué ou déjà jugé (même débloqué par
+        un arbitrage), main déjà prise, Manche en
         pause, phase autre que EXTRAIT ou extrait arrivé à 30 s, même avant que le serveur ne le révèle :
         409 BUZZ_NON_AUTORISE. Le même envoi rend son reçu initial, même après la fin du Morceau.
+        En Format Équipe, un Joueur sans Équipe ne buzze pas : 409 EQUIPE_REQUISE (ADR 0015). Au Blind test, une
+        Équipe dont un membre est bloqué ou déjà jugé sur ce Morceau ne buzze plus : 409 BUZZ_NON_AUTORISE pour
+        chacun de ses membres (n° 346).
+        Au-delà de la limite des Buzz par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Socle
       security:
@@ -1303,6 +2719,8 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '422':
           $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
         '503':
           $ref: '#/components/responses/Erreur503'
       parameters:
@@ -1324,6 +2742,375 @@ paths:
           application/json:
             schema:
               $ref: ./schemas.yaml#/$defs/BuzzSaisi
+  /api/soirees/{soireeId}/equipes:
+    post:
+      operationId: creerEquipe
+      summary: Créer une Équipe et la rejoindre
+      description: >
+        En Format Équipe (ADR 0015), le Joueur du jeton crée une Équipe et en devient membre. Avec le réglage
+        creationEquipes ANIMATEUR, un Joueur ne crée pas d’Équipe, même délégué EQUIPES (403 ACCES_REFUSE) : les
+        Équipes se préparent par creerEquipePreparee. Le nom suit les règles
+        du pseudo : nettoyé, de 1 à 30 caractères (422 DONNEES_INVALIDES), sans mot injurieux (422 NOM_REFUSE), unique
+        dans la Soirée sans tenir compte des accents, de la casse ni des espaces (409 NOM_DEJA_PRIS). Recréer le nom
+        de l’Équipe dont le Joueur est déjà membre rend cette Équipe avec 200, sans publication : un envoi répété
+        n’échoue pas. Une Soirée compte au plus 30 Équipes (409 LIMITE_ATTEINTE). La création publie joueurs-modifies
+        à la salle, à la Console et aux Manettes. Avant le lancement, l’Équipe que le Joueur quitte disparaît si
+        plus aucun Joueur présent n’en est membre.
+        Elle exige une Soirée OUVERTE ou EN_COURS en Format Équipe ; une Soirée en Format Solo, ou un Joueur dont
+        l’Équipe est figée parce que la Soirée est lancée, donnent 409 ETAT_INCOMPATIBLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationEquipe
+      responses:
+        '200':
+          description: Le Joueur est déjà membre de l’Équipe de ce nom, rendue telle quelle.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '201':
+          description: Équipe créée, avec son créateur pour membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/creation-equipes:
+    put:
+      operationId: reglerCreationEquipes
+      summary: Choisir qui crée les Équipes
+      description: >
+        En Format Équipe (ADR 0015), l’Animateur choisit si les Joueurs créent leurs Équipes (JOUEURS) ou s’il les
+        crée lui-même (ANIMATEUR), en PREPARATION ou tant que la Soirée est OUVERTE (409 ETAT_INCOMPATIBLE ensuite, ou
+        en Format Solo). Réglé par valeur : le même réglage réussit sans publication. Les Équipes existantes restent ;
+        le réglage ne décide que des créations suivantes. Un changement publie joueurs-modifies à la salle, à la Console
+        et aux Manettes. Un Joueur, même délégué, reçoit 403 ACCES_REFUSE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ReglageCreationEquipes
+      responses:
+        '204':
+          description: Le réglage est en vigueur.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/equipes/preparees:
+    post:
+      operationId: creerEquipePreparee
+      summary: Préparer une Équipe, sans membre
+      description: >
+        Avec le réglage creationEquipes ANIMATEUR (ADR 0015), l’Animateur, ou un Joueur délégué EQUIPES à sa place,
+        crée une Équipe sans en devenir membre ; les Joueurs la rejoignent ensuite. Avec le réglage JOUEURS, la
+        création revient aux Joueurs (409 ETAT_INCOMPATIBLE). Un autre Joueur reçoit 403 ACCES_REFUSE. L’Animateur
+        prépare dès la PREPARATION, le délégué dans une Soirée OUVERTE ou EN_COURS ; une Soirée terminée ou en Format
+        Solo donne 409 ETAT_INCOMPATIBLE. Le nom suit les règles de creerEquipe, et une Soirée compte au plus
+        30 Équipes (409 LIMITE_ATTEINTE). Une Équipe préparée ne disparaît pas quand ses membres la quittent, même si
+        le réglage change ensuite. Dédupliqué par Idempotency-Key : le même envoi rend le reçu initial, même après un
+        renommage ; la même clé avec un autre nom donne 409 ENVOI_REUTILISE. La création publie joueurs-modifies à la
+        salle, à la Console et aux Manettes.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué, qui n’a pas de session ; les
+          jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationEquipe
+      responses:
+        '201':
+          description: Équipe préparée, sans membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/equipes/{equipeId}:
+    put:
+      operationId: renommerEquipe
+      summary: Renommer une Équipe
+      description: >
+        L’Animateur, ou un Joueur délégué EQUIPES (403 ACCES_REFUSE pour un autre Joueur), renomme une Équipe, quel que
+        soit le réglage de création, jusqu’à la fin de la Soirée (409 ETAT_INCOMPATIBLE ensuite). Le nom suit les règles
+        de creerEquipe (422 DONNEES_INVALIDES, 422 NOM_REFUSE, 409 NOM_DEJA_PRIS). Réglé par valeur : le même nom
+        réussit sans publication. Un changement publie joueurs-modifies à la salle, à la Console et aux Manettes. Une
+        Équipe inconnue ou d’une autre Soirée donne 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: equipeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur, délégué ou non, qui n’a pas de
+          session ; les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/CreationEquipe
+      responses:
+        '200':
+          description: Équipe sous son nom en vigueur.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Equipe
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    delete:
+      operationId: supprimerEquipe
+      summary: Supprimer une Équipe
+      description: >
+        L’Animateur, ou un Joueur délégué EQUIPES, supprime une Équipe, quel que soit le réglage de création, jusqu’à
+        la fin de la Soirée. Le délégué ne supprime pas sa propre Équipe (403 ACCES_REFUSE) : il s’en libérerait,
+        figée ou non, et dissoudrait celle de ses coéquipiers ; l’Animateur en décide. Ses membres deviennent « sans Équipe » et en choisissent une de nouveau, même la Soirée
+        lancée. Une fois la Soirée lancée, supprimer une Équipe qui a des Points donne 409 ETAT_INCOMPATIBLE, pour que
+        le Classement ne change pas. Une Équipe déjà supprimée, inconnue ou d’une autre Soirée donne
+        404 RESSOURCE_INTROUVABLE. La suppression publie joueurs-modifies à la salle, à la Console et aux Manettes.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: equipeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur, délégué ou non, qui n’a pas de
+          session ; les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: L’Équipe est supprimée et ses membres sont sans Équipe.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/equipe:
+    put:
+      operationId: choisirEquipe
+      summary: Rejoindre une Équipe existante
+      description: >
+        En Format Équipe (ADR 0015), le Joueur du jeton rejoint l’Équipe désignée, et quitte la précédente s’il en
+        avait une. Réglé par valeur : rejoindre son Équipe actuelle réussit avec 204, sans publication. Un changement
+        publie joueurs-modifies à la salle, à la Console et aux Manettes ; l’Équipe quittée disparaît si plus aucun
+        Joueur présent n’en est membre. Le Joueur change librement d’Équipe tant
+        que la Soirée est OUVERTE ; une fois la Soirée EN_COURS, un Joueur sans Équipe en choisit une, puis son choix
+        est figé. Une Soirée en Format Solo, terminée, ou un Joueur dont l’Équipe est figée donnent
+        409 ETAT_INCOMPATIBLE ; une Équipe inconnue ou d’une autre Soirée, 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChoixEquipe
+      responses:
+        '204':
+          description: Le Joueur est membre de l’Équipe, qu’il vienne de la rejoindre ou qu’il en fût déjà membre.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/etat/salle:
     get:
       operationId: retrouverEtatSalle
@@ -1337,6 +3124,7 @@ paths:
       - sessionAnimateur: []
       - jetonJoueur: []
       - cleEcran: []
+      - jetonEcranDeSalle: []
       responses:
         '200':
           description: Opération réussie.
@@ -1385,7 +3173,7 @@ paths:
     get:
       operationId: retrouverEtatConsole
       summary: Récupérer la vue console
-      description: Animateur du Lieu uniquement. La révision porte sur la destination STOMP correspondante. Voir
+      description: Session Animateur requise (401), Soirée du même Lieu (404 sinon). La révision porte sur la destination STOMP correspondante. Voir
         README.md pour la barrière d’abonnement, le tampon et la resynchronisation. Les points visibles concernent
         uniquement les Questions corrigées.
       tags:
@@ -1441,8 +3229,14 @@ paths:
       operationId: reglerMusiqueDAttente
       summary: Couper ou relancer la Musique d’attente
       description: >
-        Animateur de la Soirée uniquement. Le choix est conservé après redémarrage, même hors Manche.
-        Un changement publie musique-attente-modifiee sur la Console et l’Écran de salle.
+        Animateur de la Soirée, Joueur présent en Libre-service ou Joueur délégué avec le pouvoir MUSIQUE_ATTENTE.
+        L’autorisation est vérifiée sous le verrou de la Soirée. Les autres acteurs reçoivent 403 ACCES_REFUSE.
+        En Libre-service, le Joueur indique etatAttendu et fournit Idempotency-Key. Un état changé donne 409 COMMANDE_PERIMEE.
+        Un Joueur exclu de cette Soirée reçoit 403 ACCES_REFUSE.
+        Le choix est conservé après redémarrage, même hors Manche. Un changement publie musique-attente-modifiee sur la Console,
+        l’Écran de salle et, en Libre-service, les Manettes, jusqu’à l’expiration du délai de conservation des vues
+        (24 h par défaut après la fin de la Soirée). Les Manettes déléguées reçoivent aussi l’événement jusqu’au retrait
+        des Délégations à la fin de la Soirée.
         Un choix déjà en vigueur réussit avec 200, sans publication.
         En dev et recette, une Soirée de démonstration est reconnue dès son UUID, même sans Manche.
         Soirée inconnue ou hors portée : 404 RESSOURCE_INTROUVABLE.
@@ -1450,6 +3244,7 @@ paths:
       - Socle
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       parameters:
       - name: soireeId
         in: path
@@ -1457,10 +3252,17 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Requis pour un Joueur en Libre-service. Même auteur, route, clé et contenu rendent le reçu initial.
+        schema:
+          type: string
+          format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
-        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        required: false
+        description: Jeton de la session Animateur. Les jetons Joueur et les jetons de démonstration en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -1490,6 +3292,8 @@ paths:
           $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/musique-attente/disponibilite:
@@ -1497,16 +3301,22 @@ paths:
       operationId: signalerDisponibiliteMusiqueDAttente
       summary: Signaler la présence de morceaux dans Attente
       description: >
-        Écran de salle de cette Soirée uniquement, même hors Manche. Le dernier signal indique si le dossier
-        choisi contient des morceaux dans Attente. Il ne contient ni fichiers ni noms de morceaux et ne
-        change pas le choix de l’Animateur. Un changement publie musique-attente-modifiee sur la Console
-        et l’Écran de salle. Un signal identique réussit sans publication.
+        Écran de salle de cette Soirée uniquement, même hors Manche. Le dernier signal indique si l’Écran de
+        salle a des morceaux dans Attente. Une fenêtre de salle signale true dès que son dossier en contient.
+        Elle ne signale false qu’une fois qu’aucune autre fenêtre de salle ouverte dans le même navigateur n’en
+        a, y compris sans nouveau choix de dossier quand elle a écarté comme illisibles tous ses morceaux. Le
+        signal ne contient ni fichiers ni noms de morceaux et laisse le réglage de la Soirée en vigueur. Un
+        changement publie musique-attente-modifiee sur la Console et l’Écran de salle tant que le délai de
+        conservation des vues après la fin de la Soirée n’est pas écoulé (24 h par défaut). Les Manettes
+        déléguées reçoivent aussi l’événement jusqu’au retrait des Délégations à la fin de la Soirée.
+        Un signal identique réussit sans publication.
         En dev et recette, une Soirée de démonstration est reconnue dès son UUID, même sans Manche.
         Soirée inconnue ou hors portée : 404 RESSOURCE_INTROUVABLE.
       tags:
       - Socle
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -1540,6 +3350,406 @@ paths:
           $ref: '#/components/responses/Erreur403'
         '404':
           $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/delegations/{joueurId}:
+    put:
+      operationId: attribuerDelegation
+      summary: Attribuer ou modifier la Délégation d’un Joueur
+      description: >
+        Seul l’Animateur de la Soirée peut remplacer l’ensemble des pouvoirs du Joueur (#67).
+        Un Joueur, même délégué, reçoit 403 ACCES_REFUSE. Plusieurs Joueurs peuvent avoir une Délégation,
+        à raison d’une par Joueur.
+        La commande est réglée par valeur, sans Idempotency-Key. Le même ensemble réussit avec 200,
+        sans publication. Un changement publie delegation-modifiee sur la Console et la seule Manette
+        de ce Joueur, qui reçoit sa propre vue. La publication a lieu sous le verrou de la Soirée.
+        La commande suivante du Joueur applique les nouveaux pouvoirs.
+        Un pouvoir inconnu, un ensemble vide ou un doublon donnent 400 REQUETE_INVALIDE.
+        Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur absent, exclu ou d’une autre Soirée
+        donnent 404 RESSOURCE_INTROUVABLE. L’attribution exige une Soirée OUVERTE ou EN_COURS. Dans les autres
+        états, elle donne 409 ETAT_INCOMPATIBLE. La Délégation ne crée aucun compte. Elle est conservée avec
+        la Soirée et effacée à sa fin.
+      tags:
+      - Délégation
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AttributionDelegation
+      responses:
+        '200':
+          description: Délégation en vigueur. La Vue synchronisée reste la référence pour l’affichage.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/Delegation
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    delete:
+      operationId: retirerDelegation
+      summary: Retirer la Délégation d’un Joueur
+      description: >
+        Animateur de la Soirée uniquement (#67). Le retrait vaut dès la commande suivante du Joueur, qui reçoit
+        403 ACCES_REFUSE. Le retrait publie delegation-modifiee sur la Console et la seule Manette de ce Joueur,
+        qui reçoit sa propre vue avec le champ delegation à null.
+        Sans Délégation, le retrait réussit avec 204, sans publication. Soirée inconnue,
+        hors portée ou de démonstration, Joueur absent ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Délégation
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Aucune Délégation pour ce Joueur, qu’elle vienne d’être retirée ou qu’il n’en ait pas eu.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/exclusions/{joueurId}:
+    put:
+      operationId: exclureJoueur
+      summary: Exclure un Joueur de la Soirée
+      description: >
+        Seul l’Animateur de la Soirée exclut un Joueur (#11) : un Joueur, même délégué, reçoit 403 ACCES_REFUSE.
+        L’Exclusion est définitive pour la Soirée et pour la Manette du Joueur. Elle est réglée par valeur, sans
+        Idempotency-Key ni corps : exclure un Joueur déjà exclu réussit avec 204, sans publication.
+        Sous le verrou de la Soirée, le serveur marque le Joueur exclu, efface sa Délégation et publie
+        joueurs-modifies à la salle, à la Console et aux Manettes des autres Joueurs : il disparaît de la liste
+        des Joueurs et du Classement général. Après ce commit, le Départ retire le Joueur des Manches actives
+        (README, « Départ d’un Joueur ») ; un échec à ce stade n’annule pas l’Exclusion. Enfin le serveur ferme les
+        connexions STOMP du Joueur exclu : chaque CONNECT suivant avec son jeton est refusé avec le code
+        JOUEUR_EXCLU, et une nouvelle arrivée depuis la même Manette reçoit 403 JOUEUR_EXCLU.
+        L’Exclusion exige une Soirée OUVERTE ou EN_COURS ; dans les autres états, elle donne 409 ETAT_INCOMPATIBLE.
+        Une Soirée inconnue, hors portée ou de démonstration, ou un Joueur d’une autre Soirée donnent
+        404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Le Joueur est exclu, qu’il vienne de l’être ou qu’il l’ait déjà été.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/signalements/{joueurId}:
+    put:
+      operationId: signalerJoueur
+      summary: Signaler le pseudo ou le comportement d’un autre Joueur
+      description: >
+        Joueur présent de la Soirée uniquement (#31). Un Joueur ne peut pas se signaler lui-même
+        (409 SIGNALEMENT_INTERDIT), ni signaler deux fois le même Joueur (409 SIGNALEMENT_DEJA_ENVOYE).
+        Le motif est facultatif, de 1 à 120 caractères. Sous le verrou de la Soirée, le serveur enregistre
+        le Signalement et publie signalements-modifies sur la Console.
+        Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE). Soirée inconnue ou Joueur visé absent,
+        exclu ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SignalementSaisi
+      responses:
+        '204':
+          description: Signalement enregistré.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    delete:
+      operationId: classerSignalements
+      summary: Classer sans suite les Signalements visant un Joueur
+      description: >
+        Seul l’Animateur de la Soirée classe un Signalement sans suite (#31) : un Joueur, même délégué, reçoit
+        403 ACCES_REFUSE. Réglée par valeur : effacer des Signalements déjà classés réussit avec 204, sans
+        publication. Quand des Signalements ouverts existaient pour ce Joueur, le serveur les retire et publie
+        signalements-modifies sur la Console. Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE).
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Aucun Signalement ouvert pour ce Joueur.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/avertissements/{joueurId}:
+    put:
+      operationId: avertirJoueur
+      summary: Envoyer un Avertissement à un Joueur pour qu’il change de pseudo
+      description: >
+        Seul l’Animateur de la Soirée avertit un Joueur (#31) : un Joueur, même délégué, reçoit 403 ACCES_REFUSE.
+        Réglée par valeur : avertir un Joueur déjà averti réussit avec 204. Sous le verrou de la Soirée, le serveur
+        marque le Joueur averti, classe ses Signalements ouverts et publie joueurs-modifies à la Console et à la
+        Manette du Joueur visé. La Manette du Joueur averti se bloque sur l’écran « Change de pseudo » jusqu’à ce
+        qu’il choisisse un nouveau pseudo. Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE).
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Le Joueur est averti et doit changer de pseudo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/pseudo:
+    put:
+      operationId: changerPseudo
+      summary: Choisir un nouveau pseudo après un Avertissement
+      description: >
+        Joueur présent et averti de la Soirée (#31). Le nouveau pseudo doit compter de 1 à 30 caractères
+        (422 DONNEES_INVALIDES), différer de l’ancien pseudo et passer par le filtre de pseudos (422 PSEUDO_REFUSE),
+        et ne pas être déjà pris dans la Soirée (409 PSEUDO_DEJA_PRIS). Sous le verrou de la Soirée, le serveur
+        remplace le pseudo du Joueur, lève son Avertissement et publie joueurs-modifies à la salle, à la Console
+        et aux Manettes : le nouveau pseudo remplace l’ancien sur l’Écran de salle et dans le Classement général,
+        et le Joueur reprend la partie là où il en était, avec ses Points. Un Joueur qui n’est pas averti ou une
+        Soirée hors OUVERTE / EN_COURS reçoivent 409 ETAT_INCOMPATIBLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChangementPseudo
+      responses:
+        '200':
+          description: Nouveau pseudo enregistré et Avertissement levé.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/JoueurPublic
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/etat/manette:
@@ -1644,6 +3854,46 @@ paths:
         schema:
           type: string
           format: uuid
+  /api/soirees/{soireeId}/palmares-karaoke:
+    get:
+      operationId: consulterPalmaresKaraoke
+      summary: Consulter le Palmarès du Karaoké
+      description: 'Disponible pendant et après la Soirée, sans les votes encore ouverts. La liste est vide sans vote clos.
+        Une session Animateur est requise (401 AUTHENTIFICATION_REQUISE). Un autre rôle reçoit 403 ACCES_REFUSE,
+        une Soirée hors du Lieu reçoit 404 RESSOURCE_INTROUVABLE et une indisponibilité reçoit 503 SERVICE_INDISPONIBLE.'
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Palmarès complet du Karaoké de la Soirée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/PalmaresKaraoke
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
   /api/soirees/{soireeId}/manches/{mancheId}/chansons:
     get:
       operationId: rechercherChansons
@@ -1652,8 +3902,15 @@ paths:
         extrémités supprimées, puis limite configurée 1..120 sans troncature ; vide, sans lettre ni
         chiffre Unicode ou trop longue : REQUETE_INVALIDE. rechercheId client renvoyé tel quel, sans
         reçu, pour ignorer les réponses tardives. Classement et déduplication déterministes selon le
-        README ; interprétations distinctes et Chansons non inscriptibles conservées, seul le malformé
-        est exclu. Aucun résultat : 200 chansons:[]. Aucune publication. Animateur du Lieu ou Joueur
+        README. Le catalogue de la Bibliothèque de base est consulté avant LRCLIB. ordrePertinence
+        donne les identifiants des résultats dans l’ordre du classement habituel, avec les Chansons
+        d’origine BIBLIOTHEQUE en tête (ADR 0011). chansons place les favoris du Lieu en tête
+        pour la Console et la Manette, ou les favoris de la Soirée si elle est sans Lieu. Chaque
+        groupe conserve le classement habituel. Les interprétations distinctes et les Chansons non inscriptibles sont
+        conservées, seules les entrées malformées sont exclues. Si LRCLIB est indisponible, la recherche
+        rend 200 avec les Chansons du catalogue qui correspondent ou SOURCE_PAROLES_INDISPONIBLE
+        si aucune ne correspond. Une recherche sans résultat rend 200 avec deux listes vides.
+        Aucune publication. Animateur du Lieu ou Joueur
         présent, retardataire compris. Refus (groupes N, V, T, S) : 400 REQUETE_INVALIDE, 401
         AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 503
         SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE ; aucun 422. Conditions de chaque code :
@@ -1722,7 +3979,8 @@ paths:
       summary: Consulter une Chanson
       description: 'chansonId opaque et stable attribué par le serveur, sans identifiant ni préfixe de
         fournisseur public, de 1 à 128 caractères ; au-delà : REQUETE_INVALIDE. Inconnu, disparu ou 404
-        externe : RESSOURCE_INTROUVABLE. Fiche indicative, revalidée à l’inscription ; motifs dans
+        externe : RESSOURCE_INTROUVABLE. Une Chanson de la Bibliothèque de base se lit dans le catalogue,
+        sans LRCLIB ni SOURCE_PAROLES_INDISPONIBLE. Fiche indicative, revalidée à l’inscription ; motifs dans
         l’ordre : sans voix, paroles non synchronisées (absentes et inconnues incluses), durée inconnue,
         doublon personnel en attente, quota EN_ATTENTE. Premier motif ou null ; Animateur :
         false/ANIMATEUR. Aucune publication. Animateur du Lieu ou Joueur présent, retardataire compris.
@@ -1782,28 +4040,374 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/suggestions:
+    post:
+      operationId: suggererChanson
+      summary: Suggérer une Chanson
+      description: >-
+        Joueur présent, retardataire compris, pendant une Manche de Karaoké active, pause comprise.
+        Titre et artiste de 1 à 120 points de code, bruts comme une fois nettoyés : NFC, blancs Unicode
+        regroupés, extrémités supprimées. REQUETE_INVALIDE pour un champ vide, trop long, qui contient encore un
+        caractère de contrôle ou de format (catégorie Cf, comme U+200B), ou dont la clé normalisée est vide
+        (ponctuation seule, par exemple). Dans la Soirée, la première graphie nettoyée est conservée.
+        La clé de regroupement applique NFKC, passe en minuscules et retire les diacritiques combinants
+        U+0300 à U+036F après décomposition NFD. Elle ramène les apostrophes et guillemets typographiques
+        (’ ‘ « » “ ”) à leur forme ASCII, supprime la ponctuation Unicode et regroupe à nouveau les blancs.
+        Un même Joueur ne compte qu’une fois. Sous le verrou de la Soirée, un Joueur participe à 5 groupes
+        ouverts au plus et la Soirée compte 50 groupes ouverts au plus : rejoindre un sixième groupe ou en
+        ouvrir un cinquante et unième rend 409 LIMITE_ATTEINTE, sans mutation ni publication. Rejoindre un
+        groupe existant reste possible quand la Soirée en compte 50 ; une demande déjà comptée est acceptée
+        sans effet. Publication suggestions-chansons-modifiees sur la seule Console lorsque le groupe ou son
+        compteur change. Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, LIMITE_ATTEINTE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SuggestionChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/suggestions/{suggestionId}/retrait:
+    post:
+      operationId: retirerSuggestionChanson
+      summary: Retirer une suggestion traitée
+      description: >-
+        Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. Le groupe doit appartenir
+        à la Soirée et porter le nombre de Joueurs affiché. Un compteur différent rend COMMANDE_PERIMEE.
+        Le retrait efface le groupe et ses demandes. Une nouvelle demande peut ensuite créer un nouveau groupe.
+        Publication suggestions-chansons-modifiees sur la seule Console.
+        Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: suggestionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/RetraitSuggestionChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/chansons/{chansonId}/favori:
+    put:
+      operationId: definirFavoriChanson
+      summary: Définir si une Chanson est favorite
+      description: >-
+        Animateur du Lieu pendant une Manche de Karaoké active, pause comprise. L’ajout vérifie que la Chanson
+        existe dans le catalogue ; le retrait reste possible si la Chanson a disparu. Le favori est partagé
+        par toutes les Soirées du Lieu. Il reste propre à la Soirée si elle est sans Lieu.
+        Lorsque la préférence change, publication favoris-chansons-modifies sur la Console de la Soirée
+        où le geste a lieu et sur celles des autres Soirées en cours du même Lieu qui ont une Manche
+        de Karaoké active.
+        SOURCE_PAROLES_INDISPONIBLE si la source échoue lors de l’ajout.
+        Idempotence selon Idempotency-Key, sans publication au rejeu.
+        Autres refus : REQUETE_INVALIDE, AUTHENTIFICATION_REQUISE, ACCES_REFUSE, CSRF_INVALIDE, RESSOURCE_INTROUVABLE, ETAPE_INACTIVE, ETAT_INCOMPATIBLE, ENVOI_REUTILISE, SERVICE_INDISPONIBLE.
+      tags:
+      - Karaoké
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: chansonId
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 16
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChoixFavoriChanson
+      responses:
+        '200':
+          description: Reçu immuable.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/freestyle/instrumentales:
+    get:
+      operationId: consulterInstrumentales
+      summary: Consulter les Instrumentales disponibles pour préparer une Manche de Freestyle
+      description: Animateur du Lieu. Rend une liste vide tant que l’Écran de salle n’a fourni aucune fiche.
+      tags: [Freestyle]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Fiches disponibles dans cette Soirée.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/InstrumentalesDisponibles
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    put:
+      operationId: declarerInstrumentales
+      summary: Remplacer les fiches d’Instrumentales disponibles
+      description: >-
+        Écran installé dans la Salle de la Soirée à afficher, ou Écran ouvert avec la clé de cette Soirée.
+        La déclaration se fait avant ou pendant son déroulement. Le serveur reçoit les seules
+        fiches et remplace la déclaration précédente. Les fiches de la Bibliothèque de base et celles
+        du dossier du Lieu utilisent le même format. La fenêtre qui déclare, repérée par lecteurId,
+        devient le lecteur désigné du Freestyle : seule elle joue l’Instrumentale, les autres Écrans
+        de salle affichent la Grille. Deux fiches portant le même identifiant donnent
+        422 DONNEES_INVALIDES. Une déclaration identique venant du lecteur déjà désigné est sans effet.
+        Le rejeu d’un envoi restitue le reçu sans publication ni changement de lecteur ; réutiliser sa
+        clé avec un autre corps donne 409 ENVOI_REUTILISE. Soirée terminée, 409 ETAT_INCOMPATIBLE.
+        Pendant une Manche active de Freestyle, un changement de fiches publie instrumentales-modifiees
+        sur la Console et les Manettes déléguées. Si la sélection disponible change, toutes les
+        Manettes la reçoivent. Un changement de lecteur la publie sur la salle. Les Passages déjà inscrits conservent leur fiche et leur Grille.
+      tags: [Freestyle]
+      security:
+      - cleEcran: []
+      - jetonEcranDeSalle: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/DeclarationInstrumentales
+      responses:
+        '200':
+          description: Reçu de la déclaration.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseCommande
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages:
     post:
       operationId: inscrirePassage
       summary: Inscrire son Passage
-      description: 'Joueur présent, retardataire compris : eligiblePourMancheActive n’est jamais une
-        garde. chansonId de 1 à 128 caractères, sinon REQUETE_INVALIDE. Reçu consulté avant le métier,
+      description: >-
+        Karaoké ou Freestyle. Tout Joueur présent peut s’inscrire, retardataires compris et quelle que soit
+        la valeur de eligiblePourMancheActive. Le corps doit correspondre au Mode de la Manche, sinon
+        400 REQUETE_INVALIDE. Un doublon personnel en attente ou un quota EN_ATTENTE atteint donne
+        respectivement 409 PASSAGE_DEJA_INSCRIT ou 409 LIMITE_ATTEINTE.
+
+        Au Karaoké, chansonId de 1 à 128 caractères, sinon 400 REQUETE_INVALIDE. Reçu consulté avant le métier,
         source consultée hors verrou, revalidation sous verrou. Gardes dans l’ordre : sans voix, paroles
         non synchronisées (absentes et inconnues incluses), durée inconnue, doublon personnel en
-        attente, quota EN_ATTENTE. Détail de la Chanson figé à l’inscription ; la même Chanson reste
+        attente et quota EN_ATTENTE de l’inscripteur seul, puis invités : invitesIds, facultatif, cite au
+        plus trois Joueurs distincts (sinon REQUETE_INVALIDE) ; 422 DONNEES_INVALIDES si l’inscripteur s’y
+        cite, 404 RESSOURCE_INTROUVABLE si un invité est absent ou exclu. Le Passage entre dans la File
+        avec son seul inscripteur et chaque invité reçoit une Invitation EN_ATTENTE.
+        Une Chanson de la Bibliothèque de base prend ses paroles du catalogue,
+        sans consulter LRCLIB : elle reste inscriptible quand LRCLIB est indisponible (ADR 0011). Détail
+        de la Chanson figé à l’inscription ; la même Chanson reste
         permise à deux Joueurs ; source audio et fichier local sans incidence. En Pilotage Automatique,
         si la Manche est EN_COURS et sans courant actif, le Passage en position 1 est appelé dans la
-        même mutation. Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) ; la vue publiée par
-        passage-appele décrit l’appel. Reçu et rejeu :
-        README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T,
-        S) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
-        RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE, 409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE, 503
-        SERVICE_INDISPONIBLE, 503 SOURCE_PAROLES_INDISPONIBLE. Propres à cette route : 409
-        PASSAGE_DEJA_INSCRIT (doublon personnel en attente), 409 LIMITE_ATTEINTE (quota EN_ATTENTE
-        atteint), 422 CHANSON_INDISPONIBLE (contenu inutilisable, detail motivé). Conditions de chaque
-        code : tableau des groupes de refus, README.md, section Karaoké, « Routes et codes de refus ».'
+        même mutation. Les Invitations de ce Passage expirent dès son appel.
+        Le reçu 201 décrit toujours l’inscription (EN_ATTENTE) et la vue publiée par
+        passage-appele décrit l’appel. Une Chanson inutilisable donne 422 CHANSON_INDISPONIBLE avec son
+        motif dans detail. Une source de paroles indisponible donne 503 SOURCE_PAROLES_INDISPONIBLE.
+        Voir « Commandes, compteurs et reçus » et « Routes et codes de refus » dans la section Karaoké du README.md.
+
+        En Freestyle, instrumentaleId est obligatoire et null demande le hasard. Les fiches admissibles
+        sont sélectionnées pour la Manche et disponibles dans la Soirée. Explicitement choisie, une
+        Instrumentale non admissible à ce titre donne 422 INSTRUMENTALE_INDISPONIBLE ; sans fiche
+        disponible pour le tirage, même refus. Une Instrumentale dont la durée ne couvre pas la Grille,
+        départ du beat compris, n’est jamais tirée. Si elle est choisie explicitement, ou seule restante
+        pour le tirage, la route renvoie 422 INSTRUMENTALE_TROP_COURTE. La fiche et la Grille sont figées
+        à l’inscription. Une Grille impossible à composer donne 422 GRILLE_INDISPONIBLE. Le Freestyle accepte les mêmes
+        invitesIds qu’au Karaoké, avec les mêmes refus après ceux de l’Instrumentale et de l’inscripteur (#74).
+        Un doublon en attente ou un quota atteint donne 409 PASSAGE_DEJA_INSCRIT ou LIMITE_ATTEINTE.
+
+        Autres refus prévus dans les groupes N, V, X, D, T et S. La route peut renvoyer
+        401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE, 409 ENVOI_REUTILISE ou 503 SERVICE_INDISPONIBLE. Un corps ne correspondant pas au Mode donne 400 REQUETE_INVALIDE.'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - jetonJoueur: []
       parameters:
@@ -1824,7 +4428,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: ./schemas.yaml#/$defs/InscriptionPassage
+              $ref: ./schemas.yaml#/$defs/InscriptionSelonMode
       responses:
         '201':
           description: Reçu immuable. Ne remplace pas une vue plus récente.
@@ -1856,9 +4460,12 @@ paths:
     post:
       operationId: desinscrirePassage
       summary: Désinscrire son Passage en attente
-      description: 'Réservé au Joueur qui a inscrit le Passage ; l’attente d’un autre Joueur donne
-        RESSOURCE_INTROUVABLE. Garde du compteur de la cible ; cible sortie de l’attente :
-        COMMANDE_PERIMEE quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
+      description: 'Réservé aux Interprètes du Passage et à ses invités ; l’attente d’un autre Joueur donne
+        RESSOURCE_INTROUVABLE. L’inscripteur retire tout le Passage (RETIRE), et ses Invitations ouvertes
+        expirent ; un Interprète invité quitte seulement le Passage, qui reste EN_ATTENTE avec les autres,
+        reprend le Tour le plus tardif de ceux qui restent et peut avancer (#139). Garde du compteur de la
+        cible ; cible sortie de l’attente, ou invité qui n’est pas ou plus Interprète : COMMANDE_PERIMEE
+        quel que soit son compteur. La réinscription rejoint la fin du Tour admissible.
         Retirer la dernière attente ne termine pas la Manche. Reçu et rejeu : README.md, section
         Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P) : 400
         REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE, 409
@@ -1867,6 +4474,7 @@ paths:
         section Karaoké, « Routes et codes de refus ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - jetonJoueur: []
       parameters:
@@ -1919,6 +4527,80 @@ paths:
           $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/invitation:
+    post:
+      operationId: repondreInvitation
+      summary: Accepter ou refuser son Invitation à un Passage en attente
+      description: 'Passages à plusieurs au Karaoké (#135, #138) et au Freestyle (#74). Voir README.md, « Passages à plusieurs ».
+        Le Joueur authentifié répond à l’Invitation que l’inscripteur lui a adressée à l’inscription.
+        ACCEPTER l’ajoute à la fin des Interprètes, dans l’ordre d’acceptation, et lui applique le doublon
+        personnel, la limite de Passages en attente et la rotation : le Passage prend le Tour le plus tardif de
+        ses Interprètes et peut reculer. Les Tours sont recalculés dès l’acceptation, qui augmente une fois
+        le compteur du Passage accepté et celui de chaque autre attente dont le Tour change. Un refus de ces
+        gardes ne change rien et l’Invitation reste EN_ATTENTE. REFUSER clôt l’Invitation sans changer le compteur. Chaque succès publie
+        file-attente-modifiee sur les trois destinations, la salle sans aucune Invitation. Reçu et rejeu par
+        envoiId : README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus dans l’ordre (groupes N,
+        V, X, D, T, P) : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404
+        RESSOURCE_INTROUVABLE (Manche, portée, présence ou Joueur non invité à un Passage connu, sans reçu),
+        409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE (Manche terminée),
+        404 RESSOURCE_INTROUVABLE (Passage inconnu), 409 COMMANDE_PERIMEE (compteur, Passage sorti de l’attente,
+        Invitation déjà acceptée, refusée ou expirée), puis pour ACCEPTER 409 PASSAGE_DEJA_INSCRIT et 409
+        LIMITE_ATTEINTE. 503 SERVICE_INDISPONIBLE sans reçu.'
+      tags:
+      - Karaoké
+      - Freestyle
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: passageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ReponseInvitation
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccusePassage
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/vote:
     post:
       operationId: voterPassage
@@ -1926,17 +4608,21 @@ paths:
       description: >-
         Un Joueur présent peut noter une seule fois un Passage dont il n’est pas Interprète.
         Le reçu est immuable et un rejeu identique ne republie aucune vue.
-        Les vues de salle et de Console actualisent le nombre de votes. La moyenne est publiée à la
-        clôture dans les trois vues, avec le nombre de votes, et vaut null si aucun vote n’a été reçu.
+        Les vues de salle et de Console actualisent le nombre de votes et reçoivent la moyenne à la clôture.
+        La moyenne vaut null si aucun vote n’a été reçu. Au Karaoké, la Manette reçoit aussi la moyenne.
+        Au Freestyle, la moyenne figure également dans le Palmarès de fin de Manche.
+        Un Passage de Freestyle à plusieurs se vote par designerMeilleurInterprete (#74).
         Refus dans l’ordre : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE,
         403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE (Manche, portée ou présence),
         409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE
         (Manche terminée), 404 RESSOURCE_INTROUVABLE (Passage inconnu, avec reçu),
         409 ETAT_INCOMPATIBLE (pause), 409 VOTE_INTERDIT, 409 COMMANDE_PERIMEE,
-        409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE. En cas de panne, 503 SERVICE_INDISPONIBLE
-        sans reçu.
+        409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE, 422 DONNEES_INVALIDES (Passage de Freestyle à plusieurs).
+        En cas de panne, 503 SERVICE_INDISPONIBLE sans reçu.
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Karaoké
+      - Freestyle
       security:
       - jetonJoueur: []
       parameters:
@@ -1987,6 +4673,211 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/meilleur-interprete:
+    post:
+      operationId: designerMeilleurInterprete
+      summary: Désigner le meilleur Interprète d’un Passage de Freestyle à plusieurs
+      description: >-
+        Freestyle à plusieurs (#74), README.md, section Freestyle, « Freestyle à plusieurs ». Pendant le Vote
+        du public d’un Passage à plusieurs Interprètes, chaque Joueur présent qui n’en fait pas partie désigne
+        une seule fois un seul de ses Interprètes ; ce choix remplace la note de 1 à 5. Le reçu est immuable et un
+        rejeu identique ne republie aucune vue. Chaque succès publie vote-enregistre sur la salle, la Console,
+        la Manette du votant et les Manettes déléguées. La salle et la Console y voient le nombre de votes,
+        puis les voix de chaque Interprète à vote-clos. Refus dans l’ordre : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE,
+        403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE (Manche, portée ou présence), 409 ENVOI_REUTILISE,
+        409 ETAPE_INACTIVE (sans reçu), 409 ETAT_INCOMPATIBLE (Manche terminée), 404 RESSOURCE_INTROUVABLE
+        (Passage inconnu, avec reçu), 409 ETAT_INCOMPATIBLE (pause), 409 VOTE_INTERDIT (le votant est Interprète
+        du Passage), 409 COMMANDE_PERIMEE, 409 VOTE_CLOS, 409 VOTE_DEJA_ENREGISTRE, 422 DONNEES_INVALIDES
+        (Passage à un seul Interprète, ou interpreteId absent de ses Interprètes, le votant compris). En cas de
+        panne, 503 SERVICE_INDISPONIBLE sans reçu.
+        Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
+      tags:
+      - Freestyle
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: mancheId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: passageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/DesignationMeilleurInterprete
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              description: Toujours no-store.
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseDesignation
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '429':
+          $ref: '#/components/responses/Erreur429'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/accord-enregistrement:
+    put:
+      operationId: definirAccordEnregistrement
+      summary: Donner ou retirer son accord pour enregistrer un Passage sur sa Manette
+      description: >-
+        Au Karaoké, l’Interprète donne ou retire son propre accord en attente ou après appel, jusqu’au départ du
+        Passage. Par défaut, aucun accord. Seule sa Manette reçoit accord-enregistrement-modifie
+        si son choix change. Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 409 ENREGISTREMENT_INTERDIT (nouvel accord pendant
+        l’interdiction de la Soirée ; le retrait reste accepté et publié),
+        409 COMMANDE_PERIMEE (Passage démarré, sorti de la File ou compteur dépassé),
+        503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: passageId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AccordEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAccordEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/manches/{mancheId}/autorisation-enregistrement:
+    put:
+      operationId: reglerAutorisationEnregistrement
+      summary: Autoriser ou interdire les Enregistrements pour la Soirée
+      description: >-
+        Seul l’Animateur règle l’autorisation depuis la Manche active de Karaoké. Le réglage vaut pour
+        toute la Soirée et autorise les Enregistrements par défaut.
+        Un changement utile publie autorisation-enregistrement-modifiee à la Console et aux Manettes.
+        Une interdiction suspend les accords existants et arrête les prises sur les Manettes.
+        Un rejeu identique rend le reçu initial sans publication.
+        Refus : 400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE,
+        403 CSRF_INVALIDE, 404 RESSOURCE_INTROUVABLE, 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE,
+        409 ETAT_INCOMPATIBLE (Manche terminée), 503 SERVICE_INDISPONIBLE.
+      tags: [Karaoké]
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: mancheId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema: { type: string, minLength: 16 }
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: { type: string, format: uuid }
+      requestBody:
+        description: Corps JSON accepté en application/json ou dans un type application/ à suffixe +json.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/AutorisationEnregistrement
+      responses:
+        '200':
+          description: Reçu immuable. Ne remplace pas une vue plus récente.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/AccuseAutorisationEnregistrement
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/manches/{mancheId}/passages/{passageId}/retrait:
@@ -2004,6 +4895,7 @@ paths:
         et codes de refus ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - sessionAnimateur: []
       parameters:
@@ -2073,7 +4965,10 @@ paths:
     put:
       operationId: deplacerPassage
       summary: Placer un Passage dans son Tour
-      description: 'Animateur du Lieu. avant:null place en fin du Tour. Garde du compteur de la cible et
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage à placer ou si le placement fait passer la cible derrière un Passage
+        dont le délégué est Interprète alors qu’elle était devant. avant:null place en fin du Tour. Garde du compteur de la cible et
         de l’ancre ; ancre sortie du Tour depuis l’affichage : COMMANDE_PERIMEE. Geste déjà satisfait
         accepté sans incrément ni événement, seulement si la cible attend encore. Reçu et rejeu :
         README.md, section Karaoké, « Commandes, compteurs et reçus ». Refus (groupes N, V, X, D, T, P,
@@ -2085,8 +4980,10 @@ paths:
         Karaoké, « Routes et codes de refus ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       parameters:
       - name: soireeId
         in: path
@@ -2108,7 +5005,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -2118,7 +5016,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: UUID de l’envoi ; identité Animateur issue de la session.
+        description: UUID de l’envoi. L’identité vient de la session Animateur ou du jeton du Joueur délégué.
       requestBody:
         required: true
         content:
@@ -2156,7 +5054,11 @@ paths:
     put:
       operationId: definirPrioritePassage
       summary: Définir la priorité unique de la File d’attente
-      description: 'Animateur du Lieu. true remplace l’unique priorité, placée juste après le courant ;
+      description: 'Animateur du Lieu ou, au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque
+        commande sous le verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur
+        délégué est Interprète du Passage ciblé ou si le retrait ou le remplacement de la priorité fait passer
+        un Passage d’un autre Joueur derrière un Passage dont le délégué est Interprète alors qu’il était devant.
+        true remplace l’unique priorité, placée juste après le courant ;
         false retire celle de la cible, sinon reste sans effet. L’ordre normal est conservé sous la
         priorité et rétabli au retrait ou au remplacement. Seuls les Passages affectés incrémentent leur
         compteur. Geste déjà satisfait accepté sans incrément ni événement, seulement pour une cible
@@ -2168,8 +5070,10 @@ paths:
         et codes de refus ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       parameters:
       - name: soireeId
         in: path
@@ -2185,7 +5089,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -2195,7 +5100,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: UUID de l’envoi ; identité Animateur issue de la session.
+        description: UUID de l’envoi. L’identité vient de la session Animateur ou du jeton du Joueur délégué.
       requestBody:
         required: true
         content:
@@ -2242,6 +5147,7 @@ paths:
         tableau des groupes de refus, README.md, section Karaoké, « Routes et codes de refus ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - sessionAnimateur: []
       parameters:
@@ -2305,11 +5211,14 @@ paths:
     post:
       operationId: appelerPassage
       summary: Appeler le Passage en tête de la File d’attente
-      description: 'Manche Karaoké active en Soirée EN_COURS. Animateur du Lieu. Appelle le Passage en position 1 :
+      description: 'Manche de Karaoké ou de Freestyle active en Soirée EN_COURS. Animateur du Lieu ou,
+        au Karaoké, Joueur délégué avec le pouvoir FILE_ATTENTE (#67), vérifié à chaque commande sous le
+        verrou de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Appelle le Passage en position 1 :
         EN_ATTENTE vers APPELE, étape créée par le serveur, échéance à delaiAppelMs (trente secondes) ;
         numeroModification augmente. Un seul événement passage-appele publie l’appel et la File d’attente
         recalculée sur la salle, la Console et toutes les Manettes. En Pilotage Automatique, le serveur
-        appelle le Passage suivant et cette commande est refusée. Le saut automatique relève du ticket #121.
+        appelle le Passage suivant et cette commande est refusée. À l’échéance de l’appel, le Passage
+        est sauté en Pilotage Automatique ; en Pilotage Manuel, l’échéance ne publie rien.
         Propres, dans l’ordre : 409 ETAT_INCOMPATIBLE (Manche en pause, puis Pilotage Automatique,
         puis courant actif) ; 409 COMMANDE_PERIMEE (compteur, Passage
         sorti de l’attente ou plus en position 1). Refus communs : 400 REQUETE_INVALIDE, 401
@@ -2322,8 +5231,10 @@ paths:
         README.md, section Karaoké, « Passage : appel, lecture et calage ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       parameters:
       - name: soireeId
         in: path
@@ -2345,7 +5256,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -2355,7 +5267,7 @@ paths:
         schema:
           type: string
           format: uuid
-        description: UUID de l’envoi ; identité Animateur issue de la session.
+        description: UUID de l’envoi. L’identité vient de la session Animateur ou du jeton du Joueur délégué.
       requestBody:
         required: true
         content:
@@ -2391,13 +5303,18 @@ paths:
     post:
       operationId: confirmerPresencePassage
       summary: Confirmer « Je suis prêt »
-      description: 'Manche Karaoké active en Soirée EN_COURS. Joueur Interprète du Passage appelé, envoiId dans le
+      description: 'Manche de Karaoké ou de Freestyle active en Soirée EN_COURS. Joueur Interprète du Passage appelé, envoiId dans le
         corps. APPELE vers EN_COURS ; numeroModification augmente et la chronologie démarre aussitôt
-        (demarreLe). Une lecture préparée pendant l’appel est figée ; sinon le Passage démarre en paroles
-        seules, motif ECRAN_NON_PRET, lecteurId nul. La confirmation reste acceptée après l’échéance, qui ne
-        publie rien. Publie passage-demarre sur la salle, la Console et toutes les Manettes. Propres, dans
+        (demarreLe). Au Karaoké, une lecture préparée pendant l’appel est figée ; sinon le Passage démarre en paroles
+        seules, motif ECRAN_NON_PRET, lecteurId nul. Au Freestyle, la Grille figée à l’inscription devient visible.
+        L’Horloge termine le Passage après le départ du beat et le nombre de mesures choisi. En Pilotage Manuel,
+        la confirmation reste acceptée après l’échéance, qui ne publie rien. Publie passage-demarre sur la salle,
+        la Console et toutes les Manettes. Refus propres à cette commande, dans
         l’ordre : 404 RESSOURCE_INTROUVABLE (Joueur non Interprète, avant tout reçu) ; 409 ETAT_INCOMPATIBLE
-        (Manche en pause) ; 409 COMMANDE_PERIMEE (compteur, étape ou état autre que APPELE). Refus communs :
+        (Manche en pause) ; 409 COMMANDE_PERIMEE (compteur, étape ou état autre que APPELE) ;
+        409 HORS_DELAI en Pilotage Automatique (confirmation reçue à l’échéance de l’appel ou après,
+        tant que le Passage est encore APPELE), avec le détail « Le temps pour confirmer est écoulé. ».
+        Refus communs :
         400 REQUETE_INVALIDE, 401 AUTHENTIFICATION_REQUISE, 403 ACCES_REFUSE, 404 RESSOURCE_INTROUVABLE
         (Manche ou Passage inconnus, hors portée), 409 ENVOI_REUTILISE, 409 ETAPE_INACTIVE (sans reçu), 409
         ETAT_INCOMPATIBLE (Manche terminée), 503 SERVICE_INDISPONIBLE (sans reçu). Ordre : accès, état de la
@@ -2406,6 +5323,7 @@ paths:
         README.md, section Karaoké, « Passage : appel, lecture et calage ».'
       tags:
       - Karaoké
+      - Freestyle
       security:
       - jetonJoueur: []
       parameters:
@@ -2463,8 +5381,11 @@ paths:
       operationId: designerLecteurChanson
       summary: Désigner le lecteur de l’Écran de salle
       description: 'Manche Karaoké active en Soirée EN_COURS. Écran de salle. La fenêtre qui vient de choisir son
-        dossier se désigne par un lecteurId qu’elle a engendré ; la dernière désignation l’emporte, un seul
-        lecteur par Manche. La fenêtre garde son dossier et se redésigne à la Manche Karaoké suivante.
+        dossier se désigne par un lecteurId qu’elle a engendré. Une fenêtre qui active le son avec la seule
+        Bibliothèque de base peut aussi se désigner entre deux Passages ou lorsque son navigateur constate
+        la disparition du lecteur désigné.
+        La dernière désignation l’emporte, un seul lecteur par Manche. La fenêtre garde son dossier et peut
+        se redésigner à la Manche Karaoké suivante.
         Pendant l’appel, la désignation efface la lecture préparée par un autre lecteur ; jamais celle d’un
         Passage démarré, dont les signaux restent réservés à son lecteur. Publie lecture-chanson-modifiee
         sur la salle et la Console. Aucun code propre : le lecteur déjà désigné réussit sans effet ni
@@ -2477,6 +5398,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -2535,10 +5457,13 @@ paths:
       description: 'Manche Karaoké active en Soirée EN_COURS. Écran lecteur désigné, pendant l’appel. FICHIER_LOCAL avec
         le seul nom, la taille et la durée du fichier trouvé (le serveur ne reçoit aucun son), ou
         PAROLES_SEULES avec son motif. Rend un nouveau lectureId ; une déclaration répétée par le même
-        lecteur remplace la précédente. En fichier local, les paroles retenues sont la version de durée la
-        plus proche du fichier (VERSION_ADAPTEE), sinon celles de l’inscription (REPLI_INSCRIPTION) : le
-        choix ne refuse jamais la déclaration, et jamais par SOURCE_PAROLES_INDISPONIBLE. Le décalage
-        mémorisé pour la même Chanson, la même version et le même fichier devient le decalageMs initial.
+        lecteur remplace la précédente. Pour une Chanson de LRCLIB déclarée avec un fichier, les paroles
+        retenues sont la version de durée la plus proche du fichier (VERSION_ADAPTEE), sinon celles de
+        l’inscription (REPLI_INSCRIPTION). Pour une Chanson de la Bibliothèque de base, les paroles
+        d’inscription sont conservées et valent VERSION_ADAPTEE si le nom et la taille déclarés correspondent
+        au fichier du catalogue, et REPLI_INSCRIPTION dans les autres cas. Le choix des paroles ne refuse
+        jamais la déclaration. Le décalage mémorisé pour la même Chanson, la même version et le même
+        fichier devient le decalageMs initial.
         Publie lecture-chanson-modifiee sur la salle et la Console. Une déclaration arrivée après « Je suis
         prêt » est périmée et ne lance jamais le fichier. Propres, dans l’ordre : 409 COMMANDE_PERIMEE
         (Passage non APPELE, compteur ou étape) ; 409 LECTEUR_NON_DESIGNE (autre lecteurId que le désigné).
@@ -2553,6 +5478,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -2631,6 +5557,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -2709,6 +5636,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -3044,6 +5972,7 @@ paths:
       - Karaoké
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       parameters:
       - name: soireeId
         in: path
@@ -3160,10 +6089,11 @@ paths:
       operationId: consulterPhoto
       summary: Lire le JPEG validé d’une photo
       description: >-
-        Animateur de la Soirée : toute photo encore conservée. Écran de salle : uniquement la photo à l’affiche hors Manche active et avant son échéance, sinon 404 RESSOURCE_INTROUVABLE. Joueur : 403 ACCES_REFUSE. Photo supprimée ou hors portée : 404. Les identifiants ne donnent aucun droit.
+        Animateur de la Soirée : toute photo encore conservée. Écran de salle : uniquement la photo à l’affiche hors Manche active et avant son échéance, sinon 404 RESSOURCE_INTROUVABLE. Joueur délégué avec le pouvoir PHOTOS (#67) : comme l’Animateur, pour pouvoir juger la photo. Autre Joueur : 403 ACCES_REFUSE. Photo supprimée ou hors portée : 404. Les identifiants ne donnent aucun droit.
       tags: [Photos]
       security:
       - cleEcran: []
+      - jetonEcranDeSalle: []
       - sessionAnimateur: []
       - jetonJoueur: []
       parameters:
@@ -3206,10 +6136,17 @@ paths:
       operationId: modererPhoto
       summary: Accepter ou refuser une photo en attente
       description: >-
-        Animateur de cette Soirée. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle. Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé ; une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement, sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key ; voir README.md.
+        Animateur de cette Soirée, ou Joueur délégué avec le pouvoir PHOTOS (#67), vérifié sous le verrou
+        de la Soirée : sinon 403 ACCES_REFUSE, sans reçu. Même refus si le Joueur délégué a envoyé la photo
+        en attente. Refuser efface le JPEG. Accepter l’inscrit dans l’ordre d’acceptation pour l’Écran de salle.
+        Trente photos acceptées au plus attendent l’affiche : au-delà, 409 LIMITE_ATTEINTE et la photo reste
+        en attente. Une photo déjà acceptée renvoie 409 COMMANDE_PERIMEE avec une nouvelle clé.
+        Une photo effacée renvoie 404 RESSOURCE_INTROUVABLE. Soirée OUVERTE ou EN_COURS uniquement,
+        sinon 409 ETAT_INCOMPATIBLE. Idempotence selon Idempotency-Key. Voir README.md.
       tags: [Photos]
       security:
       - sessionAnimateur: []
+      - jetonJoueur: []
       parameters:
       - name: soireeId
         in: path
@@ -3231,7 +6168,8 @@ paths:
           format: uuid
       - name: X-CSRF-TOKEN
         in: header
-        required: true
+        required: false
+        description: Jeton de la session Animateur. Absent avec un jeton de Joueur délégué (#67), qui n’a pas de session ; les jetons de démonstration en dev et recette en sont dispensés.
         schema:
           type: string
           minLength: 16
@@ -3330,20 +6268,35 @@ components:
       in: cookie
       name: JSESSIONID
       description: Session d’un Animateur ; opérations mutantes protégées par X-CSRF-TOKEN. Le Lieu est déterminé
-        par la session.
+        par la session. Sans session, 401 ; une Soirée absente, sans Lieu ou d’un autre Lieu donne 404.
+        Cette règle s’applique aussi si la session tente de consulter un type de vue réservé à un autre rôle.
+        Une requête Bearer utilise exclusivement ce jeton et ne fait pas l’objet du contrôle CSRF.
     jetonJoueur:
       type: http
       scheme: bearer
       bearerFormat: opaque
       description: Jeton de reconnexion opaque remis au Joueur ; le serveur en déduit son identité et sa Soirée.
+    jetonEcranDeSalle:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Jeton durable révocable de l’Écran installé. Limité à la vue de salle de la Soirée affichée dans sa Salle, à ses médias publics et aux commandes de son lecteur.
+    cleDAssistant:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Clé d’Assistant d’un Lieu (ADR 0002 et 0016), réservée au serveur MCP sous /mcp. Elle ne vaut
+        pour aucune opération de ce contrat ; une Clé absente, inconnue ou révoquée y donne 401 AUTHENTIFICATION_REQUISE.
+        Les requêtes sous /mcp sont limitées par adresse IP avant la recherche de la Clé (README.md, « Limite de requêtes »).
+        Un en-tête Origin qui ne désigne pas l’adresse publique du serveur donne 403 ACCES_REFUSE (docs/assistant.md).
     cleEcran:
       type: http
       scheme: bearer
       bearerFormat: opaque
       description: Capacité limitée à une Soirée, créée par un Animateur. Elle lit la salle et les résultats et envoie
         les cinq commandes du lecteur de l’Écran de salle (designerLecteurChanson, declarerLectureChanson,
-        signalerFinLectureChanson, signalerErreurLectureChanson, releverPositionLecture), sans aucune action de
-        jeu ni vue privée.
+        signalerFinLectureChanson, signalerErreurLectureChanson, releverPositionLecture) ainsi que les signaux de
+        disponibilité de la Musique d’attente et de suivi du lecteur, sans aucune action de jeu ni vue privée.
   responses:
     Erreur400:
       description: JSON, paramètre ou identifiant mal formé.
@@ -3418,11 +6371,32 @@ components:
         application/problem+json:
           schema:
             $ref: ./schemas.yaml#/$defs/Probleme
+    Erreur429:
+      description: 'TROP_DE_REQUETES : le seuil de requêtes est atteint pour ce jeton, cette clé d’Écran,
+        cette adresse IP ou ce couple e-mail et adresse IP (README.md, « Limite de requêtes »). La requête n’a rien changé :
+        aucun reçu, aucune mutation. Retry-After indique quand le seuil atteint permet un nouvel essai, décidé
+        par la personne et jamais automatique.'
+      headers:
+        Cache-Control:
+          description: Toujours no-store, notamment pour les secrets, vues et corrections.
+          schema:
+            type: string
+            const: no-store
+        Retry-After:
+          description: Secondes à attendre avant de réessayer selon le seuil atteint, arrondies à l’entier supérieur.
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: ./schemas.yaml#/$defs/Probleme
     Erreur503:
       description: 'SERVICE_INDISPONIBLE : base ou transaction indisponible. SOURCE_PAROLES_INDISPONIBLE :
         consultation externe en échec sur les routes Karaoké prévues. SOURCE_MUSICALE_INDISPONIBLE : Deezer
-        indisponible à la création d’une Manche de Blind test. Aucun reçu ; pour une mutation
-        seulement, réessayer avec la même clé et le même contenu.'
+        injoignable, en panne ou trop lent à la création d’une Manche de Blind test. Aucun reçu. Pour réessayer une mutation
+        qui utilise une clé d’idempotence, conserver la clé et le contenu.'
       headers:
         Cache-Control:
           description: Toujours no-store, notamment pour les secrets, vues et corrections.

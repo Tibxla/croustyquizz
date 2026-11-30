@@ -1,9 +1,9 @@
 package fr.croustyquizz.tempsreel;
 
+import static fr.croustyquizz.Attentes.PLAFOND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
-import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -29,7 +29,8 @@ class AccesActeurTest {
 	void unAbonnementPriveExigeUneIdentiteDansChaqueProfil(String profil, String vue) {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
-		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement, new EtatDeSoireeDemonstration());
+		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		if (!profil.equals("prod")) {
 			assertThat(controle.preSend(anonyme(StompCommand.CONNECT, null), null)).isNotNull();
 		}
@@ -43,7 +44,8 @@ class AccesActeurTest {
 	void seulLeCanalSalleDuPrototypeResteOuvertSansIdentite(String profil, boolean ouvert) {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
-		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement, new EtatDeSoireeDemonstration());
+		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		var salle = anonyme(StompCommand.SUBSCRIBE, Canaux.salle(UUID.randomUUID()));
 		if (ouvert) { assertThat(controle.preSend(salle, null)).isNotNull(); }
 		else { assertThatThrownBy(() -> controle.preSend(salle, null)).isInstanceOf(MessageDeliveryException.class); }
@@ -65,7 +67,8 @@ class AccesActeurTest {
 	void uneIdentiteAutoriseeResteLimiteeASonRoleEtSaPortee(String profil) {
 		var environnement = new MockEnvironment();
 		environnement.setActiveProfiles(profil);
-		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement, new EtatDeSoireeDemonstration());
+		var controle = new ControleAccesStomp(new ResolveurDActeurDemonstration(), environnement,
+				new EtatDeSoireeDemonstration(), new ConnexionsEcranDeSalle(), new SocketsDesManettes());
 		UUID soiree = UUID.randomUUID();
 		for (Acteur.Type type : Acteur.Type.values()) {
 			var acteur = new Acteur(type, FournisseurCommunDemonstration.joueurId(soiree), soiree);
@@ -100,7 +103,8 @@ class AccesActeurTest {
 			contexte.setServletContext(new MockServletContext());
 			contexte.getEnvironment().setActiveProfiles("recette");
 			contexte.register(ConfigurationTempsReel.class, RegistreAbonnements.class,
-					ControleAccesStomp.class, ResolveurDActeurDemonstration.class, EtatDeSoireeDemonstration.class);
+					ControleAccesStomp.class, ConnexionsEcranDeSalle.class, SocketsDesManettes.class,
+					ResolveurDActeurDemonstration.class, EtatDeSoireeDemonstration.class);
 			contexte.refresh();
 			var entrant = contexte.getBean("clientInboundChannel", MessageChannel.class);
 			var registre = contexte.getBean(RegistreAbonnements.class);
@@ -110,12 +114,12 @@ class AccesActeurTest {
 			String canal = Canaux.joueur(acteur.identifiant());
 			entrant.send(trame(StompCommand.CONNECT, acteur, abonnement, canal));
 			entrant.send(trame(StompCommand.SUBSCRIBE, acteur, abonnement, canal));
-			await().atMost(Duration.ofSeconds(2)).until(() -> registre.estInstalle(abonnement, canal, acteur));
+			await().atMost(PLAFOND).until(() -> registre.estInstalle(abonnement, canal, acteur));
 			assertThat(registre.estInstalle(abonnement, canal, new Acteur(Acteur.Type.JOUEUR, UUID.randomUUID(), acteur.soireeId()))).isFalse();
 			assertThatThrownBy(() -> entrant.send(trame(StompCommand.SUBSCRIBE, acteur, UUID.randomUUID(), Canaux.console(acteur.soireeId()))))
 					.isInstanceOf(MessageDeliveryException.class);
 			entrant.send(trame(StompCommand.UNSUBSCRIBE, acteur, abonnement, canal));
-			await().atMost(Duration.ofSeconds(2)).until(() -> !registre.estInstalle(abonnement, canal, acteur));
+			await().atMost(PLAFOND).until(() -> !registre.estInstalle(abonnement, canal, acteur));
 		}
 	}
 	private Message<byte[]> trame(StompCommand commande, Acteur acteur, UUID abonnement, String destination) {

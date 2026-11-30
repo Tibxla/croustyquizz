@@ -13,21 +13,40 @@
 <body data-ecran="console">
 <div class="console">
   <header class="pilotage">
-    <div class="pilotage__soiree"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Console d’animation</span></div>
-    <div class="pilotage__manche"><p class="coupure" role="status" data-connexion>Synchronisation…</p></div>
+    <div class="pilotage__soiree">
+      <span class="marque">Crousty<span class="marque__accent">Quizz</span></span>
+      <h1 class="pilotage__titre" data-titre>Soirée</h1>
+    </div>
+    <ul class="pilotage__etat" aria-label="État de la Soirée">
+      <li class="pilotage__mode" data-barre-mode>Connexion…</li>
+      <li data-barre-code hidden>Code <strong class="chiffres" data-barre-code-valeur></strong></li>
+      <li data-barre-joueurs></li>
+      <li><p class="connexion" role="status" data-connexion>Connexion…</p></li>
+      <li class="pilotage__alerte-son"><span role="status" data-barre-son-ecran></span></li>
+    </ul>
     <div class="pilotage__commandes" data-pilotage-soiree>
-      <div class="pilotage__musique">
-        <button type="button" class="bouton" data-musique-attente aria-describedby="musique-attente-statut" disabled>Couper la musique</button>
-        <p id="musique-attente-statut" data-musique-attente-statut role="status"></p>
+      <button type="button" class="bouton" data-piloter-soiree="TERMINER" aria-disabled="true" aria-haspopup="dialog"><span class="libelle-long">Terminer la Soirée</span><span class="libelle-court" aria-hidden="true">Terminer</span></button>
+      <button type="button" class="bouton" data-piloter-soiree="LANCER" aria-disabled="true">Lancer la Soirée</button>
+      <button type="button" class="bouton" data-piloter-soiree="MANCHE_SUIVANTE" aria-disabled="true">Manche suivante</button>
+      <div class="pilotage__plus">
+        <button type="button" class="bouton" data-menu-bouton><span>Plus</span><span class="icone icone--deplier" aria-hidden="true"></span></button>
+        <div class="menu" id="menu-console" data-menu hidden>
+          <p class="menu__info" data-resume></p>
+          <div class="menu__groupe">
+            <button type="button" class="bouton" data-musique-attente aria-describedby="musique-attente-statut" disabled>Couper la musique</button>
+            <p class="menu__info" id="musique-attente-statut" data-musique-attente-statut role="status"></p>
+            <a class="bouton" href="/credits.html" target="_blank" rel="noopener">Crédits musicaux</a>
+          </div>
+          <a class="bouton" href="#etats-ecrans" data-ouvrir-etats-ecrans hidden>Écrans des Salles</a>
+          <button type="button" class="bouton" data-reprise disabled><span class="icone icone--resynchroniser" aria-hidden="true"></span>Resynchroniser</button>
+          <button type="button" class="bouton" data-inviter-animateur aria-haspopup="dialog" hidden>Inviter un Animateur</button>
+          <button type="button" class="bouton" data-deconnexion hidden>Se déconnecter</button>
+        </div>
       </div>
-      <button type="button" class="bouton" data-reprise disabled>Resynchroniser</button>
-      <button type="button" class="bouton" data-piloter-soiree="TERMINER" aria-disabled="true" aria-haspopup="dialog">Terminer la Soirée</button>
-      <button type="button" class="bouton bouton--action" data-piloter-soiree="LANCER" aria-disabled="true">Lancer la Soirée</button>
-      <button type="button" class="bouton bouton--action" data-piloter-soiree="MANCHE_SUIVANTE" aria-disabled="true">Manche suivante</button>
       <dialog class="dialogue" aria-labelledby="titre-fin-soiree" data-dialogue-fin>
         <h2 id="titre-fin-soiree">Terminer la Soirée ?</h2>
-        <p>La Manche active sera arrêtée et les écrans afficheront la fin de la Soirée.</p>
-        <div class="pilotage__confirmation">
+        <p>La Manche en cours s’arrête et les trois écrans affichent la fin de la Soirée, avec le Podium final.</p>
+        <div class="dialogue__actions">
           <button type="button" class="bouton" data-annuler-fin autofocus>Annuler</button>
           <button type="button" class="bouton bouton--action" data-confirmer-fin>Terminer la Soirée</button>
         </div>
@@ -36,49 +55,215 @@
   </header>
   <main class="plan">
     <section class="panneau" aria-label="Soirée et mode en cours">
-      <div class="coquille__commun">
-      <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
-      <p data-manche>En attente de la prochaine Manche</p>
-    </div>
+      <p class="console__raison" id="raison-lancer" data-raison-lancer hidden></p>
+      <p class="console__transition" data-zone-transition hidden><span data-transition-annonce></span> <span class="chiffres" data-transition-delai></span></p>
       <div class="coquille__mode" data-principale></div>
+      <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
+        <h2 id="titre-palmares" data-titre-palmares></h2>
+        <ul data-palmares role="list"></ul>
+        <p data-palmares-vide hidden>Aucun Passage noté.</p>
+      </section>
+      <section class="palmares" data-zone-palmares-freestyle aria-labelledby="titre-palmares-freestyle" hidden>
+        <h2 id="titre-palmares-freestyle">Palmarès du Freestyle</h2>
+        <ul data-palmares role="list"></ul>
+        <p data-palmares-vide hidden>Aucun Passage noté.</p>
+      </section>
       <p class="console__note" data-attente>La prochaine Manche s’affichera ici.</p>
       <p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
     </section>
     <aside class="panneau commun" aria-label="Programme et Joueurs">
-      <div class="coquille__mode" data-laterale></div>
       <section class="programme" aria-labelledby="titre-programme" data-edition-programme>
         <h2 id="titre-programme" tabindex="-1">Programme</h2>
         <ol class="commun__liste commun__programme" role="list" data-programme></ol>
         <p class="console__note" data-programme-vide hidden>Aucune Manche préparée.</p>
         <p class="console__note" data-programme-fige hidden>Le programme est figé.</p>
-        <form class="programme__ajout" data-ajout-manche hidden>
+        <form class="programme__ajout" data-ajout-manche novalidate hidden>
           <div class="champ">
             <label for="mode-manche">Mode de jeu</label>
-            <select id="mode-manche" name="mode" data-mode-manche>
+            <select id="mode-manche" name="mode" data-mode-manche aria-describedby="mode-manche-erreur">
               <option value="QUIZ">Quiz</option>
+              <option value="BLIND_TEST">Blind test</option>
               <option value="KARAOKE">Karaoké</option>
+              <option value="FREESTYLE">Freestyle</option>
             </select>
+            <p id="mode-manche-erreur" class="champ--erreur" data-mode-manche-erreur hidden></p>
           </div>
-          <fieldset class="programme__reglages" data-reglages-communs>
+          <fieldset class="programme__reglages" data-reglages-communs hidden disabled>
             <div class="champ">
               <label for="nombre-etapes">Nombre d’étapes</label>
-              <input id="nombre-etapes" type="number" min="1" max="100" value="3" required data-nombre-etapes>
+              <input id="nombre-etapes" type="number" min="1" max="100" value="3" required
+                data-nombre-etapes aria-describedby="nombre-etapes-erreur">
+              <p id="nombre-etapes-erreur" class="champ--erreur" data-nombre-etapes-erreur hidden></p>
             </div>
             <div class="champ">
               <label for="temps-par-etape">Temps par étape (s)</label>
-              <input id="temps-par-etape" type="number" min="1" max="3600" value="20" required data-temps-par-etape>
+              <input id="temps-par-etape" type="number" min="1" max="3600" value="20" required
+                data-temps-par-etape aria-describedby="temps-par-etape-erreur">
+              <p id="temps-par-etape-erreur" class="champ--erreur" data-temps-par-etape-erreur hidden></p>
             </div>
           </fieldset>
-          <button class="bouton bouton--action" type="submit" data-soumettre-manche aria-disabled="true">Ajouter une Manche</button>
+          <fieldset class="programme__reglages" data-reglages-blindtest hidden disabled>
+            <div class="champ">
+              <label for="source-blindtest">Source des Morceaux</label>
+              <select id="source-blindtest" data-source-blindtest>
+                <option value="PLAYLIST">Playlist</option>
+                <option value="GENRE">Genre</option>
+                <option value="SELECTION">Sélection composée</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="id-deezer">Identifiant Deezer</label>
+              <input id="id-deezer" type="number" min="0" step="1" inputmode="numeric" required data-id-deezer>
+            </div>
+            <div class="champ">
+              <label for="nombre-morceaux">Nombre de Morceaux</label>
+              <input id="nombre-morceaux" type="number" min="1" max="50" value="10" required data-nombre-morceaux>
+            </div>
+          </fieldset>
+          <fieldset class="programme__reglages" data-reglages-freestyle hidden disabled>
+            <legend>Réglages du Freestyle</legend>
+            <div class="champ">
+              <label for="theme-rimes">Thème</label>
+              <select id="theme-rimes" data-theme-rimes>
+                <option value="SOIREE">Soirée</option>
+                <option value="VILLE">Ville</option>
+                <option value="SPORT">Sport</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="schema-rimes">Schéma de rimes</label>
+              <select id="schema-rimes" data-schema-rimes>
+                <option>AABB</option><option>ABAB</option><option>AAAA</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="difficulte-rimes">Mots visibles par famille de rimes</label>
+              <select id="difficulte-rimes" data-difficulte-rimes>
+                <option value="TOUS">Tous</option>
+                <option value="PREMIER">Le premier</option>
+                <option value="DERNIER">Le dernier</option>
+                <option value="AUCUN">Aucun</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="nombre-mesures">Nombre de mesures</label>
+              <select id="nombre-mesures" data-nombre-mesures>
+                <option>8</option><option>16</option><option>32</option>
+              </select>
+            </div>
+            <div class="champ">
+              <label for="mesures-couplet">Mesures par Couplet</label>
+              <select id="mesures-couplet" data-mesures-couplet aria-describedby="aide-mesures-couplet">
+                <option>2</option><option selected>4</option><option>8</option>
+              </select>
+              <p class="champ__aide" id="aide-mesures-couplet">Pour un Passage à plusieurs : chaque Interprète rappe un Couplet à son tour.</p>
+            </div>
+            <fieldset class="programme__instrumentales">
+              <legend>Instrumentales de la Manche</legend>
+              <div data-instrumentales></div>
+              <p data-catalogue-etat role="status"></p>
+              <button class="bouton" type="button" data-catalogue-actualiser>Actualiser le catalogue</button>
+            </fieldset>
+          </fieldset>
+          <p id="ajout-manche-erreur" class="champ--erreur" role="alert" data-ajout-manche-erreur hidden></p>
+          <button class="bouton bouton--action" type="submit" data-soumettre-manche aria-disabled="true"
+            aria-describedby="ajout-manche-erreur">Ajouter une Manche</button>
         </form>
       </section>
+      <section class="console__heure-fin" aria-labelledby="titre-heure-fin" data-heure-de-fin hidden>
+        <h2 id="titre-heure-fin">Heure de fin</h2>
+        <p><time data-heure-fixee hidden></time><span data-heure-non-fixee>Non fixée</span></p>
+        <div class="console__commandes-heure" data-commandes-heure>
+          <button type="button" class="bouton" data-prolonger="15" hidden disabled>+15 min</button>
+          <button type="button" class="bouton" data-prolonger="30" hidden disabled>+30 min</button>
+          <button type="button" class="bouton" data-autre-heure aria-controls="choix-heure-fin" aria-expanded="false" disabled>Fixer l’heure de fin</button>
+        </div>
+        <form id="choix-heure-fin" class="console__saisir-heure" data-saisir-heure hidden>
+          <div class="champ">
+            <label for="heure-fin-console">Date et heure de fin</label>
+            <input id="heure-fin-console" type="datetime-local" required>
+          </div>
+          <button type="submit" class="bouton">Enregistrer</button>
+        </form>
+        <p class="envoi" role="status" data-statut-heure></p>
+      </section>
+      <section class="panneau signalements-console" aria-labelledby="titre-signalements" data-signalements-console hidden>
+        <h2 id="titre-signalements" data-titre-signalements>Signalements</h2>
+        <ul class="commun__liste signalements-console__liste" role="list" data-liste-signalements></ul>
+      </section>
+      <details class="replie" open><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste joueurs-console" data-joueurs></ul></details>
+      <dialog class="dialogue" aria-labelledby="titre-exclusion" data-dialogue-exclusion>
+        <h2 id="titre-exclusion" data-titre-exclusion>Exclure ce Joueur ?</h2>
+        <p>L’Exclusion est définitive : le Joueur quitte la Soirée et le Classement, et sa Manette ne peut plus revenir, même sous un autre pseudo.</p>
+        <div class="dialogue__actions">
+          <button type="button" class="bouton" data-annuler-exclusion autofocus>Annuler</button>
+          <button type="button" class="bouton bouton--action" data-confirmer-exclusion>Exclure</button>
+        </div>
+      </dialog>
+      <p data-buzz hidden></p>
+      <section class="panneau equipes-console" aria-labelledby="titre-equipes-console" data-equipes-console hidden>
+        <h2 id="titre-equipes-console">Équipes</h2>
+        <div class="champ">
+          <label for="reglage-equipes">Qui crée les Équipes</label>
+          <select id="reglage-equipes" data-reglage-equipes disabled>
+            <option value="JOUEURS">Les Joueurs, depuis leur Manette</option>
+            <option value="ANIMATEUR">Moi, depuis la Console</option>
+          </select>
+        </div>
+        <ul class="commun__liste equipes-console__liste" data-liste-equipes></ul>
+        <form class="equipes-console__creation" data-creer-equipe>
+          <div class="champ">
+            <label for="nom-equipe-console">Nom d’une nouvelle Équipe</label>
+            <input id="nom-equipe-console" maxlength="30" autocomplete="off">
+          </div>
+          <button type="submit" class="bouton">Créer l’Équipe</button>
+        </form>
+      </section>
+      <dialog class="dialogue" aria-labelledby="titre-suppression-equipe" data-dialogue-suppression-equipe>
+        <h2 id="titre-suppression-equipe" data-titre-suppression-equipe>Supprimer cette Équipe ?</h2>
+        <p>Ses membres deviennent « sans Équipe » et en choisissent une autre. Une fois la Soirée lancée, une Équipe qui a des Points ne se supprime plus.</p>
+        <div class="dialogue__actions">
+          <button type="button" class="bouton" data-annuler-suppression-equipe autofocus>Annuler</button>
+          <button type="button" class="bouton bouton--action" data-confirmer-suppression-equipe>Supprimer</button>
+        </div>
+      </dialog>
+      <details class="replie"><summary data-nombre-delegations>Délégations</summary><ul class="commun__liste" data-delegations></ul></details>
+      <details class="replie" open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>
       <section class="panneau photos--console" data-photos hidden></section>
-      <details><summary data-nombre-joueurs>Joueurs</summary><ul class="commun__liste" data-joueurs></ul></details>
-      <details open><summary>Classement général</summary><ol class="commun__liste" role="list" data-classement></ol></details>
-      <p data-buzz>Aucun Buzz reçu</p>
+      <div class="coquille__mode" data-laterale></div>
+      <details class="replie" data-ecrans-des-salles hidden>
+        <summary id="etats-ecrans">Écrans des Salles</summary>
+        <p data-etats-ecrans-statut role="status">Chargement des Écrans…</p>
+        <ul class="etats-ecrans" role="list"></ul>
+        <div data-ecrans-par-cle hidden>
+          <h3>Écrans ouverts par lien de Soirée</h3>
+          <ul class="etats-ecrans" role="list"></ul>
+        </div>
+      </details>
     </aside>
   </main>
-  <noscript>Active JavaScript pour recevoir la Vue synchronisée.</noscript>
+  <noscript>Active JavaScript dans ton navigateur pour suivre la Soirée.</noscript>
 </div>
+<dialog class="dialogue dialogue-invitation" data-dialogue-invitation aria-labelledby="titre-invitation">
+  <h2 id="titre-invitation">Inviter un Animateur</h2>
+  <form method="post" novalidate>
+    <div class="champ">
+      <label for="invitation-email">E-mail de l’invité</label>
+      <input id="invitation-email" name="email" type="email" autocomplete="off" required autofocus aria-describedby="invitation-email-erreur">
+      <p id="invitation-email-erreur" class="champ--erreur" hidden></p>
+    </div>
+    <button type="submit" class="bouton bouton--action">Créer le lien</button>
+  </form>
+  <div data-lien-invitation hidden>
+    <div class="champ">
+      <label for="invitation-lien">Lien d’invitation</label>
+      <input id="invitation-lien" type="text" readonly aria-describedby="invitation-aide">
+      <p id="invitation-aide" class="champ__aide">Transmets ce lien à l’invité. Il expire au bout de 7 jours et ne sert qu’une fois.</p>
+    </div>
+    <button type="button" class="bouton bouton--action">Copier le lien</button>
+  </div>
+  <p role="status"></p>
+  <button type="button" class="bouton" data-fermer-invitation>Fermer</button>
+</dialog>
 </body>
 </html>

@@ -30,6 +30,11 @@ public final class EtatDeSoireeDemonstration implements EtatDeSoiree {
 	}
 
 	@Override
+	public boolean accepteLesDelegations(UUID soireeId) {
+		return false;
+	}
+
+	@Override
 	public boolean estEnCours(UUID soireeId) {
 		return true;
 	}

@@ -11,43 +11,84 @@
   <script type="module" src="/js/page.mjs"></script>
 </head>
 <body class="salle salle--coquille" data-ecran="ecran">
-<main class="salle__scene">
+<main class="salle__hors-soiree" data-salle-accueil hidden>
+  <div class="salle__hors-soiree-contenu">
+    <h1 data-nom-lieu-installe></h1>
+    <p data-salle-message role="status" hidden></p>
+    <p data-installation-avertissement hidden>Ce navigateur ne peut pas mémoriser l’installation.</p>
+    <section class="salle__appairage panneau" data-installation-ecran hidden aria-labelledby="titre-installation">
+      <h2 id="titre-installation">Installer l’Écran de salle</h2>
+      <p>Autorise le son. Tu peux ajouter le dossier de musique du Lieu sur cette machine.</p>
+      <p data-son-installation-etat role="status">Vérification du son…</p>
+      <div class="salle__appairage-actions">
+        <button class="bouton" type="button" data-son-installation>Activer le son</button>
+        <button class="bouton" type="button" data-dossier-installation>Choisir le dossier du Lieu</button>
+        <button class="bouton" type="button" data-retirer-dossier-installation hidden>Retirer le dossier du Lieu</button>
+        <input type="file" data-fichiers-installation webkitdirectory multiple hidden>
+      </div>
+      <p data-installation-statut role="status">Bibliothèque de base sélectionnée.</p>
+      <button class="bouton bouton--action" type="button" data-terminer-installation>Terminer l’installation</button>
+    </section>
+  </div>
+  <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+</main>
+<main class="salle__scene" data-scene-soiree hidden>
   <section class="salle__principal" aria-label="Soirée et mode en cours">
+    <section class="salle__transition" data-zone-transition aria-label="Transition entre Manches" hidden>
+      <p class="salle__transition-annonce" data-transition-annonce></p>
+      <p class="salle__transition-delai" data-transition-delai></p>
+    </section>
     <div class="coquille__commun">
-      <h1 data-titre>Soirée</h1><p class="commun__resume" data-resume></p>
+      <h1 data-titre>Soirée</h1>
       <p data-manche>En attente de la prochaine Manche</p>
+      <p class="salle__titre-fin" data-titre-fin hidden>Fin de la Soirée</p>
     </div>
-    <p class="coupure" role="status" data-connexion>Synchronisation…</p><p class="envoi envoi--refuse" role="alert" data-erreur hidden></p><p class="envoi" role="status" data-envoi hidden></p>
+    <p class="salle__annonce-pilotage" role="status" data-annonce-pilotage hidden></p>
+    <p class="avertissement-fin salle__avertissement-fin" role="status" data-avertissement-fin></p>
+    <section class="salle__accueil" data-accueil aria-label="Rejoindre la Soirée" hidden>
+      <div class="salle__accueil-talon" data-accueil-talon></div>
+      <div class="salle__arrivees">
+        <h2 data-arrivees-titre>Déjà là</h2>
+        <ul class="salle__liste-arrivees" role="list" data-arrivees></ul>
+        <p class="salle__personne" data-arrivees-vide>Personne pour l’instant&#8239;: sois le premier&#8239;!</p>
+      </div>
+    </section>
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
-    <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
-      <h2 id="titre-classement">Classement général</h2>
-      <ol class="commun__liste" role="list"></ol>
-      <p hidden>Aucun point attribué.</p>
-    </section>
-    <p class="coquille__note" data-attente>La prochaine Manche s’affichera ici.</p>
-    <div class="salle__audio" data-audio-salle hidden>
-      <button class="bouton" type="button" data-choisir-dossier>Choisir le dossier de musique</button>
-      <input type="file" webkitdirectory multiple hidden>
-      <p data-aide-son role="status"></p>
-      <p data-son-bloque hidden>Son bloqué</p>
-      <button class="bouton" type="button" data-activer-son hidden>Activer le son</button>
+    <div class="salle__resultats">
+      <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
+        <h2 id="titre-classement">Classement général</h2>
+        <ol class="commun__liste" role="list"></ol>
+        <p hidden>Aucun point attribué.</p>
+      </section>
+      <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
+        <h2 id="titre-palmares" data-titre-palmares></h2>
+        <ul data-palmares role="list"></ul>
+        <p class="palmares__suite" data-palmares-suite hidden></p>
+        <p data-palmares-vide hidden>Aucun Passage noté.</p>
+      </section>
     </div>
-    <footer class="salle__pied"><span class="marque">Crousty<span class="marque__accent">Quizz</span></span><span>Écran de salle</span></footer>
+    <p class="coquille__note" data-attente>La prochaine Manche s’affichera ici.</p>
+    <p class="annonce-buzz" role="status" data-annonce-buzz hidden></p>
+    <footer class="salle__pied">
+      <span class="marque">Crousty<span class="marque__accent">Quizz</span></span>
+      <span class="salle__pied-titre" data-titre-pied></span>
+      <p class="salle__credit" data-credit-salle hidden></p>
+    </footer>
   </section>
   <aside class="salle__cote" aria-label="La salle">
     <div class="coquille__mode" data-laterale></div>
     <section class="commun" aria-label="Joueurs et Buzz">
       <h2 data-nombre-joueurs>Joueurs</h2><ul class="commun__liste" data-joueurs></ul>
-      <p data-buzz>Aucun Buzz reçu</p>
+      <p data-buzz hidden></p>
     </section>
     <div class="talon" data-talon hidden>
       <div class="talon__qr" data-qr hidden><img alt="QR code pour rejoindre la Soirée"></div>
-      <div><span class="talon__aide">Code d’accès de la Soirée</span><span class="talon__code" data-code></span></div>
+      <div class="talon__texte"><span class="talon__invitation">Scanne pour jouer</span><span class="talon__aide">ou tape le code</span><span class="talon__code" data-code></span></div>
       <span class="talon__adresse" data-adresse hidden></span>
     </div>
   </aside>
 </main>
-<noscript>Active JavaScript pour recevoir la Vue synchronisée.</noscript>
+<p class="salle__reconnexion" role="status" data-connexion hidden>On se reconnecte…</p>
 </body>
 </html>

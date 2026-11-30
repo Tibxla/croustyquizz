@@ -1,10 +1,11 @@
 package fr.croustyquizz.soiree;
 
+import static fr.croustyquizz.Attentes.PLAFOND;
+import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import java.lang.reflect.Type;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.tomcat.websocket.WsWebSocketContainer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +39,7 @@ import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 import fr.croustyquizz.ContratApi;
+import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Destination;
@@ -62,6 +65,9 @@ class ReconnexionManetteTest {
 	@LocalServerPort
 	private int port;
 
+	/** Animateur du Lieu qui crée et ouvre les Soirées : ses requêtes partent sans Bearer, avec sa session. */
+	private SessionAnimateurHttp proprietaire;
+
 	@Autowired
 	private JsonMapper json;
 
@@ -80,6 +86,11 @@ class ReconnexionManetteTest {
 	private final WsWebSocketContainer conteneur = new WsWebSocketContainer();
 	private final SimpleAsyncTaskExecutor executeur = new SimpleAsyncTaskExecutor("manette-test-");
 	private final List<WebSocketStompClient> clients = new ArrayList<>();
+
+	@BeforeEach
+	void connecterLeProprietaire() throws Exception {
+		proprietaire = SessionAnimateurHttp.ouvrir(port, json);
+	}
 
 	@AfterEach
 	void toutFermer() {
@@ -107,11 +118,11 @@ class ReconnexionManetteTest {
 		JsonNode capture = capturer(soireeId, abonnement, jeton);
 		long revision = capture.path("revision").asLong();
 		publier(soireeId, joueurId);
-		assertThat(revisionDe(recusAvant.poll(5, TimeUnit.SECONDS))).isEqualTo(revision + 1);
+		assertThat(revisionDe(recusAvant.poll(PLAFOND_SECONDES, TimeUnit.SECONDS))).isEqualTo(revision + 1);
 
 		// La Manette se met en veille : une vue part pendant qu'elle n'écoute plus.
 		premiere.disconnect();
-		await().atMost(Duration.ofSeconds(5)).until(() -> !abonnements.estInstalle(abonnement, Canaux.joueur(joueurId), lea));
+		await().atMost(PLAFOND).until(() -> !abonnements.estInstalle(abonnement, Canaux.joueur(joueurId), lea));
 		publier(soireeId, joueurId);
 
 		// Reconnexion avec le même jeton ; une vue part pendant la resynchronisation.
@@ -119,7 +130,7 @@ class ReconnexionManetteTest {
 		UUID reprise = UUID.randomUUID();
 		BlockingQueue<Map<String, Object>> recus = abonner(seconde, Canaux.joueur(joueurId), reprise, lea);
 		publier(soireeId, joueurId);
-		Map<String, Object> pendantLaReprise = recus.poll(5, TimeUnit.SECONDS);
+		Map<String, Object> pendantLaReprise = recus.poll(PLAFOND_SECONDES, TimeUnit.SECONDS);
 		JsonNode recapture = capturer(soireeId, reprise, jeton);
 
 		long revisionReprise = recapture.path("revision").asLong();
@@ -131,7 +142,7 @@ class ReconnexionManetteTest {
 		assertThat(recus).isEmpty();
 
 		publier(soireeId, joueurId);
-		assertThat(revisionDe(recus.poll(5, TimeUnit.SECONDS))).isEqualTo(revisionReprise + 1);
+		assertThat(revisionDe(recus.poll(PLAFOND_SECONDES, TimeUnit.SECONDS))).isEqualTo(revisionReprise + 1);
 	}
 
 	@Test
@@ -155,7 +166,9 @@ class ReconnexionManetteTest {
 		jdbc.update("update joueur set exclu = true where id = ?::uuid", lea.at("/joueur/id").asString());
 		var apresExclusion = envoyer(HttpMethod.GET, route, null, lea.path("jetonReconnexion").asString());
 		ContratApi.verifier(CONTRAT, "retrouverEtatManette", apresExclusion);
-		assertThat(apresExclusion.getStatusCode().value()).isEqualTo(401);
+		// Refus propre à l’Exclusion (#11) : la Manette garde ce jeton au lieu de l’oublier comme un jeton inconnu.
+		assertThat(apresExclusion.getStatusCode().value()).isEqualTo(403);
+		assertThat(json.readTree(apresExclusion.getBody()).path("code").asString()).isEqualTo("JOUEUR_EXCLU");
 	}
 
 	/** Ce que fait PublicationDeVues pour une Manette : assembler sa vue complète, puis la diffuser. */
@@ -184,7 +197,7 @@ class ReconnexionManetteTest {
 		entetes.set("Authorization", "Bearer " + jeton);
 		return client.connectAsync("ws://localhost:" + port + "/ws", new WebSocketHttpHeaders(), entetes,
 				new StompSessionHandlerAdapter() {
-				}).get(5, TimeUnit.SECONDS);
+				}).get(PLAFOND_SECONDES, TimeUnit.SECONDS);
 	}
 
 	/** Attend que le broker ait installé l'abonnement, comme la barrière que vérifie la capture. */
@@ -206,7 +219,7 @@ class ReconnexionManetteTest {
 				recus.add((Map<String, Object>) contenu);
 			}
 		});
-		await().atMost(Duration.ofSeconds(5)).until(() -> abonnements.estInstalle(abonnement, destination, acteur));
+		await().atMost(PLAFOND).until(() -> abonnements.estInstalle(abonnement, destination, acteur));
 		return recus;
 	}
 
@@ -231,6 +244,8 @@ class ReconnexionManetteTest {
 		var requete = RestClient.create("http://localhost:" + port).method(methode).uri(route);
 		if (jeton != null) {
 			requete.header("Authorization", "Bearer " + jeton);
+		} else {
+			requete.headers(entetes -> entetes.addAll(proprietaire.entetes()));
 		}
 		if (route.endsWith("/ouverture")) {
 			requete.header("Idempotency-Key", UUID.randomUUID().toString());

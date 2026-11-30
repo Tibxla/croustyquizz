@@ -1,0 +1,112 @@
+description: Une Soirée en Libre-service dont l’Animateur repousse l’Heure de fin.
+parametresCommuns:
+  soireeId: 31600000-0000-4000-8000-000000000001
+  X-CSRF-TOKEN: csrf_session_heure_de_fin_fictive
+http:
+- nom: Créer une Soirée avec une Heure de fin
+  operationId: creerSoiree
+  acteur: animateur
+  requete:
+    titre: Le créneau des Balcons
+    format: SOLO
+    pilotage: LIBRE_SERVICE
+    salleId: 31600000-0000-4000-8000-000000000005
+    heureFin: '2026-11-28T22:00:00+01:00'
+  statut: 201
+  reponse:
+    id: 31600000-0000-4000-8000-000000000001
+    titre: Le créneau des Balcons
+    format: SOLO
+    pilotage: LIBRE_SERVICE
+    etat: PREPARATION
+    codeAcces: null
+    heureFin: '2026-11-28T21:00:00Z'
+    salle:
+      id: 31600000-0000-4000-8000-000000000005
+      nom: Box des Balcons
+- nom: Repousser l’Heure de fin de quinze minutes
+  operationId: modifierHeureDeFin
+  acteur: animateur
+  parametres:
+    Idempotency-Key: 31600000-0000-4000-8000-000000000002
+  requete: {heureFin: '2026-11-28T21:15:00Z'}
+  statut: 200
+  reponse:
+    envoiId: 31600000-0000-4000-8000-000000000002
+    recueLe: '2026-11-28T20:59:00Z'
+    soireeId: 31600000-0000-4000-8000-000000000001
+- nom: Refuser la prolongation demandée par un Joueur
+  operationId: modifierHeureDeFin
+  acteur: joueur
+  parametres:
+    Idempotency-Key: 31600000-0000-4000-8000-000000000003
+  requete: {heureFin: '2026-11-28T21:30:00Z'}
+  statut: 403
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 403
+    code: ACCES_REFUSE
+    detail: Cet accès ne permet pas cette opération.
+    instance: /api/soirees/31600000-0000-4000-8000-000000000001/heure-fin
+evenements:
+- nom: L’Écran de salle reçoit la nouvelle Heure de fin
+  canal: salle
+  message: &prolongation
+    type: heure-fin-modifiee
+    soireeId: 31600000-0000-4000-8000-000000000001
+    revision: 8
+    emisLe: '2026-11-28T20:59:00Z'
+    donnees: &vueProlongee
+      soiree:
+        id: 31600000-0000-4000-8000-000000000001
+        titre: Le créneau des Balcons
+        format: SOLO
+        pilotage: LIBRE_SERVICE
+        etat: EN_COURS
+        codeAcces: 2J8Q7W
+        heureFin: '2026-11-28T21:15:00Z'
+      mancheActive: null
+      modeEnCours: null
+      transitionManche: null
+      joueurs: []
+      classement: []
+      musiqueAttente: {etat: JOUE, morceauxDisponibles: null}
+      dernierBuzz: null
+- nom: L’Écran de salle reçoit le Podium final à la nouvelle échéance
+  canal: salle
+  message: &fin
+    type: soiree-terminee
+    soireeId: 31600000-0000-4000-8000-000000000001
+    revision: 9
+    emisLe: '2026-11-28T21:15:00Z'
+    donnees: &vueFinale
+      <<: *vueProlongee
+      soiree:
+        id: 31600000-0000-4000-8000-000000000001
+        titre: Le créneau des Balcons
+        format: SOLO
+        pilotage: LIBRE_SERVICE
+        etat: TERMINEE
+        codeAcces: 2J8Q7W
+        heureFin: '2026-11-28T21:15:00Z'
+cases:
+- nom: Refuser une heure sans décalage UTC
+  schema: ModificationHeureDeFin
+  valide: false
+  valeur: {heureFin: '2026-11-28T22:00:00'}
+  correction:
+    chemin: [heureFin]
+    valeur: '2026-11-28T22:00:00+01:00'
+resynchronisation:
+  destination: /topic/soirees/31600000-0000-4000-8000-000000000001/salle
+  routeEtat: /api/soirees/31600000-0000-4000-8000-000000000001/etat/salle
+  typeEvenementFinal: soiree-terminee
+  etat:
+    abonnementId: 31600000-0000-4000-8000-000000000004
+    revision: 8
+    heureServeur: '2026-11-28T21:14:59Z'
+    vue: *vueProlongee
+  tampon: [*prolongation, *fin]
+  revisionFinale: 9
+  vueFinale: *vueFinale

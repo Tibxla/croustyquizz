@@ -256,7 +256,7 @@ Un fond chaud et sourd, quatre teintes de ticket vives et une couleur d'action u
 
 ### Secondary
 - **Orange ticket** (orange): première teinte de ticket et de Réponse (A), fond de l'accent du mot-symbole, barre du minuteur, numéro du Passage dans le titre des paroles, et repli de la partie chantée des paroles.
-- **Vert d'eau** (eau): deuxième teinte de ticket et de Réponse (B), ticket par défaut, pastille « connecté » de la Console, fond de l'envoi accepté et couleur du gain d'une Question.
+- **Vert d'eau** (eau): deuxième teinte de ticket et de Réponse (B), ticket par défaut, pastille « connecté » de la Console et de la Manette, interrupteur allumé, fond de l'envoi accepté et couleur du gain d'une Question.
 - **Bleu ticket** (bleu): troisième teinte de ticket et de Réponse (C).
 - **Rose ticket** (rose): quatrième teinte de ticket et de Réponse (D).
 
@@ -277,7 +277,7 @@ Un fond chaud et sourd, quatre teintes de ticket vives et une couleur d'action u
 - **Encre de perforation** (encre-perforation): l'encre brune à 55 %, en pointillé de 3 px, pour toutes les perforations. À ne pas confondre avec `--perforation`, la largeur de la souche.
 
 ### Named Rules
-**La règle du Citron.** Le jaune citron ne marque que ce qu'on touche (bouton d'action, Réponse choisie, champ actif) et le focus, plus le talon d'accès. Sur l'Écran de salle, le talon d'accès porte le seul aplat citron. Les commandes du lecteur gardent le contour de focus citron.
+**La règle du Citron.** Le jaune citron ne marque que ce qu'on touche (bouton d'action, Réponse choisie, champ actif) et le focus, plus le talon d'accès. Sur l'Écran de salle, le talon d'accès porte le seul aplat citron.
 
 **La règle des Aplats.** Un ticket est un aplat franc portant de l'encre brune : jamais de dégradé de couleur, jamais de texte clair sur une teinte de ticket.
 
@@ -300,14 +300,14 @@ Un fond chaud et sourd, quatre teintes de ticket vives et une couleur d'action u
 - **Imprimé** (Barlow 800, 1.75rem, 1, espacement 0.04em, capitales): libellé des boutons grand format.
 - **Mot-symbole** (Barlow 800, 1.5rem, 1, espacement 0.02em, capitales): « Crousty » suivi de « Quizz » sur un accent orange ; le Mode de jeu de la barre de pilotage reprend ce corps.
 - **Étiquette** (Barlow 800, 0.8125rem, 1, espacement 0.12em, capitales): l'état imprimé dans le coin d'un ticket (« Sur scène »), l'étiquette du ticket de la Manette (1rem).
-- **Ligne chantée** (Atkinson 700, 4.4vw, 1.15): la ligne en cours des paroles sur l'Écran de salle ; les lignes voisines à 2.6vw en texte-3, 28ch au plus.
+- **Ligne chantée** (Atkinson 700, min(4.4vw, 9vh), 1.15): la ligne en cours des paroles sur l'Écran de salle, en corps réduit (min(3.4vw, 7vh)) au-delà de deux lignes ; les lignes voisines à 2.6vw en texte-3, 28ch et deux lignes au plus, une seule après une ligne chantée longue.
 - **Énoncé de salle** (Atkinson 700, 3.6vw, 1.15): l'énoncé d'une Question sur l'Écran de salle, 30ch au plus, lignes équilibrées.
 - **Titre** (Atkinson 700, 1.5rem, 1.35): le titre d'un écran de Manette ; les titres de panneau de la Console sont à 1.375rem.
 - **Réponse** (Atkinson 700, 1.1875rem, 1.35): le texte d'une Réponse sur la Manette.
 - **Corps** (Atkinson 400, 1rem, 1.45): texte courant ; la Manette monte à 1.125rem.
 - **Libellé** (Atkinson 700, 1rem, 1.1): libellé des boutons ordinaires.
 
-L'Écran de salle a sa propre échelle, entièrement en largeur d'écran (base 1.15vw, titres de colonne 1.5vw, numéro de souche 3.6vw), pour rester lisible à 5 m quelle que soit la télé.
+L'Écran de salle a sa propre échelle, entièrement en largeur d'écran (base 1.15vw, texte et titres de la colonne 1.6vw au moins, numéro de souche 3.6vw), pour rester lisible à 5 m quelle que soit la télé. Pendant un vote sans Passage en scène, la zone principale montre le vote : invitation, Interprètes, Chanson, temps restant en chiffres géants et nombre de votes.
 
 ### Named Rules
 **La règle du Ticket imprimé.** Barlow Condensed 800 sert aux chiffres et aux libellés courts imprimés comme sur un ticket : boutons grand format, Mode de jeu, titres de colonne de l'Écran de salle, état d'un ticket, lettres des Réponses, mot-symbole. Jamais au texte courant, jamais à une phrase, jamais à un surtitre posé au-dessus d'un titre.
@@ -318,9 +318,9 @@ L'Écran de salle a sa propre échelle, entièrement en largeur d'écran (base 1
 
 Trois mises en page pour un seul monde, sur une échelle d'espacement de 4 px (4, 8, 12, 16, 24, 32, 48).
 
-- **Écran de salle** : plein écran sans défilement, deux colonnes (contenu principal à gauche, colonne de 30vw à droite sur le brun comptoir). Le Karaoké met les paroles sur la gauche et le rouleau de la File d'attente à droite, ticket en cours détaché en tête, talon d'accès en bas. Le Quiz met l'énoncé, les quatre Réponses en grille 2 × 2 et le minuteur à gauche, les souches des Joueurs qui ont répondu à droite. Toutes les mesures sont en vw.
-- **Manette** : une colonne pleine hauteur (100svh), marges de 16 et 24 px, zone de sécurité du bas respectée. Le ticket du Joueur en haut ; quand l'écran a une action unique, elle est pleine largeur et poussée en bas, à portée du pouce. Au Karaoké, « Vote du public » précède « En scène », puis viennent les tickets personnels et la recherche. « Je suis prêt » est l’action citron du ticket appelé. En son absence, « Envoyer ma note » est l’action citron du vote le plus récent auquel le Joueur peut répondre. L’inscription est l’action citron de la fiche de Chanson.
-- **Console d'animation** : barre de pilotage collée en haut, puis un plan en deux colonnes (File d'attente de 360 à 440 px, catalogue à droite). À 1200 px et moins, la colonne passe de 300 à 360 px et les marges se resserrent ; à 860 px et moins, une seule colonne.
+- **Écran de salle** : plein écran sans défilement, deux colonnes (contenu principal à gauche, colonne de 30vw à droite sur le brun comptoir). La zone du mode prend la hauteur qui reste entre l'en-tête et le pied et coupe ce qui dépasse ; le talon d'accès, figé en bas de la colonne, reste toujours entier. Le Karaoké met les paroles sur la gauche et le rouleau de la File d'attente à droite, ticket en cours détaché en tête, talon d'accès en bas. À l'appel d'un Passage (Karaoké et Freestyle), la zone principale écrit en grand « À toi, Léa ! » (« À vous, … » pour plusieurs Interprètes, noms dans la teinte du ticket), puis la Chanson ou l'Instrumentale, et le temps restant en second. Le Quiz met l'énoncé, les quatre Réponses en grille 2 × 2 et le minuteur à gauche, les souches des Joueurs qui ont répondu à droite. En Manche, la zone principale commence par le mode. Le titre de la Soirée et le crédit musical figurent dans le pied. Hors Manche, quand ni Palmarès, ni classement, ni photo ne tient la scène, la colonne s'efface : le talon d'accès passe au centre (QR code à 30 % de la hauteur), à côté des arrivées, et un Buzz s'annonce en grand quelques secondes. Le son s’autorise pendant l’installation de l’Écran. Son état et la source de musique se lisent dans « Écrans des Salles » sur la Console. Toutes les mesures sont en vw.
+- **Manette** : une colonne pleine hauteur (100svh), marges de 16 et 24 px, zone de sécurité du bas respectée. Un en-tête d'une ligne (mot-symbole, pseudo tronqué, pastille de connexion, bouton « Menu » qui range le titre de la Soirée, les Joueurs, le classement, la photo et la resynchronisation), puis le ticket du Joueur ; quand l'écran a une action unique, elle est pleine largeur et collée en bas, à portée du pouce. Les résultats de recherche sont des cartes entières (titre en gras, artiste, durée à droite), dix à la fois. Au Karaoké, « Vote du public » précède « En scène », puis viennent les Invitations reçues, les tickets personnels et la recherche. « Je suis prêt » est l’action citron du ticket appelé : à l’appel, la fiche ouverte se referme, la page remonte au ticket et le focus va à ce bouton. En son absence, « Envoyer ma note » est l’action citron du vote le plus récent auquel le Joueur peut répondre ; sans l’un ni l’autre, « Accepter » l’est sur la première Invitation. Les pseudos des Interprètes d’un ticket se tronquent chacun à 13 caractères environ, pour que les quatre restent visibles. L’inscription est l’action citron de la fiche de Chanson.
+- **Console d'animation** : barre de pilotage collée en haut, puis un plan en deux colonnes : à gauche (360 à 440 px) le mode, Passage courant et ses commandes en tête, puis la File ; à droite le programme, les Joueurs, le classement, les photos et le Catalogue replié. À 1200 px et moins, la colonne passe de 300 à 360 px et les marges se resserrent ; à 860 px et moins, une seule colonne.
 
 ### Named Rules
 **La règle de la Barre sur une ligne.** À la largeur tablette (1200 px et moins), la barre de pilotage reste sur une ligne : Pause en icône seule, « Passer » en libellé court, et chaque commande garde son nom accessible. La barre du Passage du Karaoké emploie des boutons texte et peut passer à la ligne.
@@ -368,7 +368,7 @@ Des boutons francs, à bordure épaisse, qui se laissent viser debout et d'une m
 `<dialog class="dialogue" aria-labelledby="titre-dialogue">` : fond `--fond-2`, texte `--texte`, ombre `--ombre`, coins `--rayon-grand`, marge intérieure de 24 px. Le voile reprend le brun tabac à 80 %. Donner un titre, un contrôle de fermeture et une action nommée. Utiliser `ouvrirDialogue` (`js/dialogue.mjs`) : ouverture par `showModal()`, focus sur le contrôle `autofocus` ou le premier contrôle (à défaut, rendre le dialogue focalisable avec `tabindex="-1"`), fermeture native par Échap ou `close()`, puis retour au contrôle d'origine s'il existe encore. Le focus conserve son contour citron visible.
 
 ### Navigation
-- **Barre de pilotage (Console):** collée en haut, brun banquette, filet brun bois et ombre de barre collée. À gauche le mot-symbole et la Soirée, au centre le Mode de jeu en Barlow 800 avec la progression et les indicateurs, à droite les commandes, l'action citron en dernier. Au Karaoké, le module place une seconde barre en tête de sa zone principale. Elle pilote le Passage et regroupe le calage. « Appeler le suivant », dernière commande du groupe de pilotage, est l’action citron.
+- **Barre de pilotage (Console):** collée en haut, brun banquette, filet brun bois et ombre de barre collée. À gauche le mot-symbole et la Soirée, puis l'étape en Barlow 800 (« Karaoké · Manche 1 », « Avant le lancement »), le code d'accès, le nombre de Joueurs et la pastille de connexion, à droite les commandes, l'action citron puis le menu « Plus » (Format et Pilotage, musique d'attente, resynchronisation). Le citron va à la seule commande qui peut faire avancer la Soirée maintenant : « Ajouter une Manche » tant que le programme est vide, puis « Lancer la Soirée » ou « Manche suivante » ; un lancement impossible dit pourquoi en tête de colonne. À 1200 px et moins, le mot-symbole s'efface et « Terminer la Soirée » devient « Terminer ». Au Karaoké, le module place une seconde barre en tête de sa zone principale. Elle pilote le Passage et regroupe le calage. « Appeler le suivant », dernière commande du groupe de pilotage, est l’action citron.
 
 ### Ticket
 La pièce maîtresse. Une souche numérotée (4.5rem de large, numéro Barlow 800) et un corps (nom en Atkinson 700 à 1.125rem, détail en encre délavée), chacun dans la teinte du ticket, séparés par la perforation. L'état éventuel s'imprime dans le coin haut droit du corps, en étiquette. Le ticket de la Manette est la même pièce posée à la verticale : numéro géant en haut, détail en bas, encoches sur les côtés.
@@ -380,7 +380,7 @@ Des tickets empilés sans espace et reliés par une perforation horizontale, com
 Une Réponse a l'anatomie d'un ticket : la lettre (Barlow 800) dans la souche, une perforation, puis le texte. Elle porte toujours un texte. Les quatre Réponses prennent les quatre teintes dans l'ordre (A orange, B eau, C bleu, D rose). La Réponse choisie s'entoure d'un anneau citron de 3 px séparé par 3 px de brun tabac ; les autres s'éteignent en brun banquette, texte crème usée ; la bonne Réponse le dit en toutes lettres. Sur l'Écran de salle, les Réponses ne sont pas des commandes et ne portent jamais l'anneau citron.
 
 ### Talon d'accès
-Le seul aplat citron de l'Écran de salle : QR code sur carré blanc, phrase d'invitation, code d'accès en Barlow 800, adresse insécable.
+Le seul aplat citron de l'Écran de salle : QR code sur carré blanc, phrase d'invitation (« Scanne pour jouer », puis « ou tape le code »), code d'accès en Barlow 800, adresse insécable.
 
 ### Envoi, résultat, coupure
 - **Envoi en cours:** brun banquette, crème fanée, roue de 800 ms ; rien n'est encore annoncé. Un envoi annulé (changement de Manche, démontage) efface le bandeau.
@@ -411,7 +411,7 @@ Le seul aplat citron de l'Écran de salle : QR code sur carré blanc, phrase d'i
 - **Do** n'utiliser que des données de démonstration fictives et des ressources auto-hébergées.
 
 ### Don't:
-- **Don't** ajouter d’aplat citron hors du talon d’accès de l’Écran de salle. Les commandes du lecteur gardent leur contour de focus citron.
+- **Don't** ajouter d’aplat citron hors du talon d’accès de l’Écran de salle.
 - **Don't** composer du texte courant, une phrase ou un surtitre en Barlow Condensed.
 - **Don't** laisser une couleur porter seule une information.
 - **Don't** poser un dégradé de couleur sur un ticket.

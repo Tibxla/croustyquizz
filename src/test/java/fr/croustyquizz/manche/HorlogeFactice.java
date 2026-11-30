@@ -1,7 +1,10 @@
 package fr.croustyquizz.manche;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.PriorityQueue;
 
@@ -30,6 +33,10 @@ public final class HorlogeFactice implements Horloge {
 	@Override
 	public synchronized Instant maintenant() {
 		return maintenant;
+	}
+
+	public Clock commeClock() {
+		return ((InstantSource) this::maintenant).withZone(ZoneOffset.UTC);
 	}
 
 	@Override
@@ -61,6 +68,11 @@ public final class HorlogeFactice implements Horloge {
 			}
 			programme.action().run();
 		}
+	}
+
+	/** Simule l'arrêt du processus : les minuteurs en attente disparaissent sans s'exécuter. */
+	public synchronized void oublierLesMinuteurs() {
+		programmes.clear();
 	}
 
 	public synchronized int minuteursEnAttente() {

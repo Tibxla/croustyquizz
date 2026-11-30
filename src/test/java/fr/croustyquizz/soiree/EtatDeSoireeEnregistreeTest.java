@@ -41,16 +41,23 @@ class EtatDeSoireeEnregistreeTest {
 		assertThat(etat.existe(id)).isTrue();
 		assertThat(etat.estEnCours(id)).isFalse();
 		assertThat(etat.estTerminee(id)).isFalse();
+		assertThat(etat.accepteLesDelegations(id)).as("en préparation").isFalse();
 
-		jdbc.update("update soiree set etat = 'EN_COURS', code_acces = 'K7PQ2M', ouverte_le = now(), debutee_le = now() where id = ?", id);
+		jdbc.update("update soiree set etat = 'OUVERTE', code_acces = 'K7PQ2M', ouverte_le = now() where id = ?", id);
+		entites.clear();
+		assertThat(etat.accepteLesDelegations(id)).as("ouverte").isTrue();
+
+		jdbc.update("update soiree set etat = 'EN_COURS', debutee_le = now() where id = ?", id);
 		entites.clear();
 		assertThat(etat.estEnCours(id)).isTrue();
 		assertThat(etat.estTerminee(id)).isFalse();
+		assertThat(etat.accepteLesDelegations(id)).as("en cours").isTrue();
 
 		jdbc.update("update soiree set etat = 'TERMINEE', terminee_le = now() where id = ?", id);
 		entites.clear();
 		assertThat(etat.estEnCours(id)).isFalse();
 		assertThat(etat.estTerminee(id)).isTrue();
+		assertThat(etat.accepteLesDelegations(id)).as("terminée").isFalse();
 	}
 
 	@Test
@@ -59,6 +66,7 @@ class EtatDeSoireeEnregistreeTest {
 		assertThat(etat.existe(inconnue)).isFalse();
 		assertThat(etat.estEnCours(inconnue)).isFalse();
 		assertThat(etat.estTerminee(inconnue)).isFalse();
+		assertThat(etat.accepteLesDelegations(inconnue)).isFalse();
 	}
 
 }

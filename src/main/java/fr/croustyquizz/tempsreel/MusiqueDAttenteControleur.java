@@ -12,10 +12,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.croustyquizz.manche.Acteur;
 import fr.croustyquizz.manche.Refuse;
+import fr.croustyquizz.manche.EnvoiDeCommande;
+import fr.croustyquizz.manche.ReponsesDeCommande;
 import tools.jackson.databind.JsonNode;
 
 @RestController
@@ -28,10 +31,13 @@ class MusiqueDAttenteControleur {
 	}
 
 	@PutMapping
-	ResponseEntity<Reglage> regler(@PathVariable UUID soireeId, @Valid @RequestBody Reglage reglage, Acteur acteur) {
-		AccesAuxVues.verifier(acteur, soireeId, Acteur.Type.ANIMATEUR);
-		service.regler(soireeId, MusiqueDAttente.Etat.valueOf(reglage.etat()));
-		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reglage);
+	@GesteLibreService
+	ResponseEntity<?> regler(@PathVariable UUID soireeId, @Valid @RequestBody Reglage reglage, Acteur acteur,
+			@RequestHeader(value = "Idempotency-Key", required = false) UUID envoiId) {
+		AccesAuxVues.verifier(acteur, soireeId, null);
+		String route = "/api/soirees/" + soireeId + "/musique-attente";
+		var envoi = envoiId == null ? null : new EnvoiDeCommande(acteur, route, envoiId, reglage);
+		return ReponsesDeCommande.http(service.regler(acteur, reglage, envoi), route);
 	}
 
 	@PutMapping("/disponibilite")
@@ -45,7 +51,8 @@ class MusiqueDAttenteControleur {
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(disponibilite);
 	}
 
-	record Reglage(@NotNull @Pattern(regexp = "JOUE|COUPEE") String etat) {
+	record Reglage(@NotNull @Pattern(regexp = "JOUE|COUPEE") String etat,
+			@Pattern(regexp = "JOUE|COUPEE") String etatAttendu) {
 		@JsonAnySetter
 		public void refuserChampInconnu(String nom, Object valeur) {
 			throw new IllegalArgumentException("Champ non prévu dans le réglage de la Musique d’attente.");

@@ -47,6 +47,11 @@ public class Joueur {
 
 	private boolean exclu;
 
+	private boolean averti;
+
+	/** Équipe du Joueur en Format Équipe (ADR 0015), nulle tant qu'il n'en a pas choisi. */
+	private UUID equipeId;
+
 	protected Joueur() {
 		// Pour JPA.
 	}
@@ -116,6 +121,72 @@ public class Joueur {
 
 	public boolean isExclu() {
 		return exclu;
+	}
+
+	public boolean isAverti() {
+		return averti;
+	}
+
+	/** Vrai si le Joueur n'est ni exclu ni averti : il peut agir dans la Soirée (#11, #31). */
+	public boolean peutJouer() {
+		return !exclu && !averti;
+	}
+
+	/**
+	 * Avertissement décidé par l'Animateur (#31) : le Joueur doit changer de pseudo avant de reprendre la partie.
+	 *
+	 * @return {@code true} si le Joueur vient d'être averti, {@code false} s'il l'était déjà
+	 */
+	boolean avertir() {
+		if (averti) {
+			return false;
+		}
+		averti = true;
+		return true;
+	}
+
+	/**
+	 * Change le pseudo du Joueur après un Avertissement (#31) et lève l'Avertissement.
+	 *
+	 * @throws PseudoInvalide si le pseudo est absent, vide ou trop long
+	 */
+	void changerPseudo(String nouveauPseudo) {
+		this.pseudo = nettoyerPseudo(nouveauPseudo);
+		this.pseudoNormalise = cleDePseudo(this.pseudo);
+		this.averti = false;
+	}
+
+	/**
+	 * Exclusion décidée par l'Animateur (#11) : définitive pour la Soirée. Le pseudo reste pris, pour que personne
+	 * ne se fasse passer pour le Joueur exclu. Il disparaît des listes, donc de son Équipe, mais garde son equipeId :
+	 * l'Équipe garde ainsi ses Points au Classement (ADR 0015, #344).
+	 *
+	 * @return {@code true} si le Joueur vient d'être exclu, {@code false} s'il l'était déjà
+	 */
+	boolean exclure() {
+		if (exclu) {
+			return false;
+		}
+		exclu = true;
+		return true;
+	}
+
+	public UUID getEquipeId() {
+		return equipeId;
+	}
+
+	/**
+	 * Rejoint une Équipe et quitte la précédente (ADR 0015). Les règles de changement, figé une fois la Soirée
+	 * lancée, sont celles de {@link ServiceDesEquipes}.
+	 *
+	 * @return {@code true} si le Joueur change d'Équipe, {@code false} s'il en était déjà membre
+	 */
+	boolean rejoindre(UUID nouvelleEquipe) {
+		if (Objects.equals(equipeId, nouvelleEquipe)) {
+			return false;
+		}
+		equipeId = Objects.requireNonNull(nouvelleEquipe, "nouvelleEquipe");
+		return true;
 	}
 
 }

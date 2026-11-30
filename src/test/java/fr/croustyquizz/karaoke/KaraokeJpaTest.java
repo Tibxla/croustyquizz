@@ -1,6 +1,9 @@
 package fr.croustyquizz.karaoke;
 
 import static fr.croustyquizz.karaoke.ConfigurationTroisJoueurs.joueursDe;
+import static fr.croustyquizz.Attentes.PLAFOND_SECONDES;
+import static fr.croustyquizz.Attentes.attendre;
+import static fr.croustyquizz.Attentes.retenir;
 import static org.assertj.core.api.Assertions.*;
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.*;
@@ -30,6 +33,56 @@ class KaraokeJpaTest {
     @Autowired ServiceKaraoke service;
     @Autowired MemoireDeCalageJpa calages;
     @Autowired JdbcTemplate jdbc;
+
+    @Test void litLesVotesClosDesManchesDemandeesAvecLesInterpretesDansLeurOrdre() {
+        UUID soiree = UUID.randomUUID(), manche = UUID.randomUUID(), autreManche = UUID.randomUUID();
+        UUID premier = new UUID(0, 2), second = new UUID(0, 1);
+        var interpretes = List.of(premier, second);
+        var seul = List.of(premier);
+        var instant = Instant.parse("2026-11-18T21:00:00Z");
+        var notees = passagePourPalmares(soiree, manche, 1, interpretes, EtatPassage.TERMINE, instant);
+        var sansVote = passagePourPalmares(soiree, manche, 2, seul, EtatPassage.TERMINE, instant);
+        var voteOuvert = passagePourPalmares(soiree, manche, 3, seul, EtatPassage.TERMINE, instant);
+        var saute = passagePourPalmares(soiree, manche, 4, seul, EtatPassage.SAUTE, instant);
+        var ailleurs = passagePourPalmares(soiree, autreManche, 5, seul, EtatPassage.TERMINE, instant);
+        var notes = List.of(new VoteRecu(UUID.randomUUID(), 4, instant.plusSeconds(1)),
+                new VoteRecu(UUID.randomUUID(), 5, instant.plusSeconds(2)));
+        var transaction = new TransactionTemplate(socle.transactions());
+        transaction.executeWithoutResult(statut -> {
+            enregistrerPourPalmares(contenus, List.of(notees, sansVote, voteOuvert, saute), List.of(
+                    votePourPalmares(notees, instant.plusSeconds(10), notes),
+                    votePourPalmares(sansVote, instant.plusSeconds(10), List.of()),
+                    votePourPalmares(voteOuvert, null, notes)));
+            enregistrerPourPalmares(contenus, List.of(ailleurs),
+                    List.of(votePourPalmares(ailleurs, instant.plusSeconds(10), notes)));
+        });
+        var resultats = transaction.execute(statut -> passages.resultatsDeVote(List.of(manche, UUID.randomUUID())));
+        assertThat(resultats).containsExactlyInAnyOrder(
+                new ResultatVote(notees.id(), manche, 1, interpretes, 2, 9, 45),
+                new ResultatVote(sansVote.id(), manche, 2, seul, 0, 0, null));
+        assertThat(passages.resultatsDeVote(List.of())).isEmpty();
+    }
+
+    static Passage passagePourPalmares(UUID soiree, UUID manche, long numero, List<UUID> interpretes,
+            EtatPassage etat, Instant instant) {
+        return new Passage(UUID.randomUUID(), soiree, manche, interpretes.getFirst(), interpretes,
+                IdentifiantsChanson.encoder(numero), Duration.ofMinutes(3), numero, 3, etat,
+                instant.minusSeconds(180), numero, 1, numero, 1L, new TraceTerminale(etat.name(), null, instant));
+    }
+
+    static EtatVotePassage votePourPalmares(Passage passage, Instant cloture, List<VoteRecu> notes) {
+        Instant ouverture = passage.traceTerminale().instant();
+        return new EtatVotePassage(passage.id(), ouverture, ouverture.plusSeconds(30), null, cloture, notes);
+    }
+
+    static void enregistrerPourPalmares(PersistanceKaraokeJpa persistance, List<Passage> passages, List<EtatVotePassage> votes) {
+        var premier = passages.getFirst();
+        var file = new EtatFileAttente(premier.soireeId(), premier.mancheId(), 2, 1, 10, 10, null, passages, Map.of());
+        Map<UUID, ContenuKaraoke> chansons = new HashMap<>();
+        passages.forEach(passage -> chansons.put(passage.id(), ServiceKaraokeTest.contenu(passage.numero())));
+        persistance.enregistrer(premier.mancheId(), new InstantaneKaraoke(EtatManche.TERMINEE, file, chansons,
+                EtatCyclePassage.vide(), Map.of(), null, new EtatVoteDuPublic(votes)));
+    }
 
     @Test void conserveLesTracesParolesEtNumerosDansUneSeuleTransaction() {
         UUID soiree = UUID.randomUUID(), manche = UUID.randomUUID(), id = UUID.randomUUID(), joueur = UUID.randomUUID();
@@ -77,11 +130,92 @@ class KaraokeJpaTest {
         assertThat(duo.interpretes()).containsExactly(celia, boris);
         assertThat(duo.inscripteurId()).isEqualTo(celia);
 
-        var appel = new CorpsKaraoke.AppelPassage(duo.numeroModification());
+        var appel = new CorpsPassage.AppelPassage(duo.numeroModification());
         assertThat(service.appelerPassage(manche, passage, envoi(animateur, "/appel", appel), appel))
                 .isInstanceOf(Accepte.class);
         assertThat(verifierRestauration(soiree, manche).file().derniersToursConsommes())
                 .containsExactlyInAnyOrderEntriesOf(Map.of(celia, 1L, boris, 1L));
+    }
+
+    @Test void restaureLePassageAccepteDerriereLesAttentesDeLInviteSansLesDeplacerALAppelSuivant() {
+        UUID soiree = UUID.randomUUID();
+        List<UUID> joueurs = joueursDe(soiree);
+        Acteur ana = new Acteur(Acteur.Type.JOUEUR, joueurs.getFirst(), soiree);
+        Acteur boris = new Acteur(Acteur.Type.JOUEUR, joueurs.get(1), soiree);
+        Acteur celia = new Acteur(Acteur.Type.JOUEUR, joueurs.get(2), soiree);
+        var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
+        UUID manche = service.creer(soiree, Map.of());
+        service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
+        var limite = new CorpsPassage.LimitePassages(2L);
+        assertThat(service.reglerLimitePassages(manche, envoi(animateur, "/file-attente/limite", limite), limite)).isInstanceOf(Accepte.class);
+        UUID passageCelia = inscrire(manche, celia, 1);
+        var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(2), List.of(boris.identifiant()));
+        UUID groupe = ((AccusePassage) ((Accepte) service.inscrirePassage(manche, envoi(ana, "/passages", corps), corps)).accuse()).passageId();
+        UUID passageBoris = inscrire(manche, boris, 3);
+        var reponse = new CorpsPassage.ReponseInvitation(UUID.randomUUID(), 0L, "ACCEPTER");
+        assertThat(service.repondreInvitation(manche, groupe, envoi(boris, "/invitation", reponse), reponse)).isInstanceOf(Accepte.class);
+
+        var restauree = verifierRestauration(soiree, manche).file();
+        assertThat(FileAttente.depuis(restauree).ordreEffectif()).extracting(Passage::id).containsExactly(passageCelia, passageBoris, groupe);
+        var appel = new CorpsPassage.AppelPassage(0L);
+        assertThat(service.appelerPassage(manche, passageCelia, envoi(animateur, "/appel", appel), appel)).isInstanceOf(Accepte.class);
+
+        var apresAppel = FileAttente.depuis(verifierRestauration(soiree, manche).file());
+        assertThat(apresAppel.ordreEffectif()).extracting(Passage::id, Passage::tourNormal, Passage::numeroModification)
+                .containsExactly(tuple(passageBoris, 1L, 0L), tuple(groupe, 2L, 1L));
+    }
+
+    @Test void restaureLesInvitationsDansLeurOrdreEtLeurEtatJusquALeurExpiration() {
+        UUID soiree = UUID.randomUUID();
+        List<UUID> joueurs = joueursDe(soiree);
+        UUID ana = joueurs.getFirst();
+        UUID boris = joueurs.get(1);
+        UUID celia = joueurs.get(2);
+        var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
+        UUID manche = service.creer(soiree, Map.of());
+        service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
+        var corps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(1), List.of(celia, boris));
+        var inscription = service.inscrirePassage(manche, envoi(new Acteur(Acteur.Type.JOUEUR, ana, soiree), "/passages", corps), corps);
+        UUID passage = ((AccusePassage) ((Accepte) inscription).accuse()).passageId();
+        socle.registre().retirer(manche);
+        assertThat(verifierRestauration(soiree, manche).file().invitations()).containsExactly(
+                new InvitationPassage(passage, celia, InvitationPassage.Etat.EN_ATTENTE),
+                new InvitationPassage(passage, boris, InvitationPassage.Etat.EN_ATTENTE));
+
+        var file = FileAttente.depuis(((InstantaneKaraoke) service.instantane(soiree, manche)).file());
+        file.repondreInvitation(celia, new CiblePassage(passage, 0), true);
+        file.repondreInvitation(boris, new CiblePassage(passage, 1), false);
+        assertThat(enregistrerFilePuisRestaurer(file.etat()).invitations()).containsExactly(
+                new InvitationPassage(passage, celia, InvitationPassage.Etat.ACCEPTEE),
+                new InvitationPassage(passage, boris, InvitationPassage.Etat.REFUSEE));
+
+        var appel = new CorpsPassage.AppelPassage(1L);
+        assertThat(service.appelerPassage(manche, passage, envoi(animateur, "/appel", appel), appel)).isInstanceOf(Accepte.class);
+        assertThat(verifierRestauration(soiree, manche).file().passages().getFirst().interpretes()).containsExactly(ana, celia);
+    }
+
+    @Test void lAccordDEnregistrementSurvitALaReecritureDesInterpretesEtPartAvecCeluiQuiQuitteLePassage() {
+        UUID soiree = UUID.randomUUID();
+        UUID ana = joueursDe(soiree).getFirst();
+        UUID boris = joueursDe(soiree).get(1);
+        var animateur = new Acteur(Acteur.Type.ANIMATEUR, UUID.randomUUID(), soiree);
+        UUID manche = service.creer(soiree, Map.of());
+        service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
+        UUID passage = inscrire(manche, new Acteur(Acteur.Type.JOUEUR, ana, soiree), 1);
+        var file = FileAttente.depuis(((InstantaneKaraoke) service.instantane(soiree, manche)).file());
+        file.ajouterInterprete(new CiblePassage(passage, 0), boris);
+        var duo = enregistrerFilePuisRestaurer(file.etat());
+        var transaction = new TransactionTemplate(socle.transactions());
+        transaction.executeWithoutResult(s -> List.of(ana, boris).forEach(j -> contenus.enregistrerAccord(passage, j, true)));
+
+        // [Ana, Boris] devient [Boris] : Boris est réécrit à la position 0 et garde son accord.
+        var restauree = FileAttente.depuis(duo);
+        restauree.retirerJoueurParti(ana, socle.horloge().maintenant());
+        assertThat(enregistrerFilePuisRestaurer(restauree.etat()).passages().getFirst().interpretes()).containsExactly(boris);
+        assertThat(transaction.<Boolean>execute(s -> contenus.accordEnregistrement(passage, boris))).isTrue();
+        assertThat(transaction.<Boolean>execute(s -> contenus.accordEnregistrement(passage, ana))).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accord_enregistrement_passage WHERE passage_id = ?",
+                Long.class, passage)).isEqualTo(1);
     }
 
     private EtatFileAttente enregistrerFilePuisRestaurer(EtatFileAttente file) {
@@ -105,7 +239,7 @@ class KaraokeJpaTest {
         var secondCorps = new CorpsKaraoke.InscriptionPassage(UUID.randomUUID(), IdentifiantsChanson.encoder(2));
         var second = (AccusePassage) ((Accepte) service.inscrirePassage(manche,
                 new EnvoiDeCommande(joueur, "/passages", secondCorps.envoiId(), secondCorps), secondCorps)).accuse();
-        var priorite = new CorpsKaraoke.PrioritePassage(new CorpsKaraoke.Cible(second.passageId(), 0L), true);
+        var priorite = new CorpsPassage.PrioritePassage(new CorpsPassage.Cible(second.passageId(), 0L), true);
         service.definirPrioritePassage(manche, envoi(animateur, "/priorite", priorite), priorite);
         var pause = new InterventionDeManche(InterventionDeManche.Action.METTRE_EN_PAUSE, null);
         service.piloter(manche, envoi(animateur, "/commandes", pause), pause);
@@ -173,7 +307,7 @@ class KaraokeJpaTest {
         service.demarrer(manche, envoi(animateur, "/demarrer", Map.of()));
         UUID premier = inscrire(manche, joueur, 1);
         UUID second = inscrire(manche, joueur, 2);
-        var appel = new CorpsKaraoke.AppelPassage(0L);
+        var appel = new CorpsPassage.AppelPassage(0L);
         var accuse = (AccuseCyclePassage) ((Accepte) service.appelerPassage(manche, premier,
                 envoi(animateur, "/premier/appel", appel), appel)).accuse();
         UUID etape = accuse.etapeId();
@@ -187,7 +321,7 @@ class KaraokeJpaTest {
                 new CorpsKaraoke.Fichier("Un.mp3", 120L, 186_750L), null);
         var lecture = (AccuseLectureChanson) ((Accepte) service.declarerLectureChanson(manche, premier,
                 envoi(ecran, "/premier/lecture", corps), corps)).accuse();
-        var presence = new CorpsKaraoke.ConfirmationPresencePassage(UUID.randomUUID(), etape, 1L);
+        var presence = new CorpsPassage.ConfirmationPresencePassage(UUID.randomUUID(), etape, 1L);
         service.confirmerPresencePassage(manche, premier, envoi(joueur, "/premier/presence", presence), presence);
         var geste = new CorpsKaraoke.MarqueDebutParoles(etape, lecture.lectureId());
         var demande = (AccuseCalage) ((Accepte) service.marquerDebutParoles(manche, premier,
@@ -288,17 +422,17 @@ class KaraokeJpaTest {
                 var premier = fils.submit(() -> transaction.executeWithoutResult(s -> {
                     calages.memoriser(chansonId, 1, fichier, 100, maintenant);
                     ecrit.countDown();
-                    ServiceKaraokeTest.attendre(liberer);
+                    retenir(liberer);
                 }));
-                ServiceKaraokeTest.attendre(ecrit);
+                attendre(ecrit);
                 var second = fils.submit(() -> transaction.executeWithoutResult(s -> {
                     concurrent.countDown();
                     calages.memoriser(chansonId, 1, fichier, 200, maintenant.plusSeconds(1));
                 }));
-                ServiceKaraokeTest.attendre(concurrent);
+                attendre(concurrent);
                 liberer.countDown();
-                premier.get(5, TimeUnit.SECONDS);
-                second.get(5, TimeUnit.SECONDS);
+                premier.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
+                second.get(PLAFOND_SECONDES, TimeUnit.SECONDS);
             } finally { liberer.countDown(); }
         }
         verifierMetadonneesCalage(chansonId, 2L, 1L, Instant.parse("2026-11-17T10:00:00.123456Z"));

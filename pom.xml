@@ -10,13 +10,26 @@
 	</parent>
 	<groupId>fr.croustyquizz</groupId>
 	<artifactId>croustyquizz</artifactId>
-	<version>0.2.0</version>
+	<version>1.0.0</version>
 	<name>CroustyQuizz</name>
 	<description>Plateforme de soirées Quiz, Blind test et Karaoké</description>
 	<url>https://github.com/Tibxla/croustyquizz</url>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Spring AI 2.0.x vise Spring Boot 4.1 ; la 2.1 exige Boot 4.2 (#364). -->
+		<spring-ai.version>2.0.3</spring-ai.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -37,6 +50,19 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Serveur MCP de l'Assistant (ADR 0002 et 0016), transport HTTP sans état. -->
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-config</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-web</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>
@@ -70,11 +96,13 @@
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Utilisé par ContratApi dans les tests, mais aussi par le serveur MCP (mcp-json-jackson3) à
+		     l'exécution : en scope test, il manquait au JAR livré et l'application ne démarrait plus. -->
 		<dependency>
 			<groupId>com.networknt</groupId>
 			<artifactId>json-schema-validator</artifactId>
 			<version>3.0.9</version>
-			<scope>test</scope>
+			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
