@@ -1,6 +1,6 @@
 # CroustyQuizz
 
-[![Version : 0.2.0](https://img.shields.io/badge/version-0.2.0-blue)](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0)
+[![Version : 1.0.0](https://img.shields.io/badge/version-1.0.0-blue)](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 [![CI](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml)
 [![Couverture des lignes (JaCoCo)](https://raw.githubusercontent.com/Tibxla/croustyquizz/mesures-qualite/develop/couverture.svg)](https://github.com/Tibxla/croustyquizz/actions/workflows/ci.yml?query=branch%3Adevelop)
@@ -38,8 +38,6 @@ Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
 | **Quiz** | Des questions à choix sur les téléphones, des points pour les plus rapides. | En cours de développement |
 
 Une Soirée enchaîne plusieurs Manches, du même mode ou non. À la fin, un Podium final récompense les meilleurs joueurs de toute la soirée.
-
-> Certaines fonctions présentées ici (la Bibliothèque de base, le chant à plusieurs, le Podium final, le Pilotage Automatique complet) sont en cours de relecture et arrivent avec la version 1.0.0.
 
 ## Pensé pour un vrai bar
 
@@ -122,7 +120,7 @@ Les dossiers demandés par le cours sont dans `doc/` ; `docs/` garde la document
 - **Rendu 1, dossier de lancement** : [source Markdown](doc/rendu-1/dossier-lancement.md) et [PDF](doc/rendu-1/dossier-lancement.pdf).
 - **Rendu 2, version v0.1.0** : [source Markdown](doc/rendu-2/dossier-v0.1.0.md), [PDF](doc/rendu-2/dossier-v0.1.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0).
 - **Rendu 3, version v0.2.0** : [source Markdown](doc/rendu-3/dossier-v0.2.0.md), [PDF](doc/rendu-3/dossier-v0.2.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0).
-- **Rendu final, préparation de la v1.0.0** : [dossier PDF](doc/rendu-final/dossier-v1.0.0.pdf), [diapositives PDF](Présentation/soutenance-v1.0.0.pdf) et [supports de soutenance](Présentation/).
+- **Rendu final, version v1.0.0** : [dossier PDF](doc/rendu-final/dossier-v1.0.0.pdf), [diapositives PDF](Présentation/soutenance-v1.0.0.pdf), [supports de soutenance](Présentation/) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0).
 
 La régénération des PDF est décrite dans le [guide de développement](docs/developpement.md#dossiers-de-rendu).
 
