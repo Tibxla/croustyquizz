@@ -5,8 +5,9 @@ export const SOIREES_DU_LIEU = '/soirees.html';
 export const SALLES_DU_LIEU = '/salles.html';
 export const CAMPAGNES_SMS = '/campagnes-sms.html';
 export const CONTACTS = '/contacts.html';
+export const ASSISTANT_DU_LIEU = '/assistant.html';
 const PAGES_PROTEGEES = new Set([
-	SOIREES_DU_LIEU, SALLES_DU_LIEU, CONTACTS, CAMPAGNES_SMS, '/preparer-soiree.html', '/console.html', '/assistant.html',
+	SOIREES_DU_LIEU, SALLES_DU_LIEU, CONTACTS, CAMPAGNES_SMS, ASSISTANT_DU_LIEU, '/preparer-soiree.html', '/console.html',
 ]);
 
 export function adresseConnexion(retour) {

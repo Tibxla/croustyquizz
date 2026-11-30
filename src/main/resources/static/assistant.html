@@ -21,7 +21,8 @@
 				<h1 id="titre">Assistant du Lieu</h1>
 				<button id="generer-cle" type="button" class="bouton bouton--action" hidden><span class="icone icone--ajouter" aria-hidden="true"></span>Générer une Clé</button>
 			</div>
-			<p class="compte__intro">Ton Assistant (Claude, ChatGPT…) prépare des Soirées pour ton Lieu : il crée les Soirées et leurs Manches, rédige les Questions et choisit les Morceaux. Génère une Clé, puis colle-la dans ton Assistant. Il ne peut ni modifier ni supprimer ce qui existe.</p>
+			<p class="compte__intro">Ton Assistant (Claude ou un autre client MCP) prépare des Soirées pour ton Lieu : il crée les Soirées et leurs Manches et compose les Blind tests. Il ne peut ni modifier ni supprimer ce qui existe.</p>
+			<p class="compte__intro">Pour le relier, donne-lui l’adresse du serveur <code id="adresse-mcp"></code> et une Clé, à envoyer dans l’en-tête <code>Authorization: Bearer</code>.</p>
 			<p id="cles-statut" class="envoi" role="status">Chargement des Clés…</p>
 
 			<form id="formulaire-cle" class="compte__formulaire salles__formulaire" aria-labelledby="saisie-titre" hidden>

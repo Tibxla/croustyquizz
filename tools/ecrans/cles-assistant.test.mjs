@@ -20,7 +20,7 @@ function page() {
 		'liste-cles': 'ul', 'cles-statut': 'p', 'generer-cle': 'button', 'formulaire-cle': 'form', 'nom-cle': 'input',
 		'saisie-erreur': 'p', 'valider-cle': 'button', 'annuler-saisie': 'button', 'cle-generee': 'div',
 		'cle-generee-titre': 'h2', 'secret-cle': 'input', 'copie-statut': 'p', 'copier-cle': 'button',
-		'fermer-cle': 'button', 'confirmation-revocation': 'dialog', 'revocation-consigne': 'p',
+		'fermer-cle': 'button', 'adresse-mcp': 'code', 'confirmation-revocation': 'dialog', 'revocation-consigne': 'p',
 		'revocation-erreur': 'p', 'valider-revocation': 'button', 'annuler-revocation': 'button',
 	};
 	for (const [id, balise] of Object.entries(balises)) {
@@ -70,7 +70,10 @@ test('générer une Clé la montre une seule fois, la copie, puis l’efface de 
 		},
 	});
 	const copies = [];
-	await monterClesAssistant(document, { copier: async texte => copies.push(texte) });
+	await monterClesAssistant(document, {
+		copier: async texte => copies.push(texte), origine: 'https://croustyquizz-recette.onrender.com',
+	});
+	assert.equal(element('adresse-mcp').textContent, 'https://croustyquizz-recette.onrender.com/mcp');
 	assert.equal(element('generer-cle').hidden, false);
 	assert.deepEqual(liste.querySelectorAll('strong').map(noeud => noeud.textContent), ['<ChatGPT de Tom>']);
 
