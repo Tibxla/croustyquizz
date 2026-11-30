@@ -1631,6 +1631,11 @@ $defs:
           $ref: '#/$defs/Delegation'
         description: Délégations en cours des Joueurs présents (#67), par ordre d’arrivée ; le serveur l’émet
           toujours, vide sans Délégation.
+      signalements:
+        type: array
+        items:
+          $ref: '#/$defs/SignalementGroupe'
+        description: Signalements ouverts des Joueurs présents (#31), regroupés par Joueur visé ; réservé à la Console.
     required:
     - soiree
     - musiqueAttente
@@ -1719,6 +1724,10 @@ $defs:
         - type: 'null'
         description: 'Délégation de ce Joueur (#67), null sans Délégation. Le serveur l’émet toujours ; une Manette
           ne voit jamais la Délégation d’un autre Joueur.'
+      averti:
+        type: boolean
+        description: 'Vrai si l’Animateur a envoyé un Avertissement à ce Joueur (#31) : sa Manette lui demande de
+          changer de pseudo avant de reprendre la partie.'
     required:
     - soiree
     - mancheActive
@@ -1935,6 +1944,7 @@ $defs:
         - instrumentales-modifiees
         - musique-attente-modifiee
         - delegation-modifiee
+        - signalements-modifies
       soireeId:
         type: string
         format: uuid
@@ -2057,6 +2067,8 @@ $defs:
         - PSEUDO_REFUSE
         - PSEUDO_DEJA_PRIS
         - JOUEUR_EXCLU
+        - SIGNALEMENT_INTERDIT
+        - SIGNALEMENT_DEJA_ENVOYE
         - NOM_REFUSE
         - NOM_DEJA_PRIS
         - EQUIPE_REQUISE
@@ -6191,3 +6203,46 @@ $defs:
           required: [musiqueAttente]
     description: Délégation reçue par ce Joueur et les seules données de ses pouvoirs. Jamais de réponse de Quiz
       ou de Blind test, de clé d’Écran, de jeton, de lecture, de paroles ni de fichier local.
+  SignalementSaisi:
+    type: object
+    additionalProperties: false
+    properties:
+      motif:
+        oneOf:
+        - type: string
+          minLength: 1
+          maxLength: 120
+        - type: 'null'
+        description: Motif court facultatif, de 1 à 120 caractères.
+  SignalementGroupe:
+    type: object
+    additionalProperties: false
+    required: [joueurId, pseudo, nombre, motifs]
+    properties:
+      joueurId:
+        type: string
+        format: uuid
+      pseudo:
+        type: string
+        minLength: 1
+        maxLength: 30
+      nombre:
+        type: integer
+        minimum: 1
+      motifs:
+        type: array
+        items:
+          type: string
+          minLength: 1
+          maxLength: 120
+    description: Signalements ouverts visant un Joueur présent (#31), regroupés pour la Console, sans identité des auteurs.
+  ChangementPseudo:
+    type: object
+    additionalProperties: false
+    required: [pseudo]
+    properties:
+      pseudo:
+        type: string
+        minLength: 1
+        maxLength: 30
+        description: Nouveau pseudo choisi après un Avertissement (#31), vérifié par le filtre de pseudos.

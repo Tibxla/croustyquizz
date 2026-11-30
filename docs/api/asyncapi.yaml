@@ -132,7 +132,9 @@ channels:
       Les événements couplet-annonce et couplet-commence rythment les Couplets d’un Passage à plusieurs (#74).
       Voir le canal Joueur pour les destinations Manette.
       Délégation (#67) : delegation-modifiee après attribution,
-      modification ou retrait ; le champ delegations liste les Délégations en cours."
+      modification ou retrait ; le champ delegations liste les Délégations en cours.
+      Signalements (#31) : signalements-modifies après un Signalement d’un Joueur ou un classement sans suite ;
+      le champ signalements regroupe les Signalements ouverts par Joueur visé, sans l’identité des auteurs."
     parameters:
       soireeId:
         description: UUID attribué par le serveur et contrôlé par l’autorisation.
@@ -146,7 +148,8 @@ channels:
       propre à cette destination et à cette Soirée. En Libre-service, les vues actualisent la prochaine Manche,
       la possibilité d’en ajouter une et l’état de la Musique d’attente après un changement de programme, un
       démarrage de Manche ou un changement de Musique d’attente.
-      joueurs-modifies à l’arrivée d’un Joueur, quand un Joueur crée ou rejoint une Équipe (ADR 0015) et après
+      joueurs-modifies à l’arrivée d’un Joueur, quand un Joueur crée ou rejoint une Équipe (ADR 0015), après un
+      Avertissement ou le changement de pseudo qui le lève (#31) et après
       l’Exclusion d’un autre Joueur (#11). L’Exclusion ferme les connexions du Joueur exclu, dont chaque
       CONNECT suivant reçoit une trame ERROR de code JOUEUR_EXCLU.
       La présence est actualisée à la prochaine vue publiée vers la Manette pour une autre cause ;
