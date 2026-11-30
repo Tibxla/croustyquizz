@@ -15,6 +15,7 @@ public record Question(
 		if (propositions == null || propositions.size() != 4) {
 			throw new IllegalArgumentException("Une Question doit comporter exactement 4 propositions.");
 		}
+		propositions = List.copyOf(propositions);
 		if (propositions.stream().noneMatch(p -> p.id().equals(propositionJusteId))) {
 			throw new IllegalArgumentException("La proposition juste doit appartenir aux propositions de la Question.");
 		}

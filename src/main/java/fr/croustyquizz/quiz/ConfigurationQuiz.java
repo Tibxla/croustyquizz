@@ -1,5 +1,6 @@
 package fr.croustyquizz.quiz;
 
+import fr.croustyquizz.blindtest.EquipesDesJoueurs;
 import fr.croustyquizz.manche.DepotDeManches;
 import fr.croustyquizz.manche.PersistanceDuMode;
 import fr.croustyquizz.manche.SocleDeManche;
@@ -13,6 +14,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = "croustyquizz.quiz.actif", havingValue = "true", matchIfMissing = true)
@@ -20,7 +23,11 @@ public class ConfigurationQuiz {
 
 	@Bean
 	@ConditionalOnMissingBean(SourceDeQuestions.class)
-	SourceDeQuestions sourceDeQuestionsParDefaut() {
+	SourceDeQuestions sourceDeQuestions(ObjectProvider<JdbcClient> jdbc) {
+		JdbcClient client = jdbc.getIfAvailable();
+		if (client != null) {
+			return new SourceDeQuestionsJdbc(client);
+		}
 		return (categories, difficulte, nombre) -> List.of(
 				creerQuestion("Quelle est la capitale de la France ?", "Culture générale", "Paris", "Lyon", "Marseille", "Lille"),
 				creerQuestion("Combien de joueurs composent une équipe de football sur le terrain ?", "Sport", "11", "9", "10", "12"),
@@ -46,7 +53,11 @@ public class ConfigurationQuiz {
 	}
 
 	@Bean
-	PersistanceDuMode<EtatQuizPersiste> persistanceQuizEnMemoire() {
+	PersistanceDuMode<EtatQuizPersiste> persistanceQuiz(ObjectProvider<JdbcClient> jdbc, JsonMapper json) {
+		JdbcClient client = jdbc.getIfAvailable();
+		if (client != null) {
+			return new PersistanceQuizJdbc(client, json);
+		}
 		Map<UUID, EtatQuizPersiste> etats = new ConcurrentHashMap<>();
 		return new PersistanceDuMode<>() {
 			@Override
@@ -71,23 +82,28 @@ public class ConfigurationQuiz {
 	}
 
 	@Bean
-	@ConditionalOnMissingBean(name = "serviceFacticeJpa")
 	ServiceQuiz serviceQuiz(
 			FabriqueQuiz fabrique,
-			PersistanceDuMode<EtatQuizPersiste> persistanceQuizEnMemoire,
-			SocleDeManche socle
+			PersistanceDuMode<EtatQuizPersiste> persistanceQuiz,
+			SocleDeManche socle,
+			SourceDeQuestions sourceDeQuestions,
+			ObjectProvider<EquipesDesJoueurs> equipes
 	) {
-		return new ServiceQuiz(fabrique, persistanceQuizEnMemoire, socle);
+		return new ServiceQuiz(
+				fabrique,
+				persistanceQuiz,
+				socle,
+				sourceDeQuestions,
+				equipes.getIfAvailable(() -> EquipesDesJoueurs.SOLO)
+		);
 	}
 
 	@Bean
-	@ConditionalOnMissingBean(name = "blocFacticeJpa")
 	FournisseurDeBlocQuiz fournisseurDeBlocQuiz(ObjectProvider<ServiceQuiz> service, DepotDeManches depot) {
 		return new FournisseurDeBlocQuiz(service::getObject, depot);
 	}
 
 	@Bean
-	@ConditionalOnMissingBean(name = "fauxResultats")
 	ResultatsDeSoiree resultatsQuiz(DepotDeManches depot, ObjectProvider<ServiceQuiz> service) {
 		return new ResultatsQuiz(depot, service::getObject);
 	}

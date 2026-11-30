@@ -26,7 +26,7 @@ export function commandesLibreService(vue, racine) {
 
 	const passage = modeEnCours === 'FREESTYLE' ? vue.freestyle?.courant : vue.karaoke?.courant;
 	const passageActif = ['KARAOKE', 'FREESTYLE'].includes(modeEnCours) && PASSAGE_ACTIF.includes(passage?.etat);
-	const etapeId = passageActif ? passage.etapeId : vue.blindtest?.etapeId;
+	const etapeId = passageActif ? passage.etapeId : (vue.blindtest?.etapeId ?? vue.quiz?.question?.etapeId);
 	const intervention = action => ({ methode: 'POST', chemin: `${racine}/manches/${mancheActive.id}/commandes`,
 		corps: { action, ...(etapeId ? { etapeId } : {}) }, confirmation: CONFIRMATIONS[action] });
 	const pause = mancheActive.etat === 'EN_PAUSE' ? 'REPRENDRE' : 'METTRE_EN_PAUSE';

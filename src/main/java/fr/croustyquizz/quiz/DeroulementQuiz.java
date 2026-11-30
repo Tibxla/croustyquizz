@@ -24,6 +24,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 
 	private static final int POINTS_MIN_RAPIDITE = 50;
 	private static final int POINTS_BONUS_RAPIDITE = 50;
+	private static final Duration DELAI_CORRECTION_AUTOMATIQUE = Duration.ofSeconds(5);
 
 	private record ReponseInterne(UUID joueurId, UUID propositionId, long tempsEcouleMs) {}
 
@@ -32,6 +33,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 	private final List<AttributionDePoints> pointsAttribues = new ArrayList<>();
 	private final Map<UUID, ReponseInterne> reponsesParJoueur = new HashMap<>();
 	private final Map<UUID, AccuseReponse> envoisParEnvoiId = new HashMap<>();
+	private final Map<UUID, AccuseReponse> accusesParJoueur = new HashMap<>();
 
 	private int indexQuestion;
 	private UUID etapeId;
@@ -62,10 +64,12 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		this.ouverteLe = etat.ouverteLe();
 		this.echeanceLe = etat.echeanceLe();
 		this.dureePauseCumuleeMs = etat.dureePauseCumuleeMs();
+		this.miseEnPauseLe = etat.miseEnPauseLe();
 		if (etat.resteAuMomentDeLaPauseMs() != null) {
 			this.resteAuMomentDeLaPause = Duration.ofMillis(etat.resteAuMomentDeLaPauseMs());
 		}
 		this.envoisParEnvoiId.putAll(etat.envoisParEnvoiId());
+		this.accusesParJoueur.putAll(etat.accusesParJoueur());
 		for (Map.Entry<UUID, UUID> entree : etat.reponsesParJoueur().entrySet()) {
 			UUID joueur = entree.getKey();
 			long ecouleMs = etat.tempsEcouleParJoueurMs().getOrDefault(joueur, 0L);
@@ -78,6 +82,8 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 			Duration restant = Duration.between(contexte.horloge().maintenant(), this.echeanceLe);
 			Duration delai = restant.isNegative() ? Duration.ZERO : restant;
 			this.minuteur = contexte.horloge().programmer(delai, this::cloturerQuestion);
+		} else if (!this.terminee && this.phase == PhaseQuiz.CORRECTION && contexte.enchaineLesEtapes()) {
+			this.minuteur = contexte.horloge().programmer(DELAI_CORRECTION_AUTOMATIQUE, this::avancerDepuisCorrection);
 		}
 	}
 
@@ -91,6 +97,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		Long pauseMs = phase == PhaseQuiz.EN_PAUSE && resteAuMomentDeLaPause != null
 				? resteAuMomentDeLaPause.toMillis()
 				: null;
+		Instant pauseLe = phase == PhaseQuiz.EN_PAUSE ? miseEnPauseLe : null;
 		return new EtatQuizPersiste(
 				questions,
 				indexQuestion,
@@ -103,7 +110,9 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 				envoisParEnvoiId,
 				pointsAttribues,
 				tempsParJoueur,
-				dureePauseCumuleeMs
+				dureePauseCumuleeMs,
+				pauseLe,
+				accusesParJoueur
 		);
 	}
 
@@ -133,6 +142,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 	}
 
 	private void ouvrirQuestion(int index) {
+		minuteur.annuler();
 		indexQuestion = index;
 		etapeId = UUID.randomUUID();
 		phase = PhaseQuiz.QUESTION_OUVERTE;
@@ -141,6 +151,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		echeanceLe = ouverteLe.plus(duree);
 		dureePauseCumuleeMs = 0L;
 		reponsesParJoueur.clear();
+		accusesParJoueur.clear();
 		minuteur = contexte.horloge().programmer(duree, this::cloturerQuestion);
 	}
 
@@ -170,6 +181,22 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 				));
 			}
 		}
+
+		if (contexte.enchaineLesEtapes()) {
+			minuteur = contexte.horloge().programmer(DELAI_CORRECTION_AUTOMATIQUE, this::avancerDepuisCorrection);
+		}
+	}
+
+	private void avancerDepuisCorrection() {
+		if (terminee || phase != PhaseQuiz.CORRECTION) {
+			return;
+		}
+		minuteur.annuler();
+		if (indexQuestion + 1 < questions.size()) {
+			ouvrirQuestion(indexQuestion + 1);
+		} else {
+			terminerManche(false);
+		}
 	}
 
 	@Override
@@ -180,10 +207,11 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 
 		AccuseReponse existant = envoisParEnvoiId.get(envoi.envoiId());
 		if (existant != null) {
+			AccuseReponse accuseDuJoueur = accusesParJoueur.get(envoi.joueurId());
 			if (existant.propositionId().equals(envoi.propositionId())
 					&& existant.etapeId().equals(envoi.etapeId())
-					&& reponsesParJoueur.containsKey(envoi.joueurId())
-					&& reponsesParJoueur.get(envoi.joueurId()).propositionId().equals(envoi.propositionId())) {
+					&& accuseDuJoueur != null
+					&& accuseDuJoueur.envoiId().equals(envoi.envoiId())) {
 				return new Accepte(existant, Set.of(Destination.joueur(envoi.joueurId())), "reponse-enregistree");
 			}
 			return new Refuse(409, "ENVOI_REUTILISE", "Identifiant d'envoi réutilisé pour un autre contenu.");
@@ -200,8 +228,10 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 			return new Refuse(409, "ETAPE_INACTIVE", "L'étape visée n'est pas l'étape courante.");
 		}
 
-		if (reponsesParJoueur.containsKey(envoi.joueurId())) {
-			return new Refuse(409, "REPONSE_DEJA_ENREGISTREE", "Une réponse a déjà été enregistrée pour ce joueur.");
+		for (UUID membreId : envoi.coequipiers()) {
+			if (reponsesParJoueur.containsKey(membreId)) {
+				return new Refuse(409, "REPONSE_DEJA_ENREGISTREE", "Une réponse a déjà été enregistrée pour ce joueur.");
+			}
 		}
 
 		if (!envoi.recueLe().isBefore(echeanceLe)) {
@@ -220,6 +250,7 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		UUID reponseId = UUID.randomUUID();
 		AccuseReponse accuse = new AccuseReponse(envoi.envoiId(), reponseId, etapeId, envoi.propositionId(), envoi.recueLe());
 		envoisParEnvoiId.put(envoi.envoiId(), accuse);
+		accusesParJoueur.put(envoi.joueurId(), accuse);
 		reponsesParJoueur.put(envoi.joueurId(), new ReponseInterne(envoi.joueurId(), envoi.propositionId(), tempsActifMs));
 
 		return new Accepte(accuse, Set.of(Destination.joueur(envoi.joueurId())), "reponse-enregistree");
@@ -269,13 +300,8 @@ public final class DeroulementQuiz implements DeroulementDeManche {
 		}
 
 		if (phase == PhaseQuiz.CORRECTION) {
-			if (indexQuestion + 1 < questions.size()) {
-				ouvrirQuestion(indexQuestion + 1);
-				return acceptePilotage(commande, "question-ouverte");
-			} else {
-				terminerManche(false);
-				return acceptePilotage(commande, "manche-terminee");
-			}
+			avancerDepuisCorrection();
+			return acceptePilotage(commande, terminee ? "manche-terminee" : "question-ouverte");
 		}
 
 		return refusGenerique();
