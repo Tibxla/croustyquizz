@@ -28,6 +28,9 @@ export function rendreCredits(document, conteneur, catalogue) {
 			li.append(nom, `, ${entree.artiste}. Licence `,
 				entree.urlLicence ? lien(document, entree.licence, entree.urlLicence) : entree.licence, '. ',
 				lien(document, 'Source', entree.source), '.');
+			if (entree.tempoBpm !== undefined) {
+				li.append(` ${entree.tempoBpm} BPM. Départ du beat à ${entree.departBeatMs} ms.`);
+			}
 			if (entree.paroles) {
 				li.append(' ', lien(document, 'Paroles synchronisées', entree.paroles),
 					entree.parolesPartagees ? ', sous la même licence.' : '.');

@@ -3931,7 +3931,8 @@ paths:
       description: >-
         Écran installé dans la Salle de la Soirée à afficher, ou Écran ouvert avec la clé de cette Soirée.
         La déclaration se fait avant ou pendant son déroulement. Le serveur reçoit les seules
-        fiches et remplace la déclaration précédente. La fenêtre qui déclare, repérée par lecteurId,
+        fiches et remplace la déclaration précédente. Les fiches de la Bibliothèque de base et celles
+        du dossier du Lieu utilisent le même format. La fenêtre qui déclare, repérée par lecteurId,
         devient le lecteur désigné du Freestyle : seule elle joue l’Instrumentale, les autres Écrans
         de salle affichent la Grille. Deux fiches portant le même identifiant donnent
         422 DONNEES_INVALIDES. Une déclaration identique venant du lecteur déjà désigné est sans effet.

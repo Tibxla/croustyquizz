@@ -5246,7 +5246,7 @@ $defs:
         type: integer
         minimum: 1
         maximum: 9007199254740991
-        description: Durée du fichier mesurée par l’Écran de salle. Une Grille ne doit pas finir après elle.
+        description: Durée mesurée par l’Écran de salle pour un fichier du Lieu, ou inscrite au catalogue de base. Une Grille ne doit pas finir après elle.
     required: [instrumentaleId, titre, tempoBpm, departBeatMs, dureeMs]
   InstrumentalesDisponibles:
     type: object
@@ -5266,7 +5266,7 @@ $defs:
       lecteurId:
         type: string
         format: uuid
-        description: Fenêtre d’Écran de salle qui déclare son dossier. Elle devient le lecteur désigné du Freestyle dans la Soirée.
+        description: Fenêtre d’Écran de salle qui déclare ses Instrumentales. Elle devient le lecteur désigné du Freestyle dans la Soirée.
       instrumentales:
         type: array
         uniqueItems: true

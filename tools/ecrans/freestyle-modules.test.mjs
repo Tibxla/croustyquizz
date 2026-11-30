@@ -114,8 +114,10 @@ test('la Manette peut laisser le hasard choisir, confirmer sa présence et envoy
 });
 
 test('la Salle garde le signal de son en pause et recale la lecture après une capture', async () => {
-	const fichier = { name: 'Lumière.mp3' };
+	const credit = { titre: 'Lumière', artiste: 'CroustyQuizz', licence: 'Licence MIT' };
+	const fichier = { name: 'Lumière.mp3', credit };
 	const appels = [];
+	let creditAffiche;
 	const captureLe = Date.parse('2026-11-24T20:00:06Z');
 	let position;
 	const media = {
@@ -131,6 +133,7 @@ test('la Salle garde le signal de son en pause et recale la lecture après une c
 		contexte.audioSalle = { lecteurId: 'l', etat: () => ({ sonDebloque: true }), lecteur: media, surChangement: () => () => {} };
 		contexte.catalogueInstrumentales = { fichier: () => fichier, surChangement: () => () => {} };
 		contexte.signalerSonDeManche = async actif => { appels.push(actif); return actif; };
+		contexte.crediterSonDeManche = nouveau => { creditAffiche = nouveau; };
 		contexte.maintenantServeur = () => captureLe;
 		return monterSalle(zones, contexte);
 	}, 'ECRAN');
@@ -142,12 +145,14 @@ test('la Salle garde le signal de son en pause et recale la lecture après une c
 		await terminerMicrotaches();
 		assert.ok(appels.includes(true));
 		assert.ok(appels.includes('lire'));
+		assert.deepEqual(creditAffiche, { nature: 'Instrumentale', ...credit });
 		assert.equal(banc.principale.querySelector('.freestyle__mot').textContent, 'lumière');
 		assert.equal(banc.principale.querySelector('.freestyle__mot').classList.contains('freestyle__mot--actif'), true);
 		assert.match(banc.principale.querySelector('.freestyle__suivant').textContent, /^Ensuite : /);
 		banc.module.afficher(vue({ courant: { ...courant, etat: 'EN_PAUSE' }, grille, etat: 'EN_PAUSE', lecteurDesigneId: 'l' }));
 		assert.equal(appels.at(-1), 'pause');
 		assert.equal(appels.includes(false), false);
+		assert.deepEqual(creditAffiche, { nature: 'Instrumentale', ...credit });
 		banc.connecter('coupure');
 		banc.module.afficher(vue({ courant: { ...courant, positionChronologiqueMs: 1750 }, grille, lecteurDesigneId: 'l' }), capture);
 		banc.connecter('synchronisee');
@@ -159,6 +164,7 @@ test('la Salle garde le signal de son en pause et recale la lecture après une c
 		assert.equal(banc.principale.querySelector('.freestyle__mot').classList.contains('freestyle__mot--actif'), false);
 	} finally { banc.module.demonter(); }
 	assert.equal(appels.at(-1), false);
+	assert.equal(creditAffiche, null);
 });
 
 test('la détection lit le sous-dossier direct et le JSON prioritaire, sans exposer les fichiers dans les fiches', async () => {
@@ -371,6 +377,7 @@ test('la déclaration signale son résultat à la Console et retente deux fois a
 		const appels = [];
 		const resultat = Promise.withResolvers();
 		const audio = { lecteurId: 'fenetre', selection: () => fichiers, mesurerDuree: async () => 95000,
+			etat: () => ({ sonDebloque: false }), catalogueDeBase: () => ({ entrees: [] }),
 			surChangement: () => () => {},
 			signalerInstrumentales: (nombre, echec) => {
 				if (nombre !== null || echec) resultat.resolve([nombre, Boolean(echec)]);
@@ -397,6 +404,49 @@ test('la déclaration signale son résultat à la Console et retente deux fois a
 		if (tentative === 1) throw new TypeError('réseau');
 		return { statut: tentative === 2 ? 503 : 200 };
 	}, [1, false]), 3);
+});
+
+test('la déclaration sans dossier propose la Bibliothèque de base et le dossier remplace seulement son homonyme', async () => {
+	const bibliotheque = {
+		licences: { MIT: { nom: 'Licence MIT', url: 'https://example.org/licence' } },
+		entrees: [
+			{ type: 'instrumentale', titre: 'Lueur de nuit', artiste: 'CroustyQuizz', licence: 'MIT',
+				fichier: 'instrumentales/lueur-de-nuit.mp3', tailleOctets: 800000, tempoBpm: 95, departBeatMs: 250, dureeMs: 70000 },
+			{ type: 'instrumentale', titre: 'Traverse', artiste: 'CroustyQuizz', licence: 'MIT',
+				fichier: 'instrumentales/traverse.mp3', tailleOctets: 830000, tempoBpm: 85, departBeatMs: 0, dureeMs: 69000 },
+		],
+	};
+	let dossier = null, debloque = false, changement;
+	const declarations = [];
+	const audio = { lecteurId: 'fenetre', selection: () => dossier, catalogueDeBase: () => bibliotheque,
+		etat: () => ({ sonDebloque: debloque }), mesurerDuree: async () => 81000,
+		surChangement: rappel => { changement = rappel; return () => {}; }, signalerInstrumentales() {} };
+	const contexte = { soireeId: 's', surEtatConnexion: rappel => { rappel('synchronisee'); return () => {}; },
+		envoyer: async (_methode, _route, corps) => { declarations.push(corps); return { statut: 200 }; } };
+	const catalogue = monterCatalogueInstrumentales(audio, contexte);
+	try {
+		await terminerMicrotaches();
+		assert.deepEqual(declarations, [], 'une fenêtre qui n’a pas activé le son ne se désigne pas');
+		debloque = true;
+		await changement();
+		assert.equal(declarations.length, 1);
+		const [libre, traverse] = declarations[0].instrumentales;
+		assert.deepEqual(libre, { instrumentaleId: libre.instrumentaleId, titre: 'Lueur de nuit', tempoBpm: 95,
+			departBeatMs: 250, dureeMs: 70000 });
+		assert.equal(catalogue.fichier(libre.instrumentaleId).url, '/bibliotheque/instrumentales/lueur-de-nuit.mp3');
+		assert.equal(catalogue.fichier(libre.instrumentaleId).credit.licence, 'Licence MIT');
+
+		const local = { name: 'Lueur-de-nuit [120 bpm].mp3', size: 11,
+			webkitRelativePath: 'Musique/Instrumentales/Lueur-de-nuit [120 bpm].mp3' };
+		dossier = [local];
+		await changement();
+		const [duLieu, toujoursDisponible] = declarations[1].instrumentales;
+		assert.notEqual(duLieu.instrumentaleId, libre.instrumentaleId, 'une fiche différente requiert un autre identifiant');
+		assert.equal(duLieu.tempoBpm, 120);
+		assert.equal(catalogue.fichier(duLieu.instrumentaleId), local);
+		assert.deepEqual(toujoursDisponible, traverse);
+		assert.ok(catalogue.fichier(libre.instrumentaleId).url, 'les Passages déjà inscrits gardent leur fichier');
+	} finally { catalogue.demonter(); }
 });
 
 // Freestyle à plusieurs (#74).
