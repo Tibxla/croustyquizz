@@ -170,6 +170,50 @@ class SignalementHttpTest {
 		assertThat(json.readTree(etatConsole.getBody()).at("/vue/signalements")).isEmpty();
 	}
 
+	@Test
+	void unJoueurAvertiEstBloqueParLeServeurEtLesRefusSontCouverts() throws Exception {
+		JsonNode soiree = soireeOuverte();
+		String soireeId = soiree.path("id").asString();
+		String code = soiree.path("codeAcces").asString();
+		JsonNode lea = rejoindre(code, "Léa");
+		JsonNode tom = rejoindre(code, "Tom");
+		String leaId = lea.at("/joueur/id").asString();
+		String tomId = tom.at("/joueur/id").asString();
+		String jetonLea = lea.path("jetonReconnexion").asString();
+		String jetonTom = tom.path("jetonReconnexion").asString();
+
+		// Un Joueur ne classe ni n'avertit : réservé à l'Animateur
+		var classementJoueur = envoyer(HttpMethod.DELETE, ROUTE_SOIREES + soireeId + "/signalements/" + tomId, null, jetonLea);
+		ContratApi.verifier(CONTRAT, "classerSignalements", classementJoueur);
+		assertThat(classementJoueur.getStatusCode().value()).isEqualTo(403);
+		var avertissementJoueur = envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/avertissements/" + tomId, null, jetonLea);
+		ContratApi.verifier(CONTRAT, "avertirJoueur", avertissementJoueur);
+		assertThat(avertissementJoueur.getStatusCode().value()).isEqualTo(403);
+
+		// Sans Avertissement, changer de pseudo est refusé
+		var sansAvertissement = envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/pseudo", Map.of("pseudo", "Thomas"), jetonTom);
+		ContratApi.verifier(CONTRAT, "changerPseudo", sansAvertissement);
+		assertThat(sansAvertissement.getStatusCode().value()).isEqualTo(409);
+
+		// Un motif de plus de 120 caractères est refusé
+		var motifTropLong = envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/signalements/" + tomId,
+				Map.of("motif", "x".repeat(121)), jetonLea);
+		ContratApi.verifier(CONTRAT, "signalerJoueur", motifTropLong);
+		assertThat(motifTropLong.getStatusCode().value()).isEqualTo(400);
+
+		// Averti, Tom ne peut plus agir : le serveur refuse ses commandes sauf le changement de pseudo
+		assertThat(envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/avertissements/" + tomId, null, null)
+				.getStatusCode().value()).isEqualTo(204);
+		var signalementDeLAverti = envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/signalements/" + leaId,
+				Map.of(), jetonTom);
+		assertThat(signalementDeLAverti.getStatusCode().value()).isEqualTo(409);
+		assertThat(json.readTree(signalementDeLAverti.getBody()).path("code").asString()).isEqualTo("JOUEUR_AVERTI");
+		assertThat(envoyer(HttpMethod.GET, ROUTE_SOIREES + soireeId + "/etat/manette", null, jetonTom)
+				.getStatusCode().value()).isEqualTo(200);
+		assertThat(envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/pseudo", Map.of("pseudo", "Thomas"), jetonTom)
+				.getStatusCode().value()).isEqualTo(200);
+	}
+
 	private JsonNode soireeOuverte() {
 		String id = json.readTree(envoyer(HttpMethod.POST, "/api/soirees",
 				Map.of("titre", "Quiz du jeudi", "format", "SOLO", "pilotage", "MANUEL"), null).getBody())

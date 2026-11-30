@@ -1,21 +1,17 @@
-import { ouvrirDialogue } from './dialogue.mjs';
 
 // Panneau des Signalements de la Console (#31) : affiche les Signalements en direct, regroupés par Joueur visé,
 // avec leur nombre et leurs motifs, et propose Avertir, Exclure (avec confirmation) ou Classer sans suite.
 
 const ETATS_ACTIFS = new Set(['OUVERTE', 'EN_COURS']);
 
-export function monterSignalementsConsole(section, dialogueExclusion, contexte) {
+export function monterSignalementsConsole(section, demanderExclusionConfirmee, contexte) {
 	if (!section) return { afficher() {}, demonter() {} };
 	const document = section.ownerDocument;
 	const titre = section.querySelector('[data-titre-signalements]');
 	const liste = section.querySelector('[data-liste-signalements]');
-	const titreExclusion = dialogueExclusion?.querySelector('[data-titre-exclusion]');
-	const confirmerExclusion = dialogueExclusion?.querySelector('[data-confirmer-exclusion]');
 	let vue;
 	let synchronisee = false;
 	let envoi;
-	let cibleExclusion;
 
 	const actionOuverte = () => ETATS_ACTIFS.has(vue?.soiree?.etat);
 	const peutAgir = () => synchronisee && !envoi && actionOuverte();
@@ -100,30 +96,11 @@ export function monterSignalementsConsole(section, dialogueExclusion, contexte) 
 			`Signalement de ${pseudo} classé sans suite.`);
 	}
 
+	// Le dialogue d'Exclusion appartient à la liste des Joueurs, qui envoie l'Exclusion après confirmation.
 	function demanderExclusion(joueurId, pseudo, bouton) {
-		if (!peutAgir()) return;
-		if (!dialogueExclusion) {
-			void appelerAction('PUT',
-				`/api/soirees/${encodeURIComponent(contexte.soireeId)}/exclusions/${encodeURIComponent(joueurId)}`,
-				`Exclusion de ${pseudo} enregistrée.`);
-			return;
-		}
-		cibleExclusion = { id: joueurId, pseudo };
-		if (titreExclusion) titreExclusion.textContent = `Exclure ${pseudo} ?`;
-		ouvrirDialogue(dialogueExclusion, bouton);
+		if (peutAgir()) demanderExclusionConfirmee?.(joueurId, pseudo, bouton);
 	}
 
-	async function confirmerDepuisSignalement() {
-		if (!dialogueExclusion?.open || !cibleExclusion) return;
-		const { id, pseudo } = cibleExclusion;
-		cibleExclusion = undefined;
-		dialogueExclusion.close();
-		await appelerAction('PUT',
-			`/api/soirees/${encodeURIComponent(contexte.soireeId)}/exclusions/${encodeURIComponent(id)}`,
-			`Exclusion de ${pseudo} enregistrée.`);
-	}
-
-	confirmerExclusion?.addEventListener('click', confirmerDepuisSignalement);
 	const desabonner = contexte.surEtatConnexion(etat => {
 		synchronisee = etat === 'synchronisee';
 		afficher();
@@ -137,7 +114,6 @@ export function monterSignalementsConsole(section, dialogueExclusion, contexte) 
 		demonter() {
 			envoi?.abort();
 			desabonner();
-			confirmerExclusion?.removeEventListener('click', confirmerDepuisSignalement);
 		},
 	};
 }

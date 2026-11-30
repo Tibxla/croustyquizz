@@ -325,7 +325,7 @@ async function monterSoiree({ soireeId, installation }) {
 		? monterJoueursConsole(element('joueurs'), element('dialogue-exclusion'), contexte,
 			{ repli: element('nombre-joueurs') }) : null;
 	const signalementsConsole = ecran === 'console'
-		? monterSignalementsConsole(element('signalements-console'), element('dialogue-exclusion'), contexte) : null;
+		? monterSignalementsConsole(element('signalements-console'), joueursConsole.demanderExclusion, contexte) : null;
 	const signalementManette = accesManette && element('signaler-manette')
 		? monterSignalementManette(element('signaler-manette'), contexte) : null;
 	const avertissementManette = accesManette && element('avertissement-pseudo')

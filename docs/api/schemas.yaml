@@ -2068,6 +2068,7 @@ $defs:
         - PSEUDO_DEJA_PRIS
         - JOUEUR_EXCLU
         - SIGNALEMENT_INTERDIT
+        - JOUEUR_AVERTI
         - SIGNALEMENT_DEJA_ENVOYE
         - NOM_REFUSE
         - NOM_DEJA_PRIS

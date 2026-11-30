@@ -195,6 +195,8 @@ Depuis un Signalement ou la liste des Joueurs, l’Animateur choisit :
 
 Le Joueur averti choisit un nouveau pseudo par `changerPseudo` (`PUT /api/soirees/{soireeId}/pseudo`, corps `ChangementPseudo` avec `pseudo` de 1 à 30 caractères). Le nouveau pseudo doit différer de l’ancien (`422 PSEUDO_REFUSE` s’il garde la même clé normalisée), passer par `FiltreDePseudos` (`422 PSEUDO_REFUSE`) et ne pas être déjà pris dans la Soirée (`409 PSEUDO_DEJA_PRIS`). Une fois accepté (`200`, corps `JoueurPublic`), l’Avertissement est levé (`averti: false`), le Joueur conserve ses Points et reprend la partie là où il en était, et le serveur publie `joueurs-modifies` à la salle, à la Console et aux Manettes : le nouveau pseudo remplace l’ancien sur l’Écran de salle et dans le Classement général.
 
+Tant qu’un Joueur est averti, toute commande de sa Manette autre que `changerPseudo` (Buzz, Réponses, Libre-service, inscription à un Passage, Signalement…) reçoit `409 JOUEUR_AVERTI` : le serveur applique l’Avertissement, pas seulement la page. Les lectures (capture de la Manette) restent permises pour afficher l’Avertissement.
+
 ## Format Équipe (#342)
 
 En Format Équipe (ADR 0015), chaque vue porte `equipes`, de la plus ancienne à la plus récente, et chaque Joueur de `joueurs` son `equipeId`, null tant qu’il n’a pas choisi. En Format Solo, ces deux champs sont absents. Les écrans groupent la liste des Joueurs par Équipe, puis « Sans Équipe ». L’Écran de salle, dont la liste tient en quatre lignes, met « Sans Équipe » en tête, et son accueil montre l’Équipe de chaque arrivée.
