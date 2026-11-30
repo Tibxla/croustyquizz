@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CroustyQuizz · Soutenance de M1 MIAGE</title>
+  <link rel="stylesheet" href="slides.css">
+  <script src="slides.js" defer></script>
+</head>
+<body>
+<main id="diaporama" aria-label="Soutenance CroustyQuizz">
+  <section id="ouverture" class="slide cover" aria-labelledby="titre">
+    <header class="cover-meta"><span>M1 MIAGE · Université Paris Nanterre</span><span>v1.0.0</span></header>
+    <div class="cover-body">
+      <div class="cover-copy"><h1 id="titre">Crousty<span>Quizz</span></h1><p>Qui anime la salle quand le gérant<br>sert au comptoir ?</p></div>
+      <div class="cover-art" aria-label="Les trois modes livrés"><div class="ticket mint">Karaoké</div><div class="ticket blue">Blind test</div><div class="ticket pink">Freestyle</div></div>
+    </div>
+    <footer><span>Rayen Ndiaye · Harris Hamadache · Thibaud Thomas-Lamotte</span><span>01 / 14</span></footer>
+  </section>
+
+  <section id="soiree" class="slide" aria-labelledby="titre-soiree">
+    <h2 id="titre-soiree">Un QR code pour toute la Soirée</h2>
+    <div class="arrival">
+      <figure><figcaption>Console d’animation<strong>Gérer la file</strong></figcaption><div class="screen"><img class="console-crop" src="media/file-console.png" alt="File d’attente de la Console avec les tickets de Nina et Malik"></div></figure>
+      <figure><figcaption>Manette<strong>Choisir son pseudo</strong></figcaption><div class="screen"><img class="phone" src="media/pseudo-manette.png" alt="Champs Code de la Soirée et Ton pseudo, remplis avec HCCE89 et Nina"></div></figure>
+      <figure><figcaption>Écran de salle<strong>Scanner le code</strong></figcaption><div class="screen"><img class="access" src="media/talon-salle.png" alt="Talon de l’Écran de salle avec le QR code et le code HCCE89"></div></figure>
+    </div>
+    <footer><span>Rayen Ndiaye</span><span>02 / 14</span></footer>
+  </section>
+
+  <section id="blind-test" class="slide sky" aria-labelledby="titre-blind-test">
+    <h2 id="titre-blind-test">Alizé a la main</h2>
+    <div class="buzz">
+      <figure><img src="media/buzz-manette.png" alt="La Manette d’Alizé affiche les champs Titre et Artiste et le bouton Valider"><figcaption>Manette</figcaption></figure>
+      <p class="countdown"><strong>20<span> s</span></strong>pour répondre</p>
+      <figure><img src="media/revelation.png" alt="La Révélation confirme le titre Around the World et l’artiste Daft Punk"><figcaption>Révélation</figcaption></figure>
+    </div>
+    <footer><span>Rayen Ndiaye · Blind test en Solo</span><span>03 / 14</span></footer>
+  </section>
+
+  <section id="demo" class="slide dark film" aria-labelledby="titre-demo">
+    <div class="film-title"><h2 id="titre-demo">Quelle table a la main ?</h2><p>Blind test en Équipe · 1 min</p></div>
+    <figure class="projection">
+      <video controls muted playsinline preload="metadata" poster="media/demo.jpg" aria-label="Film du Blind test en Équipe, commenté par Rayen"><source src="demo-soutenance.mp4" type="video/mp4"></video>
+      <img class="print-shot" src="media/demo.jpg" alt="Affiche du film. Noé prend la main pour Table 4, Camille doit attendre.">
+    </figure>
+    <footer><span>Rayen Ndiaye</span><span>04 / 14</span></footer>
+  </section>
+
+  <section id="classement" class="slide" aria-labelledby="titre-classement">
+    <h2 id="titre-classement">Des points ou une note ?</h2>
+    <div class="results">
+      <figure class="podium"><figcaption>Blind test <strong>Le Podium</strong></figcaption><img src="media/ticket-podium.png" alt="Première place, Alizé, 100 points"></figure>
+      <figure class="ranking"><figcaption>Freestyle <strong>Le Palmarès</strong></figcaption><div class="vote"><p>5 <span>sur</span> 5</p><img src="media/note-passage.png" alt="Alizé obtient 5 sur 5 pour son Passage sur Éclat"></div></figure>
+    </div>
+    <footer><span>Harris Hamadache</span><span>05 / 14</span></footer>
+  </section>
+
+  <section id="quiz" class="slide" aria-labelledby="titre-quiz">
+    <h2 id="titre-quiz">Le Quiz reste hors v1.0.0</h2>
+    <div class="quiz-sequence">
+      <div class="question"><span class="question-mark" aria-hidden="true">?</span><strong>Question ouverte</strong></div>
+      <div class="deadline"><span>Fin du délai</span></div>
+      <div class="correction"><span class="check" aria-hidden="true"></span><strong>Correction visible</strong></div>
+    </div>
+    <p class="quiz-pr">Propositions ouvertes <a href="https://github.com/Tibxla/croustyquizz/pull/147">#147</a> et <a href="https://github.com/Tibxla/croustyquizz/pull/156">#156</a></p>
+    <footer><span>Harris Hamadache</span><span>06 / 14</span></footer>
+  </section>
+
+  <section id="versions" class="slide" aria-labelledby="titre-versions">
+    <h2 id="titre-versions">Du socle aux trois modes</h2>
+    <ol class="releases">
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0">v0.1.0</a><span>Socle des Manches</span><small>18 novembre</small></li>
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0">v0.2.0</a><span>Passage de Karaoké</span><small>25 novembre</small></li>
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0">v1.0.0</a><span>Trois modes</span><small>Remise finale</small></li>
+    </ol>
+    <footer><span>Harris Hamadache</span><span>07 / 14</span></footer>
+  </section>
+
+  <section id="relecture" class="slide dark" aria-labelledby="titre-relecture">
+    <h2 id="titre-relecture">De la PR de Rayen à la recette</h2>
+    <div class="review">
+      <blockquote>« Activer le son »</blockquote>
+      <ol class="review-path" aria-label="Parcours de la demande de fusion">
+        <li><a href="https://github.com/Tibxla/croustyquizz/pull/212">PR #212</a><strong>Rayen envoie</strong></li>
+        <li><span>Bots GitHub</span><strong>Tests et analyse</strong></li>
+        <li><span>Thibaud</span><strong>Relecture</strong></li>
+        <li><span>develop</span><strong>Fusion</strong></li>
+        <li><span>Render</span><strong>Recette à jour</strong></li>
+      </ol>
+    </div>
+    <footer><span>Harris Hamadache · <a href="https://github.com/Tibxla/croustyquizz/blob/5743b05a/CONTRIBUTING.md">Tourniquet de relecture</a></span><span>08 / 14</span></footer>
+  </section>
+
+  <section id="pilotage" class="slide" aria-labelledby="titre-pilotage">
+    <h2 id="titre-pilotage">Qui lance la Manche suivante ?</h2>
+    <dl class="pilots">
+      <div class="mint"><dt>Manuel</dt><dd>L’Animateur</dd></div>
+      <div class="blue"><dt>Automatique</dt><dd>Le programme</dd></div>
+      <div class="pink"><dt>Libre-service</dt><dd>Les Joueurs de la box</dd></div>
+    </dl>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>09 / 14</span></footer>
+  </section>
+
+  <section id="architecture" class="slide dark" aria-labelledby="titre-architecture">
+    <h2 id="titre-architecture">Un Buzz, trois vues</h2>
+    <div class="flow">
+      <div class="source"><strong>Manette</strong><span>Buzz</span></div>
+      <div class="connector" aria-hidden="true"></div>
+      <div class="server"><strong>Spring Boot</strong><span>Arbitrage</span></div>
+      <div class="branches" aria-hidden="true"><i></i></div>
+      <dl class="views"><div><dt>Console</dt><dd>Pilotage</dd></div><div><dt>Manette</dt><dd>Saisie</dd></div><div><dt>Salle</dt><dd>Pseudo</dd></div></dl>
+    </div>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>10 / 14</span></footer>
+  </section>
+
+  <section id="frameworks" class="slide" aria-labelledby="titre-frameworks">
+    <h2 id="titre-frameworks">Des frameworks au déploiement</h2>
+    <dl class="bricks">
+      <div><dt>HTML<br>JavaScript</dt><dd>Pages web</dd></div>
+      <div><dt>Spring Boot</dt><dd>Règles du jeu</dd></div>
+      <div><dt>WebSocket<br>STOMP</dt><dd>Temps réel</dd></div>
+      <div><dt>PostgreSQL<br>Flyway</dt><dd>Base versionnée</dd></div>
+      <div><dt>OpenAPI<br>AsyncAPI</dt><dd>Contrats d’échange</dd></div>
+      <div><dt>Docker<br>GitHub Actions<br>Render · Neon</dt><dd>Tests, déploiement</dd></div>
+    </dl>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>11 / 14</span></footer>
+  </section>
+
+  <section id="musique" class="slide dark" aria-labelledby="titre-musique">
+    <h2 id="titre-musique">La table prend le micro</h2>
+    <div class="music">
+      <figure><figcaption><strong>Karaoké</strong>Suivre les paroles</figcaption><div><img src="media/paroles.png" alt="La ligne chantée de Talons aiguilles se détache en vert, avec le crédit de Law’"></div></figure>
+      <figure><figcaption><strong>Freestyle</strong>Tenir la mesure</figcaption><div><img src="media/freestyle.png" alt="La Grille d’Alizé annonce la rime A et les quatre temps de la première mesure"></div></figure>
+    </div>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>12 / 14</span></footer>
+  </section>
+
+  <section id="demo-freestyle" class="slide dark film" aria-labelledby="titre-demo-freestyle">
+    <div class="film-title"><h2 id="titre-demo-freestyle">Camille prend le micro</h2><p>Freestyle · 55 s</p></div>
+    <figure class="projection">
+      <video controls playsinline preload="metadata" poster="media/demo-freestyle.jpg" aria-label="Film du Freestyle sur l’Instrumentale « Dernier métro », commenté par Thibaud"><source src="demo-freestyle.mp4" type="video/mp4"></video>
+      <img class="print-shot" src="media/demo-freestyle.jpg" alt="Camille improvise sur Dernier métro. La salle affiche la rime et marque le deuxième temps de la mesure.">
+    </figure>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>13 / 14</span></footer>
+  </section>
+
+  <section id="equipe" class="slide" aria-labelledby="titre-equipe">
+    <h2 id="titre-equipe">Qui a fait quoi ?</h2>
+    <table>
+      <thead><tr><th scope="col">Auteur</th><th scope="col">Contributions à la v1.0.0</th><th scope="col">Quiz hors v1.0.0</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Rayen Ndiaye</th><td>Accès, Équipes et classement par Équipe<br>Blind test · Buzz, arbitrage et écrans</td><td aria-label="Aucune contribution indiquée"></td></tr>
+        <tr><th scope="row">Harris Hamadache</th><td aria-label="Aucune contribution indiquée dans ce périmètre"></td><td>Questions et variantes<br>PR ouvertes #147 et #156</td></tr>
+        <tr><th scope="row">Thibaud<br>Thomas-Lamotte</th><td>Lieu, Salles, pilotage, compte Animateur et SMS<br>Socle des Manches, temps réel, Classement général et Podium<br>Karaoké et Freestyle · Passages, votes et Palmarès</td><td>Premier contrat fusionné</td></tr>
+      </tbody>
+    </table>
+    <p class="ai"><strong>IA</strong><span>Toute l’équipe code avec des agents. Chacun relit et répond de ce qu’il fusionne.</span></p>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>14 / 14</span></footer>
+  </section>
+</main>
+<nav id="commandes" aria-label="Navigation du diaporama" hidden>
+  <button id="precedente" aria-label="Diapositive précédente">←</button><output id="position" aria-live="polite"></output><button id="suivante" aria-label="Diapositive suivante">→</button>
+  <button id="plein">Plein écran</button>
+</nav>
+</body></html>

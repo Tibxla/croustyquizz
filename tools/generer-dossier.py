@@ -5,6 +5,7 @@ Usage, depuis la racine du dépôt :
     python3 tools/generer-dossier.py            # Rendu 1, quatre pages fixes
     python3 tools/generer-dossier.py rendu-2    # Rendu 2, sans limite de pages
     python3 tools/generer-dossier.py rendu-3    # Rendu 3, sans limite de pages
+    python3 tools/generer-dossier.py rendu-final
 
 Le Rendu 1 garde sa mise en page d'origine : quatre feuilles séparées par
 <!-- page -->, chacune avec son en-tête et son pied de page. Le Rendu 2 s'écoule
@@ -47,6 +48,15 @@ DOSSIERS = {
         "titre": "CroustyQuizz · Version v0.2.0",
         "en_tete": "Rendu 3 · Version intermédiaire v0.2.0",
         "date": "25 novembre 2026",
+        "pages": None,
+    },
+    "rendu-final": {
+        "source": "doc/rendu-final/dossier-v1.0.0.md",
+        "pdf": "doc/rendu-final/dossier-v1.0.0.pdf",
+        "sortie": "doc/rendu-final/target",
+        "titre": "CroustyQuizz · Dossier du rendu final",
+        "en_tete": "Rendu final · v1.0.0",
+        "date": "30 novembre 2026",
         "pages": None,
     },
 }
