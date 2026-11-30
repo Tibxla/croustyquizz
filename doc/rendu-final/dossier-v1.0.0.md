@@ -156,11 +156,11 @@ En recette, recharger la télé en plein Karaoké faisait revenir les paroles, m
 
 ## Les trois Manches filmées
 
-**Blind test en Équipe, 60 secondes.** Rayen commente le film muet. Alizé buzze et se trompe sur le titre et l’artiste. Camille, sa coéquipière, perd aussi le Buzz. Noé trouve les deux réponses pour la table adverse. Les cent points vont à son Équipe.
+**Blind test en Équipe, 1 min 15 s.** Rayen lance « Get Lucky » sur sa Console. Alizé tente « Nightcall » de Kavinsky. Le Comptoir est bloqué pour ce Morceau. Même Camille, sa coéquipière, perd le Buzz. Noé trouve le titre et Daft Punk. Table 4 marque 74 points. Rayen révèle les deux autres artistes, finit la Manche, puis termine la Soirée. La salle affiche le Podium de Table 4.
 
-**Quiz, 60 secondes.** Harris commente le film muet. Alizé, Noé et Sami répondent à une Question de basket. Alizé et Sami trouvent la même réponse, mais Alizé, plus rapide, gagne 91 points contre 63. La télé ne montre la bonne réponse qu’à la fin du délai. Au Classement général, Alizé termine devant Noé et Sami.
+**Quiz, 1 min 10 s.** Harris programme deux Questions. À la première, sur la capitale de l’Australie, Alizé et Sami répondent Canberra. Alizé répond plus vite et gagne 97 points, Sami en gagne 80. La salle découvre la bonne réponse à la fin du délai. Harris passe à la Question sur « La Vie en rose ». Noé trouve Édith Piaf. Harris clôt la Question et termine la Manche. Au Classement général, Alizé et Noé ont 97 points chacun, Sami en a 80.
 
-**Freestyle, 55 secondes.** Thibaud commente le film muet. Il suit le Passage de Camille sur « Dernier métro » (CroustyQuizz, licence MIT). Une fois appelée, elle confirme sur sa Manette. La salle suit la Grille de rimes au tempo. Noé lui donne cinq sur cinq. À la fin de la Manche, la note de Camille apparaît au Palmarès.
+**Freestyle, 1 min 10 s.** Thibaud commente le film muet. Il suit le Passage de Camille sur « Dernier métro » (CroustyQuizz, licence MIT). Une fois appelée, elle confirme sur sa Manette. La salle suit la Grille de rimes au tempo. Noé lui donne cinq sur cinq. À la fin de la Manche, la note de Camille apparaît au Palmarès.
 
 ## Fichiers de remise
 
