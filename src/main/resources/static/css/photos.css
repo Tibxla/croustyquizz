@@ -132,8 +132,7 @@
 
 /* Pendant une photo, la scène lui revient : ni note d'attente, ni Palmarès, ni classement de salle. */
 .photos--affiche:not([hidden]) ~ [data-attente],
-.photos--affiche:not([hidden]) ~ [data-zone-palmares],
-.photos--affiche:not([hidden]) ~ [data-classement-salle] { display: none; }
+.salle:not(.salle--fin) .photos--affiche:not([hidden]) ~ .salle__resultats { display: none; }
 
 /* Envoi d'une photo depuis la Manette (#280, M2) : un bouton de la charte ; le champ natif caché porte le focus. */
 .photos__champ { display: grid; gap: var(--espace-2); }

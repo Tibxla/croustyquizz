@@ -93,7 +93,7 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 4. **La Musique d’attente.** Avec le son autorisé à l’installation, un morceau de la Bibliothèque de base joue, avec son crédit en bas de l’Écran. Couper puis relancer la musique depuis la Console. Ouvrir un second onglet de l’Écran dans le même profil et vérifier qu’un seul onglet joue.
 5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
-7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
+7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Si une Manche de Karaoké est terminée, le Palmarès du Karaoké apparaît à côté du Podium et la Console garde la liste complète.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
 
 ### À vérifier à chaque étape
@@ -367,13 +367,16 @@ deux Manettes de la même Soirée de démonstration.
    la salle et de la Console à la réception de la nouvelle vue.
    Tant que le Palmarès est présent, il prend sur la salle la place du Classement général
    et de la note d’attente (Q24, #123) ; une photo à l’affiche le masque comme eux.
-   Une fois la Soirée terminée, le Podium final passe avant lui sur la salle (#224) :
-   la salle masque le Palmarès, la Console le garde.
 5. Terminer une Manche de Karaoké sans Passage terminé dans une Soirée neuve. Vérifier
    « Aucun Passage noté. » sur la salle et la Console.
-6. Terminer la Soirée juste après une Manche de Karaoké notée. Vérifier que la salle
-   affiche le « Podium final » sans le Palmarès, et que la Console affiche toujours
-   le Palmarès du Karaoké.
+
+### Recette du Palmarès du Karaoké en fin de Soirée (#118)
+
+1. Faire voter le public sur au moins quatre Passages, puis choisir « Terminer la Soirée » depuis la Console pendant le dernier vote. Vérifier que sa note entre dans le Palmarès final.
+2. Vérifier que l’Écran de salle montre le Podium final à gauche et les trois premiers Passages à droite, sans débordement ni commande à 1920 × 1080, 1280 × 720 et 1024 × 768. Recharger la page et vérifier que les deux résultats s’affichent. Sans Manche de Karaoké terminée, seul le Podium final s’affiche.
+3. Vérifier que la Console conserve tous les Passages aux votes clos, y compris si la dernière Manche terminée est d’un autre Mode. Comparer les lignes avec la réponse de `GET /api/soirees/{soireeId}/palmares-karaoke` depuis la session de l’Animateur.
+
+Recette du 30/11/2026 sur l’application réelle (PostgreSQL et STOMP), dans Chromium sans interface. Deux Joueurs ont noté chacun des quatre Passages. Le dernier vote, encore ouvert au clic sur « Terminer la Soirée », donne la première place au Passage avec 5,0 sur 5. Un jeu de Points fictifs permet d’afficher les trois marches du Podium. Le pied de salle reste visible et aucune commande n’est affichée aux trois résolutions vérifiées. À 900 × 600, les résultats s’empilent. La Console garde quatre lignes et conserve le Palmarès du Karaoké après une dernière Manche de Freestyle. Les captures locales figurent dans `target/captures-118/`. La lecture à cinq mètres reste à vérifier sur le matériel de salle.
 
 ### Recette des Passages à plusieurs (#66)
 
@@ -739,7 +742,7 @@ Recette exécutée le 25/11/2026 sur l’application réelle (PostgreSQL), dans 
 
 ## Transition entre Manches (#123)
 
-En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (`croustyquizz.manche.dureeTransitionSecondes`). Les trois coquilles la rendent dans leur zone `data-zone-transition` par `js/transition.mjs`. Chaque rendu calcule le délai depuis `contexte.maintenantServeur()` et programme le suivant à la prochaine seconde du compte à rebours. La minuterie s’arrête à zéro, quand `transitionManche` redevient nul ou au départ de la page. Sur l’Écran de salle, l’annonce et le compte à rebours ouvrent la scène. Dessous, le Palmarès du Karaoké affiche jusqu’à trois Passages classés et, si nécessaire, le nombre d’autres Passages. Le Palmarès du Freestyle affiche jusqu’à trois Interprètes classés par victoires et trois Passages à un seul Interprète classés par note. En l’absence de Palmarès, la salle montre jusqu’à trois lignes du Classement général. À la fin de la Soirée, le Podium final prend la place de la transition et du Palmarès sur la salle. La Console affiche « Transition : Prochaine Manche : Karaoké dans 12 s » dans son panneau principal, la Manette « Prochaine Manche dans 12 s » ou « Fin de la Soirée dans 12 s ».
+En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (`croustyquizz.manche.dureeTransitionSecondes`). Les trois coquilles la rendent dans leur zone `data-zone-transition` par `js/transition.mjs`. Chaque rendu calcule le délai depuis `contexte.maintenantServeur()` et programme le suivant à la prochaine seconde du compte à rebours. La minuterie s’arrête à zéro, quand `transitionManche` redevient nul ou au départ de la page. Sur l’Écran de salle, l’annonce et le compte à rebours ouvrent la scène. Dessous, le Palmarès du Karaoké affiche jusqu’à trois Passages classés et, si nécessaire, le nombre d’autres Passages. Le Palmarès du Freestyle affiche jusqu’à trois Interprètes classés par victoires et trois Passages à un seul Interprète classés par note. En l’absence de Palmarès, la salle montre jusqu’à trois lignes du Classement général. À la fin de la Soirée, le Podium final prend la place de la transition sur la salle et le Palmarès du Karaoké s’affiche à côté si une Manche de Karaoké a été terminée. La Console affiche « Transition : Prochaine Manche : Karaoké dans 12 s » dans son panneau principal, la Manette « Prochaine Manche dans 12 s » ou « Fin de la Soirée dans 12 s ».
 
 1. En profil `dev`, se connecter au compte du Lieu et créer dans `/preparer-soiree.html` une Soirée en Pilotage Automatique. Ouvrir sa Console depuis la préparation et ajouter deux Manches de Karaoké. Ouvrir la Soirée aux Joueurs, ouvrir l’Écran de salle depuis la préparation, puis une Manette par le QR code ou `/rejoindre.html`.
 2. Lancer la Soirée. Inscrire un Passage depuis la Manette, le jouer et attendre la clôture du vote avec la File vide. Rejouer en cliquant sur « Terminer la Manche » pendant un Passage pour vérifier la transition après une intervention de l’Animateur.
