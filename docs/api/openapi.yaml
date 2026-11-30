@@ -2376,6 +2376,7 @@ paths:
         Déduplication conservée jusqu’à expiration de l’accès Joueur, au minimum jusqu’à la fin de la Soirée. L’accusé
         ne révèle pas la justesse. Une Question manquée ne peut être rejouée. Un Joueur arrivé pendant cette Manche
         y répond aussitôt, Question en cours comprise s’il reste du temps (décision de #14).
+        En Format Équipe, un Joueur sans Équipe ne répond pas : 409 EQUIPE_REQUISE (ADR 0015), refus retenu pour son envoiId ; la première Réponse d’un membre engage toute l’Équipe (409 REPONSE_DEJA_ENREGISTREE pour un coéquipier).
         Au-delà de la limite des Réponses par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).'
       tags:
       - Quiz

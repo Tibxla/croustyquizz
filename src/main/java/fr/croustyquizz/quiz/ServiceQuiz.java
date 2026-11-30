@@ -6,10 +6,12 @@ import fr.croustyquizz.manche.FabriqueDeDeroulement;
 import fr.croustyquizz.manche.ManchePersistante;
 import fr.croustyquizz.manche.PersistanceDuMode;
 import fr.croustyquizz.manche.PreparationDeCommande;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.ResultatDeCommande;
 import fr.croustyquizz.manche.ServiceDeManche;
 import fr.croustyquizz.manche.SocleDeManche;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -56,10 +58,13 @@ public class ServiceQuiz extends ServiceDeManche<ReglagesQuiz, EtatQuizPersiste>
 
 	public ResultatDeCommande repondre(UUID mancheId, EnvoiDeCommande envoi, UUID etapeId, UUID propositionId) {
 		return executer(mancheId, envoi, () -> PreparationDeCommande.prete((deroulement, recueLe) -> {
-			Set<UUID> membres = EquipesDesJoueurs.coequipiers(
-					equipes.equipeParJoueur(envoi.acteur().soireeId()),
-					envoi.acteur().identifiant()
-			);
+			UUID soireeId = envoi.acteur().soireeId();
+			UUID joueurId = envoi.acteur().identifiant();
+			Map<UUID, UUID> equipesDeLaSoiree = equipes.equipeParJoueur(soireeId);
+			if (equipes.formatEquipe(soireeId) && !equipesDeLaSoiree.containsKey(joueurId)) {
+				return new Refuse(409, "EQUIPE_REQUISE", "Choisis une Équipe pour jouer.");
+			}
+			Set<UUID> membres = EquipesDesJoueurs.coequipiers(equipesDeLaSoiree, joueurId);
 			EnvoyerReponse action = new EnvoyerReponse(
 					envoi.acteur(),
 					recueLe,

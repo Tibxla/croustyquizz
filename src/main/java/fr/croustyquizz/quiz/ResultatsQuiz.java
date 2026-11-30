@@ -37,21 +37,6 @@ public final class ResultatsQuiz implements ResultatsDeSoiree {
 					parJoueur.recueLe()
 			));
 		}
-		UUID propId = etat.reponsesParJoueur().get(joueurId);
-		if (propId == null) {
-			return Optional.empty();
-		}
-		for (fr.croustyquizz.quiz.AccuseReponse accuse : etat.envoisParEnvoiId().values()) {
-			if (accuse.etapeId().equals(etat.etapeCouranteId()) && accuse.propositionId().equals(propId)) {
-				return Optional.of(new AccuseReponse(
-						accuse.envoiId(),
-						accuse.reponseId(),
-						accuse.etapeId(),
-						accuse.propositionId(),
-						accuse.recueLe()
-				));
-			}
-		}
 		return Optional.empty();
 	}
 

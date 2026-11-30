@@ -2,15 +2,11 @@ package fr.croustyquizz.quiz;
 
 import fr.croustyquizz.blindtest.EquipesDesJoueurs;
 import fr.croustyquizz.manche.DepotDeManches;
+import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.PersistanceDuMode;
 import fr.croustyquizz.manche.SocleDeManche;
 import fr.croustyquizz.soiree.ResultatsDeSoiree;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,58 +18,13 @@ import tools.jackson.databind.json.JsonMapper;
 public class ConfigurationQuiz {
 
 	@Bean
-	@ConditionalOnMissingBean(SourceDeQuestions.class)
-	SourceDeQuestions sourceDeQuestions(ObjectProvider<JdbcClient> jdbc) {
-		JdbcClient client = jdbc.getIfAvailable();
-		if (client != null) {
-			return new SourceDeQuestionsJdbc(client);
-		}
-		return (categories, difficulte, nombre) -> List.of(
-				creerQuestion("Quelle est la capitale de la France ?", "Culture générale", "Paris", "Lyon", "Marseille", "Lille"),
-				creerQuestion("Combien de joueurs composent une équipe de football sur le terrain ?", "Sport", "11", "9", "10", "12"),
-				creerQuestion("Quelle planète est surnommée la planète rouge ?", "Sciences", "Mars", "Vénus", "Jupiter", "Saturne")
-		).subList(0, Math.min(3, Math.max(1, nombre)));
-	}
-
-	private static Question creerQuestion(String enonce, String categorie, String juste, String f1, String f2, String f3) {
-		UUID pJuste = UUID.randomUUID();
-		return new Question(
-				UUID.randomUUID(),
-				enonce,
-				categorie,
-				Difficulte.FACILE,
-				List.of(
-						new Proposition(pJuste, juste),
-						new Proposition(UUID.randomUUID(), f1),
-						new Proposition(UUID.randomUUID(), f2),
-						new Proposition(UUID.randomUUID(), f3)
-				),
-				pJuste
-		);
+	SourceDeQuestionsJdbc sourceDeQuestions(JdbcClient jdbc) {
+		return new SourceDeQuestionsJdbc(jdbc);
 	}
 
 	@Bean
-	PersistanceDuMode<EtatQuizPersiste> persistanceQuiz(ObjectProvider<JdbcClient> jdbc, JsonMapper json) {
-		JdbcClient client = jdbc.getIfAvailable();
-		if (client != null) {
-			return new PersistanceQuizJdbc(client, json);
-		}
-		Map<UUID, EtatQuizPersiste> etats = new ConcurrentHashMap<>();
-		return new PersistanceDuMode<>() {
-			@Override
-			public EtatQuizPersiste charger(UUID mancheId) {
-				return etats.get(mancheId);
-			}
-
-			@Override
-			public void enregistrer(UUID mancheId, Object instantane) {
-				if (instantane instanceof InstantaneQuiz iq && iq.etatPersiste() != null) {
-					etats.put(mancheId, iq.etatPersiste());
-				} else if (instantane instanceof EtatQuizPersiste eqp) {
-					etats.put(mancheId, eqp);
-				}
-			}
-		};
+	PersistanceDuMode<EtatQuizPersiste> persistanceQuiz(JdbcClient jdbc, JsonMapper json, Horloge horloge) {
+		return new PersistanceQuizJdbc(jdbc, json, horloge);
 	}
 
 	@Bean

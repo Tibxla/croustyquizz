@@ -44,7 +44,7 @@ public final class FabriqueQuiz implements FabriqueDeDeroulement<ReglagesQuiz, E
 	public DeroulementQuiz restaurer(ContexteDeManche contexte, ReglagesQuiz reglages,
 			EtatQuizPersiste etat, EtatManche etatManche) {
 		if (etat == null) {
-			return creer(contexte, reglages);
+			throw new IllegalStateException("État persisté manquant pour la Manche de Quiz " + contexte.mancheId() + ".");
 		}
 		return new DeroulementQuiz(contexte, etat);
 	}

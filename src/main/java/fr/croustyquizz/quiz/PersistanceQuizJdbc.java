@@ -1,6 +1,9 @@
 package fr.croustyquizz.quiz;
 
+import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.PersistanceDuMode;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
@@ -9,10 +12,12 @@ public class PersistanceQuizJdbc implements PersistanceDuMode<EtatQuizPersiste> 
 
 	private final JdbcClient jdbc;
 	private final JsonMapper json;
+	private final Horloge horloge;
 
-	public PersistanceQuizJdbc(JdbcClient jdbc, JsonMapper json) {
+	public PersistanceQuizJdbc(JdbcClient jdbc, JsonMapper json, Horloge horloge) {
 		this.jdbc = jdbc;
 		this.json = json;
+		this.horloge = horloge;
 	}
 
 	@Override
@@ -36,15 +41,17 @@ public class PersistanceQuizJdbc implements PersistanceDuMode<EtatQuizPersiste> 
 			return;
 		}
 		String contenuJson = json.writeValueAsString(etatPersiste);
+		OffsetDateTime modifieLe = horloge.maintenant().atOffset(ZoneOffset.UTC);
 		jdbc.sql("""
 				INSERT INTO quiz_etat_manche (manche_id, etat, modifie_le)
-				VALUES (:mancheId, CAST(:etat AS jsonb), NOW())
+				VALUES (:mancheId, CAST(:etat AS jsonb), :modifieLe)
 				ON CONFLICT (manche_id) DO UPDATE SET
 					etat = EXCLUDED.etat,
-					modifie_le = NOW()
+					modifie_le = EXCLUDED.modifie_le
 				""")
 				.param("mancheId", mancheId)
 				.param("etat", contenuJson)
+				.param("modifieLe", modifieLe)
 				.update();
 	}
 }

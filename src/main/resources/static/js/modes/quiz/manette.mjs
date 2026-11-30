@@ -189,7 +189,7 @@ export function monter(zones, contexte) {
 			if (vue?.resultatPersonnel) {
 				const resPerso = vue.resultatPersonnel;
 				statut.textContent = resPerso.juste
-					? `Bonne réponse ! +${resPerso.points ?? 0} pts`
+					? `Bonne réponse ! +${resPerso.pointsGagnes ?? 0} pts`
 					: 'Mauvaise réponse.';
 			} else {
 				statut.textContent = 'Temps écoulé.';
