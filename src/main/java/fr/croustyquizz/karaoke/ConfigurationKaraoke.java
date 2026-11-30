@@ -35,7 +35,8 @@ public class ConfigurationKaraoke {
             CatalogueDeBase bibliotheque, CatalogueKaraokeSql catalogue) {
         return new FournisseurDeBlocKaraoke(depot, service, participants, proprietes, proprietesSource, bibliotheque, catalogue);
     }
-    @Bean FournisseurPalmaresKaraoke fournisseurPalmaresKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service) {
-        return new FournisseurPalmaresKaraoke(depot, service);
+    @Bean FournisseurPalmaresKaraoke fournisseurPalmaresKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service,
+            EtatDeSoiree etatDeSoiree) {
+        return new FournisseurPalmaresKaraoke(depot, service, etatDeSoiree);
     }
 }

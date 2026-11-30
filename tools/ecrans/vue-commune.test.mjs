@@ -266,19 +266,30 @@ test('le Palmarès du Karaoké ou du Freestyle prend la place du Classement de s
 	assert.equal(decrireClassementDeSalle({ ...vue, palmaresFreestyle: [] }), null);
 });
 
-test('en fin de Soirée, le Podium final passe avant le Palmarès sur la salle, et la Console garde le Palmarès', () => {
+test('en fin de Soirée, le Podium final et le Palmarès du Karaoké coexistent sur la salle', () => {
 	const classement = [{ rang: 1, nom: 'Lou', points: 10 }];
 	const palmaresKaraoke = [{ numero: 2, rang: 1, chanson: { titre: 'Les quais' }, interpretes: [{ pseudo: 'Lou' }],
 		nombreVotes: 1, moyenneDixiemes: 50 }];
 	const terminee = { soiree: { etat: 'TERMINEE' }, modeEnCours: null, mancheActive: null, joueurs: [], classement };
+	assert.equal(decrireVue(terminee).fin, true);
+	for (const etat of ['OUVERTE', 'EN_COURS']) {
+		assert.equal(decrireVue({ ...terminee, soiree: { etat } }).fin, false);
+	}
 	assert.equal(decrireVue(terminee).attente, '');
 	assert.equal(decrireClassementDeSalle(terminee).titre, 'Podium final');
-	const avecPalmares = { ...terminee, palmaresKaraoke };
+	assert.equal(decrirePalmaresDeSalle(terminee), null);
+	const palmaresFreestyle = [{ numero: 3, rang: 1, instrumentale: { titre: 'Boom bap' },
+		interprete: { pseudo: 'Lou' }, nombreVotes: 2, moyenneDixiemes: 45 }];
+	const avecPalmares = { ...terminee, palmaresKaraoke, palmaresFreestyle };
 	assert.deepEqual(decrireClassementDeSalle(avecPalmares),
 		{ titre: 'Podium final', podium: true, marches: [{ rang: 1, concurrents: classement }] });
-	assert.equal(decrirePalmaresDeSalle(avecPalmares), null);
+	assert.deepEqual(decrirePalmaresDeSalle(avecPalmares).map(ligne => ligne.texte),
+		['1. n° 2 · Les quais · Lou · 5,0 sur 5 (1 vote)']);
+	assert.equal(decrireVue(avecPalmares, { ecran: 'ecran' }).modePalmares, 'karaoke');
 	assert.deepEqual(decrireVue(avecPalmares).palmares.map(ligne => ligne.texte),
 		['1. n° 2 · Les quais · Lou · 5,0 sur 5 (1 vote)']);
+	assert.deepEqual(decrireVue(avecPalmares).palmaresFreestyle.map(ligne => ligne.texte),
+		['1. n° 3 · Boom bap · Lou · 4,5 sur 5 (2 votes)']);
 });
 
 test('en fin de Soirée, le Podium final passe aussi avant le Palmarès du Freestyle sur la salle (#224)', () => {

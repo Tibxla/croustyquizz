@@ -41,6 +41,7 @@
     <div class="coquille__commun">
       <h1 data-titre>Soirée</h1>
       <p data-manche>En attente de la prochaine Manche</p>
+      <p class="salle__titre-fin" data-titre-fin hidden>Fin de la Soirée</p>
     </div>
     <p class="salle__annonce-pilotage" role="status" data-annonce-pilotage hidden></p>
     <p class="avertissement-fin salle__avertissement-fin" role="status" data-avertissement-fin></p>
@@ -54,17 +55,19 @@
     </section>
     <div class="coquille__mode" data-principale></div>
     <div class="photos--affiche" data-photos hidden></div>
-    <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
-      <h2 id="titre-palmares" data-titre-palmares></h2>
-      <ul data-palmares role="list"></ul>
-      <p class="palmares__suite" data-palmares-suite hidden></p>
-      <p data-palmares-vide hidden>Aucun Passage noté.</p>
-    </section>
-    <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
-      <h2 id="titre-classement">Classement général</h2>
-      <ol class="commun__liste" role="list"></ol>
-      <p hidden>Aucun point attribué.</p>
-    </section>
+    <div class="salle__resultats">
+      <section class="salle__classement" aria-labelledby="titre-classement" data-classement-salle hidden>
+        <h2 id="titre-classement">Classement général</h2>
+        <ol class="commun__liste" role="list"></ol>
+        <p hidden>Aucun point attribué.</p>
+      </section>
+      <section class="palmares" data-zone-palmares aria-labelledby="titre-palmares" hidden>
+        <h2 id="titre-palmares" data-titre-palmares></h2>
+        <ul data-palmares role="list"></ul>
+        <p class="palmares__suite" data-palmares-suite hidden></p>
+        <p data-palmares-vide hidden>Aucun Passage noté.</p>
+      </section>
+    </div>
     <p class="coquille__note" data-attente>La prochaine Manche s’affichera ici.</p>
     <p class="annonce-buzz" role="status" data-annonce-buzz hidden></p>
     <footer class="salle__pied">

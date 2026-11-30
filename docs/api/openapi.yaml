@@ -3514,6 +3514,46 @@ paths:
         schema:
           type: string
           format: uuid
+  /api/soirees/{soireeId}/palmares-karaoke:
+    get:
+      operationId: consulterPalmaresKaraoke
+      summary: Consulter le Palmarès du Karaoké
+      description: 'Disponible pendant et après la Soirée, sans les votes encore ouverts. La liste est vide sans vote clos.
+        Une session Animateur est requise (401 AUTHENTIFICATION_REQUISE). Un autre rôle reçoit 403 ACCES_REFUSE,
+        une Soirée hors du Lieu reçoit 404 RESSOURCE_INTROUVABLE et une indisponibilité reçoit 503 SERVICE_INDISPONIBLE.'
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Palmarès complet du Karaoké de la Soirée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/PalmaresKaraoke
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
   /api/soirees/{soireeId}/manches/{mancheId}/chansons:
     get:
       operationId: rechercherChansons
@@ -3931,7 +3971,8 @@ paths:
       description: >-
         Écran installé dans la Salle de la Soirée à afficher, ou Écran ouvert avec la clé de cette Soirée.
         La déclaration se fait avant ou pendant son déroulement. Le serveur reçoit les seules
-        fiches et remplace la déclaration précédente. La fenêtre qui déclare, repérée par lecteurId,
+        fiches et remplace la déclaration précédente. Les fiches de la Bibliothèque de base et celles
+        du dossier du Lieu utilisent le même format. La fenêtre qui déclare, repérée par lecteurId,
         devient le lecteur désigné du Freestyle : seule elle joue l’Instrumentale, les autres Écrans
         de salle affichent la Grille. Deux fiches portant le même identifiant donnent
         422 DONNEES_INVALIDES. Une déclaration identique venant du lecteur déjà désigné est sans effet.

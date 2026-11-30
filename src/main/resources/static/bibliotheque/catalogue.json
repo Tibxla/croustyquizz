@@ -12,6 +12,10 @@
     "CC-BY-SA-4.0": {
       "nom": "CC BY-SA 4.0",
       "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"
+    },
+    "MIT": {
+      "nom": "MIT",
+      "url": "https://github.com/Tibxla/croustyquizz/blob/main/LICENSE"
     }
   },
   "entrees": [
@@ -44,6 +48,42 @@
       "source": "https://incompetech.com",
       "fichier": "attente/kevin-macleod-funky-chunk.mp3",
       "tailleOctets": 2869217
+    },
+    {
+      "type": "instrumentale",
+      "titre": "Traverse",
+      "artiste": "CroustyQuizz",
+      "dureeMs": 68015,
+      "licence": "MIT",
+      "source": "https://github.com/Tibxla/croustyquizz",
+      "fichier": "instrumentales/traverse.mp3",
+      "tailleOctets": 817282,
+      "tempoBpm": 85,
+      "departBeatMs": 250
+    },
+    {
+      "type": "instrumentale",
+      "titre": "Lueur de nuit",
+      "artiste": "CroustyQuizz",
+      "dureeMs": 71112,
+      "licence": "MIT",
+      "source": "https://github.com/Tibxla/croustyquizz",
+      "fichier": "instrumentales/lueur-de-nuit.mp3",
+      "tailleOctets": 854590,
+      "tempoBpm": 95,
+      "departBeatMs": 375
+    },
+    {
+      "type": "instrumentale",
+      "titre": "Dernier métro",
+      "artiste": "CroustyQuizz",
+      "dureeMs": 72500,
+      "licence": "MIT",
+      "source": "https://github.com/Tibxla/croustyquizz",
+      "fichier": "instrumentales/dernier-metro.mp3",
+      "tailleOctets": 871206,
+      "tempoBpm": 120,
+      "departBeatMs": 500
     },
     {
       "type": "chanson",

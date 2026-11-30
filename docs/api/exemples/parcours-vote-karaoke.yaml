@@ -239,6 +239,70 @@ http:
     code: SERVICE_INDISPONIBLE
     detail: Le service est temporairement indisponible.
     instance: /api/soirees/98000000-0000-4000-8000-000000000001/manches/98000000-0000-4000-8000-000000000002/passages/98000000-0000-4000-8000-000000000041/vote
+- nom: Consultation du Palmarès complet par l’Animateur
+  operationId: consulterPalmaresKaraoke
+  acteur: animateur:11500000-0000-4000-8000-000000000098
+  parametres: { soireeId: 11700000-0000-4000-8000-000000000001 }
+  statut: 200
+  reponse:
+    soireeId: 11700000-0000-4000-8000-000000000001
+    lignes:
+    - passageId: 11700000-0000-4000-8000-000000000042
+      numero: 2
+      rang: 1
+      chanson: &chansonConsultee
+        chansonId: 63726f75-7374-7900-516b-24e8a9d3705e
+        titre: La Chanson fictive
+        artiste: Les Voix
+        album: null
+        dureeMs: 120000
+        etatParoles: SYNCHRONISEES
+        origine: LRCLIB
+        bibliotheque: null
+      interpretes: &interpretesConsultes
+      - joueurId: 98000000-0000-4000-8000-000000000003
+        pseudo: Léa
+      nombreVotes: 1
+      moyenneDixiemes: 50
+    - passageId: 11700000-0000-4000-8000-000000000041
+      numero: 1
+      rang: 2
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 1
+      moyenneDixiemes: 40
+    - passageId: 11700000-0000-4000-8000-000000000044
+      numero: 4
+      rang: 3
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 1
+      moyenneDixiemes: 30
+    - passageId: 11700000-0000-4000-8000-000000000043
+      numero: 3
+      rang: null
+      chanson: *chansonConsultee
+      interpretes: *interpretesConsultes
+      nombreVotes: 0
+      moyenneDixiemes: null
+- nom: Consultation sans vote clos
+  operationId: consulterPalmaresKaraoke
+  acteur: animateur:11500000-0000-4000-8000-000000000098
+  statut: 200
+  reponse:
+    soireeId: 98000000-0000-4000-8000-000000000001
+    lignes: []
+- nom: Consultation du Palmarès refusée au Joueur
+  operationId: consulterPalmaresKaraoke
+  acteur: joueur:98000000-0000-4000-8000-000000000004
+  statut: 403
+  reponse:
+    type: about:blank
+    title: ACCES_REFUSE
+    status: 403
+    code: ACCES_REFUSE
+    detail: Cet accès ne permet pas cette opération.
+    instance: /api/soirees/98000000-0000-4000-8000-000000000001/palmares-karaoke
 evenements:
 - nom: passage-termine — salle
   canal: salle
@@ -2419,6 +2483,37 @@ evenements:
       palmaresKaraoke: null
       programme: [*mancheFiniePalmares, *mancheSuivantePalmares]
 cases:
+- nom: Palmarès de fin de Soirée sur l’Écran de salle
+  schema: VueSalle
+  valeur:
+    soiree:
+      id: 11700000-0000-4000-8000-000000000001
+      titre: Soirée fictive du Palmarès
+      format: SOLO
+      pilotage: MANUEL
+      etat: TERMINEE
+      codeAcces: VOTES7
+    musiqueAttente: { etat: JOUE, morceauxDisponibles: null }
+    mancheActive: null
+    modeEnCours: null
+    joueurs: *id005
+    classement: []
+    dernierBuzz: null
+    karaoke: null
+    palmaresKaraoke: [*premierPalmares, *deuxiemePalmares, *troisiemePalmares]
+  valide: true
+- nom: Consultation sans champ lignes refusée
+  schema: PalmaresKaraoke
+  valeur:
+    soireeId: 11700000-0000-4000-8000-000000000001
+  valide: false
+- nom: Consultation avec une propriété inconnue refusée
+  schema: PalmaresKaraoke
+  valeur:
+    soireeId: 11700000-0000-4000-8000-000000000001
+    lignes: []
+    mancheId: 98000000-0000-4000-8000-000000000002
+  valide: false
 - nom: 'Note refusée : zéro'
   schema: VotePassage
   valeur:

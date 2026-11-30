@@ -13,13 +13,15 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 	const morceauxIllisibles = new Set();
 	let fichiers = null, dossier = null, bibliotheque = [], chansonsLibres = false, morceauxDisponibles = null, morceauEnCours = null;
 	let morceauxDuLieu = false, creditDeManche = null;
+	let catalogueDeBase;
 	let sonDebloque = false, sonRefuse = false, suspendu = false, detruit = false, musiqueAutorisee = false, attenteAutorisee = false;
 	let selectionLocale = null;
 	let mesures = Promise.resolve(null);
-	const etat = () => ({ fichiers, dossier, bibliotheque: bibliotheque.length > 0 || chansonsLibres, sonDebloque, sonRefuse,
+	const etat = () => ({ fichiers, dossier, bibliotheque: catalogueDeBase.entrees.length > 0, sonDebloque, sonRefuse,
 		morceauxDisponibles, morceauxDuLieu, morceauEnCours, creditDeManche });
 	function lireCatalogue(nouveau) {
 		for (const morceau of bibliotheque) morceauxIllisibles.delete(morceau);
+		catalogueDeBase = nouveau;
 		bibliotheque = morceauxDeLaBibliotheque(nouveau, 'attente');
 		chansonsLibres = nouveau.entrees.some(morceau => morceau.type === 'chanson');
 		if (chansonsLibres && sonDebloque) fichiers ??= [];
@@ -73,6 +75,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }),
 		etat,
 		selection: () => selectionLocale,
+		catalogueDeBase: () => catalogueDeBase,
 		// Une mesure à la fois : un nouveau chargement libérerait le précédent sans durée.
 		mesurerDuree(fichier) {
 			const mesure = mesures.then(async () => {
@@ -133,7 +136,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 			coordination?.signalerSonDeManche(actif);
 			return actif ? attendreSonDeManche() : Promise.resolve(false);
 		},
-		// Crédit du son de Manche (une Chanson de la Bibliothèque de base) : il prend la place de celui de la Musique
+		// Crédit du son de Manche de la Bibliothèque de base : il prend la place de celui de la Musique
 		// d'attente dans le pied tant que le module le maintient, et null le lui rend (ADR 0011).
 		crediterSonDeManche(credit) {
 			const nouveau = credit ? { nature: credit.nature, titre: credit.titre, artiste: credit.artiste, licence: credit.licence } : null;

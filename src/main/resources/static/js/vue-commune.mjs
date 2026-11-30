@@ -53,7 +53,17 @@ function decrireLignePalmares(ligne) {
 		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 
-const decrirePalmares = vue => (vue.palmaresFreestyle ?? vue.palmaresKaraoke)?.map(decrireLignePalmares) ?? null;
+const soireeTerminee = vue => vue.soiree.etat === 'TERMINEE';
+
+function modeDuPalmares(vue, ecran) {
+	if (soireeTerminee(vue) && (ecran === 'ecran' || vue.palmaresKaraoke != null)) return 'karaoke';
+	return vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+}
+
+function decrirePalmares(vue, mode) {
+	const lignes = mode === 'freestyle' ? vue.palmaresFreestyle : vue.palmaresKaraoke;
+	return lignes?.map(decrireLignePalmares) ?? null;
+}
 
 // Le Karaoké et le Freestyle ne font marquer de points à personne : le rang n'a rien à dire pendant leurs Manches.
 const MODES_SANS_POINTS = new Set(['KARAOKE', 'FREESTYLE']);
@@ -103,21 +113,25 @@ export function joueursAvecEquipe(vue) {
 export function decrireVue(vue, { ecran = 'console' } = {}) {
 	const animateur = ecran === 'console';
 	const joueur = vue.joueurs.find(j => j.id === vue.joueurId);
-	const terminee = vue.soiree.etat === 'TERMINEE';
-	const palmares = decrirePalmares(vue);
+	const fin = soireeTerminee(vue);
+	const modePalmares = modeDuPalmares(vue, ecran);
+	const palmares = decrirePalmares(vue, modePalmares);
 	const titreJoueurs = `Joueurs (${vue.joueurs.length})`;
 	return {
 		titre: vue.soiree.titre,
 		resume: !animateur ? '' : [etats[vue.soiree.etat] ?? vue.soiree.etat, vue.soiree.format === 'EQUIPE' ? 'Équipe' : 'Solo',
 			libellePilotage(vue.soiree.pilotage)].join(' · '),
-		manche: terminee ? 'Soirée terminée' :
+		fin,
+		manche: fin ? 'Soirée terminée' :
 			vue.mancheActive ? `${modes[vue.modeEnCours] ?? vue.modeEnCours} · Manche ${vue.mancheActive.ordre + 1} · ${etats[vue.mancheActive.etat] ?? vue.mancheActive.etat}` : 'En attente de la prochaine Manche',
-		attente: !terminee && vue.modeEnCours === null && palmares === null && !vue.transitionManche
+		attente: !fin && vue.modeEnCours === null && palmares === null && !vue.transitionManche
 			? 'La prochaine Manche s’affichera ici.' : '',
 		titreJoueurs: animateur ? `${titreJoueurs} · ${vue.joueurs.filter(j => j.connecte).length} en ligne` : titreJoueurs,
 		joueurs: decrireJoueurs(vue, { animateur, sansEquipeEnTete: ecran === 'ecran' }),
 		classement: vue.classement.map(decrireLigne),
 		palmares,
+		modePalmares,
+		palmaresFreestyle: animateur && fin && modePalmares === 'karaoke' ? decrirePalmares(vue, 'freestyle') : null,
 		// Le Buzz ne sert qu'entre deux Manches : pendant une Manche, il se tait (#281).
 		buzz: vue.dernierBuzz && !vue.modeEnCours ? `Dernier Buzz : ${vue.dernierBuzz.pseudo}` : '',
 		programme: (vue.programme ?? []).map(decrireManche),
@@ -128,19 +142,17 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 		personnel: joueur ? [decrireRangPersonnel(vue), vue.mancheActive && !vue.eligiblePourMancheActive ?
 			'Tu participeras à la prochaine Manche.' : '', vue.resultatPersonnel ?
 			`${vue.resultatPersonnel.pointsGagnes} points à la dernière correction` : ''].filter(Boolean).join(' · ') : '',
-		codeAcces: terminee ? null : vue.soiree.codeAcces,
+		codeAcces: fin ? null : vue.soiree.codeAcces,
 	};
 }
 
-// Sur la salle, le Podium final de la Soirée terminée passe avant le Palmarès (#224) ; la Console garde le Palmarès.
-const podiumFinal = vue => vue.soiree.etat === 'TERMINEE';
-export const decrirePalmaresDeSalle = vue => podiumFinal(vue) ? null : decrirePalmares(vue);
+export const decrirePalmaresDeSalle = vue => decrirePalmares(vue, modeDuPalmares(vue, 'ecran'));
 
 // Le Palmarès du Karaoké ou du Freestyle, quand il est présent, prend la place du Classement de salle (Q24, #123),
 // sauf devant le Podium final.
 // Pendant une transition, le Classement passe sous l'annonce : trois lignes, et rien s'il est vide.
 export function decrireClassementDeSalle(vue) {
-	if (podiumFinal(vue)) {
+	if (soireeTerminee(vue)) {
 		const marches = [1, 2, 3]
 			.map(rang => ({ rang, concurrents: vue.classement.filter(ligne => ligne.rang === rang) }))
 			.filter(marche => marche.concurrents.length > 0);

@@ -65,6 +65,7 @@ export function monter(zones, contexte) {
 
 	let source, image, positionConnue = null, derniersTemps, dernierMot, dernierPassage, recaler = false;
 	let sonDeManche = false, autorisation = Promise.resolve(false);
+	const crediter = credit => contexte.crediterSonDeManche?.(credit ? { nature: 'Instrumentale', ...credit } : null);
 	const actif = () => ui.bloc?.grille && ui.bloc.courant?.etapeId;
 	const enCours = () => ui.bloc.etat === 'EN_COURS';
 	// Seule la fenêtre désignée par la dernière déclaration joue ; les autres suivent la position du serveur.
@@ -132,8 +133,11 @@ export function monter(zones, contexte) {
 	}
 	function arreter() {
 		figer();
-		if (source) lecteur.detruire();
+		if (!source) return;
+		const { credit } = source.fichier;
+		lecteur.detruire();
 		source = undefined;
+		if (credit) crediter(null);
 	}
 	// Comme au Karaoké, tout Écran de salle suspend la Musique d’attente pendant un Passage, pause comprise.
 	function signalerSon(actif) {
@@ -152,6 +156,7 @@ export function monter(zones, contexte) {
 		figer();
 		cible.echec = true;
 		lecteur.detruire();
+		if (cible.fichier.credit) crediter(null);
 		signalerSon(false);
 		if (erreur?.name === 'NotAllowedError') audio.signalerBlocage?.();
 		else signalerIncident('INSTRUMENTALE_ILLISIBLE');
@@ -162,6 +167,7 @@ export function monter(zones, contexte) {
 		arreterAnimation();
 		cible.joue = false;
 		cible.fini = true;
+		if (cible.fichier.credit) crediter(null);
 		positionConnue = lecteur.position();
 		if (ui.bloc?.grille) afficherPosition(positionConnue);
 	}
@@ -194,6 +200,7 @@ export function monter(zones, contexte) {
 			recaler = false;
 			cible.joue = true;
 			signalerIncident(null);
+			if (cible.fichier.credit) crediter(cible.fichier.credit);
 			animer();
 		} catch (erreur) {
 			if (peutLire(cible) && interruption === cible.interruption) echec(cible, erreur);
@@ -282,16 +289,16 @@ export function monter(zones, contexte) {
 		synchroniser();
 	};
 	ui.surDestruction = () => {
+		quitterCatalogue?.();
+		quitterAudio?.();
+		quitterFin?.();
+		quitterErreur?.();
 		suivreDecompte(false);
 		votePublic.demonter();
 		arreter();
 		signalerIncident(null);
 		sonDeManche = false;
 		void contexte.signalerSonDeManche?.(false);
-		quitterCatalogue?.();
-		quitterAudio?.();
-		quitterFin?.();
-		quitterErreur?.();
 	};
 	return { afficher: ui.afficher, demonter: ui.demonter };
 }
