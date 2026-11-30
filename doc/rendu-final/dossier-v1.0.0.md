@@ -78,7 +78,7 @@ Chaque issue a une branche de travail. Le tourniquet désigne le premier relecte
 
 ## Usage déclaré de l’IA
 
-Nos assistants d’IA suivent des consignes partagées pour la conception, le code, les tests et la rédaction. Codex a aidé à préparer les supports et à monter la démo. Chaque étudiant vérifie son travail et le fait relire.
+Le dépôt donne les mêmes consignes aux assistants de code (`AGENTS.md`, skills partagés de `.agents/skills`), qu'ils s'appellent Claude Code, Codex ou Antigravity. Thibaud a construit l'essentiel de sa part avec des agents. Il fixe les priorités, tranche les décisions de produit et d'architecture, et donne seul son accord pour livrer sur `main`. Claude Code orchestre le travail : il découpe les issues, rédige les consignes de chaque lot, relit les modifications et les captures d'écran, intègre les PR et prépare les relectures de celles de l'équipe. Codex écrit l'essentiel du code, des tests et des textes de ces lots, et contre-relit les modifications importantes. Tout est committé sous le compte de Thibaud, qui en reste responsable. Les supports de cette soutenance ont été préparés de la même manière, puis relus par l'équipe. Rayen et Harris disposent des mêmes consignes ; chacun reste l'auteur et le responsable de ce qui est fusionné sous son compte.
 
 <!-- page -->
 
@@ -125,7 +125,7 @@ Un membre de l’équipe part de develop, prend une issue et ouvre sa branche. Q
 |---|---|---|
 | Poste de développement | Maven démarre Spring Boot. Le développeur ouvre les pages dans son navigateur. | Docker Compose lance PostgreSQL et conserve les données entre deux démarrages. |
 | Tests d’intégration | GitHub Actions ou le développeur vérifient les règles et les échanges. Une horloge contrôlée permet d’atteindre une échéance de jeu pendant le test. | Testcontainers démarre une base PostgreSQL jetable et y applique le schéma versionné. |
-| Démo autonome | Docker Compose peut lancer ensemble une copie de l’application et une base. Pour le film, les navigateurs ont utilisé la même application locale. | Les Joueurs et les votes de la captation appartiennent à une base de démonstration. |
+| Démo autonome | Docker Compose peut lancer ensemble une copie de l’application et une base. Les navigateurs se connectent à cette application. | La base locale conserve les données de la Soirée de démonstration. |
 | Recette et production | Render héberge deux installations. La recette suit develop. La production suit la livraison taguée. | Chaque installation dispose de sa propre base PostgreSQL chez Neon. |
 
 ## Ce que contient une livraison
@@ -157,7 +157,7 @@ En recette, recharger la télé en plein Karaoké faisait revenir les paroles, m
 
 ## La Manche filmée
 
-La captation de 55 secondes suit une seule Soirée de Freestyle en Solo. L’Animateur programme « Dernier métro ». Camille rejoint la Soirée, s’inscrit et confirme son Passage. Pendant qu’elle improvise, la télé affiche la Grille de rimes. Depuis sa Manette, Noé donne 5 sur 5. Le Palmarès indique un vote. Le montage raccourcit l’attente de clôture et recale l’extrait sonore. Le diaporama imprimé conserve une image des deux écrans et le résultat.
+Rayen commente en direct un film sans son. Au début, les Joueurs scannent le QR code et choisissent leur Équipe. Pendant le Morceau, un Joueur buzze et obtient la main. Sa réponse est entièrement fausse. Toute sa table doit attendre le Morceau suivant. Un Joueur de l’autre Équipe trouve le titre et l’artiste. Après la Révélation, le Classement général affiche les points par Équipe.
 
 ## Fichiers de remise
 
