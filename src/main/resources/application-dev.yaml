@@ -1,5 +1,0 @@
-# Profil par défaut du développement local (application.yaml, spring.profiles.default).
-croustyquizz:
-  assistant:
-    # Assistant de l'Animateur (#28) : actif en développement, coupé par défaut ailleurs jusqu'à #365.
-    actif: true
