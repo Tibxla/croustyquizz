@@ -19,8 +19,9 @@ La gestion des Clés, elle, est une API HTTP décrite dans `docs/api/` (ADR 0003
   (Streamable HTTP, protection contre le DNS rebinding). Un client MCP n'en envoie pas.
   Au-delà de 120 requêtes puis 2 par seconde depuis une adresse IP : `429 TROP_DE_REQUETES`
   (`docs/api/README.md`, « Limite de requêtes »).
-- Le serveur est actif partout. `croustyquizz.assistant.actif=false` (variable `CROUSTYQUIZZ_ASSISTANT_ACTIF=false`) le
-  retire sans changer de code : `/mcp` et les routes des Clés répondent alors 404.
+- Le serveur est actif partout. `croustyquizz.assistant.actif=false` (variable `CROUSTYQUIZZ_ASSISTANT_ACTIF=false`,
+  dans les variables du service Render ou dans `.env`, que `compose.prod.yaml` transmet) le retire sans changer de
+  code : `/mcp` et les routes des Clés répondent alors 404.
 
 ## Relier son Assistant, pas à pas
 
@@ -28,11 +29,16 @@ La gestion des Clés, elle, est une API HTTP décrite dans `docs/api/` (ADR 0003
    « Claude de Camille »), la générer, puis la copier : elle ne sera plus affichée. La page donne aussi l'adresse du
    serveur, `https://<serveur>/mcp` (en recette : `https://croustyquizz-recette.onrender.com/mcp`).
 2. **Déclarer le serveur dans le client MCP**, avec l'en-tête `Authorization: Bearer <Clé>` :
-   - **Claude Code** :
+   - **Claude Code** : la Clé se colle sans écho, pour ne pas rester dans l'historique du shell.
 
      ```
-     claude mcp add --transport http croustyquizz https://<serveur>/mcp --header "Authorization: Bearer <Clé>"
+     read -rs CLE
+     claude mcp add --transport http croustyquizz https://<serveur>/mcp --header "Authorization: Bearer $CLE"
+     unset CLE
      ```
+
+     Sous PowerShell 7, lire la Clé avec `$CLE = Read-Host -MaskInput "Clé"`, puis `Remove-Variable CLE`.
+     Claude Code garde ensuite l'en-tête dans sa configuration (`~/.claude.json`) : révoquer la Clé si ce fichier fuit.
 
    - **Claude Desktop**, par le pont `mcp-remote` (Node.js requis). Dans « Réglages », « Développeur », « Modifier la
      configuration », ajouter à `claude_desktop_config.json` puis redémarrer Claude Desktop :
