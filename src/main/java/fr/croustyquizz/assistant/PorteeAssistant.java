@@ -22,6 +22,11 @@ public record PorteeAssistant(UUID cleId, UUID lieuId) {
 				"Requête MCP non authentifiée par une Clé d'Assistant");
 	}
 
+	/** La portée attachée par la chaîne de sécurité de {@code /mcp}, ou {@code null}. */
+	static PorteeAssistant attachee(HttpServletRequest requete) {
+		return (PorteeAssistant) requete.getAttribute(ATTRIBUT);
+	}
+
 	void attacher(HttpServletRequest requete) {
 		requete.setAttribute(ATTRIBUT, this);
 	}
