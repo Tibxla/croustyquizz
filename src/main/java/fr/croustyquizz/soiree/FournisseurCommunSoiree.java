@@ -137,7 +137,7 @@ class FournisseurCommunSoiree implements FournisseurPartieCommune {
 			vue.put("eligiblePourMancheActive", mancheActive);
 			vue.put("derniereReponse", resultats.derniereReponse(soireeId, destination.joueurId()).orElse(null));
 			vue.put("resultatPersonnel", resultats.resultatPersonnel(soireeId, destination.joueurId()).orElse(null));
-			vue.put("averti", depotDeJoueurs.findById(destination.joueurId())
+			vue.put("averti", soiree.accepteLesArrivees() && depotDeJoueurs.findById(destination.joueurId())
 					.filter(joueur -> soireeId.equals(joueur.getSoireeId()) && !joueur.isExclu())
 					.map(Joueur::isAverti).orElse(false));
 		}

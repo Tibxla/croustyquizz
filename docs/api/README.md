@@ -195,7 +195,7 @@ Depuis un Signalement ou la liste des Joueurs, l’Animateur choisit :
 
 Le Joueur averti choisit un nouveau pseudo par `changerPseudo` (`PUT /api/soirees/{soireeId}/pseudo`, corps `ChangementPseudo` avec `pseudo` de 1 à 30 caractères). Le nouveau pseudo doit différer de l’ancien (`422 PSEUDO_REFUSE` s’il garde la même clé normalisée), passer par `FiltreDePseudos` (`422 PSEUDO_REFUSE`) et ne pas être déjà pris dans la Soirée (`409 PSEUDO_DEJA_PRIS`). Une fois accepté (`200`, corps `JoueurPublic`), l’Avertissement est levé (`averti: false`), le Joueur conserve ses Points et reprend la partie là où il en était, et le serveur publie `joueurs-modifies` à la salle, à la Console et aux Manettes : le nouveau pseudo remplace l’ancien sur l’Écran de salle et dans le Classement général.
 
-Tant qu’un Joueur est averti, toute commande de sa Manette autre que `changerPseudo` (Buzz, Réponses, Libre-service, inscription à un Passage, Signalement…) reçoit `409 JOUEUR_AVERTI` : le serveur applique l’Avertissement, pas seulement la page. Les lectures (capture de la Manette) restent permises pour afficher l’Avertissement.
+Tant qu’un Joueur est averti dans une Soirée ouverte ou en cours, toute commande de sa Manette autre que `changerPseudo` (Buzz, Réponses, Libre-service, inscription à un Passage, Signalement…) et toute nouvelle arrivée avec son jeton gardé (`rejoindreSoiree`) reçoivent `409 JOUEUR_AVERTI` : le serveur applique l’Avertissement sous le verrou de la Soirée, pas seulement la page. Les lectures (capture de la Manette) restent permises pour afficher l’Avertissement. L’Avertissement cesse à la clôture de la Soirée (`averti: false` en `TERMINEE`), ce qui permet au Joueur de s’inscrire comme Contact après la fin.
 
 ## Format Équipe (#342)
 

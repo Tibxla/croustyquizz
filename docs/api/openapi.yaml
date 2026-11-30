@@ -1317,7 +1317,8 @@ paths:
         Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »). Toutes les arrivées
         comptent, et un code inconnu reçoit 429 au lieu de 404 une fois les essais de code de l’adresse épuisés ; un code valide n’est jamais refusé pour ces essais.
         La Manette envoie en Bearer le jeton qu’elle garde pour cette Soirée, s’il y en a un. S’il désigne un Joueur
-        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11). Tout autre jeton,
+        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11) ; s’il désigne un
+        Joueur averti de cette Soirée, elle donne 409 JOUEUR_AVERTI (#31). Tout autre jeton,
         inconnu ou d’une autre Soirée, est ignoré, et le Bearer seul ne rejoint jamais, sans le code et le pseudo.
       tags:
       - Soirée

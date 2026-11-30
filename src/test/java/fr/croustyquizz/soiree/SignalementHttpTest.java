@@ -214,10 +214,39 @@ class SignalementHttpTest {
 				Map.of(), jetonTom);
 		assertThat(signalementDeLAverti.getStatusCode().value()).isEqualTo(409);
 		assertThat(json.readTree(signalementDeLAverti.getBody()).path("code").asString()).isEqualTo("JOUEUR_AVERTI");
+
+		// Une nouvelle arrivée avec le jeton gardé d'un Joueur averti est refusée en 409 JOUEUR_AVERTI sans créer de Joueur
+		var nouvelleArrivee = envoyer(HttpMethod.POST, "/api/soirees/rejoindre",
+				Map.of("codeAcces", code, "pseudo", "AutreTom"), jetonTom);
+		ContratApi.verifier(CONTRAT, "rejoindreSoiree", nouvelleArrivee);
+		assertThat(nouvelleArrivee.getStatusCode().value()).isEqualTo(409);
+		assertThat(json.readTree(nouvelleArrivee.getBody()).path("code").asString()).isEqualTo("JOUEUR_AVERTI");
+		var consoleAvantRenommage = envoyer(HttpMethod.GET, ROUTE_SOIREES + soireeId + "/etat/console", null, null);
+		assertThat(json.readTree(consoleAvantRenommage.getBody()).at("/vue/joueurs")).hasSize(2);
+
+		// Sous verrou, le Buzz d'un Joueur averti est refusé en 409 JOUEUR_AVERTI sans modifier dernierBuzz
+		var buzzAverti = envoyer(HttpMethod.POST, ROUTE_SOIREES + soireeId + "/buzz",
+				Map.of("envoiId", UUID.randomUUID().toString()), jetonTom);
+		ContratApi.verifier(CONTRAT, "envoyerBuzz", buzzAverti);
+		assertThat(buzzAverti.getStatusCode().value()).isEqualTo(409);
+		assertThat(json.readTree(buzzAverti.getBody()).path("code").asString()).isEqualTo("JOUEUR_AVERTI");
+
 		assertThat(envoyer(HttpMethod.GET, ROUTE_SOIREES + soireeId + "/etat/manette", null, jetonTom)
 				.getStatusCode().value()).isEqualTo(200);
 		assertThat(envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/pseudo", Map.of("pseudo", "Thomas"), jetonTom)
 				.getStatusCode().value()).isEqualTo(200);
+
+		// Une fois la Soirée terminée, l'Avertissement cesse et le Joueur peut s'inscrire comme Contact
+		assertThat(envoyer(HttpMethod.PUT, ROUTE_SOIREES + soireeId + "/avertissements/" + tomId, null, null)
+				.getStatusCode().value()).isEqualTo(204);
+		assertThat(envoyer(HttpMethod.POST, ROUTE_SOIREES + soireeId + "/manches",
+				Map.of("mode", "KARAOKE"), null).getStatusCode().value()).isEqualTo(201);
+		assertThat(envoyer(HttpMethod.POST, ROUTE_SOIREES + soireeId + "/commandes",
+				Map.of("action", "LANCER"), null).getStatusCode().value()).isEqualTo(200);
+		assertThat(envoyer(HttpMethod.POST, ROUTE_SOIREES + soireeId + "/commandes",
+				Map.of("action", "TERMINER"), null).getStatusCode().value()).isEqualTo(200);
+		var manetteTerminee = envoyer(HttpMethod.GET, ROUTE_SOIREES + soireeId + "/etat/manette", null, jetonTom);
+		assertThat(json.readTree(manetteTerminee.getBody()).at("/vue/averti").asBoolean()).isFalse();
 	}
 
 	private JsonNode soireeOuverte() {
@@ -240,7 +269,7 @@ class SignalementHttpTest {
 		} else if (!route.endsWith("/rejoindre")) {
 			requete.headers(entetes -> entetes.addAll(animateur.entetes()));
 		}
-		if (route.endsWith("/ouverture")) {
+		if (route.endsWith("/ouverture") || route.endsWith("/commandes")) {
 			requete.header("Idempotency-Key", UUID.randomUUID().toString());
 		}
 		if (corps != null) {

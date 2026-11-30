@@ -127,6 +127,11 @@ public class Joueur {
 		return averti;
 	}
 
+	/** Vrai si le Joueur n'est ni exclu ni averti : il peut agir dans la Soirée (#11, #31). */
+	public boolean peutJouer() {
+		return !exclu && !averti;
+	}
+
 	/**
 	 * Avertissement décidé par l'Animateur (#31) : le Joueur doit changer de pseudo avant de reprendre la partie.
 	 *
