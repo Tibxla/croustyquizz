@@ -43,6 +43,21 @@ class JoueurTest {
 	}
 
 	@Test
+	void lAvertissementEstLeveParUnChangementDePseudo() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		assertThat(joueur.isAverti()).isFalse();
+
+		assertThat(joueur.avertir()).isTrue();
+		assertThat(joueur.isAverti()).isTrue();
+		assertThat(joueur.avertir()).as("déjà averti").isFalse();
+
+		joueur.changerPseudo("  Léa Sage ");
+		assertThat(joueur.isAverti()).isFalse();
+		assertThat(joueur.getPseudo()).isEqualTo("Léa Sage");
+		assertThat(joueur.getPseudoNormalise()).isEqualTo("lea sage");
+	}
+
+	@Test
 	void unJoueurExcluGardeLEquipeASesPoints() {
 		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
 		UUID croustillants = UUID.randomUUID();

@@ -47,6 +47,8 @@ public class Joueur {
 
 	private boolean exclu;
 
+	private boolean averti;
+
 	/** Équipe du Joueur en Format Équipe (ADR 0015), nulle tant qu'il n'en a pas choisi. */
 	private UUID equipeId;
 
@@ -119,6 +121,34 @@ public class Joueur {
 
 	public boolean isExclu() {
 		return exclu;
+	}
+
+	public boolean isAverti() {
+		return averti;
+	}
+
+	/**
+	 * Avertissement décidé par l'Animateur (#31) : le Joueur doit changer de pseudo avant de reprendre la partie.
+	 *
+	 * @return {@code true} si le Joueur vient d'être averti, {@code false} s'il l'était déjà
+	 */
+	boolean avertir() {
+		if (averti) {
+			return false;
+		}
+		averti = true;
+		return true;
+	}
+
+	/**
+	 * Change le pseudo du Joueur après un Avertissement (#31) et lève l'Avertissement.
+	 *
+	 * @throws PseudoInvalide si le pseudo est absent, vide ou trop long
+	 */
+	void changerPseudo(String nouveauPseudo) {
+		this.pseudo = nettoyerPseudo(nouveauPseudo);
+		this.pseudoNormalise = cleDePseudo(this.pseudo);
+		this.averti = false;
 	}
 
 	/**

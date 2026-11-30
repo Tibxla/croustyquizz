@@ -23,7 +23,7 @@ import fr.croustyquizz.manche.Destination;
 public final class PublicationDeVues {
 	private static final String SOIREE_TERMINEE = "soiree-terminee";
 	private static final Set<String> DIFFUSION_CIBLEE = Set.of(ServiceDesDelegations.EVENEMENT,
-			"suggestions-chansons-modifiees", "favoris-chansons-modifies", "joueurs-modifies");
+			"suggestions-chansons-modifiees", "favoris-chansons-modifies", "joueurs-modifies", "signalements-modifies");
 	private static final Logger JOURNAL = LoggerFactory.getLogger(PublicationDeVues.class);
 	private final AssembleurDeVues assembleur;
 	private final FournisseurPartieCommune commun;
