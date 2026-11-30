@@ -5,7 +5,7 @@ import { creerContexte } from './contexte.mjs';
 import { lireAcces } from './identite.mjs';
 import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces-manette.mjs';
 import { afficherExclusion } from './exclusion-manette.mjs';
-import { afficherClassementDeSalle, decrireBarre, joueursAvecEquipe, decrireConnexion, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
+import { afficherClassementDeSalle, decrireBarre, joueursAvecEquipe, decrireConnexion, decrireVue } from './vue-commune.mjs';
 import { monterMenu } from './menu.mjs';
 import { creerAnnonceBuzz, creerArrivees, estAccueil, placesArrivees } from './salle-accueil.mjs';
 import { creerAnnonceDeReconnexion, monterEcranInstalle, monterEcranParCle } from './ecran-installe.mjs';
@@ -59,11 +59,10 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares, mode) {
-	const zone = element('zone-palmares');
+function afficherPalmares(zone, palmares, mode) {
 	if (!zone) return;
-	const liste = element('palmares');
-	const vide = element('palmares-vide');
+	const liste = zone.querySelector('[data-palmares]');
+	const vide = zone.querySelector('[data-palmares-vide]');
 	if (ecran === 'ecran') {
 		zone.dataset.mode = mode;
 		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares, mode);
@@ -85,9 +84,14 @@ function afficherCommun(vue, origine) {
 	// La Console a sa propre liste, avec l'Exclusion (#11).
 	if (ecran !== 'console') lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	const { fin, modePalmares, palmares, palmaresFreestyle } = description;
 	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
+	afficherPalmares(element('zone-palmares'), palmares, modePalmares);
+	if (ecran === 'console') afficherPalmares(element('zone-palmares-freestyle'), palmaresFreestyle, 'freestyle');
+	if (ecran === 'ecran') {
+		document.body.classList.toggle('salle--fin', fin);
+		element('titre-fin').hidden = !fin;
+	}
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('titre-pied', vue.soiree.titre);
 	texte('nombre-joueurs', description.titreJoueurs);

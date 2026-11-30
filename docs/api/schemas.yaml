@@ -1450,6 +1450,8 @@ $defs:
         $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
+        description: Palmarès complet à la fin d’une Manche de Karaoké. En fin de Soirée, jusqu’à trois Passages classés
+          si une Manche de Karaoké a été terminée, sinon null.
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
       palmaresFreestyle:
@@ -1526,6 +1528,8 @@ $defs:
         $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
+        description: Palmarès complet entre deux Manches si la dernière terminée est de Karaoké. En fin de Soirée,
+          Palmarès complet si une Manche de Karaoké a été terminée, sinon null.
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
       palmaresFreestyle:
@@ -4054,6 +4058,18 @@ $defs:
         - type: 'null'
         description: Mode de jeu de la première Manche encore prête dans l’ordre du programme ; null si aucune ne reste.
     required: [finPrevueLe, modeSuivant]
+  PalmaresKaraoke:
+    type: object
+    additionalProperties: false
+    properties:
+      soireeId:
+        type: string
+        format: uuid
+      lignes:
+        type: array
+        items:
+          $ref: '#/$defs/LignePalmaresKaraoke'
+    required: [soireeId, lignes]
   LignePalmaresKaraoke:
     type: object
     additionalProperties: false

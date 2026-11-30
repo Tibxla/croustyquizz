@@ -13,6 +13,7 @@ import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.passage.EtatPassage;
 import fr.croustyquizz.passage.ParticipantsDePassage;
 import fr.croustyquizz.tempsreel.FournisseurCommunDemonstration;
+import fr.croustyquizz.tempsreel.ClientDeSoiree;
 import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,36 @@ class KaraokeSurSoireeEnregistreeHttpTest {
         jdbc.update("delete from acces_ecran");
         jdbc.update("delete from joueur");
         jdbc.update("delete from soiree");
+    }
+
+    @Test void lePalmaresVideEstReserveALAnimateurDuLieu() throws Exception {
+        try (var client = new ClientDeSoiree(port, json); var autreLieu = new ClientDeSoiree(port, json)) {
+            var soiree = client.ouvrirSoiree();
+            var joueur = client.rejoindre(soiree, "Léa");
+            String route = soiree.route() + "/palmares-karaoke";
+            String operation = "consulterPalmaresKaraoke";
+            var reponse = client.envoyer(HttpMethod.GET, route, null, null, null);
+            var palmares = client.verifier(operation, reponse, 200);
+            assertThat(reponse.getHeaders().getCacheControl()).isEqualTo("no-store");
+            assertThat(palmares.path("soireeId").asString()).isEqualTo(soiree.id().toString());
+            assertThat(palmares.path("lignes")).isEmpty();
+
+            for (String secret : List.of(joueur.jeton(), soiree.cleEcran())) {
+                var refus = client.verifier(operation, client.envoyer(HttpMethod.GET, route, secret, null, null), 403);
+                assertThat(refus.path("code").asString()).isEqualTo("ACCES_REFUSE");
+            }
+            var horsLieu = client.verifier(operation, autreLieu.envoyer(HttpMethod.GET, route, null, null, null), 404);
+            assertThat(horsLieu.path("code").asString()).isEqualTo("RESSOURCE_INTROUVABLE");
+
+            var anonyme = RestClient.create("http://localhost:" + port).get().uri(route)
+                    .retrieve().onStatus(HttpStatusCode::isError, (q, r) -> { }).toEntity(String.class);
+            assertThat(client.verifier(operation, anonyme, 401).path("code").asString()).isEqualTo("AUTHENTIFICATION_REQUISE");
+
+            UUID demonstration = UUID.randomUUID();
+            var sansSession = client.envoyer(HttpMethod.GET, "/api/soirees/" + demonstration + "/palmares-karaoke",
+                    "demo:ANIMATEUR:" + demonstration + ":" + UUID.randomUUID(), null, null);
+            assertThat(client.verifier(operation, sansSession, 401).path("code").asString()).isEqualTo("AUTHENTIFICATION_REQUISE");
+        }
     }
 
     @Test void unJoueurArriveParCodeSInscritEtSonPseudoApparait() throws Exception {

@@ -4,6 +4,7 @@ import static fr.croustyquizz.karaoke.KaraokeJpaTest.enregistrerPourPalmares;
 import static fr.croustyquizz.karaoke.KaraokeJpaTest.passagePourPalmares;
 import static fr.croustyquizz.karaoke.KaraokeJpaTest.votePourPalmares;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
 import fr.croustyquizz.TestcontainersConfiguration;
 import fr.croustyquizz.manche.*;
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
@@ -31,6 +33,7 @@ class FournisseurPalmaresKaraokeTest {
     @Autowired AssembleurDeVues assembleur;
     @Autowired PersistanceKaraokeJpa persistance;
     @Autowired JdbcTemplate jdbc;
+    @MockitoSpyBean(name = "etatDeSoireeEnregistree") EtatDeSoiree etatDeSoiree;
 
     @Test void attendUneFinDeKaraokeEtMasqueLePalmaresPendantUneMancheOuApresUnQuiz() {
         assertThat(palmares(Destination.SALLE).isNull()).isTrue();
@@ -74,6 +77,25 @@ class FournisseurPalmaresKaraokeTest {
         // La salle reçoit la liste complète : elle en affiche le haut et compte les autres Passages (#236).
         assertThat(palmares(Destination.SALLE)).isEqualTo(console);
         assertThat(palmares(Destination.joueur(present)).isMissingNode()).isTrue();
+    }
+
+    @Test void retrouveLePalmaresFinalApresUneDerniereMancheDUnAutreMode() {
+        doReturn(true).when(etatDeSoiree).estTerminee(soiree);
+        manche(UUID.randomUUID(), ModeDeJeu.FREESTYLE, EtatManche.TERMINEE, FIN);
+        assertThat(palmares(Destination.SALLE).isNull()).isTrue();
+        assertThat(palmares(Destination.CONSOLE).isNull()).isTrue();
+
+        UUID karaoke = UUID.randomUUID();
+        manche(karaoke, ModeDeJeu.KARAOKE, EtatManche.TERMINEE, FIN.minusSeconds(60));
+        var interpretes = List.of(ConfigurationTroisJoueurs.joueursDe(soiree).getFirst());
+        new TransactionTemplate(socle.transactions()).executeWithoutResult(statut -> {
+            enregistrer(karaoke, 1, interpretes, 2, 3);
+            enregistrer(karaoke, 3, interpretes, 4, 5);
+            enregistrer(karaoke, 5, interpretes, 1, 0);
+        });
+
+        assertThat(palmares(Destination.SALLE).findValuesAsString("numero")).containsExactly("4", "3", "2");
+        assertThat(palmares(Destination.CONSOLE).findValuesAsString("numero")).containsExactly("4", "3", "2", "1", "5", "6");
     }
 
     @Test void ecarteUnPassageSansContenuSansCasserLesVuesNiLesRangs() {

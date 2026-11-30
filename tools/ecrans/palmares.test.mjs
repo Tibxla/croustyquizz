@@ -136,7 +136,7 @@ test('la liste du Palmarès s’affiche en entier, sans hauteur bornée ni défi
 	assert.doesNotMatch(corps, /max-(?:block-size|height):/);
 	assert.doesNotMatch(corps, /overflow/);
 	// Sous le Palmarès, la note d'attente vide ne prend pas d'écart : environ 23 px gagnés en 1920 × 1080, 15 px en 1280 × 720.
-	assert.match(css, /\.salle--coquille \.palmares:not\(\[hidden\]\) ~ \.coquille__note:empty\s*\{\s*display:\s*none;\s*\}/);
+	assert.match(css, /\.salle__resultats:has\(\.palmares:not\(\[hidden\]\)\) ~ \.coquille__note:empty\s*\{\s*display:\s*none;\s*\}/);
 });
 
 const lignesPalmares = (classes, sansVote = 0) => decrireVue({ soiree: {}, joueurs: [], classement: [], palmaresKaraoke: [
@@ -214,16 +214,13 @@ test('la salle affiche le singulier pour un résultat de Freestyle restant et ef
 	assert.equal(zones.suite.textContent, '');
 });
 
-test('la colonne principale adopte la disposition du Palmarès même vide, puis la quitte quand il disparaît', () => {
-	const { document, principal, zones } = zonesPalmares();
-	const disposition = 'salle__principal--palmares';
+test('un Palmarès vide reste visible, puis s’efface quand il disparaît', () => {
+	const { document, zones } = zonesPalmares();
 
 	afficherPalmaresDeSalle(document, zones, []);
-	assert.equal(principal.classList.contains(disposition), true);
 	assert.equal(zones.zone.hidden, false);
 
 	afficherPalmaresDeSalle(document, zones, null);
-	assert.equal(principal.classList.contains(disposition), false);
 	assert.equal(zones.zone.hidden, true);
 });
 

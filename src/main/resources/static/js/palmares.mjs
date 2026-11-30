@@ -50,7 +50,6 @@ export function resumerPalmaresDeSalle(palmares, mode = 'karaoke') {
 
 export function afficherPalmaresDeSalle(document, { zone, liste, suite, vide }, palmares, mode = 'karaoke') {
 	zone.hidden = palmares === null;
-	zone.parentNode.classList.toggle('salle__principal--palmares', !zone.hidden);
 	const { lignes, texteAutres } = resumerPalmaresDeSalle(palmares ?? [], mode);
 	liste.replaceChildren(...lignes.map(ligne => creerLignePalmaresSalle(document, ligne)));
 	suite.textContent = texteAutres;
