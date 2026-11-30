@@ -7,7 +7,7 @@ Les flèches changent de page, les touches Début et Fin vont à la première et
 | Chrono | Intervenant | Repère |
 |---|---|---|
 | 0:00 à 5:00 | Rayen · diapos 1 à 4 | La Console et l’Assistant, puis le Blind test en Équipe filmé. |
-| 5:00 à 10:00 | Harris · diapos 5 à 8 | Les résultats, les Signalements, le Quiz sur sa branche et la relecture. |
+| 5:00 à 10:00 | Harris · diapos 5 à 8 | Les résultats, les Signalements, la première Manche de Quiz et la relecture. |
 | 10:00 à 15:00 | Thibaud · diapos 9 à 14 | Le pilotage, l’architecture, les frameworks, le Freestyle en vidéo, les contributions et l’IA. |
 
 ## Projeter les deux films
@@ -24,13 +24,15 @@ Ouvrir le diaporama en plein écran. Au repère convenu, cliquer sur le bouton d
 | 0:44 · Révélation | 0:40 · note de Noé |
 | 0:50 · classement, puis Podium par Équipe | 0:47 · fin du vote, puis Palmarès |
 
-Rayen garde le micro pendant les 60 secondes du Blind test muet. À 4:50, avancer à la diapo 5 pour Harris. Thibaud commente les 55 secondes de Freestyle et laisse entendre l’Instrumentale pendant la Grille. À 13:40, passer au tableau des contributions. Harris présente son Quiz à la diapo 6, sur sa branche et hors v1.0.0. [Commentaire de Rayen](script-oral.md#repères-du-blind-test) · [Commentaire de Thibaud](script-oral.md#repères-du-freestyle)
+Rayen garde le micro pendant les 60 secondes du Blind test muet. À 4:50, avancer à la diapo 5 pour Harris. Thibaud commente les 55 secondes de Freestyle et laisse entendre l’Instrumentale pendant la Grille. À 13:40, passer au tableau des contributions. À la diapo 6, Harris explique quand la salle découvre la bonne réponse au Quiz. [Commentaire de Rayen](script-oral.md#repères-du-blind-test) · [Commentaire de Thibaud](script-oral.md#repères-du-freestyle)
 
 En cas de problème de lecture, ouvrir le film local correspondant. Si le partage saccade, montrer l’affiche du PDF. En page 4, Rayen peut expliquer pourquoi Camille perd le Buzz quand Alizé se trompe. En page 13, Thibaud peut désigner le deuxième temps de la mesure, puis raconter le vote de Noé. [Film du Blind test](demo-soutenance.mp4) · [Film du Freestyle](demo-freestyle.mp4)
 
 ## Remettre les PDF
 
-Le gel du 30 novembre correspond au [commit a3b23a23](https://github.com/Tibxla/croustyquizz/commit/a3b23a23). Le tag v1.0.0 attend l’accord de Thibaud pour la livraison sur main. Les quatre liens de remise pourront être vérifiés après la publication des deux PDF sur la release.
+Utiliser ces supports à quatre modes si la première Manche de Quiz entre dans la livraison et que l’Animateur peut la programmer depuis la Console. [Première Manche de Quiz](https://github.com/Tibxla/croustyquizz/pull/147) · [Choix du Quiz dans la Console](https://github.com/Tibxla/croustyquizz/pull/371)
+
+Les mesures du gel du 30 novembre correspondent au [commit a3b23a23](https://github.com/Tibxla/croustyquizz/commit/a3b23a23). Le tag v1.0.0 attend l’accord de Thibaud pour la livraison sur main. Les quatre liens de remise pourront être vérifiés après la publication des deux PDF sur la release.
 
 - [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0)
 - [Diapositives dans Présentation au tag](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf)

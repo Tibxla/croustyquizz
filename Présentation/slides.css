@@ -49,6 +49,7 @@ a { color: inherit; text-underline-offset: .15em; text-decoration-thickness: .06
 .sky, .blue { background: var(--blue); }
 .mint { background: var(--mint); }
 .pink { background: var(--pink); }
+.yellow { background: var(--yellow); }
 h1, h2 { font: 800 84px/.98 var(--display); letter-spacing: -.02em; }
 h2 { margin-bottom: 28px; }
 footer, .cover-meta {

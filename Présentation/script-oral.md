@@ -5,7 +5,7 @@
 | Temps cumulé | Voix | Diapos | Repère de sortie |
 |---|---|---|---|
 | 0:00 à 5:00 | Rayen Ndiaye | 1 à 4 | À 3:50, Rayen lance son Blind test muet. À 5:00, Harris reprend sur le Podium. |
-| 5:00 à 10:00 | Harris Hamadache | 5 à 8 | Harris présente les Signalements, puis le Quiz sur sa branche. Après la mise en recette, il passe le micro à Thibaud. |
+| 5:00 à 10:00 | Harris Hamadache | 5 à 8 | Harris présente les Signalements, puis sa première Manche de Quiz. Après la mise en recette, il passe le micro à Thibaud. |
 | 10:00 à 15:00 | Thibaud Thomas-Lamotte | 9 à 14 | À 12:45, Thibaud lance son Freestyle avec le son. Après les contributions et la déclaration d’IA, fin à 15:00. |
 
 ## 1 · Rayen · 0:00 à 0:45 · Un jeudi soir au bar
@@ -60,15 +60,17 @@ Si deux voisins reconnaissent le morceau, celui qui obtient la main répond pour
 
 Vous voyez son pseudo des deux côtés. Si un Joueur trouve un pseudo déplacé, il peut le signaler depuis sa Manette. C’est la fonctionnalité que j’ai livrée. L’Animateur peut classer sans suite, demander au Joueur de changer de pseudo pour rejouer, ou utiliser l’Exclusion que Rayen avait déjà livrée.
 
-## 6 · Harris · 5:55 à 7:30 · Une Question sur ma branche
+## 6 · Harris · 5:55 à 7:30 · Une Réponse pour toute la table
 
-*Montrer la Question, le trait du délai, puis la correction à droite.*
+*Montrer le point d’interrogation à gauche du trait, puis la Correction à droite.*
 
-Pour le Quiz, j’ai comparé plusieurs sources de Questions en français. On a retenu une banque locale pour pouvoir jouer sans contacter un site extérieur. J’ai consigné ce choix dans l’ADR 0008. Le jeu reste sur ma branche. L’Animateur y ouvre une Question. Chaque Joueur lit les choix sur sa Manette et répond pendant le délai. Si la table derrière vous hésite encore, elle pourrait copier la réponse sur la télé. La salle découvre donc la correction à la fin du délai.
+J’ai livré la première Manche de Quiz. Prenons une Question de notre banque locale en français : « En quelle année la prise de la Bastille a-t-elle eu lieu lors de la Révolution française ? » Vous avez quatre propositions sur votre Manette. Alizé choisit 1789. La table d’à côté hésite encore entre 1789 et 1792. Elle peut regarder la télé, la bonne réponse n’y apparaîtra qu’à la fin du délai, au moment de la Correction.
 
-J’ai proposé trois façons de départager les Joueurs. À la rapidité, deux bonnes réponses peuvent rapporter des scores différents. Avec les points fixes, les deux Joueurs gagnent autant. En élimination, une erreur ou une absence de réponse sort le Joueur pour le reste de la Manche.
+En Solo, une bonne réponse rapporte de 50 à 100 points. Plus vous répondez tôt, plus vous marquez. En Format Équipe, si Alizé répond la première à sa table, son choix engage aussi Camille. Si vous jouez sans avoir rejoint d’Équipe, votre Réponse est refusée. *Si le jury demande le détail, le serveur renvoie le code 409, Équipe requise.*
 
-Mes deux propositions, la 147 et la 156, restent ouvertes. Dans la v1.0.0, le gérant choisit entre le Blind test, le Karaoké et le Freestyle.
+En Pilotage Automatique, la Question suivante s’ouvre après la Correction. En Libre-service, les Joueurs pilotent depuis leur Manette. Si le serveur redémarre, il retrouve la Question en cours et les Réponses déjà reçues.
+
+J’ai documenté le choix de la banque locale dans l’ADR 0008. Les points fixes, l’élimination et le choix des thèmes restent hors de cette version.
 
 ## 7 · Harris · 7:30 à 8:25 · Retrouver une version
 
@@ -76,7 +78,7 @@ Le 18 novembre, on pouvait déjà lancer une Manche et faire communiquer les éc
 
 Le 25 novembre, on pouvait suivre une Chanson de Karaoké depuis la File d’attente jusqu’au vote du public. Le Blind test avait ses règles côté serveur. Il restait à les relier aux téléphones et à la télé.
 
-La version finale réunit les trois modes. Le gérant peut programmer un Blind test en Équipe et réserver une autre Salle pour un groupe. Sur GitHub, chaque tag permet au jury de retrouver le code d’un jalon. Entre deux tags, regardons ce qu’il a fallu pour mettre les écrans de Rayen en recette.
+La version finale réunit les quatre modes. Le gérant peut programmer un Blind test en Équipe et réserver une autre Salle pour un groupe. Sur GitHub, chaque tag permet au jury de retrouver le code d’un jalon. Entre deux tags, regardons ce qu’il a fallu pour mettre les écrans de Rayen en recette.
 
 ## 8 · Harris · 8:25 à 10:00 · De la PR à la recette
 
@@ -132,7 +134,7 @@ Au Karaoké, la personne au micro suit les paroles de la Chanson. Dans le Freest
 
 *Laisser quelques secondes pour lire les trois lignes.*
 
-Rayen a porté le Blind test en Équipe et l’Assistant qui prépare la Soirée. Harris a livré le traitement des Signalements et documenté le choix des Questions en français. À droite, vous retrouvez son Quiz, encore sur sa branche. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Le dossier renvoie aux demandes de fusion de chacun.
+Rayen a porté le Blind test en Équipe et l’Assistant qui prépare la Soirée. Harris a livré la première Manche de Quiz et le traitement des Signalements. Il a aussi documenté le choix des Questions en français. À droite, vous retrouvez les variantes prévues pour la suite. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Le dossier renvoie aux demandes de fusion de chacun.
 
 Pour l’IA, on a tous les trois travaillé avec des assistants de code : Claude Code, Codex ou Antigravity, avec les mêmes consignes partagées dans le dépôt. Ils ont écrit une grande partie du code et des tests. Chacun décide, relit le résultat et répond de ce qu’il fusionne, et chaque demande de fusion est relue par un autre membre. Ces supports aussi ont été préparés comme ça.
 
