@@ -184,6 +184,7 @@ footer span:last-child { font: 800 20px/1 var(--display); white-space: nowrap; }
 .review-path li:nth-child(3) { background: var(--pink); }
 .review-path li:last-child { background: var(--mint); }
 .review-path :is(a,span) { font-size: 22px; }
+.review-count { text-align: center; margin-top: 16px; }
 .review-path strong { font: 800 33px/1.08 var(--display); }
 
 .pilots { flex: 1; display: grid; gap: 6px; }
