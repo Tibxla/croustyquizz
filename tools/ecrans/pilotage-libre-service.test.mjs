@@ -36,10 +36,10 @@ function banc() {
 	return { ajouter, limite, pilotage, select };
 }
 
-test('la Manette en Libre-service propose le Karaoké et le Blind test', () => {
+test('la Manette en Libre-service garde les Modes de jeu proposés, le Karaoké par défaut', () => {
 	const { pilotage, select } = banc();
 	pilotage.afficher(premiere);
-	assert.deepEqual(select.children.map(option => option.value), ['KARAOKE', 'BLIND_TEST']);
+	assert.deepEqual(select.children.map(option => option.value), ['KARAOKE', 'BLIND_TEST', 'QUIZ']);
 	assert.equal(select.value, 'KARAOKE');
 	pilotage.demonter();
 });
