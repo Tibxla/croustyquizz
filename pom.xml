@@ -96,11 +96,13 @@
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Utilisé par ContratApi dans les tests, mais aussi par le serveur MCP (mcp-json-jackson3) à
+		     l'exécution : en scope test, il manquait au JAR livré et l'application ne démarrait plus. -->
 		<dependency>
 			<groupId>com.networknt</groupId>
 			<artifactId>json-schema-validator</artifactId>
 			<version>3.0.9</version>
-			<scope>test</scope>
+			<scope>runtime</scope>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
