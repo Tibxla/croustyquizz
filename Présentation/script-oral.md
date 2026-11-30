@@ -20,7 +20,7 @@ Le bar a déjà une télé, les clients ont leur téléphone. Avec CroustyQuizz,
 
 Vous arrivez avec quelques minutes de retard. Sur la télé, vous scannez le QR code. Vous choisissez un pseudo, puis l’Équipe des amis que vous venez de rejoindre. Votre téléphone devient votre Manette. Si vous ne pouvez pas scanner le QR code, vous saisissez le code de la Soirée.
 
-À gauche, c’est la Console d’animation. Le gérant y tient le rôle d’Animateur. Il choisit la Salle où se déroule la Soirée. Dans un bar avec une grande salle et une box, les clients de la box peuvent avoir leur propre programme.
+À gauche, c’est la Console d’animation. Le gérant y prépare les Manches et gère la File d’attente en tant qu’Animateur. Il choisit la Salle où se déroule la Soirée. Dans un bar avec une grande salle et une box, les clients de la box peuvent avoir leur propre programme.
 
 Une Manche, c’est un jeu dans ce programme. Le gérant peut lancer un Blind test puis un Karaoké. Les Joueurs gardent la même Manette quand on change de jeu. Regardons la première Manche du point de vue de la table.
 
@@ -28,7 +28,7 @@ Une Manche, c’est un jeu dans ce programme. Le gérant peut lancer un Blind te
 
 *Désigner les champs de la Manette à gauche. À droite, laisser le temps de lire la Révélation.*
 
-Sur cette capture, Alizé a reconnu le morceau. Elle buzze et obtient la main. Elle peut alors saisir un titre et un artiste. Pendant ce temps, le public voit son pseudo sur la télé. Ici, elle trouve « Around the World » et Daft Punk. Le titre vaut soixante points et les artistes se partagent les quarante autres.
+Sur cette capture, Alizé a reconnu le morceau. Elle buzze et obtient la main. Elle a vingt secondes pour saisir un titre et un artiste. Pendant ce temps, le public voit son pseudo sur la télé. Ici, elle trouve « Around the World » et Daft Punk. Le titre vaut soixante points et les artistes se partagent les quarante autres.
 
 Cet exemple est en Solo. J’ai aussi travaillé sur ce geste quand on joue en Équipe. Le gérant peut préparer les Équipes ou laisser les Joueurs créer la leur à l’arrivée. Une fois le jeu lancé, chacun joue pour la table qu’il a choisie.
 
@@ -52,7 +52,7 @@ Si deux voisins reconnaissent le morceau, celui qui obtient la main répond pour
 
 ## 5 · Harris · 5:00 à 6:20 · Lire les résultats
 
-Regardez les unités. À gauche, Alizé a cent points. On retrouve le titre et l’artiste qu’elle vient de donner. En Solo, ces points portent son nom. Si elle avait répondu pour une Équipe, c’est le nom de la table qu’on verrait au Classement général.
+Regardez les unités. À gauche, Alizé a cent points. On retrouve le titre et l’artiste qu’elle vient de donner. Le Classement général additionne ces points au fil des Manches. En Solo, ils portent son nom. Si elle avait répondu pour une Équipe, c’est le nom de la table qu’on verrait au Classement général.
 
 À droite, on retrouve Alizé dans un autre rôle. Elle a pris le micro sur « Éclat ». Quelqu’un dans le public lui a donné cinq sur cinq. Cette note va au Passage qu’on vient d’entendre. Elle sert à comparer les prestations de Freestyle. Alizé garde ses cent points du Blind test.
 
@@ -64,7 +64,7 @@ Sur ma branche, l’Animateur ouvre une Question et les Joueurs ont un délai po
 
 J’ai aussi travaillé sur la façon de compter. Avec la rapidité, deux bonnes réponses peuvent rapporter un nombre de points différent. Avec les points fixes, elles rapportent autant. Dans la variante élimination, une erreur ou une absence de réponse écarte le Joueur pour la suite de la Manche.
 
-On peut lire ces propositions dans mes deux demandes de fusion, la 147 et la 156. Elles sont encore ouvertes. Le Quiz est en cours, hors v1.0.0. Les trois jeux retenus pour la remise sont le Blind test, le Karaoké et le Freestyle.
+Mes deux demandes de fusion restent ouvertes. La 147 porte sur les Questions et les réponses, la 156 sur les variantes et les thèmes. Le Quiz est en cours, hors v1.0.0. Les trois jeux retenus pour la remise sont le Blind test, le Karaoké et le Freestyle.
 
 ## 7 · Harris · 7:30 à 8:35 · Retrouver une version
 
@@ -72,7 +72,7 @@ Le 18 novembre, dans la v0.1.0, on avait posé le fonctionnement commun d’une 
 
 Le 25 novembre, dans la v0.2.0, on pouvait choisir une Chanson, rejoindre la File d’attente et aller jusqu’au vote du public. Le Blind test avait déjà ses règles côté serveur. Il fallait encore raccorder les gestes du téléphone et l’affichage dans la salle.
 
-Pour la version finale, on peut programmer les trois modes. Le gérant peut organiser le Blind test par Équipe et laisser un groupe utiliser sa propre Salle. Sur GitHub, un tag est le repère qui permet au jury de retrouver une livraison précise. Entre deux tags, on peut aussi retrouver la discussion qui a changé ce que voit le Joueur.
+Pour la version finale, on peut programmer les trois modes. Le gérant peut organiser le Blind test par Équipe et laisser un groupe utiliser sa propre Salle. Ces versions sont repérées sur la branche main. Sur GitHub, un tag est le repère qui permet au jury de retrouver une livraison précise. Entre deux tags, on peut aussi retrouver la discussion qui a changé ce que voit le Joueur.
 
 ## 8 · Harris · 8:35 à 10:00 · Relire à trois
 
@@ -92,9 +92,9 @@ Dans une box, le groupe peut piloter lui-même la séance en Libre-service. À l
 
 *Suivre le geste de gauche à droite.*
 
-Dans le film, deux tables pouvaient reconnaître le morceau au même instant. Qui départage leurs téléphones ? Les deux demandes arrivent dans la même application. Elle applique la règle du Blind test, enregistre qui a obtenu la main et envoie à chaque écran ce qui le concerne.
+Dans le film, deux tables pouvaient reconnaître le morceau au même instant. Qui départage leurs téléphones ? Les deux demandes arrivent dans la même application. Elle applique la règle du Blind test, enregistre dans PostgreSQL qui a obtenu la main et envoie à chaque écran ce qui le concerne.
 
-À droite, la télé peut annoncer le pseudo. La Manette de la personne qui a la main lui permet déjà de saisir sa réponse. Son voisin voit qu’il doit attendre. Si son téléphone perd le réseau, il retrouve la Manche en cours à la reconnexion. Voilà ce que nous devions obtenir avec les outils de la diapo suivante.
+À droite, la Console permet à l’Animateur de piloter la Manche. La télé annonce le pseudo et garde le titre caché jusqu’à la Révélation. La Manette de la personne qui a la main lui permet déjà de saisir sa réponse. Son voisin voit qu’il doit attendre. Si son téléphone perd le réseau, il retrouve la Manche en cours à la reconnexion. Voilà ce que nous devions obtenir avec les outils de la diapo suivante.
 
 ## 11 · Thibaud · 11:35 à 12:45 · Les frameworks et leurs rôles
 
@@ -106,15 +106,15 @@ Enfin, Docker nous donne une application prête à déployer. GitHub Actions lan
 
 ## 12 · Thibaud · 12:45 à 13:30 · Passer au micro
 
-Revenons à la table qui voulait chanter. Sur sa Manette, une Joueuse choisit une Chanson. Quand vient son tour dans la File d’attente, l’Animateur l’appelle et elle confirme qu’elle est prête. Sur la télé, à gauche, les paroles suivent la musique.
+Revenons à la table qui voulait chanter. Sur sa Manette, une Joueuse choisit une Chanson. Quand vient son tour dans la File d’attente, l’Animateur l’appelle et elle confirme qu’elle est prête. Sur la première capture, les paroles suivent la musique.
 
-À droite, le Joueur a choisi une Instrumentale pour improviser. La télé lui propose des rimes au rythme du morceau. Après un Passage en solo, les autres peuvent lui donner une note. C’est cette note qu’on retrouve dans le Palmarès dont parlait Harris.
+Sur la capture du bas, le Joueur s’est inscrit pour un Passage de Freestyle et a choisi une Instrumentale pour improviser. La télé lui propose des rimes au rythme du morceau. Dans les deux modes, après un Passage en solo, les autres peuvent donner une note. C’est cette note qu’on retrouve dans le Palmarès dont parlait Harris.
 
 ## 13 · Thibaud · 13:30 à 15:00 · Les auteurs, les agents et la remise
 
 *Laisser quelques secondes pour lire les colonnes.*
 
-Le tableau suit les auteurs des demandes de fusion. Rayen a porté le Blind test et le jeu en Équipe. Harris a travaillé sur les Questions et les variantes du Quiz, encore sur ses branches. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Les références sont dans le dossier.
+Chaque ligne du tableau correspond à un auteur. La colonne centrale reprend les demandes de fusion intégrées à la livraison. Rayen a porté le Blind test et le jeu en Équipe. Harris a travaillé sur les Questions et les variantes du Quiz, encore sur ses branches. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Les références sont dans le dossier.
 
 J’ai construit l’essentiel de ma part avec des agents. Je fixe les priorités, je tranche sur le produit et l’architecture, et je suis le seul à donner le feu vert pour livrer sur main. Claude Code découpe les issues, écrit les consignes, relit les changements et les captures, intègre les demandes de fusion et prépare la relecture de celles de l’équipe. Codex écrit l’essentiel du code, des tests et des textes de ces lots. Je lui confie aussi une deuxième lecture des changements importants. Tout ce travail est sous mon compte et j’en suis responsable.
 

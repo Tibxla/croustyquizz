@@ -10,117 +10,138 @@
 <body>
 <main id="diaporama" aria-label="Soutenance CroustyQuizz">
   <section id="ouverture" class="slide cover" aria-labelledby="titre">
-    <header><span>M1 MIAGE · Université Paris Nanterre</span><span>Soutenance · v1.0.0</span></header>
-    <div class="cover-art" aria-hidden="true"><div class="ticket mint">Karaoké</div><div class="ticket blue">Blind test</div><div class="ticket pink">Freestyle</div></div>
-    <div class="cover-copy"><h1 id="titre">Crousty<span>Quizz</span></h1><p>Jeudi soir au bar. Comment animer la salle<br>quand il faut aussi servir au comptoir ?</p></div>
+    <header class="cover-meta"><span>M1 MIAGE · Université Paris Nanterre</span><span>v1.0.0</span></header>
+    <div class="cover-body">
+      <div class="cover-copy"><h1 id="titre">Crousty<span>Quizz</span></h1><p>Qui anime la salle quand le gérant<br>sert au comptoir ?</p></div>
+      <div class="cover-art" aria-label="Les trois modes livrés"><div class="ticket mint">Karaoké</div><div class="ticket blue">Blind test</div><div class="ticket pink">Freestyle</div></div>
+    </div>
     <footer><span>Rayen Ndiaye · Harris Hamadache · Thibaud Thomas-Lamotte</span><span>01 / 13</span></footer>
   </section>
 
-  <section id="soiree" class="slide paper" aria-labelledby="titre-soiree">
-    <header><span>Le Lieu et ses Joueurs</span><span>Rayen Ndiaye</span></header>
+  <section id="soiree" class="slide" aria-labelledby="titre-soiree">
     <h2 id="titre-soiree">Un QR code pour toute la Soirée</h2>
-    <div class="trio">
-      <figure><img src="../docs/images/console-file-attente.png" alt="Programme et file d’attente sur la Console"><figcaption><strong>L’Animateur</strong>Il prépare les Manches.</figcaption></figure>
-      <figure><img src="../docs/images/manette-arrivee.png" alt="Arrivée sur la Manette avec un code et un pseudo"><figcaption><strong>Le Joueur</strong>Sa Manette lui sert à jouer.</figcaption></figure>
-      <figure><img src="../docs/images/ecran-de-salle-karaoke.png" alt="Paroles et QR code sur la télévision"><figcaption><strong>L’Écran de salle</strong>Le public y suit la Manche.</figcaption></figure>
+    <div class="arrival">
+      <figure><figcaption>Console d’animation<strong>Gérer la file</strong></figcaption><div class="screen"><img class="console-crop" src="media/file-console.png" alt="File d’attente de la Console avec les tickets de Nina et Malik"></div></figure>
+      <figure><figcaption>Manette<strong>Choisir son pseudo</strong></figcaption><div class="screen"><img class="phone" src="media/pseudo-manette.png" alt="Champs Code de la Soirée et Ton pseudo, remplis avec HCCE89 et Nina"></div></figure>
+      <figure><figcaption>Écran de salle<strong>Scanner le code</strong></figcaption><div class="screen"><img class="access" src="media/talon-salle.png" alt="Talon de l’Écran de salle avec le QR code et le code HCCE89"></div></figure>
     </div>
-    <footer><span>Le Lieu choisit la Salle. La Soirée y réunit les Joueurs autour d’un programme de Manches.</span><span>02 / 13</span></footer>
+    <footer><span>Rayen Ndiaye</span><span>02 / 13</span></footer>
   </section>
 
   <section id="blind-test" class="slide sky" aria-labelledby="titre-blind-test">
-    <header><span>Blind test · Format Équipe</span><span>Rayen Ndiaye</span></header>
-    <h2 id="titre-blind-test">Qui a reconnu le morceau ?</h2>
-    <div class="buzz"><img src="media/buzz-manette.png" alt="La Manette d’Alizé lui donne la main pour saisir le titre et l’artiste"><div><h3>Alizé buzze.</h3><p>Elle seule peut répondre pour sa table. Si sa réponse est entièrement fausse, son Équipe attend le morceau suivant.</p><img src="media/revelation.png" alt="Révélation : Alizé a trouvé Around the World et Daft Punk"></div></div>
-    <footer><span>Captures en Solo. En Format Équipe, les points gagnés vont à la table.</span><span>03 / 13</span></footer>
+    <h2 id="titre-blind-test">Alizé a la main</h2>
+    <div class="buzz">
+      <figure><img src="media/buzz-manette.png" alt="La Manette d’Alizé affiche les champs Titre et Artiste et le bouton Valider"><figcaption>Manette</figcaption></figure>
+      <p class="countdown"><strong>20<span> s</span></strong>pour répondre</p>
+      <figure><img src="media/revelation.png" alt="La Révélation confirme le titre Around the World et l’artiste Daft Punk"><figcaption>Révélation</figcaption></figure>
+    </div>
+    <footer><span>Rayen Ndiaye · Blind test en Solo</span><span>03 / 13</span></footer>
   </section>
 
   <section id="demo" class="slide dark film" aria-labelledby="titre-demo">
-    <header><span>Démonstration · Blind test en Équipe</span><span>Rayen Ndiaye</span></header>
-    <h2 id="titre-demo">Quelle table a la main ?</h2>
-    <div class="film-grid"><div><p>Chaque Joueur rejoint son Équipe.</p><p>La première table buzze et se trompe.</p><p>La seconde trouve le titre et l’artiste.</p></div><figure><video controls muted playsinline preload="metadata" poster="media/demo.jpg" aria-label="Film du Blind test en Équipe, commenté par Rayen"><source src="demo-soutenance.mp4" type="video/mp4"></video><img class="print-shot" src="media/demo.jpg" alt="Image d’affiche du film de démonstration"></figure></div>
-    <footer><span>De la Manette au Classement général, les points vont à l’Équipe qui a trouvé.</span><span>04 / 13</span></footer>
+    <div class="film-title"><h2 id="titre-demo">Quelle table a la main ?</h2><p>Blind test en Équipe · 1 min</p></div>
+    <figure class="projection">
+      <video controls muted playsinline preload="metadata" poster="media/demo.jpg" aria-label="Film du Blind test en Équipe, commenté par Rayen"><source src="demo-soutenance.mp4" type="video/mp4"></video>
+      <img class="print-shot" src="media/demo.jpg" alt="Affiche du film. Noé prend la main pour Table 4, Camille doit attendre.">
+    </figure>
+    <footer><span>Rayen Ndiaye</span><span>04 / 13</span></footer>
   </section>
 
-  <section id="classement" class="slide paper" aria-labelledby="titre-classement">
-    <header><span>Animateur et résultats</span><span>Harris Hamadache</span></header>
-    <h2 id="titre-classement">Qui monte sur le Podium ?</h2>
-    <div class="duel"><figure><img src="media/podium.png" alt="Podium du Blind test, Alizé première avec 100 points"><figcaption>Blind test · les points du jeu</figcaption></figure><figure><img src="media/freestyle-palmares.png" alt="Palmarès du Freestyle, le Passage sur Éclat reçoit une note de 5 sur 5"><figcaption>Freestyle · le vote du public</figcaption></figure></div>
-    <footer><span>Le Classement général cumule les points. Le Palmarès récompense les prestations au micro.</span><span>05 / 13</span></footer>
+  <section id="classement" class="slide" aria-labelledby="titre-classement">
+    <h2 id="titre-classement">Des points ou une note ?</h2>
+    <div class="results">
+      <figure class="podium"><figcaption>Blind test <strong>Le Podium</strong></figcaption><img src="media/ticket-podium.png" alt="Première place, Alizé, 100 points"></figure>
+      <figure class="ranking"><figcaption>Freestyle <strong>Le Palmarès</strong></figcaption><div class="vote"><p>5 <span>sur</span> 5</p><img src="media/note-passage.png" alt="Alizé obtient 5 sur 5 pour son Passage sur Éclat"></div></figure>
+    </div>
+    <footer><span>Harris Hamadache</span><span>05 / 13</span></footer>
   </section>
 
-  <section id="quiz" class="slide paper" aria-labelledby="titre-quiz">
-    <header><span>Travail en cours</span><span>Harris Hamadache</span></header>
+  <section id="quiz" class="slide" aria-labelledby="titre-quiz">
     <h2 id="titre-quiz">Le Quiz reste hors v1.0.0</h2>
-    <div class="chapter"><p class="statement">Combien de temps laisser pour répondre ?</p><p>Sur ma branche, une Question se ferme au terme du délai. La correction paraît ensuite sur les écrans.</p></div>
-    <div class="strip"><strong>PR #147</strong><span>Questions et réponses</span><strong>PR #156</strong><span>Variantes et thèmes</span></div>
-    <footer><span>Les deux propositions de Harris restent ouvertes. Le Quiz est exclu du choix des modes de la version finale.</span><span>06 / 13</span></footer>
+    <div class="quiz-sequence">
+      <div class="question"><span class="question-mark" aria-hidden="true">?</span><strong>Question ouverte</strong></div>
+      <div class="deadline"><span>Fin du délai</span></div>
+      <div class="correction"><span class="check" aria-hidden="true"></span><strong>Correction visible</strong></div>
+    </div>
+    <p class="quiz-pr">Propositions ouvertes <a href="https://github.com/Tibxla/croustyquizz/pull/147">#147</a> et <a href="https://github.com/Tibxla/croustyquizz/pull/156">#156</a></p>
+    <footer><span>Harris Hamadache</span><span>06 / 13</span></footer>
   </section>
 
-  <section id="versions" class="slide paper" aria-labelledby="titre-versions">
-    <header><span>Travail collaboratif</span><span>Harris Hamadache</span></header>
-    <h2 id="titre-versions">Ce que chaque version permet de jouer</h2>
-    <div class="versions"><div><span>18 novembre</span><h3>v0.1.0</h3><p>Le socle des Manches et les premiers échanges entre écrans.</p></div><div><span>25 novembre</span><h3>v0.2.0</h3><p>Un Passage de Karaoké complet sur les trois écrans.</p></div><div class="next"><span>Périmètre final</span><h3>v1.0.0</h3><p>Trois modes jouables, dont le Blind test en Équipe.</p></div></div>
-    <footer><span>Versions sur main · <a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0">v0.1.0</a> · <a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0">v0.2.0</a> · <a href="https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0">Lien de remise v1.0.0</a></span><span>07 / 13</span></footer>
+  <section id="versions" class="slide" aria-labelledby="titre-versions">
+    <h2 id="titre-versions">Du socle aux trois modes</h2>
+    <ol class="releases">
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0">v0.1.0</a><span>Socle des Manches</span><small>18 novembre</small></li>
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0">v0.2.0</a><span>Passage de Karaoké</span><small>25 novembre</small></li>
+      <li><a href="https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0">v1.0.0</a><span>Trois modes</span><small>Remise finale</small></li>
+    </ol>
+    <footer><span>Harris Hamadache</span><span>07 / 13</span></footer>
   </section>
 
   <section id="relecture" class="slide dark" aria-labelledby="titre-relecture">
-    <header><span>Travail collaboratif</span><span>Harris Hamadache</span></header>
-    <h2 id="titre-relecture">Comment le Blind test est arrivé en salle</h2>
-    <div class="review"><p class="cap">Issue #178 · Les écrans du Blind test</p><p class="statement">Rayen développe.<br>Thibaud demande une correction, puis approuve.</p><p>PR #212 · Les tests passent. La branche rejoint <b>develop</b>.</p></div>
-    <div class="strip"><strong>174</strong><span>issues ouvertes ou closes</span><strong>179</strong><span>PR fusionnées</span></div>
-    <footer><span>Relevé GitHub du 30 novembre · <a href="https://github.com/Tibxla/croustyquizz/pull/212">Relecture de la PR #212</a> · <a href="https://github.com/Tibxla/croustyquizz/blob/5743b05a/CONTRIBUTING.md">Tourniquet de relecture</a></span><span>08 / 13</span></footer>
+    <h2 id="titre-relecture">Le bouton de son avait disparu</h2>
+    <div class="review">
+      <blockquote>« Activer le son »</blockquote>
+      <div class="review-path"><p><span>Issue #178</span><strong>Rayen développe</strong></p><p><a href="https://github.com/Tibxla/croustyquizz/pull/212">PR #212</a><strong>Thibaud relit</strong></p><p><span>Après approbation</span><strong>Fusion sur develop</strong></p></div>
+    </div>
+    <footer><span>Harris Hamadache · <a href="https://github.com/Tibxla/croustyquizz/blob/5743b05a/CONTRIBUTING.md">Tourniquet de relecture</a></span><span>08 / 13</span></footer>
   </section>
 
-  <section id="pilotage" class="slide paper" aria-labelledby="titre-pilotage">
-    <header><span>Lieu et pilotage</span><span>Thibaud Thomas-Lamotte</span></header>
-    <h2 id="titre-pilotage">Et si le gérant retourne au comptoir ?</h2>
-    <div class="versions pilotages"><div><h3>Manuel</h3><p>L’Animateur garde la main.</p></div><div><h3>Automatique</h3><p>Les Manches s’enchaînent.</p></div><div><h3>Libre-service</h3><p>Dans une box, les Joueurs font avancer leur séance.</p></div></div><p class="line-note">Une Heure de fin peut clore le créneau de la Salle.</p>
-    <footer><span>Après la Soirée, les Joueurs qui le souhaitent peuvent devenir Contacts du Lieu.</span><span>09 / 13</span></footer>
-  </section>
-
-  <section id="architecture" class="slide paper" aria-labelledby="titre-architecture">
-    <header><span>Architecture et framework</span><span>Thibaud Thomas-Lamotte</span></header>
-    <h2 id="titre-architecture">Comment les écrans restent-ils d’accord ?</h2>
-    <div class="flow"><div><h3>Manette</h3><p>Le Joueur envoie son geste depuis une page web.</p></div><b aria-hidden="true">→</b><div class="mint"><h3>Spring Boot</h3><p>Une application Java applique la règle et enregistre le résultat dans PostgreSQL.</p></div><b aria-hidden="true">→</b><div><h3>Écrans</h3><p>Par WebSocket, chacun reçoit aussitôt ce qu’il peut montrer.</p></div></div>
-    <p class="line-note">Le téléphone affiche la saisie. La salle voit qui a la main. Le titre reste caché tant qu’il est à deviner.</p>
-    <footer><span>HTML et JavaScript servis par la même application · une seule application à lancer pour les trois interfaces.</span><span>10 / 13</span></footer>
-  </section>
-
-  <section id="frameworks" class="slide paper" aria-labelledby="titre-frameworks">
-    <header><span>Architecture et frameworks</span><span>Thibaud Thomas-Lamotte</span></header>
-    <h2 id="titre-frameworks">Les frameworks et leurs rôles</h2>
-    <dl class="briques">
-      <div><dt>Spring Boot</dt><dd>Une seule application Java à lancer pour faire jouer toute la salle.</dd></div>
-      <div><dt>WebSocket et STOMP</dt><dd>Les tables voient en direct qui a la main, sans recharger la page.</dd></div>
-      <div><dt>PostgreSQL et Flyway</dt><dd>PostgreSQL conserve les scores. Flyway met à jour la structure de la base à chaque livraison.</dd></div>
-      <div><dt>HTML et JavaScript</dt><dd>Les trois interfaces s’ouvrent dans un navigateur. L’équipe les livre sans outil de compilation.</dd></div>
-      <div><dt>OpenAPI et AsyncAPI</dt><dd>Avant de coder, on écrit les contrats des commandes et des annonces que reçoit chaque écran.</dd></div>
-      <div><dt>Docker, GitHub Actions, Render et Neon</dt><dd>Avec Docker, l’équipe livre l’application testée par GitHub Actions. Render l’héberge. Neon sépare les données des essais de celles des Soirées.</dd></div>
+  <section id="pilotage" class="slide" aria-labelledby="titre-pilotage">
+    <h2 id="titre-pilotage">Qui lance la Manche suivante ?</h2>
+    <dl class="pilots">
+      <div class="mint"><dt>Manuel</dt><dd>L’Animateur</dd></div>
+      <div class="blue"><dt>Automatique</dt><dd>Le programme</dd></div>
+      <div class="pink"><dt>Libre-service</dt><dd>Les Joueurs de la box</dd></div>
     </dl>
-    <footer><span>La recette sert à essayer la prochaine version. La production accueille les Lieux sur la version livrée.</span><span>11 / 13</span></footer>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>09 / 13</span></footer>
+  </section>
+
+  <section id="architecture" class="slide dark" aria-labelledby="titre-architecture">
+    <h2 id="titre-architecture">Un Buzz, trois vues</h2>
+    <div class="flow">
+      <div class="source"><strong>Manette</strong><span>Buzz</span></div>
+      <div class="connector" aria-hidden="true"></div>
+      <div class="server"><strong>Spring Boot</strong><span>Arbitrage</span></div>
+      <div class="branches" aria-hidden="true"><i></i></div>
+      <dl class="views"><div><dt>Console</dt><dd>Pilotage</dd></div><div><dt>Manette</dt><dd>Saisie</dd></div><div><dt>Salle</dt><dd>Pseudo</dd></div></dl>
+    </div>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>10 / 13</span></footer>
+  </section>
+
+  <section id="frameworks" class="slide" aria-labelledby="titre-frameworks">
+    <h2 id="titre-frameworks">Des frameworks au déploiement</h2>
+    <dl class="bricks">
+      <div><dt>HTML<br>JavaScript</dt><dd>Pages web</dd></div>
+      <div><dt>Spring Boot</dt><dd>Règles du jeu</dd></div>
+      <div><dt>WebSocket<br>STOMP</dt><dd>Temps réel</dd></div>
+      <div><dt>PostgreSQL<br>Flyway</dt><dd>Base versionnée</dd></div>
+      <div><dt>OpenAPI<br>AsyncAPI</dt><dd>Contrats d’échange</dd></div>
+      <div><dt>Docker<br>GitHub Actions<br>Render · Neon</dt><dd>Tests, déploiement</dd></div>
+    </dl>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>11 / 13</span></footer>
   </section>
 
   <section id="musique" class="slide dark" aria-labelledby="titre-musique">
-    <header><span>Karaoké et Freestyle</span><span>Thibaud Thomas-Lamotte</span></header>
-    <h2 id="titre-musique">Au tour de la table de prendre le micro</h2>
-    <div class="duel scenes"><figure><img src="../docs/images/ecran-de-salle-karaoke.png" alt="Ligne de paroles synchronisée sur la télévision"><figcaption><strong>Karaoké</strong>Suivre les paroles d’une Chanson.</figcaption></figure><figure><img src="media/freestyle.png" alt="Première mesure de la Grille de rimes pendant le Passage d’Alizé"><figcaption><strong>Freestyle</strong>Improviser sur une Instrumentale.</figcaption></figure></div>
-    <footer><span>Dans les deux modes, le Joueur s’inscrit pour un Passage. Les autres votent après la prestation.</span><span>12 / 13</span></footer>
+    <h2 id="titre-musique">La table prend le micro</h2>
+    <div class="music">
+      <figure><figcaption><strong>Karaoké</strong>Suivre les paroles</figcaption><div><img src="media/paroles.png" alt="La ligne chantée de Talons aiguilles se détache en vert, avec le crédit de Law’"></div></figure>
+      <figure><figcaption><strong>Freestyle</strong>Tenir la mesure</figcaption><div><img src="media/freestyle.png" alt="La Grille d’Alizé annonce la rime A et les quatre temps de la première mesure"></div></figure>
+    </div>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>12 / 13</span></footer>
   </section>
 
-  <section id="equipe" class="slide end" aria-labelledby="titre-equipe">
-    <header><span>Contributions individuelles</span><span>Thibaud Thomas-Lamotte</span></header>
+  <section id="equipe" class="slide" aria-labelledby="titre-equipe">
     <h2 id="titre-equipe">Qui a fait quoi ?</h2>
-    <table><thead><tr><th scope="col">Fonctionnalité</th><th scope="col">Thibaud</th><th scope="col">Harris</th><th scope="col">Rayen</th></tr></thead><tbody>
-<tr><th scope="row">Soirée et Équipes</th><td>Lieu, Salles, pilotage</td><td></td><td>Accès, Équipes</td></tr>
-<tr><th scope="row">Blind test</th><td></td><td></td><td>Buzz, arbitrage, écrans</td></tr>
-<tr><th scope="row">Manches et temps réel</th><td>Règles communes, diffusion</td><td></td><td></td></tr>
-<tr><th scope="row">Karaoké et Freestyle</th><td>Passages, votes, Palmarès</td><td></td><td></td></tr>
-<tr><th scope="row">Compte et contacts</th><td>Compte Animateur, SMS</td><td></td><td></td></tr>
-<tr><th scope="row">Classement</th><td>Général, Podium</td><td></td><td>Par Équipe</td></tr>
-<tr><th scope="row">Quiz · hors v1.0.0</th><td>Premier contrat</td><td>Questions et variantes¹</td><td></td></tr>
-</tbody></table>
-    <p class="ai"><b>Usage de l’IA</b><span>Thibaud a construit l’essentiel de sa part avec des agents. Il tranche les priorités, le produit et l’architecture, et autorise seul la livraison sur main. Claude Code organise, relit et intègre. Codex écrit l’essentiel du code, des tests et des textes, supports compris. L’équipe relit les supports, partage les consignes et chacun répond du travail fusionné sous son compte.</span></p>
-    <footer><span>¹ Travail de Harris en cours (#147, #156). Les autres cellules décrivent des PR fusionnées.</span><span>13 / 13</span></footer>
+    <table>
+      <thead><tr><th scope="col">Auteur</th><th scope="col">Contributions à la v1.0.0</th><th scope="col">Quiz hors v1.0.0</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Rayen Ndiaye</th><td>Accès, Équipes et classement par Équipe<br>Blind test · Buzz, arbitrage et écrans</td><td aria-label="Aucune contribution indiquée"></td></tr>
+        <tr><th scope="row">Harris Hamadache</th><td aria-label="Aucune contribution indiquée dans ce périmètre"></td><td>Questions et variantes<br>PR ouvertes #147 et #156</td></tr>
+        <tr><th scope="row">Thibaud<br>Thomas-Lamotte</th><td>Lieu, Salles, pilotage, compte Animateur et SMS<br>Socle des Manches, temps réel, Classement général et Podium<br>Karaoké et Freestyle · Passages, votes et Palmarès</td><td>Premier contrat fusionné</td></tr>
+      </tbody>
+    </table>
+    <p class="ai"><strong>IA</strong><span>Thibaud a construit l’essentiel de sa part avec des agents.</span></p>
+    <footer><span>Thibaud Thomas-Lamotte</span><span>13 / 13</span></footer>
   </section>
 </main>
 <nav id="commandes" aria-label="Navigation du diaporama" hidden>
