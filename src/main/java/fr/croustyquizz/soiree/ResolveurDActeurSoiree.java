@@ -70,13 +70,13 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 			if (estJetonEcranDeSalle(secret)) {
 				return resoudreEcranInstalle(requete, secret);
 			}
-			return reconnaitre(secret).orElseGet(() -> {
+			return refuserSiAverti(requete, reconnaitre(secret).orElseGet(() -> {
 				UUID soireeId = soireeDeLaRoute(requete);
 				// Un geste de Libre-service garde son refus ACCES_REFUSE (README) ; toute autre route dit l'Exclusion.
 				verifierExclusionDuPilotage(requete, secret, soireeId);
 				refuserSiExclu(secret);
 				return limiter(profil.resoudre(requete), soireeId);
-			});
+			}));
 		}
 		var animateur = ResolveurAnimateurConnecte.resoudre(requete);
 		UUID soireeId = soireeDeLaRoute(requete);
@@ -151,6 +151,23 @@ class ResolveurDActeurSoiree implements ResolveurDActeur {
 				&& joueurs.findByEmpreinteJeton(Secrets.empreinte(secret)).filter(Joueur::isExclu).isPresent()) {
 			throw new Refuse(403, "JOUEUR_EXCLU", JoueurExclu.MOTIF).exception();
 		}
+	}
+
+	/**
+	 * Un Joueur averti (#31) ne peut plus agir tant qu'il ne s'est pas renommé : toute mutation est refusée en 409,
+	 * sauf le changement de pseudo. Les lectures restent permises pour que sa Manette affiche l'Avertissement.
+	 * L'Avertissement cesse à la clôture de la Soirée : le Joueur peut alors s'inscrire comme Contact.
+	 */
+	private Acteur refuserSiAverti(HttpServletRequest requete, Acteur acteur) {
+		boolean mutation = !Set.of("GET", "HEAD", "OPTIONS").contains(requete.getMethod());
+		String route = requete.getMethod() + " " + requete.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+		if (mutation && acteur.type() == Acteur.Type.JOUEUR && !"PUT /api/soirees/{soireeId}/pseudo".equals(route)
+				&& soirees.findById(acteur.soireeId()).filter(Soiree::accepteLesArrivees).isPresent()
+				&& joueurs.findById(acteur.identifiant()).filter(Joueur::isAverti).isPresent()) {
+			throw new Refuse(409, "JOUEUR_AVERTI", "L'Animateur t'a demandé de changer de pseudo avant de continuer.")
+					.exception();
+		}
+		return acteur;
 	}
 
 	private Optional<Acteur> reconnaitre(String secret) {

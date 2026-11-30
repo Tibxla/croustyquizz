@@ -257,9 +257,14 @@ public class ServiceDesEquipes {
 			throw new Refuse(409, ETAT_INCOMPATIBLE,
 					"Les Équipes se choisissent dans une Soirée ouverte ou en cours.").exception();
 		}
-		return joueurs.findById(acteur.identifiant())
+		Joueur joueur = joueurs.findById(acteur.identifiant())
 				.filter(trouve -> soiree.getId().equals(trouve.getSoireeId()) && !trouve.isExclu())
 				.orElseThrow(() -> new Refuse(404, "RESSOURCE_INTROUVABLE", "Joueur introuvable.").exception());
+		if (!joueur.peutJouer()) {
+			throw new Refuse(409, "JOUEUR_AVERTI", "L'Animateur t'a demandé de changer de pseudo avant de continuer.")
+					.exception();
+		}
+		return joueur;
 	}
 
 	private Equipe equipeDeLaSoiree(UUID soireeId, UUID equipeId) {

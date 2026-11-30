@@ -1,0 +1,92 @@
+description: "Toutes les données sont fictives. Contrat seul : aucun serveur exécuté. Signalements et Avertissement (#31) :
+  Alizé signale le pseudo de Dorian ; un auto-signalement et un second Signalement contre le même Joueur sont refusés.
+  L’Animateur envoie un Avertissement à Dorian, qui change de pseudo et reprend la partie, ou classe un Signalement
+  sans suite."
+parametresCommuns:
+  soireeId: &soireeId 31000000-0000-4000-8000-000000000001
+http:
+- nom: Alizé signale le pseudo de Dorian avec un motif
+  operationId: signalerJoueur
+  acteur: joueur:31000000-0000-4000-8000-000000000003
+  parametres:
+    joueurId: &dorian 31000000-0000-4000-8000-000000000004
+  requete:
+    motif: Pseudo déplacé
+  statut: 204
+- nom: "Alizé ne peut pas se signaler elle-même"
+  operationId: signalerJoueur
+  acteur: joueur:31000000-0000-4000-8000-000000000003
+  parametres:
+    joueurId: 31000000-0000-4000-8000-000000000003
+  requete:
+    motif: Test
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: SIGNALEMENT_INTERDIT
+    detail: Tu ne peux pas te signaler toi-même.
+    instance: /api/soirees/31000000-0000-4000-8000-000000000001/signalements/31000000-0000-4000-8000-000000000003
+- nom: "Alizé ne peut pas signaler deux fois Dorian"
+  operationId: signalerJoueur
+  acteur: joueur:31000000-0000-4000-8000-000000000003
+  parametres:
+    joueurId: *dorian
+  requete:
+    motif: Encore
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: SIGNALEMENT_DEJA_ENVOYE
+    detail: Tu as déjà signalé ce Joueur.
+    instance: /api/soirees/31000000-0000-4000-8000-000000000001/signalements/31000000-0000-4000-8000-000000000004
+- nom: L’Animateur envoie un Avertissement à Dorian
+  operationId: avertirJoueur
+  acteur: animateur:31000000-0000-4000-8000-000000000006
+  parametres:
+    joueurId: *dorian
+    X-CSRF-TOKEN: csrf_session_signalements_fictif_31
+  statut: 204
+- nom: Dorian choisit un nouveau pseudo après l’Avertissement
+  operationId: changerPseudo
+  acteur: joueur:31000000-0000-4000-8000-000000000004
+  parametres: {}
+  requete:
+    pseudo: DorianSage
+  statut: 200
+  reponse:
+    id: *dorian
+    pseudo: DorianSage
+    connecte: true
+- nom: L’Animateur classe sans suite un Signalement
+  operationId: classerSignalements
+  acteur: animateur:31000000-0000-4000-8000-000000000006
+  parametres:
+    joueurId: 31000000-0000-4000-8000-000000000005
+    X-CSRF-TOKEN: csrf_session_signalements_fictif_31
+  statut: 204
+evenements: []
+cases:
+- nom: Un groupe de Signalements porte le pseudo, le nombre et les motifs sans identité des auteurs
+  schema: SignalementGroupe
+  valeur:
+    joueurId: *dorian
+    pseudo: Dorian
+    nombre: 2
+    motifs:
+    - Pseudo déplacé
+    - Comportement gênant
+  valide: true
+- nom: Un motif de Signalement de plus de 120 caractères est refusé
+  schema: SignalementSaisi
+  valeur:
+    motif: "Motif beaucoup trop long qui dépasse la limite de cent vingt caractères fixée par le contrat pour rester lisible d'un coup d'œil sur la Console."
+  valide: false
+- nom: Un changement de pseudo vide est refusé
+  schema: ChangementPseudo
+  valeur:
+    pseudo: ""
+  valide: false

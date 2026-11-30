@@ -322,3 +322,13 @@
 .equipes-console__ligne + .equipes-console__ligne { margin-top: var(--espace-1); }
 .equipes-console__edition { display: flex; flex-wrap: wrap; gap: var(--espace-2); width: 100%; }
 .equipes-console__creation { display: grid; gap: var(--espace-2); }
+
+/* Avertissement (#31) : la Manette ne montre que l'écran de changement de pseudo ; les zones du mode ne sont pas modifiées. */
+.manette--averti [data-principale],
+.manette--averti .manette__actions {
+	display: none;
+}
+.champ__erreur {
+	margin: 0.25rem 0 0.5rem;
+	color: #b3261e;
+}

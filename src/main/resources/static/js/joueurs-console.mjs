@@ -92,17 +92,23 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 		for (const ligne of lignes.values()) ligne.bouton.setAttribute('aria-disabled', String(!peutExclure()));
 	}
 
+	// Seul propriétaire du dialogue : la liste des Joueurs et le panneau des Signalements passent par ici.
+	function demanderExclusion(joueurId, pseudo, declencheur) {
+		if (!peutExclure() || !vue?.joueurs?.some(joueur => joueur.id === joueurId)) return;
+		cible = { id: joueurId, pseudo };
+		titre.textContent = `Exclure ${pseudo} ?`;
+		ouvrirDialogue(dialogue, declencheur);
+	}
+
 	function demander(joueurId, bouton) {
 		const ligne = lignes.get(joueurId);
-		if (!ligne || !peutExclure()) return;
-		cible = { id: joueurId, pseudo: ligne.pseudo };
-		titre.textContent = `Exclure ${ligne.pseudo} ?`;
-		ouvrirDialogue(dialogue, bouton);
+		if (ligne) demanderExclusion(joueurId, ligne.pseudo, bouton);
 	}
 
 	async function exclure() {
 		if (!dialogue.open || !cible) return;
 		const { id, pseudo } = cible;
+		cible = undefined;
 		dialogue.close();
 		if (!peutExclure()) return;
 		const annulation = new AbortController();
@@ -123,6 +129,9 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 	}
 
 	const fermer = () => dialogue.close();
+	// Toute fermeture (annulation, Échap, vue) oublie la cible : une confirmation ne vise jamais un ancien Joueur.
+	const oublierLaCible = () => { cible = undefined; };
+	dialogue.addEventListener('close', oublierLaCible);
 	annuler.addEventListener('click', fermer);
 	confirmer.addEventListener('click', exclure);
 	const desabonner = contexte.surEtatConnexion(etat => {
@@ -135,9 +144,11 @@ export function monterJoueursConsole(liste, dialogue, contexte, { repli } = {}) 
 			vue = nouvelleVue;
 			afficherListe();
 		},
+		demanderExclusion,
 		demonter() {
 			envoi?.abort();
 			desabonner();
+			dialogue.removeEventListener('close', oublierLaCible);
 			annuler.removeEventListener('click', fermer);
 			confirmer.removeEventListener('click', exclure);
 			if (dialogue.open) fermer();

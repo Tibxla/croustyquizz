@@ -168,3 +168,24 @@ test('Manette : l’écran d’Exclusion remplace la Manette, sans reprise, et p
 	assert.equal(annonce.querySelectorAll('button').length, 0, 'aucun bouton de reprise');
 	assert.equal(annonce.querySelector('a').getAttribute('href'), '/rejoindre.html');
 });
+
+test('Console : une confirmation annulée ne vise jamais un autre Joueur, quel que soit le déclencheur', async () => {
+	const b = banc();
+	b.changerEtat('synchronisee');
+	b.afficher([LEA, TOM]);
+	b.boutons()[0].click(); // Exclure Léa depuis la liste
+	assert.equal(b.titreDialogue.textContent, 'Exclure Léa ?');
+	b.annuler.click();
+	assert.equal(b.dialogue.open, false);
+
+	b.module.demanderExclusion(TOM.id, TOM.pseudo, b.boutons()[1]); // Exclure Tom depuis les Signalements
+	assert.equal(b.titreDialogue.textContent, 'Exclure Tom ?');
+	b.afficher([LEA, TOM]); // un événement de la Soirée n'efface pas une confirmation ouverte par les Signalements
+	assert.equal(b.dialogue.open, true);
+	b.confirmer.click();
+	assert.equal(b.appels.length, 1);
+	assert.deepEqual(b.appels[0].args.slice(0, 2), ['PUT', '/api/soirees/s-1/exclusions/j-tom']);
+	b.appels[0].resoudre({ statut: 204, corps: null });
+	await terminerMicrotaches();
+	b.module.demonter();
+});

@@ -69,11 +69,12 @@ function dependances(nom, vues = new Set(), exclus = new Set()) {
 // Le texte des Propositions de titre ne sort que vers la Console, pour l'arbitrage du Blind test.
 const interditsParVue = {
   salle: ['FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg', 'InvitationEnAttente', 'InvitationEmise',
-    'InvitationRecue', 'InvitationRecueFreestyle', 'AccordEnregistrement', 'AccuseAccordEnregistrement', 'PropositionJugee'],
+    'InvitationRecue', 'InvitationRecueFreestyle', 'AccordEnregistrement', 'AccuseAccordEnregistrement', 'PropositionJugee',
+    'SignalementGroupe'],
   console: ['ParolesDuPassage', 'InvitationEmise', 'InvitationRecue', 'InvitationRecueFreestyle',
     'AccordEnregistrement', 'AccuseAccordEnregistrement'],
   joueur: ['LectureDeChanson', 'ParolesDuPassage', 'FichierAudioLocal', 'PhotoEnAttente', 'ImageJpeg',
-    'InvitationEnAttente', 'PropositionJugee'],
+    'InvitationEnAttente', 'PropositionJugee', 'SignalementGroupe'],
 };
 const secretsCommuns = ['QuestionPreparee', 'QuestionSaisie', 'Csrf', 'AccesJoueur', 'AccesEcran', 'ConnexionAnimateur',
   'AppairageEcranDeSalle', 'AccesEcranDeSalle',
@@ -164,7 +165,7 @@ assert.ok(Object.values(asynchrone.operations).every((operation) => operation.ac
 const nomsParcours = ['quiz', 'karaoke', 'passage-karaoke', 'pilotage-automatique', 'vote-karaoke',
   'musique-attente', 'blindtest', 'pilotage-manuel', 'photos', 'freestyle', 'freestyle-a-plusieurs', 'delegation',
   'invitations-karaoke', 'enregistrement-karaoke', 'ecran-installe', 'campagnes-sms', 'contacts', 'heure-de-fin',
-  'exclusion', 'equipes', 'assistant'];
+  'exclusion', 'equipes', 'assistant', 'signalements'];
 const parcours = await Promise.all(nomsParcours.map(async nom => ({
   nom, exemples: await lire(`exemples/parcours-${nom}.yaml`),
 })));
