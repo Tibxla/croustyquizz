@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Assistant du Lieu · CroustyQuizz</title>
+	<link rel="stylesheet" href="/css/croustyquizz.css">
+	<link rel="stylesheet" href="/css/compte.css">
+	<script type="module" src="/js/cles-assistant.mjs"></script>
+</head>
+<body>
+	<header class="entete">
+		<a class="marque" href="/" aria-label="CroustyQuizz, accueil">Crousty<span class="marque__accent">Quizz</span></a>
+		<div data-menu-compte></div>
+	</header>
+
+	<main class="compte compte--large">
+		<a class="compte__retour" href="/soirees.html"><span class="icone icone--retour" aria-hidden="true"></span>Soirées du Lieu</a>
+		<section class="panneau" aria-labelledby="titre">
+			<div class="salles__entete">
+				<h1 id="titre">Assistant du Lieu</h1>
+				<button id="generer-cle" type="button" class="bouton bouton--action" hidden><span class="icone icone--ajouter" aria-hidden="true"></span>Générer une Clé</button>
+			</div>
+			<p class="compte__intro">Ton Assistant (Claude, ChatGPT…) prépare des Soirées pour ton Lieu : il crée les Soirées et leurs Manches, rédige les Questions et choisit les Morceaux. Génère une Clé, puis colle-la dans ton Assistant. Il ne peut ni modifier ni supprimer ce qui existe.</p>
+			<p id="cles-statut" class="envoi" role="status">Chargement des Clés…</p>
+
+			<form id="formulaire-cle" class="compte__formulaire salles__formulaire" aria-labelledby="saisie-titre" hidden>
+				<h2 id="saisie-titre">Générer une Clé</h2>
+				<div class="champ">
+					<label for="nom-cle">Nom de la Clé</label>
+					<input id="nom-cle" type="text" required maxlength="60" placeholder="Claude de Camille" aria-describedby="nom-cle-aide saisie-erreur">
+					<p id="nom-cle-aide" class="compte__intro">Pour la reconnaître plus tard, par exemple l’Assistant et la personne qui l’utilise.</p>
+					<p id="saisie-erreur" class="champ--erreur" role="alert" hidden></p>
+				</div>
+				<div class="salles__actions">
+					<button id="valider-cle" type="submit" class="bouton bouton--action">Générer</button>
+					<button id="annuler-saisie" type="button" class="bouton">Annuler</button>
+				</div>
+			</form>
+
+			<div id="cle-generee" class="compte__formulaire salles__formulaire" hidden>
+				<h2 id="cle-generee-titre" tabindex="-1">Copie la Clé maintenant</h2>
+				<p class="compte__intro">Elle ne sera plus jamais affichée. Colle-la dans les réglages de ton Assistant ; si tu la perds, révoque-la et génères-en une autre.</p>
+				<div class="champ">
+					<label for="secret-cle">Clé d’Assistant</label>
+					<input id="secret-cle" type="text" readonly spellcheck="false" autocomplete="off">
+				</div>
+				<p id="copie-statut" class="envoi" role="status" hidden></p>
+				<div class="salles__actions">
+					<button id="copier-cle" type="button" class="bouton bouton--action">Copier la Clé</button>
+					<button id="fermer-cle" type="button" class="bouton">J’ai copié la Clé</button>
+				</div>
+			</div>
+
+			<ul id="liste-cles" class="salles__liste" role="list" aria-label="Clés d’Assistant du Lieu" hidden></ul>
+			<noscript>Active JavaScript pour gérer les Clés d’Assistant du Lieu.</noscript>
+		</section>
+	</main>
+
+	<dialog id="confirmation-revocation" class="dialogue" aria-labelledby="revocation-titre" aria-describedby="revocation-consigne">
+		<h2 id="revocation-titre">Révoquer la Clé</h2>
+		<p id="revocation-consigne"></p>
+		<p id="revocation-erreur" class="champ--erreur" role="alert" hidden></p>
+		<div class="salles__actions">
+			<button id="annuler-revocation" type="button" class="bouton" autofocus>Annuler</button>
+			<button id="valider-revocation" type="button" class="bouton bouton--retrait">Révoquer la Clé</button>
+		</div>
+	</dialog>
+</body>
+</html>
