@@ -8,6 +8,8 @@
 
 **Des soirées Quiz, Blind test, Karaoké et Freestyle pour les bars, jouées depuis le téléphone de chaque client.**
 
+> Le développement est figé pour l'instant à la [version 1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0), livrée pour le rendu final du M1 MIAGE. Il sera peut-être repris plus tard.
+
 L'animateur pilote la soirée depuis un ordinateur, la salle suit sur la télé, et chaque client joue en scannant un QR code. Personne n'installe d'application ni ne crée de compte pour jouer.
 Pour organiser une Soirée, l'Animateur se connecte au compte de son Lieu.
 
@@ -32,18 +34,21 @@ Une Soirée se joue sur trois écrans qui restent synchronisés en temps réel.
 
 | Mode | Le principe | État |
 |---|---|---|
+| **Quiz** | Une question, quatre propositions sur les téléphones, un délai. La bonne réponse n'apparaît qu'à la fin du délai, et les plus rapides gagnent le plus de points. | Jouable, en Solo ou en Équipe |
+| **Blind test** | Un extrait démarre, le premier qui buzze propose le titre et l'artiste. Les fautes de frappe et les articles sont tolérés, et l'animateur peut trancher. En Équipe, celui qui buzze répond pour toute sa table. | Jouable, en Solo ou en Équipe |
 | **Karaoké** | Les clients choisissent une chanson depuis leur téléphone et prennent leur place dans la file d'attente, seuls ou à plusieurs. La télé affiche les paroles synchronisées, puis la salle note chaque passage. Palmarès en fin de Manche. | Jouable |
-| **Blind test** | Un extrait démarre, le premier qui buzze propose le titre et l'artiste. Les fautes de frappe et les articles sont tolérés, et l'animateur peut trancher. | Jouable |
-| **Freestyle** | Un instrumental, une grille de mots qui riment, et chacun son couplet. La salle vote pour le meilleur. | En cours d'intégration |
-| **Quiz** | Des questions à choix sur les téléphones, des points pour les plus rapides. | En cours de développement |
+| **Freestyle** | Une instrumentale, une grille de mots qui riment au tempo, et chacun son couplet. La salle note ou vote pour le meilleur. | Jouable |
 
-Une Soirée enchaîne plusieurs Manches, du même mode ou non. À la fin, un Podium final récompense les meilleurs joueurs de toute la soirée.
+Une Soirée enchaîne plusieurs Manches, du même mode ou non. Les points du Quiz et du Blind test vont au Classement général, par Joueur ou par Équipe, et un Podium final récompense les meilleurs. Les notes du public au Karaoké et au Freestyle vont dans un Palmarès à part.
 
 ## Pensé pour un vrai bar
 
 - **Rien à installer** : une page web sur le téléphone, ouverte par un QR code ou un code de six caractères.
 - **Temps réel** : un buzz ou un vote apparaît à l'instant sur la télé et sur la Console, et un téléphone qui perd le réseau retrouve la partie en cours.
-- **Pilotage manuel ou automatique** : en Pilotage Automatique, la soirée enchaîne seule les passages et les Manches, et le gérant peut servir au comptoir.
+- **Pilotage manuel, automatique ou en libre-service** : en Pilotage Automatique, la soirée enchaîne seule les passages et les Manches, et le gérant peut servir au comptoir. Dans une box louée par un groupe, les joueurs pilotent eux-mêmes depuis leurs téléphones, jusqu'à l'heure de fin prévue.
+- **Plusieurs salles** : un Lieu peut animer une Soirée dans la grande salle et une autre dans une box, chacune avec sa télé.
+- **Un Assistant pour préparer** : le gérant peut confier la préparation d'une Soirée à son assistant d'IA (Claude ou un autre client MCP), avec une clé qu'il génère et révoque depuis la Console.
+- **Modération** : un joueur peut signaler un pseudo, et l'animateur classe sans suite, demande un changement de pseudo ou exclut.
 - **Musique libre fournie** : une Bibliothèque de base de morceaux sous licence libre (Musique d'attente, chansons de karaoké avec leurs paroles), avec le crédit de chaque titre affiché. Le bar peut aussi utiliser ses propres fichiers.
 - **Tenue en charge** : le vote d'un passage est testé avec soixante téléphones à la fois.
 
@@ -73,7 +78,7 @@ flowchart LR
 - **Temps réel** : WebSocket et STOMP. Chaque écran reçoit sa propre vue, sans rien de ce qu'il ne doit pas voir : la réponse d'un Blind test ne quitte jamais la Console avant la Révélation.
 - **Front** : HTML, CSS et JavaScript servis par Spring Boot, sans framework ni étape de build.
 - **Contrats d'abord** : chaque échange HTTP et chaque événement est décrit dans [`docs/api/`](docs/api/README.md) (OpenAPI et AsyncAPI). Les tests comparent les réponses à ces contrats, et la CI valide leurs exemples.
-- **Qualité** : près d'un millier de tests Java exécutés à chaque build (avec un PostgreSQL jetable par Testcontainers), plusieurs centaines de tests JavaScript, la couverture mesurée par JaCoCo et des alertes PMD bloquantes. Les décisions d'architecture sont consignées dans [`docs/adr/`](docs/adr/).
+- **Qualité** : 1 610 tests Java exécutés à chaque build (avec un PostgreSQL jetable par Testcontainers), 753 tests JavaScript, 95 % des lignes couvertes selon JaCoCo et des alertes PMD bloquantes. Les décisions d'architecture sont consignées dans [`docs/adr/`](docs/adr/).
 
 ## Lancer le projet
 
@@ -96,9 +101,9 @@ Projet de groupe du M1 MIAGE de l'Université Paris Nanterre.
 
 | Étudiant | Compte | Fonctionnalité majeure |
 |---|---|---|
-| Thibaud Thomas-Lamotte | [Tibxla](https://github.com/Tibxla) | Karaoké : file d'attente, passages, paroles synchronisées et Vote du public |
-| Harris Hamadache | [Piyakabib](https://github.com/Piyakabib) | Quiz : questions, réponses, correction et calcul des points |
-| Rayen Ndiaye | [nRayen](https://github.com/nRayen) | Blind test : morceaux, buzz, correction et calcul des points |
+| Thibaud Thomas-Lamotte | [Tibxla](https://github.com/Tibxla) | Socle des Manches et temps réel, Karaoké, Freestyle, Lieu, Salles et pilotages |
+| Harris Hamadache | [Piyakabib](https://github.com/Piyakabib) | Quiz et Signalements |
+| Rayen Ndiaye | [nRayen](https://github.com/nRayen) | Blind test, Format Équipe et Assistant de l'Animateur |
 
 ## Pour aller plus loin
 
