@@ -160,7 +160,7 @@ En recette, recharger la télé en plein Karaoké faisait revenir les paroles, m
 
 **Quiz, 60 secondes.** Harris commente le film muet. Alizé, Noé et Sami répondent à une Question de basket. Alizé et Sami trouvent la même réponse, mais Alizé, plus rapide, gagne 91 points contre 63. La télé ne montre la bonne réponse qu’à la fin du délai. Au Classement général, Alizé termine devant Noé et Sami.
 
-**Freestyle, 55 secondes.** Thibaud suit le Passage de Camille sur « Dernier métro » (CroustyQuizz, licence MIT). Une fois appelée, elle confirme sur sa Manette. La salle suit la Grille de rimes au tempo. Noé lui donne cinq sur cinq. À la fin de la Manche, la note de Camille apparaît au Palmarès.
+**Freestyle, 55 secondes.** Thibaud commente le film muet. Il suit le Passage de Camille sur « Dernier métro » (CroustyQuizz, licence MIT). Une fois appelée, elle confirme sur sa Manette. La salle suit la Grille de rimes au tempo. Noé lui donne cinq sur cinq. À la fin de la Manche, la note de Camille apparaît au Palmarès.
 
 ## Fichiers de remise
 

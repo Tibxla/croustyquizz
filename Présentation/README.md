@@ -1,6 +1,6 @@
 # Présenter CroustyQuizz en visio
 
-Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet **avec son audio** et avance les pages pour le groupe. Sur l’écran privé, garder le conducteur oral de l’équipe, qui n’est pas versionné dans le dépôt. Le [PDF de projection](soutenance-v1.0.0.pdf) compte quinze pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
+Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet et avance les pages pour le groupe. Les trois films sont muets : chaque intervenant commente le sien en direct. Sur l’écran privé, garder le conducteur oral de l’équipe, qui n’est pas versionné dans le dépôt. Le [PDF de projection](soutenance-v1.0.0.pdf) compte quinze pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
 
 Les flèches changent de page, les touches Début et Fin vont à la première et à la dernière. Le bouton « Plein écran » agrandit la présentation. Les images, les polices et les trois films sont dans le dépôt.
 
@@ -24,7 +24,7 @@ Ouvrir le diaporama en plein écran. Au repère convenu, cliquer sur le bouton d
 | 0:44 · Révélation | 0:42 · Question de musique, Noé choisit Queen | 0:40 · note de Noé |
 | 0:50 · classement, puis Podium par Équipe | 0:52 · Alizé en tête du Classement général | 0:47 · fin du vote, puis Palmarès |
 
-Rayen et Harris commentent chacun 60 secondes de film muet. À 4:50, Rayen passe à la diapo 5 pour Harris. À 7:45, Harris passe à la diapo 8 sur les versions. Thibaud commente les 55 secondes de Freestyle et laisse entendre l’Instrumentale pendant la Grille. À 13:40, passer au tableau des contributions.
+Rayen, Harris et Thibaud commentent chacun leur film muet. À 4:50, Rayen passe à la diapo 5 pour Harris. À 7:45, Harris passe à la diapo 8 sur les versions. Thibaud commente les 55 secondes de Freestyle. À 13:40, passer au tableau des contributions.
 
 En cas de problème de lecture, ouvrir le film local correspondant. Si le partage saccade, montrer l’affiche du PDF. En page 4, Rayen peut expliquer pourquoi Camille perd le Buzz quand Alizé se trompe. En page 7, Harris peut montrer les deux votes pour « 5 » en salle et les 91 points sur la Manette d’Alizé. En page 14, Thibaud peut désigner le deuxième temps de la mesure, puis raconter le vote de Noé. [Film du Blind test](demo-soutenance.mp4) · [Film du Quiz](demo-quiz.mp4) · [Film du Freestyle](demo-freestyle.mp4)
 
@@ -41,7 +41,7 @@ Pour mettre à jour le PDF des diapositives, imprimer `index.html` depuis Chrome
 
 ## Crédits
 
-Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Le film de Freestyle utilise « Dernier métro » de CroustyQuizz, à 120 BPM, sous licence MIT. La musique a été synchronisée au montage. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
+Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Le film de Freestyle montre « Dernier métro » de CroustyQuizz, à 120 BPM, sous licence MIT. Les films sont muets. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
 
 ## Lancer une partie de Karaoké ou de Freestyle en direct
 
