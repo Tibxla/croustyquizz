@@ -1,12 +1,12 @@
 # CroustyQuizz · Conducteur de la soutenance
 
-**15 minutes, deux films et passages de micro compris.** Une personne partage l’onglet du diaporama et avance les pages. Partager aussi le son de l’onglet pour le Freestyle. Les indications en italique sont pour la régie.
+**15 minutes, trois films et passages de micro compris.** Une personne partage l’onglet du diaporama et avance les pages. Partager aussi le son de l’onglet pour le Freestyle. Les indications en italique sont pour la régie.
 
 | Temps cumulé | Voix | Diapos | Repère de sortie |
 |---|---|---|---|
 | 0:00 à 5:00 | Rayen Ndiaye | 1 à 4 | À 3:50, Rayen lance son Blind test muet. À 5:00, Harris reprend sur le Podium. |
-| 5:00 à 10:00 | Harris Hamadache | 5 à 8 | Harris présente les Signalements, puis le Quiz sur sa branche. Après la mise en recette, il passe le micro à Thibaud. |
-| 10:00 à 15:00 | Thibaud Thomas-Lamotte | 9 à 14 | À 12:45, Thibaud lance son Freestyle avec le son. Après les contributions et la déclaration d’IA, fin à 15:00. |
+| 5:00 à 10:00 | Harris Hamadache | 5 à 9 | À 6:45, Harris lance son Quiz muet. À 7:45, il reprend sur les versions. À 10:00, il passe le micro à Thibaud. |
+| 10:00 à 15:00 | Thibaud Thomas-Lamotte | 10 à 15 | À 12:45, Thibaud lance son Freestyle avec le son. Après les contributions et la déclaration d’IA, fin à 15:00. |
 
 ## 1 · Rayen · 0:00 à 0:45 · Un jeudi soir au bar
 
@@ -52,45 +52,60 @@ Si deux voisins reconnaissent le morceau, celui qui obtient la main répond pour
 
 *À 4:50, retour au cadre. Avancer sur les résultats.* Harris, Noé vient de gagner des points pour sa table. Et quand Alizé prend le micro, qu’est-ce qu’on compte ?
 
-## 5 · Harris · 5:00 à 5:55 · Lire les résultats
+## 5 · Harris · 5:00 à 5:45 · Lire les résultats
 
-À gauche, les cent points d’Alizé en Solo. Dans le film, les points allaient à sa table. Thibaud a intégré ce calcul au Classement général.
+À gauche, Alizé a gagné cent points en Solo. Dans le film, les points allaient à la table. Thibaud a intégré ce calcul au Classement général. À droite, un spectateur a donné cinq sur cinq à Alizé pour son impro sur « Éclat ». Cette note va au Palmarès du Freestyle.
 
-À droite, Alizé a improvisé sur « Éclat ». Un spectateur lui a donné cinq sur cinq. La note compte au Palmarès du Freestyle. Elle garde ses cent points du Blind test.
+Son pseudo apparaît des deux côtés. J’ai ajouté le Signalement depuis la Manette. Si un pseudo pose problème, l’Animateur peut classer sans suite, demander au Joueur de le changer ou utiliser l’Exclusion que Rayen avait déjà livrée.
 
-Vous voyez son pseudo des deux côtés. Si un Joueur trouve un pseudo déplacé, il peut le signaler depuis sa Manette. C’est la fonctionnalité que j’ai livrée. L’Animateur peut classer sans suite, demander au Joueur de changer de pseudo pour rejouer, ou utiliser l’Exclusion que Rayen avait déjà livrée.
+## 6 · Harris · 5:45 à 6:40 · Une Réponse pour toute la table
 
-## 6 · Harris · 5:55 à 7:30 · Une Question sur ma branche
+*Montrer le point d’interrogation à gauche, puis la Correction à droite.*
 
-*Montrer la Question, le trait du délai, puis la correction à droite.*
+J’ai choisi une banque locale de Questions en français. Vous avez quatre propositions sur votre Manette. En Équipe, si Alizé répond la première, son choix engage aussi Camille. Un Joueur qui n’a pas rejoint de table doit d’abord choisir son Équipe.
 
-Pour le Quiz, j’ai comparé plusieurs sources de Questions en français. On a retenu une banque locale pour pouvoir jouer sans contacter un site extérieur. J’ai consigné ce choix dans l’ADR 0008. Le jeu reste sur ma branche. L’Animateur y ouvre une Question. Chaque Joueur lit les choix sur sa Manette et répond pendant le délai. Si la table derrière vous hésite encore, elle pourrait copier la réponse sur la télé. La salle découvre donc la correction à la fin du délai.
+En pilotage manuel, l’Animateur garde la Correction à l’écran aussi longtemps qu’il le souhaite. En Automatique, la Question suivante s’ouvre toute seule. Même après un redémarrage du serveur, on retrouve la Question en cours et les Réponses reçues.
 
-J’ai proposé trois façons de départager les Joueurs. À la rapidité, deux bonnes réponses peuvent rapporter des scores différents. Avec les points fixes, les deux Joueurs gagnent autant. En élimination, une erreur ou une absence de réponse sort le Joueur pour le reste de la Manche.
+Dans le film, chacun joue pour soi. Une bonne réponse vaut entre 50 et 100 points. Regardez quand Alizé et Sami appuient sur leur Manette.
 
-Mes deux propositions, la 147 et la 156, restent ouvertes. Dans la v1.0.0, le gérant choisit entre le Blind test, le Karaoké et le Freestyle.
+## 7 · Harris · 6:40 à 7:45 · Qui a répondu le plus vite ?
 
-## 7 · Harris · 7:30 à 8:25 · Retrouver une version
+*Afficher la diapo. À 6:45, Harris lance le film muet et garde le micro. Les repères partent de la première image.*
+
+### Repères du Quiz
+
+| Temps du film | Repère à l’image | Commentaire de Harris |
+|---|---|---|
+| 0:00 à 0:08 | Deux Questions sur la Console, trois pseudos en salle | « J’ai développé ce Quiz. Les trois Joueurs sont là. J’ai préparé deux Questions. Je lance la Soirée. » |
+| 0:08 à 0:23 | Question de basket, puis gros plan sur la Manette de Sami | « Au basket, combien de joueurs par équipe sur le terrain ? Alizé choisit cinq. Noé choisit sept. Sami hésite encore. Il choisit cinq. Ses quatre boutons se verrouillent. » |
+| 0:23 à 0:32 | La salle coche « 5 ». Chaque Manette affiche son résultat. | « Le délai est écoulé. La salle découvre la bonne réponse. Deux Joueurs ont trouvé. Chacun voit son résultat sur son téléphone. » |
+| 0:32 à 0:42 | Les gains d’Alizé et de Sami côte à côte | « Même réponse, mais regardez les points. Alizé a répondu plus vite. Elle gagne 91 points. Sami en gagne 63. » |
+| 0:42 à 0:52 | Question de musique, puis clôture sur la Console | « Qui chante Bohemian Rhapsody ? Noé choisit Queen. Je clôture la Question. Il gagne 84 points. » |
+| 0:52 à 1:00 | Classement général sur l’Écran de salle | « Je termine la Manche. Noé remonte à la deuxième place. Alizé garde la tête avec 91 points. » |
+
+*À 7:45, avancer aux versions.*
+
+## 8 · Harris · 7:45 à 8:35 · Retrouver une version
 
 Le 18 novembre, on pouvait déjà lancer une Manche et faire communiquer les écrans. C’est le premier jalon, v0.1.0.
 
 Le 25 novembre, on pouvait suivre une Chanson de Karaoké depuis la File d’attente jusqu’au vote du public. Le Blind test avait ses règles côté serveur. Il restait à les relier aux téléphones et à la télé.
 
-La version finale réunit les trois modes. Le gérant peut programmer un Blind test en Équipe et réserver une autre Salle pour un groupe. Sur GitHub, chaque tag permet au jury de retrouver le code d’un jalon. Entre deux tags, regardons ce qu’il a fallu pour mettre les écrans de Rayen en recette.
+La version finale réunit les quatre modes. Sur GitHub, chaque tag permet de retrouver le code du jalon. Pour voir comment on passait d’une version à l’autre, prenons une correction sur les écrans de Rayen.
 
-## 8 · Harris · 8:25 à 10:00 · De la PR à la recette
+## 9 · Harris · 8:35 à 10:00 · De la PR à la recette
 
-Rayen prend l’issue 178, ouvre sa branche et décrit dans la PR 212 ce qu’il a essayé. Au gel, on comptait 175 issues et 189 PR fusionnées dans le dépôt. À chaque envoi sur la PR, GitHub teste le jeu et les échanges entre écrans. Il vérifie le format des commits. CodeQL analyse le code. Quand il signale un problème, le bot de sécurité peut laisser un commentaire sur la ligne concernée. Dependabot, lui, ouvre des PR pour les mises à jour des dépendances.
+Rayen prend l’issue 178, ouvre sa branche et décrit ses essais dans la PR 212. Au gel, on comptait 175 issues et 189 PR fusionnées. À chaque envoi, GitHub teste le jeu et les échanges entre écrans. Il vérifie le format des commits. CodeQL analyse le code. Dependabot ouvre les demandes de mise à jour des dépendances.
 
 Regardez « Activer le son ». Pendant sa relecture, Thibaud a vu que la télé demandait de cliquer sur un bouton qui avait disparu. Il a demandé une correction à Rayen, puis il a approuvé. Les relectures tournent entre nous. Rayen relit mes PR, Thibaud celles de Rayen, et je relis celles de Thibaud.
 
 Après la fusion sur develop, les tests repassent. Les badges du dépôt affichent les dernières mesures. Quand les tests et les contrats passent, la recette se met à jour et on peut essayer la correction ensemble. Thibaud, une fois le son revenu, qui lance la Manche suivante ?
 
-## 9 · Thibaud · 10:00 à 10:35 · Retour au comptoir
+## 10 · Thibaud · 10:00 à 10:35 · Retour au comptoir
 
 En Manuel, le gérant peut attendre qu’une table ait fini de discuter avant de lancer la suite. En Automatique, les Manches s’enchaînent pendant le service. Dans la box, les Joueurs peuvent piloter eux-mêmes la séance en Libre-service. À l’Heure de fin prévue pour la réservation, ils voient leur Podium. Le gérant peut ensuite proposer aux clients qui le souhaitent de devenir Contacts du Lieu.
 
-## 10 · Thibaud · 10:35 à 11:20 · Du Buzz aux trois écrans
+## 11 · Thibaud · 10:35 à 11:20 · Du Buzz aux trois écrans
 
 *Suivre le geste de gauche à droite, puis désigner la Manette et la salle.*
 
@@ -98,7 +113,7 @@ Reprenons le Buzz de Rayen. Si deux téléphones buzzent presque ensemble, leurs
 
 L’Animateur garde le pilotage sur la Console. La télé montre le pseudo. Seule la personne qui a la main voit les champs où écrire le titre et l’artiste. Si son téléphone perd le réseau, il retrouve l’état de la Manche en se reconnectant.
 
-## 11 · Thibaud · 11:20 à 12:10 · Les outils derrière le Buzz
+## 12 · Thibaud · 11:20 à 12:10 · Les outils derrière le Buzz
 
 Avec Spring Boot, on livre le serveur Java et les pages HTML et JavaScript dans la même application. Le navigateur garde une connexion WebSocket ouverte. Grâce à STOMP, chaque écran reçoit la vue qui lui est destinée.
 
@@ -106,11 +121,11 @@ Flyway applique à PostgreSQL les changements de schéma d’une version à l’
 
 Pour livrer, on construit une image Docker. GitHub Actions relance les tests sur le tag. Render héberge la recette et la production, chacune avec sa base chez Neon.
 
-## 12 · Thibaud · 12:10 à 12:40 · Du chant à l’improvisation
+## 13 · Thibaud · 12:10 à 12:40 · Du chant à l’improvisation
 
 Au Karaoké, la personne au micro suit les paroles de la Chanson. Dans le Freestyle que j’ai développé, elle choisit une Instrumentale et invente son texte. La télé marque les temps et lui donne des mots pour rimer. Les deux modes partagent la File d’attente. Regardez maintenant ce qui se passe entre l’inscription de Camille et la note du public.
 
-## 13 · Thibaud · 12:40 à 13:45 · Le Passage de Camille
+## 14 · Thibaud · 12:40 à 13:45 · Le Passage de Camille
 
 *Afficher la diapo. À 12:45, lancer le film avec le son de l’onglet. Thibaud garde le micro. Les repères partent de la première image.*
 
@@ -128,11 +143,11 @@ Au Karaoké, la personne au micro suit les paroles de la Chanson. Dans le Freest
 
 *À 13:40, retour au cadre. Avancer au tableau des auteurs.*
 
-## 14 · Thibaud · 13:45 à 15:00 · Les auteurs, les agents et la remise
+## 15 · Thibaud · 13:45 à 15:00 · Les auteurs, les agents et la remise
 
 *Laisser quelques secondes pour lire les trois lignes.*
 
-Rayen a porté le Blind test en Équipe et l’Assistant qui prépare la Soirée. Harris a livré le traitement des Signalements et documenté le choix des Questions en français. À droite, vous retrouvez son Quiz, encore sur sa branche. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Le dossier renvoie aux demandes de fusion de chacun.
+Rayen a porté le Blind test en Équipe et l’Assistant qui prépare la Soirée. Harris a livré la première Manche de Quiz et le traitement des Signalements. Il a aussi documenté le choix des Questions en français. À droite, vous retrouvez les variantes prévues pour la suite. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Le dossier renvoie aux demandes de fusion de chacun.
 
 Pour l’IA, on a tous les trois travaillé avec des assistants de code : Claude Code, Codex ou Antigravity, avec les mêmes consignes partagées dans le dépôt. Ils ont écrit une grande partie du code et des tests. Chacun décide, relit le résultat et répond de ce qu’il fusionne, et chaque demande de fusion est relue par un autre membre. Ces supports aussi ont été préparés comme ça.
 
