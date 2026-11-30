@@ -88,6 +88,39 @@ class ServiceProgramme {
 		}));
 	}
 
+	/**
+	 * Ajout par l'Assistant du Lieu (ADR 0016) : sans Acteur ni clé d'envoi, en Préparation ou Ouverte seulement,
+	 * même en Libre-service. Une Soirée d'un autre Lieu est introuvable.
+	 */
+	ProjectionManche ajouterPourLeLieu(UUID lieuId, UUID soireeId, DemandeDeManche demande) {
+		lecture.executeWithoutResult(statut -> {
+			Soiree soiree = duLieu(soirees.findById(soireeId), lieuId);
+			verifierModifiable(soiree, socle.depot().deLaSoiree(soireeId));
+		});
+		AjoutDeManche ajout = preparerAjout(soireeId, demande.mode(),
+				demande.reglages() == null ? reglagesParDefaut(demande.mode()) : demande.reglages());
+		return socle.verrous().executer(soireeId, () -> transaction.execute(statut -> {
+			Soiree soiree = duLieu(soirees.verrouiller(soireeId), lieuId);
+			verifierModifiable(soiree, socle.depot().deLaSoiree(soireeId));
+			ajout.enregistrer(socle.depot());
+			var manche = ProjectionManche.de(ajout.manche(), socle.json());
+			socle.vues().publier(soireeId, new Accepte(manche, destinations(soiree), "programme-modifie", 201));
+			return manche;
+		}));
+	}
+
+	/** Programme d'une Soirée, dans l'ordre de jeu. */
+	List<ProjectionManche> programme(UUID soireeId) {
+		return lecture.execute(statut -> socle.depot().deLaSoiree(soireeId).stream()
+				.sorted(java.util.Comparator.comparingInt(ManchePersistante::getPositionProgramme))
+				.map(manche -> ProjectionManche.de(manche, socle.json())).toList());
+	}
+
+	private static Soiree duLieu(java.util.Optional<Soiree> soiree, UUID lieuId) {
+		return soiree.filter(trouvee -> lieuId.equals(trouvee.getLieuId())).orElseThrow(() ->
+				new Refuse(404, "RESSOURCE_INTROUVABLE", "Cette Soirée n’existe pas dans ce Lieu.").exception());
+	}
+
 	private ResultatDeCommande verifierAvantAjout(Acteur acteur, EnvoiDeCommande envoi) {
 		verifierAccesAjout(acteur);
 		var precedent = retrouver(envoi);
