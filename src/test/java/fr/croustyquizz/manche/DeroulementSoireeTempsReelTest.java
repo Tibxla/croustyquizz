@@ -46,7 +46,7 @@ import fr.croustyquizz.tempsreel.RegistreAbonnements;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "croustyquizz.quiz.actif=false")
 @ActiveProfiles("recette")
 @Import({TestcontainersConfiguration.class, SocleMancheJpaTest.Configuration.class})
 class DeroulementSoireeTempsReelTest {

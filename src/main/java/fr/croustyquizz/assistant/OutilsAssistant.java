@@ -17,6 +17,7 @@ import org.springframework.stereotype.Component;
 
 import fr.croustyquizz.blindtest.Morceau;
 import fr.croustyquizz.blindtest.ServiceSelection;
+import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.RefusDeCommande;
 import fr.croustyquizz.soiree.Format;
@@ -97,8 +98,12 @@ public class OutilsAssistant {
 			@McpToolParam(description = "Réglages du Mode de jeu ; obligatoires pour le Freestyle.", required = false)
 			Map<String, Object> reglages) {
 		return repondre(() -> {
+			String modeChoisi = texte(mode);
+			if (ModeDeJeu.QUIZ.name().equals(modeChoisi) && reglages != null) {
+				throw new Refuse(409, "ETAT_INCOMPATIBLE", "Ce Mode de jeu n'est pas encore disponible.").exception();
+			}
 			var demande = new LinkedHashMap<String, Object>();
-			demande.put("mode", texte(mode));
+			demande.put("mode", modeChoisi);
 			if (reglages != null) {
 				demande.put("reglages", reglages);
 			}

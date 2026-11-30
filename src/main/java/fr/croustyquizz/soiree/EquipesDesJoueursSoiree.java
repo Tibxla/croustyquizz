@@ -23,8 +23,14 @@ class EquipesDesJoueursSoiree implements EquipesDesJoueurs {
 
 	@Override
 	@Transactional(readOnly = true)
+	public boolean formatEquipe(UUID soireeId) {
+		return soirees.findById(soireeId).filter(soiree -> soiree.getFormat() == Format.EQUIPE).isPresent();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Map<UUID, UUID> equipeParJoueur(UUID soireeId) {
-		if (soirees.findById(soireeId).filter(soiree -> soiree.getFormat() == Format.EQUIPE).isEmpty()) {
+		if (!formatEquipe(soireeId)) {
 			return Map.of();
 		}
 		Map<UUID, UUID> equipes = new HashMap<>();
