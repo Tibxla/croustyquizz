@@ -1,6 +1,6 @@
 # Assistant de l'Animateur (serveur MCP)
 
-L'Assistant de l'Animateur (Claude, ChatGPT ou tout client MCP) prépare des Soirées pour un Lieu : CroustyQuizz
+L'Assistant de l'Animateur (Claude ou tout client MCP qui sait envoyer une Clé) prépare des Soirées pour un Lieu : CroustyQuizz
 expose un serveur MCP, l'Assistant rédige, CroustyQuizz vérifie et range avec les règles de la Console (ADR 0002).
 Son périmètre est fixé par l'ADR 0016 : il agit pour le Lieu de sa Clé, ajoute et consulte, sans jamais modifier ni
 supprimer, et ne prépare qu'une Soirée en Préparation ou Ouverte.
@@ -19,10 +19,59 @@ La gestion des Clés, elle, est une API HTTP décrite dans `docs/api/` (ADR 0003
   (Streamable HTTP, protection contre le DNS rebinding). Un client MCP n'en envoie pas.
   Au-delà de 120 requêtes puis 2 par seconde depuis une adresse IP : `429 TROP_DE_REQUETES`
   (`docs/api/README.md`, « Limite de requêtes »).
-- Le serveur n'existe que si `croustyquizz.assistant.actif` vaut `true` (dev et recette jusqu'à #365) ; sinon `/mcp`
-  répond 404.
+- Le serveur est actif partout. `croustyquizz.assistant.actif=false` (variable `CROUSTYQUIZZ_ASSISTANT_ACTIF=false`,
+  dans les variables du service Render ou dans `.env`, que `compose.prod.yaml` transmet) le retire sans changer de
+  code : `/mcp` et les routes des Clés répondent alors 404.
 
-La procédure pas à pas pour Claude et ChatGPT, avec la vidéo de secours, arrive avec #365.
+## Relier son Assistant, pas à pas
+
+1. **Générer une Clé.** Dans la Console, menu du compte, « Assistant du Lieu ». Donner un nom à la Clé (par exemple
+   « Claude de Camille »), la générer, puis la copier : elle ne sera plus affichée. La page donne aussi l'adresse du
+   serveur, `https://<serveur>/mcp` (en recette : `https://croustyquizz-recette.onrender.com/mcp`).
+2. **Déclarer le serveur dans le client MCP**, avec l'en-tête `Authorization: Bearer <Clé>` :
+   - **Claude Code** : la Clé se colle sans écho, pour ne pas rester dans l'historique du shell.
+
+     ```
+     read -rs CLE
+     claude mcp add --transport http croustyquizz https://<serveur>/mcp --header "Authorization: Bearer $CLE"
+     unset CLE
+     ```
+
+     Sous PowerShell 7, lire la Clé avec `$CLE = Read-Host -MaskInput "Clé"`, puis `Remove-Variable CLE`.
+     Claude Code garde ensuite l'en-tête dans sa configuration (`~/.claude.json`) : révoquer la Clé si ce fichier fuit.
+
+   - **Claude Desktop**, par le pont `mcp-remote` (Node.js requis). Dans « Réglages », « Développeur », « Modifier la
+     configuration », ajouter à `claude_desktop_config.json` puis redémarrer Claude Desktop :
+
+     ```json
+     {
+       "mcpServers": {
+         "croustyquizz": {
+           "command": "npx",
+           "args": ["mcp-remote", "https://<serveur>/mcp", "--header", "Authorization:${CLE_CROUSTYQUIZZ}"],
+           "env": { "CLE_CROUSTYQUIZZ": "Bearer <Clé>" }
+         }
+       }
+     }
+     ```
+
+     La Clé passe par une variable d'environnement : sous Windows, un argument qui contient une espace est mal transmis.
+   - **MCP Inspector**, pour vérifier la connexion sans Assistant : `npx @modelcontextprotocol/inspector`, transport
+     « Streamable HTTP », l'adresse du serveur, puis l'en-tête `Authorization` avec `Bearer <Clé>`. « List Tools » doit
+     montrer les sept outils.
+
+   Les connecteurs de claude.ai et de ChatGPT ne s'authentifient que par OAuth : ils ne savent pas envoyer une Clé
+   d'Assistant. Passer par Claude Desktop ou Claude Code.
+3. **Vérifier.** Demander à l'Assistant : « Liste les Soirées de mon Lieu. » Il appelle `lister_soirees`. Une erreur 401
+   veut dire que la Clé est mal copiée ou révoquée : en générer une autre.
+4. **Préparer une Soirée**, par exemple : « Crée la Soirée "Jeudi années 2000", ajoute un Karaoké, puis un Blind test
+   composé de dix tubes des années 2000 que tu choisis toi-même. » L'Animateur la retrouve dans la Console, la relit,
+   puis l'ouvre et la lance comme d'habitude.
+
+Pour couper un Assistant, révoquer sa Clé dans la page « Assistant du Lieu » : il est refusé dès la requête suivante.
+
+**Vidéo de secours** pour la soutenance : la démonstration de ces quatre étapes avec Claude Desktop sur la recette, au
+cas où le réseau ou le client MCP manqueraient le jour J. Lien : à ajouter une fois la vidéo enregistrée.
 
 ## Outils
 

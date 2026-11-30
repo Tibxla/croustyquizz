@@ -14,7 +14,7 @@ spring:
     mcp:
       server:
         # Serveur MCP de l'Assistant (ADR 0002 et 0016) : présent seulement avec l'Assistant, sans état, sous /mcp.
-        enabled: ${croustyquizz.assistant.actif:false}
+        enabled: ${croustyquizz.assistant.actif:true}
         name: croustyquizz
         version: 1.0.0
         protocol: STATELESS
@@ -54,9 +54,9 @@ server:
 
 croustyquizz:
   assistant:
-    # Serveur MCP et Clés d'Assistant (#28, ADR 0016) : coupés par défaut, activés en dev (application-dev.yaml)
-    # et en recette (application-recette.yaml) jusqu'à leur livraison complète (#365).
-    actif: false
+    # Serveur MCP et Clés d'Assistant (#28, ADR 0016), actifs partout depuis #365. false les retire sans
+    # redéployer de code (CROUSTYQUIZZ_ASSISTANT_ACTIF=false) : ni routes des Clés, ni /mcp.
+    actif: true
   contacts:
     adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
   campagnes:

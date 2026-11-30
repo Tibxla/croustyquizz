@@ -16,8 +16,12 @@ export function decrireCle(cle) {
 	return `${cle.prefixe}… · créée par ${cle.creePar} le ${calendrier.format(new Date(cle.creeeLe))} · ${utilisation}`;
 }
 
-export async function monterClesAssistant(document, { copier = texte => navigator.clipboard.writeText(texte) } = {}) {
+export async function monterClesAssistant(document, {
+	copier = texte => navigator.clipboard.writeText(texte), origine = globalThis.location?.origin,
+} = {}) {
 	const element = id => document.getElementById(id);
+	// L'Assistant se connecte à cette adresse, avec la Clé en Bearer (docs/assistant.md).
+	element('adresse-mcp').textContent = `${origine}/mcp`;
 	const liste = element('liste-cles');
 	const statut = element('cles-statut');
 	const generer = element('generer-cle');

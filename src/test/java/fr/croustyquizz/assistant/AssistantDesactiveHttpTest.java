@@ -17,7 +17,7 @@ import fr.croustyquizz.SessionAnimateurHttp;
 import fr.croustyquizz.TestcontainersConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
-/** En production, tant que #28 n'est pas entièrement livrée, l'Assistant n'existe pas (ADR 0016). */
+/** L'interrupteur croustyquizz.assistant.actif retire l'Assistant sans changer de code (ADR 0016). */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "croustyquizz.assistant.actif=false")
 @Import(TestcontainersConfiguration.class)
 class AssistantDesactiveHttpTest {

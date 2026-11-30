@@ -2,7 +2,9 @@
 // sans role="menu" ni navigation aux flèches). Échap le ferme et rend le focus au bouton ; un clic ou un focus hors
 // du menu le ferme sans déplacer le focus.
 import { appelerAvecCsrf } from './api.js';
-import { adresseConnexion, CAMPAGNES_SMS, CONTACTS, ROUTE_SESSION, SALLES_DU_LIEU, SOIREES_DU_LIEU } from './compte.mjs';
+import {
+	adresseConnexion, ASSISTANT_DU_LIEU, CAMPAGNES_SMS, CONTACTS, ROUTE_SESSION, SALLES_DU_LIEU, SOIREES_DU_LIEU,
+} from './compte.mjs';
 
 const LIENS = [
 	[SOIREES_DU_LIEU, 'Soirées du Lieu'],
@@ -10,6 +12,7 @@ const LIENS = [
 	[SALLES_DU_LIEU, 'Salles du Lieu'],
 	[CONTACTS, 'Contacts du Lieu'],
 	[CAMPAGNES_SMS, 'Campagnes SMS'],
+	[ASSISTANT_DU_LIEU, 'Assistant du Lieu'],
 ];
 let compteur = 0;
 
