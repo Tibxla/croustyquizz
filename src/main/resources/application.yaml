@@ -37,8 +37,9 @@ server:
 
 croustyquizz:
   assistant:
-    # Serveur MCP et Clés d'Assistant (#28, ADR 0016) : coupés en production (application-prod.yaml) jusqu'à #365.
-    actif: true
+    # Serveur MCP et Clés d'Assistant (#28, ADR 0016) : coupés par défaut, activés en dev (application-dev.yaml)
+    # et en recette (application-recette.yaml) jusqu'à leur livraison complète (#365).
+    actif: false
   contacts:
     adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
   campagnes:
@@ -93,6 +94,10 @@ croustyquizz:
     inscription-contact:
       rafale: 60
       intervalle: 6s
+    # Par adresse IP, avant toute recherche de Clé d'Assistant : un Assistant enchaîne quelques dizaines d'appels.
+    assistant:
+      rafale: 120
+      intervalle: 500ms
   manche:
     # Transition du Pilotage Automatique entre deux Manches (#123).
     dureeTransitionSecondes: 15

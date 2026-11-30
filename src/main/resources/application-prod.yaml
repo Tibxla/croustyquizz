@@ -11,7 +11,3 @@ spring:
   docker:
     compose:
       enabled: false
-croustyquizz:
-  assistant:
-    # Pas d'Assistant en production tant que #28 n'est pas entièrement livrée (#365) ; la recette le réactive.
-    actif: false
