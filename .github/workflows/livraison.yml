@@ -37,13 +37,18 @@ jobs:
           cache: maven
       - name: Construire et lancer les tests (PostgreSQL via Testcontainers)
         run: ./mvnw -B verify
-      - name: Conserver le JAR exécutable pour la release
+      - name: Joindre les deux PDF du rendu final
+        if: github.ref == 'refs/tags/v1.0.0'
+        run: cp doc/rendu-final/dossier-v1.0.0.pdf Présentation/soutenance-v1.0.0.pdf target/
+      - name: Conserver les fichiers de la release
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v7
         with:
           name: application
           path: |
             target/*.jar
+            target/dossier-v1.0.0.pdf
+            target/soutenance-v1.0.0.pdf
             !target/*-plain.jar
           if-no-files-found: error
 
@@ -102,7 +107,8 @@ jobs:
       - name: Publier le JAR et les notes de version
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          files: target/*.jar
+          # target/ contient uniquement les fichiers de l’artefact téléchargé.
+          files: target/*
           fail_on_unmatched_files: true
           generate_release_notes: true
 
