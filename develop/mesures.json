@@ -1,9 +1,9 @@
 {
-  "commit": "a4dbc9e6fadc6f51496a24b1dab64c4cd17683d9",
-  "execution_ci": "46330333880",
+  "commit": "8a23786810f97d6ae7c75d684ce481ce25310656",
+  "execution_ci": "46408064922",
   "lignes": {
-    "couverts": 9886,
-    "total": 10309,
+    "couverts": 9887,
+    "total": 10310,
     "pourcentage": 95.9
   },
   "branches": {
