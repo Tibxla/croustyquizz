@@ -136,7 +136,7 @@ function documentPreparation() {
 	return document;
 }
 
-test('la création d’une Soirée propose uniquement le Format Solo, sélectionné par défaut', async t => {
+test('la création d’une Soirée propose les Formats Solo et Équipe, Solo sélectionné par défaut', async t => {
 	const document = documentPreparation();
 	t.mock.method(globalThis, 'fetch', async route => {
 		if (route === '/api/animateurs/session') return Response.json({});
@@ -149,7 +149,7 @@ test('la création d’une Soirée propose uniquement le Format Solo, sélection
 	const formulaire = document.getElementById('creation');
 	assert.equal(formulaire.hidden, false);
 	assert.deepEqual(formulaire.querySelectorAll('input[name="format"]').map(radio => [radio.value, radio.checked]),
-		[['SOLO', true]]);
+		[['SOLO', true], ['EQUIPE', false]]);
 });
 
 test('une ouverture refusée pour Salle occupée propose de préparer une Soirée ailleurs', async t => {
