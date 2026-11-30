@@ -14,7 +14,8 @@ const CHATGPT = { ...CLAUDE, id: '36300000-0000-4000-8000-000000000002', nom: '<
 
 function page() {
 	const document = creerDocument();
-	document.defaultView = { addEventListener() {} };
+	const ecouteurs = {};
+	document.defaultView = { addEventListener(type, rappel) { ecouteurs[type] = rappel; } };
 	const balises = {
 		'liste-cles': 'ul', 'cles-statut': 'p', 'generer-cle': 'button', 'formulaire-cle': 'form', 'nom-cle': 'input',
 		'saisie-erreur': 'p', 'valider-cle': 'button', 'annuler-saisie': 'button', 'cle-generee': 'div',
@@ -33,20 +34,24 @@ function page() {
 	const element = id => document.querySelector(`#${id}`);
 	document.getElementById = element;
 	element('confirmation-revocation').append(element('annuler-revocation'), element('valider-revocation'));
-	return { document, element, liste: element('liste-cles') };
+	return { document, element, liste: element('liste-cles'), ecouteurs };
 }
 
 function simulerRequetes(t, { liste = { statut: 200, corps: { cles: [] } }, mutation } = {}) {
+	const lectures = [];
 	t.mock.method(globalThis, 'fetch', async (route, options) => {
 		if (route === '/api/animateurs/session') return Response.json({ nom: 'Camille' });
 		if (route === '/api/csrf') return Response.json({ token: 'jeton-de-session' });
 		if (options.method === 'GET') {
 			assert.equal(route, '/api/assistant/cles');
-			return Response.json(liste.corps, { status: liste.statut });
+			lectures.push(route);
+			const { statut, corps } = typeof liste === 'function' ? liste() : liste;
+			return Response.json(corps, { status: statut });
 		}
 		assert.equal(options.headers['X-CSRF-TOKEN'], 'jeton-de-session');
 		return mutation(route, options);
 	});
+	return lectures;
 }
 
 test('une Clé se décrit par son préfixe, son créateur, sa date et sa dernière utilisation', () => {
@@ -109,15 +114,19 @@ test('un nom refusé par le serveur reste dans le formulaire avec son détail', 
 	assert.equal(element('saisie-erreur').textContent, 'Ce Lieu a déjà 20 Clés d’Assistant.');
 });
 
-test('révoquer une Clé, même déjà révoquée par un autre Animateur, la retire de la liste', async t => {
+test('seul un 204 annonce la révocation ; un 404 recharge la liste sans prétendre avoir révoqué', async t => {
 	const { document, element, liste } = pageAvecSecret();
 	const routes = [];
-	simulerRequetes(t, {
-		liste: { statut: 200, corps: { cles: [CLAUDE, CHATGPT] } },
+	let actives = [CLAUDE, CHATGPT];
+	const lectures = simulerRequetes(t, {
+		liste: () => ({ statut: 200, corps: { cles: actives } }),
 		mutation: route => {
 			routes.push(route);
-			return routes.length === 1 ? new Response(null, { status: 204 })
-				: Response.json({ code: 'RESSOURCE_INTROUVABLE' }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } });
+			if (routes.length === 1) {
+				actives = [CHATGPT];
+				return new Response(null, { status: 204 });
+			}
+			return Response.json({ code: 'RESSOURCE_INTROUVABLE' }, { status: 404, headers: { 'Content-Type': 'application/problem+json' } });
 		},
 	});
 	await monterClesAssistant(document);
@@ -125,12 +134,39 @@ test('révoquer une Clé, même déjà révoquée par un autre Animateur, la ret
 	assert.match(element('revocation-consigne').textContent, /« Claude de Rayen »/);
 	element('valider-revocation').click();
 	await terminerMicrotaches();
+	assert.equal(element('cles-statut').textContent, 'Clé révoquée.');
+	assert.deepEqual(liste.querySelectorAll('strong').map(noeud => noeud.textContent), ['<ChatGPT de Tom>']);
+
 	document.querySelector('[aria-label="Révoquer la Clé « <ChatGPT de Tom> »"]').click();
 	element('valider-revocation').click();
 	await terminerMicrotaches();
+	await terminerMicrotaches();
 	assert.deepEqual(routes, [`/api/assistant/cles/${CLAUDE.id}`, `/api/assistant/cles/${CHATGPT.id}`]);
-	assert.equal(liste.hidden, true);
-	assert.equal(element('cles-statut').textContent, 'Clé révoquée.');
+	assert.equal(lectures.length, 2, 'le 404 recharge la liste');
+	assert.equal(element('cles-statut').textContent, 'Révocation non confirmée : voici les Clés encore actives du Lieu.');
+	assert.deepEqual(liste.querySelectorAll('strong').map(noeud => noeud.textContent), ['<ChatGPT de Tom>'],
+		'la Clé toujours active reste affichée');
+});
+
+test('quitter la page efface la Clé affichée, et un retour arrière revalide la liste', async t => {
+	const { document, element, ecouteurs } = pageAvecSecret();
+	const lectures = simulerRequetes(t, {
+		mutation: () => Response.json({ cle: SECRET, fiche: CLAUDE }, { status: 201 }),
+	});
+	await monterClesAssistant(document);
+	element('generer-cle').click();
+	element('nom-cle').value = 'Claude de Rayen';
+	element('formulaire-cle').dispatchEvent({ type: 'submit' });
+	await terminerMicrotaches();
+	assert.equal(element('secret-cle').value, SECRET);
+
+	ecouteurs.pagehide({ persisted: true });
+	assert.equal(element('secret-cle').value, '');
+	assert.equal(element('cle-generee').hidden, true);
+	await ecouteurs.pageshow({ persisted: true });
+	await terminerMicrotaches();
+	assert.equal(lectures.length, 2);
+	assert.equal(element('secret-cle').value, '');
 });
 
 test('sans Assistant sur le serveur, la page le dit et ne propose pas de Clé', async t => {

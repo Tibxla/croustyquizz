@@ -135,9 +135,12 @@ export async function monterClesAssistant(document, { copier = texte => navigato
 		}
 		copieStatut.hidden = false;
 	});
-	element('fermer-cle').addEventListener('click', () => {
+	function oublierSecret() {
 		secret.value = '';
 		generee.hidden = true;
+	}
+	element('fermer-cle').addEventListener('click', () => {
+		oublierSecret();
 		generer.focus();
 	});
 
@@ -151,8 +154,14 @@ export async function monterClesAssistant(document, { copier = texte => navigato
 		erreurRevocation.hidden = true;
 		const resultat = await appelerAvecCsrf('DELETE', routeDeCle(aRevoquer));
 		enCours = validerRevocation.disabled = annulerRevocation.disabled = false;
-		// Déjà révoquée par un autre Animateur du Lieu : le résultat voulu est atteint.
-		if (!resultat.ok && resultat.statut !== 404) {
+		if (resultat.statut === 404) {
+			// Déjà révoquée, ou hors du Lieu de la session (autre onglet) : seule la liste rechargée dit ce qui reste actif.
+			dialogue.close();
+			await charger('Révocation non confirmée : voici les Clés encore actives du Lieu.');
+			generer.focus();
+			return;
+		}
+		if (!resultat.ok) {
 			signaler(erreurRevocation, resultat, 'Impossible de révoquer la Clé.');
 			return;
 		}
@@ -162,22 +171,45 @@ export async function monterClesAssistant(document, { copier = texte => navigato
 		generer.focus();
 	});
 
+	async function charger(message) {
+		const resultat = await appeler('GET', ROUTE);
+		if (resultat.statut === 404) {
+			generer.hidden = true;
+			liste.hidden = true;
+			annoncer('L’Assistant n’est pas encore disponible sur ce serveur.');
+			return;
+		}
+		if (!resultat.ok || !Array.isArray(resultat.corps?.cles)) {
+			liste.hidden = true;
+			statut.className = 'envoi envoi--refuse';
+			signaler(statut, resultat, 'Impossible de charger les Clés. Recharge la page.');
+			return;
+		}
+		cles = resultat.corps.cles;
+		generer.hidden = false;
+		afficher(message);
+	}
+
+	// Une Console peut être partagée : le secret ne survit pas à la page, même dans le cache de navigation, et un
+	// retour arrière revalide la session et la liste.
+	document.defaultView?.addEventListener('pagehide', oublierSecret);
+	document.defaultView?.addEventListener('pageshow', async evenement => {
+		if (!evenement.persisted) return;
+		oublierSecret();
+		formulaire.hidden = true;
+		const session = await consulterSession();
+		if (session.ok) await charger();
+	});
+
 	const session = await consulterSession();
 	if (session.statut === 401) return;
-	if (session.ok) monterMenuCompte(document.querySelector('[data-menu-compte]'), { nom: session.corps.nom });
-	const resultat = session.ok ? await appeler('GET', ROUTE) : session;
-	if (resultat.statut === 404) {
-		annoncer('L’Assistant n’est pas encore disponible sur ce serveur.');
-		return;
-	}
-	if (!resultat.ok || !Array.isArray(resultat.corps?.cles)) {
+	if (!session.ok) {
 		statut.className = 'envoi envoi--refuse';
-		signaler(statut, resultat, 'Impossible de charger les Clés. Recharge la page.');
+		signaler(statut, session, 'Impossible de charger les Clés. Recharge la page.');
 		return;
 	}
-	cles = resultat.corps.cles;
-	generer.hidden = false;
-	afficher();
+	monterMenuCompte(document.querySelector('[data-menu-compte]'), { nom: session.corps.nom });
+	await charger();
 }
 
 if (globalThis.document?.getElementById('liste-cles')) void monterClesAssistant(globalThis.document);
