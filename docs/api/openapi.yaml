@@ -6069,6 +6069,7 @@ components:
       description: Clé d’Assistant d’un Lieu (ADR 0002 et 0016), réservée au serveur MCP sous /mcp. Elle ne vaut
         pour aucune opération de ce contrat ; une Clé absente, inconnue ou révoquée y donne 401 AUTHENTIFICATION_REQUISE.
         Les requêtes sous /mcp sont limitées par adresse IP avant la recherche de la Clé (README.md, « Limite de requêtes »).
+        Un en-tête Origin qui ne désigne pas l’adresse publique du serveur donne 403 ACCES_REFUSE (docs/assistant.md).
     cleEcran:
       type: http
       scheme: bearer

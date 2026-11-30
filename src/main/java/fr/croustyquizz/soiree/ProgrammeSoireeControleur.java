@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.croustyquizz.manche.Acteur;
-import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.manche.EnvoiDeCommande;
 import fr.croustyquizz.manche.ReponsesDeCommande;
@@ -30,9 +29,6 @@ import tools.jackson.databind.JsonNode;
 @RestController
 @RequestMapping("/api/soirees/{soireeId}")
 class ProgrammeSoireeControleur {
-	/** Bornes du contrat : ReglagesBlindTest.nombreMorceaux et SourceDeMorceaux.idDeezer. */
-	private static final int NOMBRE_MAX_MORCEAUX = 50;
-	private static final long ID_DEEZER_MAX = 9_007_199_254_740_991L;
 	private static final Pattern FORMAT_UUID = Pattern.compile(
 			"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
 	private final ServiceProgramme service;
@@ -47,34 +43,13 @@ class ProgrammeSoireeControleur {
 			@RequestHeader(value = "Idempotency-Key", required = false) UUID envoiId) {
 		AccesAuxVues.verifier(acteur, soireeId, null);
 		service.verifierAccesAjout(acteur);
-		JsonNode reglages = demande.path("reglages");
-		boolean parDefaut = demande.isObject() && demande.size() == 1 && reglages.isMissingNode();
-		if (acteur.type() == Acteur.Type.JOUEUR && (!parDefaut || envoiId == null)) {
+		if (acteur.type() == Acteur.Type.JOUEUR && (!DemandeDeManche.parDefaut(demande) || envoiId == null)) {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Indique seulement le Mode de jeu et une clé d’envoi.").exception();
 		}
-		if (!parDefaut && (!demande.isObject() || demande.size() != 2 || !reglages.isObject())) {
-			throw reglagesInvalides();
-		}
-		ModeDeJeu mode = switch (demande.path("mode").asString("")) {
-			case "QUIZ" -> ModeDeJeu.QUIZ;
-			case "KARAOKE" -> ModeDeJeu.KARAOKE;
-			case "BLIND_TEST" -> ModeDeJeu.BLIND_TEST;
-			case "FREESTYLE" -> ModeDeJeu.FREESTYLE;
-			default -> throw reglagesInvalides();
-		};
-		if (parDefaut && mode == ModeDeJeu.QUIZ) {
-			throw reglagesInvalides();
-		}
-		if (mode == ModeDeJeu.QUIZ && (reglages.size() != 2 || !entierPositif(reglages.path("nombreEtapes"), 100)
-				|| !entierPositif(reglages.path("tempsParEtapeSecondes"), 3600))) {
-			throw reglagesInvalides();
-		}
-		if (!parDefaut && mode == ModeDeJeu.BLIND_TEST && !reglagesBlindTestValides(reglages)) {
-			throw reglagesInvalides();
-		}
+		var ajout = DemandeDeManche.lire(demande);
 		String route = "/api/soirees/" + soireeId + "/manches";
 		var envoi = envoiId == null ? null : new EnvoiDeCommande(acteur, route, envoiId, demande);
-		return ReponsesDeCommande.http(service.ajouter(acteur, mode, parDefaut ? null : reglages, envoi), route);
+		return ReponsesDeCommande.http(service.ajouter(acteur, ajout.mode(), ajout.reglages(), envoi), route);
 	}
 
 	@DeleteMapping("/manches/{mancheId}")
@@ -99,32 +74,6 @@ class ProgrammeSoireeControleur {
 			}
 		}
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.ordonner(soireeId, List.copyOf(ordre)));
-	}
-
-	/**
-	 * ReglagesBlindTest : une source Deezer et de 1 à 50 Morceaux, rien d'autre (la sélection n'y figure jamais) ; ou
-	 * une Sélection composée, sans nombre, que le serveur déduit de la Sélection (#295).
-	 */
-	private static boolean reglagesBlindTestValides(JsonNode reglages) {
-		JsonNode source = reglages.path("source");
-		if (reglages.size() == 1 && source.isObject() && source.size() == 1
-				&& "SELECTION".equals(source.path("type").asString(""))) {
-			return true;
-		}
-		JsonNode idDeezer = source.path("idDeezer");
-		return reglages.size() == 2 && entierPositif(reglages.path("nombreMorceaux"), NOMBRE_MAX_MORCEAUX)
-				&& source.isObject() && source.size() == 2
-				&& ("PLAYLIST".equals(source.path("type").asString("")) || "GENRE".equals(source.path("type").asString("")))
-				&& idDeezer.isIntegralNumber() && idDeezer.canConvertToLong() && idDeezer.longValue() >= 0
-				&& idDeezer.longValue() <= ID_DEEZER_MAX;
-	}
-
-	private static boolean entierPositif(JsonNode valeur, int maximum) {
-		return valeur.isIntegralNumber() && valeur.canConvertToInt() && valeur.intValue() >= 1 && valeur.intValue() <= maximum;
-	}
-
-	private static RuntimeException reglagesInvalides() {
-		return new Refuse(400, "REQUETE_INVALIDE", "Le Mode de jeu ou les réglages de la Manche sont invalides.").exception();
 	}
 
 	private static RuntimeException ordreInvalide() {
