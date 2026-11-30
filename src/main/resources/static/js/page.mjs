@@ -20,6 +20,8 @@ import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
 import { monterJoueursConsole } from './joueurs-console.mjs';
+import { monterSignalementsConsole } from './signalements-console.mjs';
+import { monterSignalementManette, monterAvertissementManette } from './signalement-manette.mjs';
 import { monterEquipesConsole } from './equipes-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
@@ -322,6 +324,12 @@ async function monterSoiree({ soireeId, installation }) {
 	const joueursConsole = ecran === 'console'
 		? monterJoueursConsole(element('joueurs'), element('dialogue-exclusion'), contexte,
 			{ repli: element('nombre-joueurs') }) : null;
+	const signalementsConsole = ecran === 'console'
+		? monterSignalementsConsole(element('signalements-console'), joueursConsole.demanderExclusion, contexte) : null;
+	const signalementManette = accesManette && element('signaler-manette')
+		? monterSignalementManette(element('signaler-manette'), contexte) : null;
+	const avertissementManette = accesManette && element('avertissement-pseudo')
+		? monterAvertissementManette(element('avertissement-pseudo'), contexte) : null;
 	const menu = element('menu-bouton') ? monterMenu(element('menu-bouton'), element('menu')) : null;
 	const panneauLibreService = element('libre-service');
 	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
@@ -358,6 +366,9 @@ async function monterSoiree({ soireeId, installation }) {
 			avertissementFin?.afficher(vue);
 			heureDeFin?.afficher(vue);
 			joueursConsole?.afficher(vue);
+			signalementsConsole?.afficher(vue);
+			signalementManette?.afficher(vue);
+			avertissementManette?.afficher(vue);
 			equipesConsole?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
@@ -408,7 +419,8 @@ async function monterSoiree({ soireeId, installation }) {
 		gestionEquipes?.demonter();
 		delegation?.demonter();
 		enregistrements?.demonter();
-		pilotage?.demonter(); joueursConsole?.demonter(); equipesConsole?.demonter(); menu?.demonter();
+		pilotage?.demonter(); joueursConsole?.demonter(); signalementsConsole?.demonter();
+		signalementManette?.demonter(); avertissementManette?.demonter(); equipesConsole?.demonter(); menu?.demonter();
 		transition?.demonter();
 		libreService?.demonter();
 		annonce?.demonter();

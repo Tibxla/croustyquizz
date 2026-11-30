@@ -130,4 +130,4 @@ La régénération des PDF est décrite dans le [guide de développement](docs/d
 
 ## Licence
 
-Le code est distribué sous [licence MIT](LICENSE). Le Freestyle utilise un extrait de Lexique 3.83 (CC BY-SA 4.0) : voir [`src/main/resources/freestyle/LISEZMOI.md`](src/main/resources/freestyle/LISEZMOI.md).
+Le code et la banque initiale de Questions de Quiz sont distribués sous [licence MIT](LICENSE). Le Freestyle utilise un extrait de Lexique 3.83 (CC BY-SA 4.0) : voir [`src/main/resources/freestyle/LISEZMOI.md`](src/main/resources/freestyle/LISEZMOI.md). Tout lot externe de Questions de Quiz importé depuis [OpenQuizzDB](https://www.openquizzdb.org) (Philippe Bresoux) est sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), partagé dans les mêmes conditions (ADR 0008).

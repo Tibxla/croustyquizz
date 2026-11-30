@@ -9,6 +9,7 @@ import fr.croustyquizz.tempsreel.VerrousSoiree;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -35,10 +36,11 @@ public class ServiceDesExclusions {
 	private final RegistreServicesDeManche manches;
 	private final TransactionTemplate transaction;
 	private final DepotDEquipes equipes;
+	private final JdbcClient sql;
 
 	ServiceDesExclusions(DepotDeSoirees soirees, DepotDeJoueurs joueurs, VerrousSoiree verrous, PublicationDeVues vues,
 			ApplicationEventPublisher evenements, RegistreServicesDeManche manches, PlatformTransactionManager transactions,
-			DepotDEquipes equipes) {
+			DepotDEquipes equipes, JdbcClient sql) {
 		this.equipes = equipes;
 		this.soirees = soirees;
 		this.joueurs = joueurs;
@@ -46,6 +48,7 @@ public class ServiceDesExclusions {
 		this.vues = vues;
 		this.evenements = evenements;
 		this.manches = manches;
+		this.sql = sql;
 		transaction = new TransactionTemplate(transactions);
 		transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 	}
@@ -71,6 +74,8 @@ public class ServiceDesExclusions {
 				UUID quittee = joueur.getEquipeId();
 				if (joueur.exclure()) {
 					joueurs.saveAndFlush(joueur);
+					sql.sql("delete from signalement_joueur where soiree_id = ? and (cible_id = ? or auteur_id = ?)")
+							.params(soireeId, joueurId, joueurId).update();
 					// Avant le lancement, l'Équipe qu'il laisse sans membre disparaît, comme à un changement d'Équipe ;
 					// après, elle reste, avec ses Points (ADR 0015).
 					if (quittee != null && soiree.getEtat() == EtatSoiree.OUVERTE

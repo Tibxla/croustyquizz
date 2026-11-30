@@ -1317,7 +1317,8 @@ paths:
         Au-delà de la limite par adresse IP, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »). Toutes les arrivées
         comptent, et un code inconnu reçoit 429 au lieu de 404 une fois les essais de code de l’adresse épuisés ; un code valide n’est jamais refusé pour ces essais.
         La Manette envoie en Bearer le jeton qu’elle garde pour cette Soirée, s’il y en a un. S’il désigne un Joueur
-        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11). Tout autre jeton,
+        exclu de la Soirée du code, l’arrivée donne 403 JOUEUR_EXCLU, quel que soit le pseudo (#11) ; s’il désigne un
+        Joueur averti de cette Soirée, elle donne 409 JOUEUR_AVERTI (#31). Tout autre jeton,
         inconnu ou d’une autre Soirée, est ignoré, et le Bearer seul ne rejoint jamais, sans le code et le pseudo.
       tags:
       - Soirée
@@ -3531,6 +3532,223 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '409':
           $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/signalements/{joueurId}:
+    put:
+      operationId: signalerJoueur
+      summary: Signaler le pseudo ou le comportement d’un autre Joueur
+      description: >
+        Joueur présent de la Soirée uniquement (#31). Un Joueur ne peut pas se signaler lui-même
+        (409 SIGNALEMENT_INTERDIT), ni signaler deux fois le même Joueur (409 SIGNALEMENT_DEJA_ENVOYE).
+        Le motif est facultatif, de 1 à 120 caractères. Sous le verrou de la Soirée, le serveur enregistre
+        le Signalement et publie signalements-modifies sur la Console.
+        Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE). Soirée inconnue ou Joueur visé absent,
+        exclu ou d’une autre Soirée : 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/SignalementSaisi
+      responses:
+        '204':
+          description: Signalement enregistré.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+    delete:
+      operationId: classerSignalements
+      summary: Classer sans suite les Signalements visant un Joueur
+      description: >
+        Seul l’Animateur de la Soirée classe un Signalement sans suite (#31) : un Joueur, même délégué, reçoit
+        403 ACCES_REFUSE. Réglée par valeur : effacer des Signalements déjà classés réussit avec 204, sans
+        publication. Quand des Signalements ouverts existaient pour ce Joueur, le serveur les retire et publie
+        signalements-modifies sur la Console. Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE).
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Aucun Signalement ouvert pour ce Joueur.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/avertissements/{joueurId}:
+    put:
+      operationId: avertirJoueur
+      summary: Envoyer un Avertissement à un Joueur pour qu’il change de pseudo
+      description: >
+        Seul l’Animateur de la Soirée avertit un Joueur (#31) : un Joueur, même délégué, reçoit 403 ACCES_REFUSE.
+        Réglée par valeur : avertir un Joueur déjà averti réussit avec 204. Sous le verrou de la Soirée, le serveur
+        marque le Joueur averti, classe ses Signalements ouverts et publie joueurs-modifies à la Console et à la
+        Manette du Joueur visé. La Manette du Joueur averti se bloque sur l’écran « Change de pseudo » jusqu’à ce
+        qu’il choisisse un nouveau pseudo. Exige une Soirée OUVERTE ou EN_COURS (409 ETAT_INCOMPATIBLE).
+      tags:
+      - Soirée
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: joueurId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton de la session Animateur. Les jetons de démonstration en dev et recette en sont dispensés.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Le Joueur est averti et doit changer de pseudo.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '503':
+          $ref: '#/components/responses/Erreur503'
+  /api/soirees/{soireeId}/pseudo:
+    put:
+      operationId: changerPseudo
+      summary: Choisir un nouveau pseudo après un Avertissement
+      description: >
+        Joueur présent et averti de la Soirée (#31). Le nouveau pseudo doit compter de 1 à 30 caractères
+        (422 DONNEES_INVALIDES), différer de l’ancien pseudo et passer par le filtre de pseudos (422 PSEUDO_REFUSE),
+        et ne pas être déjà pris dans la Soirée (409 PSEUDO_DEJA_PRIS). Sous le verrou de la Soirée, le serveur
+        remplace le pseudo du Joueur, lève son Avertissement et publie joueurs-modifies à la salle, à la Console
+        et aux Manettes : le nouveau pseudo remplace l’ancien sur l’Écran de salle et dans le Classement général,
+        et le Joueur reprend la partie là où il en était, avec ses Points. Un Joueur qui n’est pas averti ou une
+        Soirée hors OUVERTE / EN_COURS reçoivent 409 ETAT_INCOMPATIBLE.
+      tags:
+      - Soirée
+      security:
+      - jetonJoueur: []
+      parameters:
+      - name: soireeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/ChangementPseudo
+      responses:
+        '200':
+          description: Nouveau pseudo enregistré et Avertissement levé.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/JoueurPublic
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
         '503':
           $ref: '#/components/responses/Erreur503'
   /api/soirees/{soireeId}/etat/manette:

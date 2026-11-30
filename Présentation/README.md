@@ -6,8 +6,8 @@ Les flèches changent de page, les touches Début et Fin vont à la première et
 
 | Chrono | Intervenant | Repère |
 |---|---|---|
-| 0:00 à 5:00 | Rayen · diapos 1 à 4 | Du QR code au Classement par Équipe, film compris. |
-| 5:00 à 10:00 | Harris · diapos 5 à 8 | Les résultats, le Quiz hors v1.0.0, les versions et la relecture. |
+| 0:00 à 5:00 | Rayen · diapos 1 à 4 | La Console et l’Assistant, puis le Blind test en Équipe filmé. |
+| 5:00 à 10:00 | Harris · diapos 5 à 8 | Les résultats, les Signalements, le Quiz sur sa branche et la relecture. |
 | 10:00 à 15:00 | Thibaud · diapos 9 à 14 | Le pilotage, l’architecture, les frameworks, le Freestyle en vidéo, les contributions et l’IA. |
 
 ## Projeter les deux films
@@ -30,7 +30,7 @@ En cas de problème de lecture, ouvrir le film local correspondant. Si le partag
 
 ## Remettre les PDF
 
-La release finale doit réunir le dossier et les diapositives. Au contrôle du 30 novembre avant le gel, les deux tags publics étaient v0.1.0 et v0.2.0. Vérification des quatre destinations ci-dessous à compléter après publication de v1.0.0.
+Le gel du 30 novembre correspond au [commit a3b23a23](https://github.com/Tibxla/croustyquizz/commit/a3b23a23). Le tag v1.0.0 attend l’accord de Thibaud pour la livraison sur main. Les quatre liens de remise pourront être vérifiés après la publication des deux PDF sur la release.
 
 - [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0)
 - [Diapositives dans Présentation au tag](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf)

@@ -90,6 +90,10 @@ class ServiceBuzz {
 		if (precedent != null) {
 			return Aiguillage.decide(precedent);
 		}
+		if (!joueur.peutJouer() && soiree.accepteLesArrivees()) {
+			return Aiguillage.decide(new Refuse(409, "JOUEUR_AVERTI",
+					"L'Animateur t'a demandé de changer de pseudo avant de continuer."));
+		}
 		// Format Équipe : sans Équipe, le Joueur suit la Soirée sans jouer (ADR 0015). Le refus est retenu comme les
 		// autres refus de jeu : le même envoi rejoué après l'adhésion rend ce refus, pas un Buzz accepté.
 		if (soiree.getFormat() == Format.EQUIPE && joueur.getEquipeId() == null) {

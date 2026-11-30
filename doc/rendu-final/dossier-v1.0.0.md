@@ -9,7 +9,7 @@ Rayen Ndiaye, Harris Hamadache et Thibaud Thomas-Lamotte
 
 **Remise au jury** · [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0) · [Diapositives PDF dans Présentation](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf) · [Diapositives PDF de la release](https://github.com/Tibxla/croustyquizz/releases/download/v1.0.0/soutenance-v1.0.0.pdf).
 
-**État des liens** · Au relevé du 30 novembre 2026, avant le gel, GitHub publiait les tags v0.1.0 et v0.2.0. La vérification des liens de remise reste à compléter après publication du tag final. Les mesures de ce dossier portent sur [develop au commit 5743b05a](https://github.com/Tibxla/croustyquizz/tree/5743b05a94ccab9e9f20bc5891867ff1f6dc0c82).
+**Gel du 30 novembre 2026** · Le code et les mesures correspondent au [commit a3b23a23 de develop](https://github.com/Tibxla/croustyquizz/tree/a3b23a23152e58b8eda4d2f8e1033e609e5f1d7a). Le tag v1.0.0 reste à poser sur main après accord de Thibaud. Les liens de remise visent cette publication.
 
 </div>
 
@@ -26,7 +26,7 @@ Le gérant choisit la Salle et prépare un programme de Manches. L’Animateur p
 | Rendu 1 · 10 novembre | Les besoins des Lieux, les scénarios de jeu, la répartition initiale et le protocole d’usage de l’IA. |
 | v0.1.0 · 18 novembre | Le fonctionnement commun des Manches, les premiers échanges entre écrans et la livraison de l’application. |
 | v0.2.0 · 25 novembre | Une Chanson, un Passage et le Vote du public sur les trois écrans du Karaoké. Le Blind test dispose déjà de ses règles côté serveur. |
-| v1.0.0 · périmètre final | Trois modes de jeu, le Format Équipe, les Salles d’un même Lieu, le Libre-service et l’Heure de fin. |
+| v1.0.0 · périmètre final | Trois modes de jeu, le Format Équipe, les Salles, le Libre-service, l’Heure de fin, les Signalements et l’Assistant de l’Animateur. |
 
 Les dossiers intermédiaires conservent les scénarios et les mesures de chaque jalon. Les tags permettent de retrouver le code correspondant. [Dossiers précédents](https://github.com/Tibxla/croustyquizz/tree/v0.2.0/doc) · [Release v0.1.0](https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0) · [Release v0.2.0](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0)
 
@@ -36,7 +36,9 @@ Les dossiers intermédiaires conservent les scénarios et les mesures de chaque 
 
 ## Préparer et accueillir
 
-Le Lieu peut accueillir une Soirée dans la grande salle et une autre dans une box. En Pilotage Manuel, l’Animateur choisit quand avancer. En Automatique, les Manches s’enchaînent. En Libre-service, les Joueurs conduisent la séance. L’Animateur garde accès à la Console. Il peut fixer une Heure de fin pour une réservation. À l’heure prévue, la Manche s’arrête et la salle affiche le Podium. [Salles et Libre-service](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0014-salles-et-pilotage-libre-service.md) · [Heure de fin](https://github.com/Tibxla/croustyquizz/pull/320)
+Le Lieu peut accueillir une Soirée dans la grande salle et une autre dans une box. En Pilotage Manuel, l’Animateur choisit quand avancer. En Automatique, les Manches s’enchaînent. En Libre-service, les Joueurs conduisent la séance. L’Animateur garde accès à la Console. Il peut fixer une Heure de fin pour une réservation. À l’heure prévue, la Manche s’arrête et la salle affiche le Podium. [Salles et Libre-service](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0014-salles-et-pilotage-libre-service.md) · [Heure de fin](https://github.com/Tibxla/croustyquizz/pull/320)
+
+Le serveur de l’Assistant est actif par défaut. Depuis le menu de la Console, l’Animateur crée une Clé pour son Assistant. Ses sept outils lui permettent, par exemple, de créer une Soirée et d’y préparer les Morceaux d’un Blind test. [Guide de l’Assistant](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/assistant.md)
 
 En Format Équipe, le Joueur choisit son Équipe à l’arrivée. Selon le réglage, les Joueurs peuvent aussi créer leur propre Équipe ou rejoindre l’une de celles que l’Animateur a préparées. Quand le jeu commence, chacun garde son Équipe. Un retardataire peut encore entrer et jouer pour sa table. [Choix à l’arrivée](https://github.com/Tibxla/croustyquizz/pull/348) · [Gestion des Équipes](https://github.com/Tibxla/croustyquizz/pull/351)
 
@@ -48,9 +50,9 @@ En Format Équipe, le Joueur choisit son Équipe à l’arrivée. Selon le régl
 | Karaoké | Le Joueur choisit sa Chanson, rejoint la File d’attente et confirme qu’il est prêt. | Les paroles suivent la musique. Après le Passage, les autres Joueurs donnent une note de 1 à 5. La salle peut retrouver le Palmarès du Karaoké à la fin de la Soirée. |
 | Freestyle | L’Interprète choisit une Instrumentale et prend le micro. | La salle suit la Grille de rimes au tempo. Pour un Passage solo, le public donne une note. À plusieurs, il vote pour un Interprète. |
 
-Le Classement général cumule les points du Blind test par Joueur ou par Équipe. Le Palmarès musical garde son propre résultat. Un Passage noté 5 sur 5 peut donc arriver en tête du Freestyle sans modifier le Podium des points. [Règles du Format Équipe](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0015-format-equipe.md) · [Palmarès du Karaoké](https://github.com/Tibxla/croustyquizz/pull/360)
+Le Classement général cumule les points du Blind test par Joueur ou par Équipe. Le Palmarès musical garde son propre résultat. Un Passage noté 5 sur 5 peut donc arriver en tête du Freestyle sans modifier le Podium des points. [Règles du Format Équipe](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0015-format-equipe.md) · [Palmarès du Karaoké](https://github.com/Tibxla/croustyquizz/pull/360)
 
-**Après la Soirée.** Le Joueur peut donner son Consentement pour devenir Contact du Lieu. L’Animateur peut alors préparer une Campagne SMS. Le compte d’essai Twilio envoie un message type à un destinataire vérifié. Le texte composé et son lien de désinscription restent consultables dans l’aperçu. [Consentement](https://github.com/Tibxla/croustyquizz/pull/302) · [Choix du compte d’essai](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0013-prestataire-sms.md)
+**Après la Soirée.** Le Joueur peut donner son Consentement pour devenir Contact du Lieu. L’Animateur peut alors préparer une Campagne SMS. Le compte d’essai Twilio envoie un message type à un destinataire vérifié. Le texte composé et son lien de désinscription restent consultables dans l’aperçu. [Consentement](https://github.com/Tibxla/croustyquizz/pull/302) · [Choix du compte d’essai](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0013-prestataire-sms.md)
 
 **Quiz en cours, hors v1.0.0.** Le choix est masqué pour la version finale. Harris a proposé des Questions chronométrées, une correction et des variantes à points fixes ou par élimination. Les deux demandes de fusion sont ouvertes au relevé. [Première Manche](https://github.com/Tibxla/croustyquizz/pull/147) · [Variantes](https://github.com/Tibxla/croustyquizz/pull/156) · [Masquage du choix](https://github.com/Tibxla/croustyquizz/pull/349)
 
@@ -58,23 +60,19 @@ Le Classement général cumule les points du Blind test par Joueur ou par Équip
 
 # Contributions et travail collaboratif
 
-| Fonctionnalité | Thibaud (Tibxla) | Harris (Piyakabib) | Rayen (nRayen) |
-|---|---|---|---|
-| Soirée et Équipes | Lieu, Salles et pilotage. [#183](https://github.com/Tibxla/croustyquizz/pull/183) · [#227](https://github.com/Tibxla/croustyquizz/pull/227) · [#318](https://github.com/Tibxla/croustyquizz/pull/318) · [#319](https://github.com/Tibxla/croustyquizz/pull/319) | | Accès, choix et gestion des Équipes. [#38](https://github.com/Tibxla/croustyquizz/pull/38) · [#348](https://github.com/Tibxla/croustyquizz/pull/348) · [#351](https://github.com/Tibxla/croustyquizz/pull/351) |
-| Blind test | | | Buzz, arbitrage, écrans, jeu en Équipe. [#212](https://github.com/Tibxla/croustyquizz/pull/212) · [#297](https://github.com/Tibxla/croustyquizz/pull/297) · [#353](https://github.com/Tibxla/croustyquizz/pull/353) |
-| Manches et temps réel | Règles communes et diffusion aux écrans. [#30](https://github.com/Tibxla/croustyquizz/pull/30) · [#83](https://github.com/Tibxla/croustyquizz/pull/83) | | |
-| Karaoké et Freestyle | Passages, votes et Palmarès. [#129](https://github.com/Tibxla/croustyquizz/pull/129) · [#154](https://github.com/Tibxla/croustyquizz/pull/154) · [#200](https://github.com/Tibxla/croustyquizz/pull/200) · [#341](https://github.com/Tibxla/croustyquizz/pull/341) | | |
-| Compte et contacts | Compte Animateur, Contacts, SMS. [#166](https://github.com/Tibxla/croustyquizz/pull/166) · [#302](https://github.com/Tibxla/croustyquizz/pull/302) · [#303](https://github.com/Tibxla/croustyquizz/pull/303) | | |
-| Classement | Classement général et Podium. [#190](https://github.com/Tibxla/croustyquizz/pull/190) · [#193](https://github.com/Tibxla/croustyquizz/pull/193) | | Classement par Équipe. [#352](https://github.com/Tibxla/croustyquizz/pull/352) |
-| Quiz · hors v1.0.0 | Premier contrat. [#37](https://github.com/Tibxla/croustyquizz/pull/37) | Questions et variantes, en cours. [#147](https://github.com/Tibxla/croustyquizz/pull/147) · [#156](https://github.com/Tibxla/croustyquizz/pull/156) | |
+| Auteur | Contributions à la v1.0.0 |
+|---|---|
+| **Rayen Ndiaye** (nRayen) | Accès, Équipes et Exclusion. [#38](https://github.com/Tibxla/croustyquizz/pull/38) · [#348](https://github.com/Tibxla/croustyquizz/pull/348) · [#351](https://github.com/Tibxla/croustyquizz/pull/351) · [#338](https://github.com/Tibxla/croustyquizz/pull/338). Blind test, arbitrage, classement par Équipe et pseudo à jour après un Buzz. [#212](https://github.com/Tibxla/croustyquizz/pull/212) · [#297](https://github.com/Tibxla/croustyquizz/pull/297) · [#353](https://github.com/Tibxla/croustyquizz/pull/353) · [#352](https://github.com/Tibxla/croustyquizz/pull/352) · [#361](https://github.com/Tibxla/croustyquizz/pull/361). Assistant de l’Animateur, avec ses Clés, son serveur MCP, ses sept outils et son accès depuis la Console. [#366](https://github.com/Tibxla/croustyquizz/pull/366) · [#368](https://github.com/Tibxla/croustyquizz/pull/368) · [#370](https://github.com/Tibxla/croustyquizz/pull/370). |
+| **Harris Hamadache** (Piyakabib) | Un Joueur peut en signaler un autre depuis sa Manette. L’Animateur peut demander un changement de pseudo, classer sans suite ou utiliser l’Exclusion. [#356](https://github.com/Tibxla/croustyquizz/pull/356). Harris a rédigé l’ADR 0008 sur le choix d’une banque locale de Questions en français. [#105](https://github.com/Tibxla/croustyquizz/pull/105). |
+| **Thibaud Thomas-Lamotte** (Tibxla) | Lieu, Salles et pilotage. [#183](https://github.com/Tibxla/croustyquizz/pull/183) · [#227](https://github.com/Tibxla/croustyquizz/pull/227) · [#318](https://github.com/Tibxla/croustyquizz/pull/318) · [#319](https://github.com/Tibxla/croustyquizz/pull/319). Manches et temps réel. [#30](https://github.com/Tibxla/croustyquizz/pull/30) · [#83](https://github.com/Tibxla/croustyquizz/pull/83). Karaoké et Freestyle. [#129](https://github.com/Tibxla/croustyquizz/pull/129) · [#154](https://github.com/Tibxla/croustyquizz/pull/154) · [#200](https://github.com/Tibxla/croustyquizz/pull/200) · [#341](https://github.com/Tibxla/croustyquizz/pull/341). Compte Animateur, Contacts et SMS. [#166](https://github.com/Tibxla/croustyquizz/pull/166) · [#302](https://github.com/Tibxla/croustyquizz/pull/302) · [#303](https://github.com/Tibxla/croustyquizz/pull/303). Classement et Podium. [#190](https://github.com/Tibxla/croustyquizz/pull/190) · [#193](https://github.com/Tibxla/croustyquizz/pull/193). Premier contrat du Quiz et masquage du mode. [#37](https://github.com/Tibxla/croustyquizz/pull/37) · [#349](https://github.com/Tibxla/croustyquizz/pull/349). Correctif du JAR pour le serveur MCP. [#372](https://github.com/Tibxla/croustyquizz/pull/372). |
 
-Les cellules renseignées indiquent les auteurs des PR fusionnées, à l’exception des deux propositions de Harris sur le Quiz. Au lancement, Harris avait aussi reçu la responsabilité du compte Animateur et du Classement général. Thibaud a porté leurs implémentations fusionnées. [Répartition initiale](https://github.com/Tibxla/croustyquizz/blob/v0.1.0/doc/rendu-1/dossier-lancement.md)
+**Sur la branche de Harris, hors v1.0.0.** Ses propositions pour les Questions et les variantes du Quiz restent ouvertes. [#147](https://github.com/Tibxla/croustyquizz/pull/147) · [#156](https://github.com/Tibxla/croustyquizz/pull/156). Au lancement, Harris avait aussi reçu le compte Animateur et le Classement général. Thibaud en a livré les implémentations. [Répartition initiale](https://github.com/Tibxla/croustyquizz/blob/v0.1.0/doc/rendu-1/dossier-lancement.md)
 
 ## Une correction avant la fusion
 
 L’issue #178 confiait les écrans du Blind test à Rayen. Sur sa branche, il a relié Manette, Console et Écran de salle. Dans la PR #212, Thibaud a signalé qu’une erreur de lecture renvoyait vers un bouton « Activer le son » devenu invisible. Il a demandé des corrections puis approuvé. Les tests de construction et de contrats sont passés. La fusion a rendu ce travail disponible sur develop. [Issue #178](https://github.com/Tibxla/croustyquizz/issues/178) · [Relecture du Blind test](https://github.com/Tibxla/croustyquizz/pull/212)
 
-Chaque issue a une branche de travail. Le tourniquet désigne le premier relecteur. Rayen relit Harris, Thibaud relit Rayen et Harris relit Thibaud. Une approbation et les vérifications automatiques, la CI, précèdent la fusion. Au relevé du 30 novembre avant le gel, GitHub comptait **174 issues**, dont 155 closes, et **179 PR fusionnées** sur l’ensemble du dépôt. [Règles de contribution](https://github.com/Tibxla/croustyquizz/blob/5743b05a/CONTRIBUTING.md) · [Issues](https://github.com/Tibxla/croustyquizz/issues) · [Demandes de fusion](https://github.com/Tibxla/croustyquizz/pulls)
+Chaque issue a une branche de travail. Le tourniquet désigne le premier relecteur. Rayen relit Harris, Thibaud relit Rayen et Harris relit Thibaud. Une approbation et les vérifications automatiques, la CI, précèdent la fusion. Au relevé du 30 novembre après le gel, GitHub comptait **175 issues**, dont 164 closes, et **189 PR fusionnées** sur l’ensemble du dépôt. [Règles de contribution](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/CONTRIBUTING.md) · [Issues](https://github.com/Tibxla/croustyquizz/issues) · [Demandes de fusion](https://github.com/Tibxla/croustyquizz/pulls)
 
 ## Usage déclaré de l’IA
 
@@ -84,7 +82,7 @@ Toute l'équipe a travaillé avec des assistants de code (Claude Code, Codex, An
 
 # Architecture et choix du framework
 
-Quand deux Joueurs reconnaissent le même morceau, une seule personne doit pouvoir répondre. La décision est prise dans une application Java commune à toutes les Manettes. La base PostgreSQL conserve les décisions de la Soirée. La télé peut ainsi afficher le nom du Joueur qui a la main pendant que lui seul voit les champs à remplir. [Règles du Blind test](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0009-deroulement-du-blind-test.md)
+Quand deux Joueurs reconnaissent le même morceau, une seule personne doit pouvoir répondre. La décision est prise dans une application Java commune à toutes les Manettes. La base PostgreSQL conserve les décisions de la Soirée. La télé peut ainsi afficher le nom du Joueur qui a la main pendant que lui seul voit les champs à remplir. [Règles du Blind test](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0009-deroulement-du-blind-test.md)
 
 <figure class="architecture">
 <div><strong>MANETTE</strong><br>Alizé appuie sur le Buzz. Son téléphone envoie sa demande au serveur.</div>
@@ -97,17 +95,17 @@ Quand deux Joueurs reconnaissent le même morceau, une seule personne doit pouvo
 
 ## Une application à lancer pour l’équipe
 
-Spring Boot réunit le serveur Java et les pages HTML et JavaScript. L’équipe construit et lance une seule application. À l’intérieur, chaque mode porte ses règles. Karaoké et Freestyle réutilisent la File d’attente, l’appel de l’Interprète et la confirmation du Passage. Un changement sur l’ordre des Buzz reste propre au Blind test. [Choix du navigateur](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0001-front-sans-chaine-de-build.md) · [Socle des Manches](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0006-commandes-de-manche-et-vues-par-blocs.md)
+Spring Boot réunit le serveur Java et les pages HTML et JavaScript. L’équipe construit et lance une seule application. À l’intérieur, chaque mode porte ses règles. Karaoké et Freestyle réutilisent la File d’attente, l’appel de l’Interprète et la confirmation du Passage. Un changement sur l’ordre des Buzz reste propre au Blind test. [Choix du navigateur](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0001-front-sans-chaine-de-build.md) · [Socle des Manches](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0006-commandes-de-manche-et-vues-par-blocs.md)
 
 ## Se mettre d’accord avant d’écrire les deux côtés
 
-Avant de modifier un échange, l’équipe consigne dans le dépôt ce que le Joueur envoie et ce que chaque appareil reçoit. OpenAPI décrit les commandes HTTP et leurs réponses. AsyncAPI décrit les événements diffusés aux écrans. L’exemple du Buzz prévoit ce qui arrive si quelqu’un d’autre a déjà la main. Il sert à la personne qui programme la Manette comme à celle qui vérifie le serveur. [Décision sur les contrats](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0003-contrats-api-http-et-evenements-stomp.md) · [Exemple du Blind test](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/api/exemples/parcours-blindtest.yaml)
+Avant de modifier un échange, l’équipe consigne dans le dépôt ce que le Joueur envoie et ce que chaque appareil reçoit. OpenAPI décrit les commandes HTTP et leurs réponses. AsyncAPI décrit les événements diffusés aux écrans. L’exemple du Buzz prévoit ce qui arrive si quelqu’un d’autre a déjà la main. Il sert à la personne qui programme la Manette comme à celle qui vérifie le serveur. [Décision sur les contrats](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0003-contrats-api-http-et-evenements-stomp.md) · [Exemple du Blind test](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/api/exemples/parcours-blindtest.yaml)
 
-Si le téléphone perd le réseau, les commandes sont suspendues. À la reconnexion, la Manette récupère l’état de la Soirée. Un numéro de révision lui permet d’écarter une ancienne vue qui arriverait en retard. Un identifiant par envoi évite de compter deux fois le même geste. [Reprise après coupure](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0004-revisions-et-derniere-vue-dans-tempsreel.md)
+Si le téléphone perd le réseau, les commandes sont suspendues. À la reconnexion, la Manette récupère l’état de la Soirée. Un numéro de révision lui permet d’écarter une ancienne vue qui arriverait en retard. Un identifiant par envoi évite de compter deux fois le même geste. [Reprise après coupure](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0004-revisions-et-derniere-vue-dans-tempsreel.md)
 
 ## Où trouver la musique ?
 
-Le Blind test utilise des extraits du catalogue Deezer. Pour le Karaoké, la salle peut lire les titres de la Bibliothèque de base ou ceux fournis par le Lieu. Les paroles synchronisées peuvent venir de LRCLIB. L’Écran de salle affiche le crédit des titres fournis. [Catalogue Deezer](https://github.com/Tibxla/croustyquizz/pull/201) · [Bibliothèque et crédits](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/adr/0011-bibliotheque-de-base-de-musique-libre.md)
+Le Blind test utilise des extraits du catalogue Deezer. Pour le Karaoké, la salle peut lire les titres de la Bibliothèque de base ou ceux fournis par le Lieu. Les paroles synchronisées peuvent venir de LRCLIB. L’Écran de salle affiche le crédit des titres fournis. [Catalogue Deezer](https://github.com/Tibxla/croustyquizz/pull/201) · [Bibliothèque et crédits](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/adr/0011-bibliotheque-de-base-de-musique-libre.md)
 
 <!-- page -->
 
@@ -115,9 +113,9 @@ Le Blind test utilise des extraits du catalogue Deezer. Pour le Karaoké, la sal
 
 ## De la branche à la version du jury
 
-Un membre de l’équipe part de develop, prend une issue et ouvre sa branche. Quand sa PR est relue et fusionnée, GitHub Actions teste le projet. Une exécution réussie sur develop déclenche la mise en recette. Les autres membres peuvent alors essayer exactement ce changement sur des navigateurs connectés à la même Soirée. [Intégration continue](https://github.com/Tibxla/croustyquizz/blob/5743b05a/.github/workflows/ci.yml)
+Un membre de l’équipe part de develop, prend une issue et ouvre sa branche. Quand sa PR est relue et fusionnée, GitHub Actions teste le projet. Une exécution réussie sur develop déclenche la mise en recette. Les autres membres peuvent alors essayer exactement ce changement sur des navigateurs connectés à la même Soirée. [Intégration continue](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/.github/workflows/ci.yml)
 
-À la fin du jalon, develop rejoint main. Le tag désigne le code de la livraison. L’automatisation vérifie que le commit appartient à main, relance les contrôles et publie le programme sur GitHub. Render déploie la révision du tag en production. La remise finale prévoit aussi le dossier et le diaporama PDF dans les fichiers de la release. [Procédure de livraison](https://github.com/Tibxla/croustyquizz/blob/5743b05a/docs/deploiement.md)
+À la fin du jalon, develop rejoint main. Le tag désigne le code de la livraison. L’automatisation vérifie que le commit appartient à main, relance les contrôles et publie le programme sur GitHub. Render déploie la révision du tag en production. La remise finale prévoit aussi le dossier et le diaporama PDF dans les fichiers de la release. [Procédure de livraison](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/docs/deploiement.md)
 
 ## Où tourne l’application ?
 
@@ -130,9 +128,9 @@ Un membre de l’équipe part de develop, prend une issue et ouvre sa branche. Q
 
 ## Ce que contient une livraison
 
-Maven assemble les pages, le programme Java et ses dépendances. Le fichier Dockerfile utilise le compilateur pour construire le programme, puis copie le résultat dans une image munie de Java pour l’exécuter. Cela donne à l’équipe un paquet qu’elle peut lancer sur une autre machine. Flyway applique dans l’ordre les changements de schéma de la base prévus pour cette version, avec prise en charge des migrations de branches intégrées tardivement. [Dockerfile](https://github.com/Tibxla/croustyquizz/blob/5743b05a/Dockerfile) · [Démo avec Docker Compose](https://github.com/Tibxla/croustyquizz/blob/5743b05a/compose.prod.yaml)
+Maven assemble les pages, le programme Java et ses dépendances. Le fichier Dockerfile utilise le compilateur pour construire le programme, puis copie le résultat dans une image munie de Java pour l’exécuter. Cela donne à l’équipe un paquet qu’elle peut lancer sur une autre machine. Flyway applique dans l’ordre les changements de schéma de la base prévus pour cette version, avec prise en charge des migrations de branches intégrées tardivement. [Dockerfile](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/Dockerfile) · [Démo avec Docker Compose](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/compose.prod.yaml)
 
-Le code est distribué sous licence MIT. Les titres musicaux gardent leurs propres crédits. Le guide de déploiement décrit comment retrouver les installations d’essai et de production. [Licence du code](https://github.com/Tibxla/croustyquizz/blob/5743b05a/LICENSE) · [Recette](https://croustyquizz-recette.onrender.com) · [Production](https://croustyquizz-prod.onrender.com)
+Le code est distribué sous licence MIT. Les titres musicaux gardent leurs propres crédits. Le guide de déploiement décrit comment retrouver les installations d’essai et de production. [Licence du code](https://github.com/Tibxla/croustyquizz/blob/a3b23a23/LICENSE) · [Recette](https://croustyquizz-recette.onrender.com) · [Production](https://croustyquizz-prod.onrender.com)
 
 <!-- page -->
 
@@ -140,16 +138,16 @@ Le code est distribué sous licence MIT. Les titres musicaux gardent leurs propr
 
 ## Mesures sur les révisions étudiées
 
-| Indicateur | v0.1.0 | v0.2.0 | develop · 5743b05a |
+| Indicateur | v0.1.0 | v0.2.0 | Gel · a3b23a23 |
 |---|---:|---:|---:|
-| Tests Java réussis | 308 | 777 | 1 568 |
-| Tests Node réussis | 36 | 244 | 735 |
+| Tests Java réussis | 308 | 777 | 1 589 |
+| Tests Node réussis | 36 | 244 | 749 |
 | Lignes couvertes (JaCoCo) | 94,6 % | 96,5 % | 95,9 % |
-| Branches couvertes (JaCoCo) | 85,9 % | 87,7 % | 86,4 % |
+| Branches couvertes (JaCoCo) | 85,9 % | 87,7 % | 86,2 % |
 | Alertes des règles PMD configurées | 0 | 0 | 0 |
-| Migrations de la base | 4 | 18 | 45 |
+| Migrations de la base | 4 | 18 | 47 |
 
-Le dernier relevé porte sur les essais automatiques du 30 novembre avant le gel. Le taux de 95,9 % correspond à 9 903 lignes de code exécutées sur 10 326 mesurées. Les tests de charge utilisent des Manettes simulées. Le test de Buzz en fait agir 60 dans une seule Soirée. Il vérifie si le serveur départage les demandes et envoie les décisions dans le bon ordre. [CI du 30 novembre](https://github.com/Tibxla/croustyquizz/actions/runs/46411312980) · [Mesures de couverture](https://github.com/Tibxla/croustyquizz/blob/2218acf4/develop/mesures.json) · [Test des Buzz](https://github.com/Tibxla/croustyquizz/pull/194)
+La CI du gel a exécuté 10 353 des 10 797 lignes mesurées par JaCoCo et couvert 5 100 des 5 914 branches. Les tests de charge utilisent des Manettes simulées. Le test de Buzz en fait agir 60 dans une seule Soirée. Il vérifie si le serveur départage les demandes et envoie les décisions dans le bon ordre. [CI du 30 novembre](https://github.com/Tibxla/croustyquizz/actions/runs/46471888763) · [Mesures de couverture](https://github.com/Tibxla/croustyquizz/blob/62f7a78e9716f111e046c18f46be74861548267d/develop/mesures.json) · [Test des Buzz](https://github.com/Tibxla/croustyquizz/pull/194)
 
 ## Un essai qui a changé le jeu
 

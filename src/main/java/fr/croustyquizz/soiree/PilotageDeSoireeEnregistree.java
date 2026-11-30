@@ -42,7 +42,7 @@ class PilotageDeSoireeEnregistree implements PilotageDeSoiree {
 	public boolean joueurPeutPiloter(Acteur acteur) {
 		return acteur.type() == Acteur.Type.JOUEUR && estLibreService(acteur.soireeId())
 				&& joueurs.findById(acteur.identifiant())
-						.filter(joueur -> joueur.getSoireeId().equals(acteur.soireeId()) && !joueur.isExclu()).isPresent();
+						.filter(joueur -> joueur.getSoireeId().equals(acteur.soireeId()) && joueur.peutJouer()).isPresent();
 	}
 
 	@Override

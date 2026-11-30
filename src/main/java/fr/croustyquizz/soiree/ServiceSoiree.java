@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import fr.croustyquizz.manche.Accepte;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.tempsreel.PublicationDeVues;
 import fr.croustyquizz.tempsreel.VerrousSoiree;
 
@@ -249,10 +251,16 @@ public class ServiceSoiree {
 					.filter(Soiree::accepteLesArrivees)
 					.filter(active -> code.equals(active.getCodeAcces()))
 					.orElseThrow(CodeAccesInvalide::new);
-			if (jetonGarde != null && Secrets.aLaForme(jetonGarde) && depotDeJoueurs
-					.findByEmpreinteJeton(Secrets.empreinte(jetonGarde))
-					.filter(precedent -> soireeId.equals(precedent.getSoireeId()) && precedent.isExclu()).isPresent()) {
-				throw new JoueurExclu();
+			if (jetonGarde != null && Secrets.aLaForme(jetonGarde)) {
+				Optional<Joueur> precedent = depotDeJoueurs.findByEmpreinteJeton(Secrets.empreinte(jetonGarde))
+						.filter(trouve -> soireeId.equals(trouve.getSoireeId()));
+				if (precedent.filter(Joueur::isExclu).isPresent()) {
+					throw new JoueurExclu();
+				}
+				if (precedent.filter(Joueur::isAverti).isPresent()) {
+					throw new Refuse(409, "JOUEUR_AVERTI",
+							"L'Animateur t'a demandé de changer de pseudo avant de continuer.").exception();
+				}
 			}
 			ArriveeDeJoueur arrivee = enregistrerArrivee(soiree, pseudo);
 			vues.publier(soireeId, JOUEURS_MODIFIES);
