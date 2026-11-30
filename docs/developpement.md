@@ -95,12 +95,13 @@ La [procédure de déploiement](deploiement.md) décrit l'installation, les vari
 
 ## Dossiers de rendu
 
-Les dossiers demandés par le cours sont dans `doc/rendu-N/`. Pour régénérer un PDF, installer [Pandoc](https://pandoc.org/installing.html) et Chrome ou Chromium, puis lancer depuis la racine :
+Les dossiers demandés par le cours sont dans les sous-dossiers de `doc/`. Pour régénérer un PDF, installer [Pandoc](https://pandoc.org/installing.html) et Chrome ou Chromium, puis lancer depuis la racine :
 
 ```bash
 python3 tools/generer-dossier.py          # Rendu 1, quatre pages
 python3 tools/generer-dossier.py rendu-2  # Rendu 2, sans limite de pages
 python3 tools/generer-dossier.py rendu-3  # Rendu 3, sans limite de pages
+python3 tools/generer-dossier.py rendu-final
 ```
 
-Le script produit le PDF à partir du Markdown et de `tools/dossier-lancement.css` (plus `tools/dossier-continu.css` pour les Rendus 2 et 3). Le HTML intermédiaire est généré dans `target/`, ignoré par Git. Si nécessaire, définir `CHROME_BIN` avec le chemin du navigateur. Vérifier la mise en page après chaque modification (quatre pages pour le Rendu 1).
+Le script produit le PDF à partir du Markdown et de `tools/dossier-lancement.css` (plus `tools/dossier-continu.css` à partir du Rendu 2). Le HTML intermédiaire est généré dans `target/`, ignoré par Git. Si nécessaire, définir `CHROME_BIN` avec le chemin du navigateur. Vérifier la mise en page après chaque modification (quatre pages pour le Rendu 1).

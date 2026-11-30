@@ -122,6 +122,7 @@ Les dossiers demandés par le cours sont dans `doc/` ; `docs/` garde la document
 - **Rendu 1, dossier de lancement** : [source Markdown](doc/rendu-1/dossier-lancement.md) et [PDF](doc/rendu-1/dossier-lancement.pdf).
 - **Rendu 2, version v0.1.0** : [source Markdown](doc/rendu-2/dossier-v0.1.0.md), [PDF](doc/rendu-2/dossier-v0.1.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.1.0).
 - **Rendu 3, version v0.2.0** : [source Markdown](doc/rendu-3/dossier-v0.2.0.md), [PDF](doc/rendu-3/dossier-v0.2.0.pdf) et [release](https://github.com/Tibxla/croustyquizz/releases/tag/v0.2.0).
+- **Rendu final, préparation de la v1.0.0** : [dossier PDF](doc/rendu-final/dossier-v1.0.0.pdf), [diapositives PDF](Présentation/soutenance-v1.0.0.pdf) et [supports de soutenance](Présentation/).
 
 La régénération des PDF est décrite dans le [guide de développement](docs/developpement.md#dossiers-de-rendu).
 
