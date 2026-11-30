@@ -1,38 +1,36 @@
 # Présenter CroustyQuizz en visio
 
-Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet **avec son audio** et avance les pages pour le groupe. Sur l’écran privé, garder le [conducteur oral](script-oral.md). Le [PDF de projection](soutenance-v1.0.0.pdf) compte quinze pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
+Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet et avance les pages pour le groupe. Les trois films sont muets : chaque intervenant commente le sien en direct. Sur l’écran privé, garder le conducteur oral de l’équipe, qui n’est pas versionné dans le dépôt. Le [PDF de projection](soutenance-v1.0.0.pdf) compte seize pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
 
 Les flèches changent de page, les touches Début et Fin vont à la première et à la dernière. Le bouton « Plein écran » agrandit la présentation. Les images, les polices et les trois films sont dans le dépôt.
 
 | Chrono | Intervenant | Repère |
 |---|---|---|
-| 0:00 à 5:00 | Rayen · diapos 1 à 4 | La Console et l’Assistant, puis le Blind test en Équipe filmé. |
-| 5:00 à 10:00 | Harris · diapos 5 à 9 | Les résultats, les Signalements, le Quiz en Solo filmé et la relecture. |
-| 10:00 à 15:00 | Thibaud · diapos 10 à 15 | Le pilotage, l’architecture, les frameworks, le Freestyle en vidéo, les contributions et l’IA. |
+| 0:00 à 5:00 | Rayen · diapos 1 à 5 | Arrivée d’un Joueur, Blind test en Solo puis en Équipe, préparation avec l’Assistant. |
+| 5:00 à 10:00 | Harris · diapos 6 à 10 | Quiz, Signalement depuis la Manette, versions et relecture d’une PR. |
+| 10:00 à 15:00 | Thibaud · diapos 11 à 16 | Pilotage, Karaoké et Freestyle, architecture, contributions de chacun et usage de l’IA. |
 
 ## Projeter les trois films
 
-Ouvrir le diaporama en plein écran. Au repère convenu, cliquer sur le bouton de lecture de la vidéo. Le film occupe alors la diapositive entière. À la dernière image, le titre et le pied de page réapparaissent. Une pression sur la flèche droite suffit pour poursuivre.
+Ouvrir le diaporama en plein écran. Cliquer sur le bouton de lecture au repère convenu. Le film occupe la diapositive entière. À la dernière image, le titre et le pied de page réapparaissent. La flèche droite passe à la suite. Les temps ci-dessous partent de la première image de chaque film.
 
-| Diapo 4 · Rayen · départ à 3:50 | Diapo 7 · Harris · départ à 6:45 | Diapo 14 · Thibaud · départ à 12:45 |
+| Diapo 4 · Rayen · départ à 3:00 · 1 min 15 s | Diapo 7 · Harris · départ à 6:00 · 1 min 10 s | Diapo 13 · Thibaud · départ à 11:25 · 1 min 10 s |
 |---|---|---|
-| 0:00 · QR code et choix de la table | 0:00 · deux Questions, trois Joueurs | 0:00 · ajout de la Manche avec « Dernier métro » |
-| 0:10 · lancement du Morceau | 0:08 · Alizé et Noé répondent | 0:06 · code et pseudo de Camille |
-| 0:20 · réponse d’Alizé | 0:19 · Sami répond, ses boutons se verrouillent | 0:13 · ouverture et inscription |
-| 0:27 · Camille perd aussi le Buzz | 0:23 · Correction en salle | 0:20 · appel et confirmation |
-| 0:35 · Noé prend la main | 0:32 · même Réponse, 91 et 63 points | 0:27 · Grille de rimes sur la mesure |
-| 0:44 · Révélation | 0:42 · Question de musique, Noé choisit Queen | 0:40 · note de Noé |
-| 0:50 · classement, puis Podium par Équipe | 0:52 · Alizé en tête du Classement général | 0:47 · fin du vote, puis Palmarès |
+| 0:00 à 0:10 · QR code, choix de la table sur les Manettes | 0:00 à 0:12 · ajout de deux Questions de 14 s, arrivée de Sami | 0:00 à 0:15 · « Dernier métro » au programme, Camille entre avec le code |
+| 0:10 à 0:20 · Rayen lance la Soirée, seule sa Console affiche « Get Lucky » | 0:12 à 0:25 · Harris lance le Quiz, Alizé choisit Canberra | 0:15 à 0:26 · Thibaud lance la Manche, Camille s’inscrit |
+| 0:20 à 0:39 · Alizé buzze et tente « Nightcall », Le Comptoir est bloqué, Camille perd le Buzz | 0:25 à 0:41 · Noé choisit Melbourne, Sami Canberra. À la fin du délai, la salle découvre les votes | 0:26 à 0:37 · appel, puis « Je suis prêt » |
+| 0:39 à 0:49 · Noé trouve le titre et Daft Punk, 74 points pour Table 4 | 0:41 à 0:48 · même réponse, 97 points pour Alizé et 80 pour Sami | 0:37 à 0:51 · Grille de rimes sur les quatre temps |
+| 0:49 à 0:56 · Rayen révèle aussi Pharrell Williams et Nile Rodgers | 0:48 à 0:54 · Harris passe à la Question sur « La Vie en rose » | 0:51 à 0:58 · Noé met 5 sur 5 |
+| 0:56 à 1:02 · Rayen finit la Manche, Table 4 en tête du Classement | 0:54 à 1:01 · Noé choisit Édith Piaf, Harris clôt la Question | 0:58 à 1:03 · fin du vote |
+| 1:02 à 1:15 · Rayen termine la Soirée et confirme, Podium de Table 4 | 1:01 à 1:10 · Harris termine la Manche. Au Classement, Alizé et Noé ont 97 points, Sami en a 80 | 1:03 à 1:10 · Palmarès, Camille en tête |
 
-Rayen et Harris commentent chacun 60 secondes de film muet. À 4:50, Rayen passe à la diapo 5 pour Harris. À 7:45, Harris passe à la diapo 8 sur les versions. Thibaud commente les 55 secondes de Freestyle et laisse entendre l’Instrumentale pendant la Grille. À 13:40, passer au tableau des contributions. [Commentaire de Rayen](script-oral.md#repères-du-blind-test) · [Commentaire de Harris](script-oral.md#repères-du-quiz) · [Commentaire de Thibaud](script-oral.md#repères-du-freestyle)
+Après chaque film, garder le même intervenant au micro. À 4:15, Rayen présente l’Assistant (diapo 5). À 7:15, Harris montre le Signalement (diapo 8). À 12:40, Thibaud reprend le Buzz pour expliquer l’architecture (diapo 14).
 
-En cas de problème de lecture, ouvrir le film local correspondant. Si le partage saccade, montrer l’affiche du PDF. En page 4, Rayen peut expliquer pourquoi Camille perd le Buzz quand Alizé se trompe. En page 7, Harris peut montrer les deux votes pour « 5 » en salle et les 91 points sur la Manette d’Alizé. En page 14, Thibaud peut désigner le deuxième temps de la mesure, puis raconter le vote de Noé. [Film du Blind test](demo-soutenance.mp4) · [Film du Quiz](demo-quiz.mp4) · [Film du Freestyle](demo-freestyle.mp4)
+Si la vidéo ne démarre pas, ouvrir le film local. Si le partage saccade, utiliser l’affiche du PDF. En page 4, Rayen peut montrer ce que voit chacun quand Alizé buzze. En page 7, Harris peut montrer la Question sur la capitale de l’Australie et les quatre propositions affichées en salle. En page 13, Thibaud peut désigner le deuxième temps de la mesure, puis raconter le vote de Noé. [Film du Blind test](demo-soutenance.mp4) · [Film du Quiz](demo-quiz.mp4) · [Film du Freestyle](demo-freestyle.mp4)
 
 ## Remettre les PDF
 
-Utiliser ces supports à quatre modes si la première Manche de Quiz entre dans la livraison et que l’Animateur peut la programmer depuis la Console. [Première Manche de Quiz](https://github.com/Tibxla/croustyquizz/pull/147) · [Choix du Quiz dans la Console](https://github.com/Tibxla/croustyquizz/pull/371)
-
-Les mesures du gel du 30 novembre correspondent au [commit a3b23a23](https://github.com/Tibxla/croustyquizz/commit/a3b23a23). Le tag v1.0.0 attend l’accord de Thibaud pour la livraison sur main. Les quatre liens de remise pourront être vérifiés après la publication des deux PDF sur la release.
+La v1.0.0 correspond au [commit 2fcab5d0](https://github.com/Tibxla/croustyquizz/commit/2fcab5d0) de develop, livré sur main le 30 novembre. Le workflow de livraison joint le dossier et les diapositives à la release du tag.
 
 - [Release et tag v1.0.0](https://github.com/Tibxla/croustyquizz/releases/tag/v1.0.0)
 - [Diapositives dans Présentation au tag](https://github.com/Tibxla/croustyquizz/blob/v1.0.0/Pr%C3%A9sentation/soutenance-v1.0.0.pdf)
@@ -43,7 +41,7 @@ Pour mettre à jour le PDF des diapositives, imprimer `index.html` depuis Chrome
 
 ## Crédits
 
-Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Le film de Freestyle utilise « Dernier métro » de CroustyQuizz, à 120 BPM, sous licence MIT. La musique a été synchronisée au montage. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
+Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Le film de Freestyle montre « Dernier métro » de CroustyQuizz, à 120 BPM, sous licence MIT. Les films sont muets. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
 
 ## Lancer une partie de Karaoké ou de Freestyle en direct
 
