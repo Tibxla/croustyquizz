@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +20,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
 
 import fr.croustyquizz.ContratApi;
@@ -29,12 +32,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import({TestcontainersConfiguration.class, ClesDAssistantHttpTest.Temps.class})
+@Import({TestcontainersConfiguration.class, ClesDAssistantHttpTest.Temps.class, ClesDAssistantHttpTest.SondeMcp.class})
 class ClesDAssistantHttpTest {
 
 	private static final String CONTRAT = "docs/api/openapi.yaml";
 	private static final String CLES = "/api/assistant/cles";
 	private static final String MCP = "/mcp";
+	private static final String SONDE = MCP + "/sonde";
 	private static final String LISTER = "listerClesDAssistant";
 	private static final String GENERER = "genererCleDAssistant";
 	private static final String REVOQUER = "revoquerCleDAssistant";
@@ -55,6 +59,16 @@ class ClesDAssistantHttpTest {
 		@Primary
 		HorlogeFactice horlogeDesCles() {
 			return new HorlogeFactice(DEPART);
+		}
+	}
+
+	/** Tient lieu d'outil MCP (#364) : rend la portée que la chaîne de sécurité a attachée à la requête. */
+	@RestController
+	static class SondeMcp {
+		@PostMapping(SONDE)
+		Map<String, String> portee(HttpServletRequest requete) {
+			var portee = PorteeAssistant.de(requete);
+			return Map.of("cleId", portee.cleId().toString(), "lieuId", portee.lieuId().toString());
 		}
 	}
 
@@ -123,14 +137,48 @@ class ClesDAssistantHttpTest {
 		verifierRefusMcp(envoyer(HttpMethod.POST, MCP, bearer("A".repeat(43)), Map.of()));
 		verifierRefusMcp(envoyer(HttpMethod.POST, MCP, bearer("pas une clé"), Map.of()));
 
+		var autreLieu = SessionAnimateurHttp.ouvrir(port, json);
+		var cleDeLAutreLieu = verifier(GENERER, 201, generer(autreLieu, "ChatGPT")).path("cle").asString();
 		horloge.avancer(Duration.ofMinutes(12));
-		assertThat(envoyer(HttpMethod.POST, MCP, bearer(generee), Map.of()).getStatusCode().value()).isNotEqualTo(401);
 		var fiche = verifier(LISTER, 200, lister(rayen)).path("cles").get(0);
+		assertThat(fiche.path("derniereUtilisation").isNull()).isTrue();
+		var portee = sonder(generee);
+		assertThat(portee.path("lieuId").asString()).isEqualTo(lieuId(rayen));
+		assertThat(portee.path("cleId").asString()).isEqualTo(fiche.path("id").asString());
+		assertThat(sonder(cleDeLAutreLieu).path("lieuId").asString()).isEqualTo(lieuId(autreLieu)).isNotEqualTo(lieuId(rayen));
+		fiche = verifier(LISTER, 200, lister(rayen)).path("cles").get(0);
 		assertThat(fiche.path("derniereUtilisation").asString()).isEqualTo("2026-11-30T18:12:00Z");
 
-		String id = fiche.path("id").asString();
-		verifier(REVOQUER, 204, revoquer(rayen, id));
-		verifierRefusMcp(envoyer(HttpMethod.POST, MCP, bearer(generee), Map.of()));
+		verifier(REVOQUER, 204, revoquer(rayen, fiche.path("id").asString()));
+		verifierRefusMcp(envoyer(HttpMethod.POST, SONDE, bearer(generee), Map.of()));
+		assertThat(sonder(cleDeLAutreLieu).path("lieuId").asString()).isEqualTo(lieuId(autreLieu));
+	}
+
+	@Test
+	void uneRafaleDeClesInventeesEstFreineeAvantLaRechercheEnBase() throws Exception {
+		var adresse = bearer("B".repeat(43));
+		adresse.set("X-Forwarded-For", "198.19.36.3");
+		for (int essai = 1; essai <= 120; essai++) {
+			assertThat(envoyer(HttpMethod.POST, MCP, adresse, Map.of()).getStatusCode().value()).isEqualTo(401);
+		}
+		var refus = envoyer(HttpMethod.POST, MCP, adresse, Map.of());
+		assertThat(refus.getStatusCode().value()).isEqualTo(429);
+		assertThat(refus.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
+		assertThat(json.readTree(refus.getBody()).path("code").asString()).isEqualTo("TROP_DE_REQUETES");
+		var rayen = SessionAnimateurHttp.ouvrir(port, json);
+		var cle = verifier(GENERER, 201, generer(rayen, "Claude")).path("cle").asString();
+		assertThat(sonder(cle).path("lieuId").asString()).isEqualTo(lieuId(rayen));
+	}
+
+	private JsonNode sonder(String cle) throws Exception {
+		var reponse = envoyer(HttpMethod.POST, SONDE, bearer(cle), Map.of());
+		assertThat(reponse.getStatusCode().value()).as(reponse.getBody()).isEqualTo(200);
+		return json.readTree(reponse.getBody());
+	}
+
+	private String lieuId(SessionAnimateurHttp session) throws Exception {
+		var reponse = envoyer(HttpMethod.GET, "/api/animateurs/session", session.entetes(), null);
+		return json.readTree(reponse.getBody()).path("lieuId").asString();
 	}
 
 	@Test

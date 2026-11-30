@@ -31,11 +31,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param connexionEmail par couple e-mail normalisé et adresse IP : seuls les échecs d'identification comptent
  * @param inscriptionAdresse par adresse IP : la rafale accueille plusieurs Animateurs sur un même réseau
  * @param inscriptionContact par adresse IP, toutes Soirées confondues : les Joueurs d'une salle peuvent s'inscrire en même temps
+ * @param assistant      par adresse IP, toutes requêtes du serveur MCP : un Assistant enchaîne quelques dizaines d'appels
+ *                       pour préparer une Soirée ; une rafale de Clés inventées n'occupe pas la base
  */
 @ConfigurationProperties("croustyquizz.limites")
 public record ReglagesDesLimites(boolean actif, int plafondCles, Seuil buzz, Seuil reponses, Seuil codesInconnus,
 		Seuil arrivees, Seuil accesEcran, Seuil qrCode, Seuil connexionAdresse, Seuil connexionEmail,
-		Seuil inscriptionAdresse, Seuil inscriptionContact) {
+		Seuil inscriptionAdresse, Seuil inscriptionContact, Seuil assistant) {
 
 	public ReglagesDesLimites {
 		if (plafondCles <= 0) {
@@ -51,6 +53,7 @@ public record ReglagesDesLimites(boolean actif, int plafondCles, Seuil buzz, Seu
 		Objects.requireNonNull(connexionEmail, "croustyquizz.limites.connexion-email manquant");
 		Objects.requireNonNull(inscriptionAdresse, "croustyquizz.limites.inscription-adresse manquant");
 		Objects.requireNonNull(inscriptionContact, "croustyquizz.limites.inscription-contact manquant");
+		Objects.requireNonNull(assistant, "croustyquizz.limites.assistant manquant");
 	}
 
 	/** Rafale acceptée d'un coup, puis un jeton regagné à chaque intervalle. */
