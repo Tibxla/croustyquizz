@@ -155,9 +155,11 @@ Le dernier relevé porte sur les essais automatiques du 30 novembre avant le gel
 
 En recette, recharger la télé en plein Karaoké faisait revenir les paroles, mais la musique restait muette. Après correction, l’Écran de salle retrouve son lecteur et reprend la Chanson à la position calculée par le serveur. Fermer entièrement le navigateur au milieu du Passage reste à éprouver. La portée du Wi-Fi, le son et la lisibilité depuis la dernière table restent aussi à essayer dans un établissement. [Essai et correction](https://github.com/Tibxla/croustyquizz/pull/350)
 
-## La Manche filmée
+## Les deux Manches filmées
 
-Rayen commente en direct un film sans son. Au début, les Joueurs scannent le QR code et choisissent leur Équipe. Pendant le Morceau, un Joueur buzze et obtient la main. Sa réponse est entièrement fausse. Toute sa table doit attendre le Morceau suivant. Un Joueur de l’autre Équipe trouve le titre et l’artiste. Après la Révélation, le Classement général affiche les points par Équipe.
+**Blind test en Équipe, 60 secondes.** Rayen commente le film muet. Alizé buzze et se trompe sur le titre et l’artiste. Camille, sa coéquipière, perd aussi le Buzz. Noé trouve les deux réponses pour la table adverse. Les cent points vont à son Équipe.
+
+**Freestyle, 55 secondes.** Thibaud suit le Passage de Camille sur « Dernier métro » (CroustyQuizz, licence MIT). Une fois appelée, elle confirme sur sa Manette. La salle suit la Grille de rimes au tempo. Noé lui donne cinq sur cinq. À la fin de la Manche, la note de Camille apparaît au Palmarès.
 
 ## Fichiers de remise
 

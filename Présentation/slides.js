@@ -49,12 +49,13 @@ document.addEventListener('fullscreenchange', () => {
   fullscreen.textContent = document.fullscreenElement ? 'Quitter le plein écran' : 'Plein écran';
   resize();
 });
-const film = document.querySelector('video');
-film.addEventListener('play', () => film.classList.add('en-lecture'));
-film.addEventListener('ended', () => {
-  film.classList.remove('en-lecture');
-  next.focus({preventScroll: true});
-});
+for (const film of document.querySelectorAll('video')) {
+  film.addEventListener('play', () => film.classList.add('en-lecture'));
+  film.addEventListener('ended', () => {
+    film.classList.remove('en-lecture');
+    if (slides[current].contains(film)) next.focus({preventScroll: true});
+  });
+}
 window.addEventListener('resize', resize);
 window.addEventListener('hashchange', display);
 document.addEventListener('keydown', event => {

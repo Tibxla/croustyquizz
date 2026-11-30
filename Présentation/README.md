@@ -1,20 +1,32 @@
 # Présenter CroustyQuizz en visio
 
-Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet et avance les pages pour le groupe. Sur l’écran privé, garder le [conducteur oral](script-oral.md). Le [PDF de projection](soutenance-v1.0.0.pdf) compte treize pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
+Ouvrir le [diaporama HTML](index.html) dans Chrome depuis le dépôt. Une personne partage cet onglet **avec son audio** et avance les pages pour le groupe. Sur l’écran privé, garder le [conducteur oral](script-oral.md). Le [PDF de projection](soutenance-v1.0.0.pdf) compte quatorze pages en 16:9. Le [dossier final](../doc/rendu-final/dossier-v1.0.0.pdf) donne les sources et les attributions.
 
-Les flèches changent de page, les touches Début et Fin vont à la première et à la dernière. Le bouton « Plein écran » agrandit la présentation. Les images, les polices et la vidéo sont locales.
+Les flèches changent de page, les touches Début et Fin vont à la première et à la dernière. Le bouton « Plein écran » agrandit la présentation. Les images, les polices et les deux films sont dans le dépôt.
 
 | Chrono | Intervenant | Repère |
 |---|---|---|
 | 0:00 à 5:00 | Rayen · diapos 1 à 4 | Du QR code au Classement par Équipe, film compris. |
 | 5:00 à 10:00 | Harris · diapos 5 à 8 | Les résultats, le Quiz hors v1.0.0, les versions et la relecture. |
-| 10:00 à 15:00 | Thibaud · diapos 9 à 13 | Le pilotage, l’architecture, les frameworks, les deux jeux au micro, les contributions et l’IA. |
+| 10:00 à 15:00 | Thibaud · diapos 9 à 14 | Le pilotage, l’architecture, les frameworks, le Freestyle en vidéo, les contributions et l’IA. |
 
-## Lancer le film à 3:50
+## Projeter les deux films
 
-À la **diapo 4**, cliquer sur lecture. Rayen commente la minute de Blind test en Équipe en direct, micro ouvert. Le film est muet. À la fin, avancer à la diapo 5 pour Harris. Le [tableau de régie du conducteur](script-oral.md#4--rayen--345-à-500--blind-test-en-équipe) donne les sept repères du film, de 0:00 à 0:50.
+Ouvrir le diaporama en plein écran. Au repère convenu, cliquer sur le bouton de lecture de la vidéo. Le film occupe alors la diapositive entière. À la dernière image, le titre et le pied de page réapparaissent. Une pression sur la flèche droite suffit pour poursuivre.
 
-En cas de problème de lecture dans le diaporama, ouvrir le [MP4 local](demo-soutenance.mp4). Si la vidéo saccade pendant le partage, rester sur la page 4 du PDF. Rayen peut y raconter le Buzz, la réponse entièrement fausse et les points de la seconde table.
+| Diapo 4 · Rayen · départ à 3:50 | Diapo 13 · Thibaud · départ à 12:45 |
+|---|---|
+| 0:00 · QR code et choix de la table | 0:00 · ajout de la Manche avec « Dernier métro » |
+| 0:10 · lancement du Morceau | 0:06 · code et pseudo de Camille |
+| 0:20 · réponse d’Alizé | 0:13 · ouverture et inscription |
+| 0:27 · Camille perd aussi le Buzz | 0:20 · appel et confirmation |
+| 0:35 · Noé prend la main | 0:27 · Grille de rimes sur la mesure |
+| 0:44 · Révélation | 0:40 · note de Noé |
+| 0:50 · classement, puis Podium par Équipe | 0:47 · fin du vote, puis Palmarès |
+
+Rayen garde le micro pendant les 60 secondes du Blind test muet. À 4:50, avancer à la diapo 5 pour Harris. Thibaud commente les 55 secondes de Freestyle et laisse entendre l’Instrumentale pendant la Grille. À 13:40, passer au tableau des contributions. Harris présente son Quiz à la diapo 6, sur sa branche et hors v1.0.0. [Commentaire de Rayen](script-oral.md#repères-du-blind-test) · [Commentaire de Thibaud](script-oral.md#repères-du-freestyle)
+
+En cas de problème de lecture, ouvrir le film local correspondant. Si le partage saccade, montrer l’affiche du PDF. En page 4, Rayen peut expliquer pourquoi Camille perd le Buzz quand Alizé se trompe. En page 13, Thibaud peut désigner le deuxième temps de la mesure, puis raconter le vote de Noé. [Film du Blind test](demo-soutenance.mp4) · [Film du Freestyle](demo-freestyle.mp4)
 
 ## Remettre les PDF
 
@@ -29,7 +41,7 @@ Pour mettre à jour le PDF des diapositives, imprimer `index.html` depuis Chrome
 
 ## Crédits
 
-Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
+Les captures de Karaoké montrent « Talons aiguilles » de Law’, avec les paroles synchronisées par CroustyQuizz. Le film de Freestyle utilise « Dernier métro » de CroustyQuizz, à 120 BPM, sous licence MIT. La musique a été synchronisée au montage. Les polices sont Barlow Condensed et Atkinson Hyperlegible. [Licence de la Chanson](https://creativecommons.org/licenses/by-sa/3.0/) · [Fichiers et licences des polices](../src/main/resources/static/fonts/)
 
 ## Lancer une partie de Karaoké ou de Freestyle en direct
 
