@@ -335,9 +335,21 @@ test('une absence décidée pendant une coupure ne part pas si une autre fenêtr
 	await serveur.attendre(false);
 });
 
+test('le rechargement conserve le lecteur de l’onglet, une nouvelle navigation reçoit son propre identifiant', t => {
+	const stockage = new Map();
+	const sessionStorage = { getItem: cle => stockage.get(cle), setItem: (cle, id) => stockage.set(cle, id) };
+	const options = { ecranInstalle: true, sessionStorage };
+	const premier = ecranDeSalle(t, 1, options);
+	const recharge = ecranDeSalle(t, 2, { ...options, navigation: 'reload' });
+	const nouvelle = ecranDeSalle(t, 3, options);
+	assert.equal(recharge.salle.lecteurId, premier.salle.lecteurId);
+	assert.notEqual(nouvelle.salle.lecteurId, premier.salle.lecteurId);
+});
+
 // Une page `ecran.html` réduite à sa zone audio, avec de faux éléments média et les vrais Web Locks de Node.
 function ecranDeSalle(t, ouverteA, {
 	verrous = navigator.locks, soireeId = 'soiree', bibliotheque = CATALOGUE_VIDE, urlsIllisibles = [], ecranInstalle = false,
+	sessionStorage, navigation = 'navigate',
 } = {}) {
 	const document = creerDocument(), creer = document.createElement;
 	let lecture = Promise.withResolvers();
@@ -362,7 +374,8 @@ function ecranDeSalle(t, ouverteA, {
 		if (tag === 'audio') ecran.audio = element;
 		return element;
 	};
-	document.defaultView = { navigator: verrous ? { locks: verrous } : {}, BroadcastChannel, performance: { timeOrigin: ouverteA },
+	document.defaultView = { navigator: verrous ? { locks: verrous } : {}, BroadcastChannel,
+		performance: { timeOrigin: ouverteA, getEntriesByType: () => [{ type: navigation }] }, sessionStorage,
 		crypto: globalThis.crypto, URL: { createObjectURL: fichier => `blob:${fichier.name}`, revokeObjectURL() {} } };
 	const credit = document.createElement('p');
 	credit.setAttribute('data-credit-salle', '');

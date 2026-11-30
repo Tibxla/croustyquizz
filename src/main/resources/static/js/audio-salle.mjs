@@ -13,13 +13,15 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 	const morceauxIllisibles = new Set();
 	let fichiers = null, dossier = null, bibliotheque = [], chansonsLibres = false, morceauxDisponibles = null, morceauEnCours = null;
 	let morceauxDuLieu = false, creditDeManche = null;
-	let sonDebloque = false, suspendu = false, detruit = false, musiqueAutorisee = false, attenteAutorisee = false;
+	let catalogueDeBase;
+	let sonDebloque = false, sonRefuse = false, suspendu = false, detruit = false, musiqueAutorisee = false, attenteAutorisee = false;
 	let selectionLocale = null;
 	let mesures = Promise.resolve(null);
-	const etat = () => ({ fichiers, dossier, bibliotheque: bibliotheque.length > 0 || chansonsLibres, sonDebloque,
+	const etat = () => ({ fichiers, dossier, bibliotheque: catalogueDeBase.entrees.length > 0, sonDebloque, sonRefuse,
 		morceauxDisponibles, morceauxDuLieu, morceauEnCours, creditDeManche });
 	function lireCatalogue(nouveau) {
 		for (const morceau of bibliotheque) morceauxIllisibles.delete(morceau);
+		catalogueDeBase = nouveau;
 		bibliotheque = morceauxDeLaBibliotheque(nouveau, 'attente');
 		chansonsLibres = nouveau.entrees.some(morceau => morceau.type === 'chanson');
 		if (chansonsLibres && sonDebloque) fichiers ??= [];
@@ -34,6 +36,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 	function signalerBlocage() {
 		if (!sonDebloque) return;
 		sonDebloque = false;
+		sonRefuse = true;
 		actualiserCandidature();
 		notifier();
 	}
@@ -72,6 +75,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 		lecteur: creerLecteurDePassage({ lecteur, sonde, attendreSonDeManche }),
 		etat,
 		selection: () => selectionLocale,
+		catalogueDeBase: () => catalogueDeBase,
 		// Une mesure à la fois : un nouveau chargement libérerait le précédent sans durée.
 		mesurerDuree(fichier) {
 			const mesure = mesures.then(async () => {
@@ -114,9 +118,16 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 		async activerSon() {
 			if (sonDebloque || detruit) return;
 			try { await lecteur.debloquer(); }
-			catch { if (!detruit) notifier(); return; }
+			catch {
+				if (!detruit) {
+					sonRefuse = true;
+					notifier();
+				}
+				return;
+			}
 			if (detruit) return;
 			sonDebloque = true;
+			sonRefuse = false;
 			if (chansonsLibres) fichiers ??= [];
 			actualiserCandidature();
 			notifier();
@@ -125,7 +136,7 @@ export function creerAudioSalle({ lecteur, sonde, mesureur, coordonner, lecteurI
 			coordination?.signalerSonDeManche(actif);
 			return actif ? attendreSonDeManche() : Promise.resolve(false);
 		},
-		// Crédit du son de Manche (une Chanson de la Bibliothèque de base) : il prend la place de celui de la Musique
+		// Crédit du son de Manche de la Bibliothèque de base : il prend la place de celui de la Musique
 		// d'attente dans le pied tant que le module le maintient, et null le lui rend (ADR 0011).
 		crediterSonDeManche(credit) {
 			const nouveau = credit ? { nature: credit.nature, titre: credit.titre, artiste: credit.artiste, licence: credit.licence } : null;
@@ -165,6 +176,17 @@ function coordonnerDans(navigateur, id, soireeId, surAttente) {
 		ouverteA: navigateur.performance.timeOrigin, id, soireeId, surAttente, memoireLecteur });
 }
 
+function identifiantLecteur(navigateur) {
+	const cle = 'croustyquizz:id-lecteur';
+	const nouveau = creerUuid(navigateur.crypto);
+	try {
+		const rechargement = navigateur.performance.getEntriesByType('navigation')[0]?.type === 'reload';
+		const id = (rechargement && navigateur.sessionStorage.getItem(cle)) || nouveau;
+		navigateur.sessionStorage.setItem(cle, id);
+		return id;
+	} catch { return nouveau; }
+}
+
 export function monterAudioSalle(document, soireeId, {
 	bibliotheque = chargerBibliotheque(document.defaultView.fetch?.bind(document.defaultView)),
 } = {}) {
@@ -174,7 +196,8 @@ export function monterAudioSalle(document, soireeId, {
 		document, creerUrl: fichier => fichier.url ?? navigateur.URL.createObjectURL(fichier),
 		revoquerUrl: url => { if (url.startsWith('blob:')) navigateur.URL.revokeObjectURL(url); },
 	};
-	const lecteurId = creerUuid(navigateur.crypto);
+	// La lecture en cours reste attachée à ce lecteur lorsque son onglet se recharge.
+	const lecteurId = identifiantLecteur(navigateur);
 	const pourSoiree = id => surAttente => coordonnerDans(navigateur, lecteurId, id, surAttente);
 	const audio = creerAudioSalle({ lecteurId, lecteur: creerLecteurLocal(ressources),
 		// Un élément séparé lit seulement les métadonnées pendant l’appel. Seul l’élément audio joue.

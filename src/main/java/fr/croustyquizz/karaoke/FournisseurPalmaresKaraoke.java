@@ -2,6 +2,9 @@ package fr.croustyquizz.karaoke;
 
 import fr.croustyquizz.manche.DepotDeManches;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.EtatDeSoiree;
+import fr.croustyquizz.manche.EtatManche;
+import fr.croustyquizz.manche.ManchePersistante;
 import fr.croustyquizz.manche.ModeDeJeu;
 import fr.croustyquizz.passage.ManchesDePassage;
 import fr.croustyquizz.tempsreel.FournisseurDeChampCommun;
@@ -10,14 +13,16 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 
-/** Affiche le Palmarès entre la fin d'une Manche de Karaoké et le démarrage de la suivante, complet pour la salle et la Console. */
+/** Affiche le Palmarès à la fin d’une Manche de Karaoké et à la fin de la Soirée. */
 public final class FournisseurPalmaresKaraoke implements FournisseurDeChampCommun {
     private final DepotDeManches depot;
     private final ObjectProvider<ServiceKaraoke> service;
+    private final EtatDeSoiree etatDeSoiree;
 
-    public FournisseurPalmaresKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service) {
+    public FournisseurPalmaresKaraoke(DepotDeManches depot, ObjectProvider<ServiceKaraoke> service, EtatDeSoiree etatDeSoiree) {
         this.depot = depot;
         this.service = service;
+        this.etatDeSoiree = etatDeSoiree;
     }
 
     @Override public String champ() { return "palmaresKaraoke"; }
@@ -36,9 +41,15 @@ public final class FournisseurPalmaresKaraoke implements FournisseurDeChampCommu
         return calcul::pour;
     }
 
+    private static boolean aUneMancheDeKaraokeTerminee(List<ManchePersistante> manches) {
+        return manches.stream().anyMatch(manche -> manche.getMode() == ModeDeJeu.KARAOKE
+                && manche.getEtat() == EtatManche.TERMINEE);
+    }
+
     private final class Calcul {
         private final UUID soireeId;
         private List<VuesKaraoke.LignePalmaresKaraoke> palmares;
+        private boolean soireeTerminee;
         private boolean fait;
 
         Calcul(UUID soireeId) { this.soireeId = soireeId; }
@@ -50,12 +61,16 @@ public final class FournisseurPalmaresKaraoke implements FournisseurDeChampCommu
                 var karaoke = service.getObject();
                 palmares = karaoke.lecture(soireeId, () -> {
                     var manches = depot.deLaSoiree(soireeId);
-                    return ManchesDePassage.palmaresAAfficher(manches, ModeDeJeu.KARAOKE).isPresent()
-                            ? karaoke.composerPalmares(soireeId, manches) : null;
+                    soireeTerminee = etatDeSoiree.estTerminee(soireeId);
+                    boolean visible = soireeTerminee ? aUneMancheDeKaraokeTerminee(manches)
+                            : ManchesDePassage.palmaresAAfficher(manches, ModeDeJeu.KARAOKE).isPresent();
+                    return visible ? karaoke.composerPalmares(soireeId, manches) : null;
                 });
                 fait = true;
             }
-            // La salle reçoit la même liste que la Console : elle en affiche le haut et compte le reste (#236).
+            if (palmares != null && soireeTerminee && Destination.SALLE.equals(destination)) {
+                return palmares.stream().filter(ligne -> ligne.rang() != null).limit(3).toList();
+            }
             return palmares;
         }
     }

@@ -21,6 +21,7 @@ import fr.croustyquizz.manche.Horloge;
 import fr.croustyquizz.manche.Pouvoir;
 import fr.croustyquizz.manche.Refuse;
 import fr.croustyquizz.passage.ParticipantsDePassage;
+import fr.croustyquizz.soiree.ExclusionDeJoueur;
 
 /**
  * Délégation (#67) : l'Animateur confie à un Joueur présent un ensemble de pouvoirs, qu'il modifie ou retire
@@ -110,6 +111,17 @@ public class ServiceDesDelegations {
 			if (JOURNAL.isErrorEnabled()) {
 				JOURNAL.error("Effacement des Délégations impossible pour la Soirée {}", cycle.soireeId(), erreur);
 			}
+		}
+	}
+
+	/**
+	 * Un Joueur exclu perd sa Délégation (#11). Reçu dans la transaction de l'Exclusion, sous le verrou et avant la
+	 * publication de ses vues : la Console ne montre plus la Délégation, et l'effacement suit le sort de l'Exclusion.
+	 */
+	@EventListener
+	public void effacerALExclusion(ExclusionDeJoueur exclusion) {
+		if (depot.retirer(exclusion.soireeId(), exclusion.joueurId())) {
+			controle.oublier(exclusion.soireeId());
 		}
 	}
 

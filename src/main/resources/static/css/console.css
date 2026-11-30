@@ -426,3 +426,20 @@
 .selection__statut:empty {
   display: none;
 }
+
+/* Liste des Joueurs avec l'Exclusion (#11) : le bouton reste discret, à droite de chaque pseudo. */
+.joueurs-console__ligne { display: flex; align-items: center; justify-content: space-between; gap: var(--espace-2); }
+.joueurs-console__ligne + .joueurs-console__ligne { margin-top: var(--espace-1); }
+/* Format Équipe (#342) : le nom de l'Équipe et son effectif au-dessus de ses membres. */
+.joueurs-console__equipe { font-weight: 700; }
+.joueurs-console__equipe:not(:first-child) { margin-top: var(--espace-3); }
+.joueurs-console__exclure { flex: none; }
+
+/* Équipes de la Console (#343) : réglage, création et modération de chaque Équipe. */
+.equipes-console { display: grid; gap: var(--espace-3); }
+.equipes-console h2 { margin: 0; }
+.equipes-console__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+.equipes-console__ligne > span { flex: 1 1 auto; }
+.equipes-console__ligne + .equipes-console__ligne { margin-top: var(--espace-1); }
+.equipes-console__edition { display: flex; flex-wrap: wrap; gap: var(--espace-2); width: 100%; }
+.equipes-console__creation { display: grid; gap: var(--espace-2); }

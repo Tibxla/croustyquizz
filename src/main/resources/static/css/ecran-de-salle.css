@@ -343,13 +343,14 @@
   font-variant-numeric: tabular-nums;
 }
 .salle__classement p { font-size: 1.65vw; color: var(--texte-2); }
+.salle__resultats { display: contents; }
 
 /* Les résultats gardent assez de place pour les noms sur deux lignes et le pied de salle. */
-.salle--coquille .salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .palmares:not([hidden])) {
+.salle--coquille .salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .salle__resultats .palmares:not([hidden])) {
   gap: 0.65vw;
   padding-block: 2.2vw 4.6vw;
 }
-.salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .palmares:not([hidden])) .coquille__commun {
+.salle__principal:has(.salle__classement--podium, .photos--affiche[hidden] ~ .salle__resultats .palmares:not([hidden])) .coquille__commun {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: baseline;
@@ -620,17 +621,17 @@
 .salle__appairage-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .salle__hors-soiree .salle__pied { position: static; }
 
-.salle--coquille .salle__principal--palmares {
+.salle--coquille .salle__principal:has(.palmares:not([hidden])) {
   gap: 0.5vw;
   padding-block: 1.6vw 2.4vw;
 }
-.salle__principal--palmares .coquille__commun {
+.salle__principal:has(.palmares:not([hidden])) .coquille__commun {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: baseline;
   gap: 0.3vw 1.2vw;
 }
-.salle__principal--palmares .coquille__commun h1 { grid-column: 1 / -1; }
+.salle__principal:has(.palmares:not([hidden])) .coquille__commun h1 { grid-column: 1 / -1; }
 
 /*
  * Crédit de la Bibliothèque de base (ADR 0011), Musique d'attente ou Chanson en cours : discret dans le pied,
@@ -702,7 +703,7 @@
   white-space: nowrap;
 }
 /* Sous le Palmarès, la note d'attente est vide : elle ne prend pas d'écart en plus. */
-.salle--coquille .palmares:not([hidden]) ~ .coquille__note:empty { display: none; }
+.salle--coquille .salle__resultats:has(.palmares:not([hidden])) ~ .coquille__note:empty { display: none; }
 
 .salle--coquille .palmares .palmares__ligne {
   display: grid;
@@ -791,7 +792,7 @@
 }
 
 /* Avec des Passages classés, garder le Palmarès et le talon dans la hauteur de la salle. */
-.salle--coquille .salle__principal:has(> .salle__transition:not([hidden]) ~ .palmares:not([hidden]) li) {
+.salle--coquille .salle__principal:has(> .salle__transition:not([hidden]) ~ .salle__resultats .palmares:not([hidden]) li) {
   gap: 0.8vw;
   padding-block: 2.4vw;
 
@@ -803,4 +804,46 @@
   }
   .salle__transition-annonce { font-size: 2.8vw; }
   .salle__transition-delai { font-size: 5vw; white-space: nowrap; }
+}
+
+.salle__titre-fin { color: var(--texte-2); font-size: 1.65vw; }
+
+/* En fin de Soirée, la place du talon et des arrivées revient aux deux résultats. */
+.salle--fin .salle__scene:has(.palmares:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+.salle--fin .salle__scene:has(.palmares:not([hidden])) > .salle__cote,
+.salle--fin .salle__principal:has(.palmares:not([hidden])) > .photos--affiche { display: none; }
+.salle--fin .salle__principal:has(.palmares:not([hidden])) .coquille__commun {
+  display: flex;
+  gap: 0.25vw 1.2vw;
+}
+.salle--fin .salle__resultats:has(.palmares:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 3vw;
+  margin-block: auto;
+}
+.salle--fin .salle__resultats:has(.palmares:not([hidden])) .salle__classement {
+  margin: 0;
+}
+.salle--fin .salle__resultats:has(.palmares:not([hidden])) h2 {
+  align-self: start;
+  margin-block-end: 1.1vw;
+  font-size: 3.3vw;
+}
+.salle--fin .salle__resultats:has(.palmares:not([hidden])) .salle__classement > .commun__liste {
+  min-block-size: min(36vh, 23vw);
+}
+.salle--fin .salle__resultats:has(.palmares:not([hidden])) .salle__podium-marche[data-nombre="1"] {
+  --taille-nom: 2vw;
+  --taille-points: 2.1vw;
+}
+@media (width < 1024px) {
+  .salle--fin .salle__resultats:has(.palmares:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.2vw;
+  }
+  .salle--fin .salle__resultats:has(.palmares:not([hidden])) .salle__classement > .commun__liste {
+    min-block-size: 0;
+  }
 }

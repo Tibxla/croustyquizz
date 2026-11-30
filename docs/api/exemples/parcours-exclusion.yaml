@@ -1,0 +1,75 @@
+description: "Toutes les données sont fictives. Contrat seul : aucun serveur exécuté. Exclusion (#11) :
+  l’Animateur exclut Dorian, qui ne peut plus revenir dans la Soirée depuis sa Manette, même sous un autre
+  pseudo. Une Exclusion répétée réussit sans publication ; Alizé, Joueuse déléguée, ne peut pas exclure.
+  La salle et la Console reçoivent joueurs-modifies (README, « Exclusion d’un Joueur »)."
+parametresCommuns:
+  soireeId: &soireeId 11000000-0000-4000-8000-000000000001
+http:
+- nom: L’Animateur exclut Dorian
+  operationId: exclureJoueur
+  acteur: animateur:11000000-0000-4000-8000-000000000006
+  parametres: &exclusionDorian
+    joueurId: 11000000-0000-4000-8000-000000000004
+    X-CSRF-TOKEN: csrf_session_exclusion_fictif_11
+  statut: 204
+- nom: "Exclusion déjà appliquée : succès sans publication"
+  operationId: exclureJoueur
+  acteur: animateur:11000000-0000-4000-8000-000000000006
+  parametres: *exclusionDorian
+  statut: 204
+- nom: "Dorian revient depuis la même Manette sous un autre pseudo : refusé"
+  operationId: rejoindreSoiree
+  acteur: joueur:11000000-0000-4000-8000-000000000004
+  parametres: {}
+  requete:
+    codeAcces: SOIR11
+    pseudo: Dodo
+  statut: 403
+  reponse:
+    type: about:blank
+    title: Accès refusé
+    status: 403
+    code: JOUEUR_EXCLU
+    detail: Tu ne fais plus partie de cette Soirée.
+    instance: /api/soirees/rejoindre
+- nom: "Alizé, même déléguée, ne peut pas exclure : l’Exclusion reste à l’Animateur"
+  operationId: exclureJoueur
+  acteur: joueur:11000000-0000-4000-8000-000000000003
+  parametres:
+    joueurId: 11000000-0000-4000-8000-000000000005
+    X-CSRF-TOKEN: csrf_inutile_pour_un_joueur_fictif_11
+  statut: 403
+  reponse:
+    type: about:blank
+    title: Accès refusé
+    status: 403
+    code: ACCES_REFUSE
+    detail: Seul l’Animateur de la Soirée peut exclure un Joueur.
+    instance: /api/soirees/11000000-0000-4000-8000-000000000001/exclusions/11000000-0000-4000-8000-000000000005
+- nom: "Soirée terminée : plus d’Exclusion"
+  operationId: exclureJoueur
+  acteur: animateur:11000000-0000-4000-8000-000000000006
+  parametres:
+    soireeId: 11000000-0000-4000-8000-000000000002
+    joueurId: 11000000-0000-4000-8000-000000000007
+    X-CSRF-TOKEN: csrf_session_exclusion_fictif_11
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Seule une Soirée ouverte ou en cours permet d’exclure un Joueur.
+    instance: /api/soirees/11000000-0000-4000-8000-000000000002/exclusions/11000000-0000-4000-8000-000000000007
+evenements: []
+cases:
+- nom: Le motif d’Exclusion a son propre code
+  schema: Probleme
+  valeur:
+    type: about:blank
+    title: Accès refusé
+    status: 403
+    code: JOUEUR_EXCLU
+    detail: Tu ne fais plus partie de cette Soirée.
+    instance: /api/soirees/rejoindre
+  valide: true

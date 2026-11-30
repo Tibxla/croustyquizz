@@ -58,6 +58,26 @@
       </form>
     </dialog>
   </details>
+  <section class="panneau manette__equipe" data-equipe aria-label="Ton Équipe" hidden></section>
+  <section class="panneau manette__gestion-equipes" aria-labelledby="titre-gestion-equipes" data-gestion-equipes hidden>
+    <h2 id="titre-gestion-equipes">Gérer les Équipes</h2>
+    <ul class="commun__liste equipes-console__liste" data-liste-equipes></ul>
+    <form class="equipes-console__creation" data-creer-equipe>
+      <div class="champ">
+        <label for="nom-equipe-geree">Nom d’une nouvelle Équipe</label>
+        <input id="nom-equipe-geree" maxlength="30" autocomplete="off">
+      </div>
+      <button type="submit" class="bouton">Créer l’Équipe</button>
+    </form>
+  </section>
+  <dialog class="dialogue" aria-labelledby="titre-suppression-equipe" data-dialogue-suppression-equipe>
+    <h2 id="titre-suppression-equipe" data-titre-suppression-equipe>Supprimer cette Équipe ?</h2>
+    <p>Ses membres deviennent « sans Équipe » et en choisissent une autre.</p>
+    <div class="dialogue__actions">
+      <button type="button" class="bouton" data-annuler-suppression-equipe autofocus>Annuler</button>
+      <button type="button" class="bouton bouton--action" data-confirmer-suppression-equipe>Supprimer</button>
+    </div>
+  </dialog>
   <section class="coquille__mode" data-principale aria-label="Mode de jeu"></section>
   <p class="manette__aide" data-attente>La prochaine Manche s’affichera ici.</p>
   <div class="manette__enregistrements" data-enregistrements></div>

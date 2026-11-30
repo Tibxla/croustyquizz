@@ -1,11 +1,11 @@
 import { creerUuid } from '../../uuid.mjs';
-import { lireInstrumentales } from './instrumentales.mjs';
+import { fusionnerInstrumentales, lireInstrumentales, lireInstrumentalesDeBase } from './instrumentales.mjs';
 
-/** Choisir un dossier déclare ses fiches et fait de cette fenêtre le lecteur désigné du Freestyle (ADR 0010). */
+/** Déclare les fiches que cette fenêtre peut lire et la désigne comme lectrice du Freestyle (ADR 0010). */
 export function monterCatalogueInstrumentales(audio, contexte) {
 	const abonnes = new Set();
 	const route = `/api/soirees/${encodeURIComponent(contexte.soireeId)}/freestyle/instrumentales`;
-	let selection, catalogue, synchronisee, annulation, generation = 0, envoi;
+	let selection, bibliotheque, catalogue, synchronisee, annulation, generation = 0, envoi;
 
 	async function declarer() {
 		if (!synchronisee || annulation || !envoi) return;
@@ -25,7 +25,7 @@ export function monterCatalogueInstrumentales(audio, contexte) {
 				if (controle.signal.aborted) return;
 				if (statut === 200) {
 					envoi = undefined;
-					audio.signalerInstrumentales(courant.fiches.length);
+					audio.signalerInstrumentales(courant.fiches.length, courant.dossierIllisible);
 					return;
 				}
 				if (statut < 500 || courant.tentatives === 3) {
@@ -41,18 +41,31 @@ export function monterCatalogueInstrumentales(audio, contexte) {
 
 	async function detecter() {
 		const nouvelle = audio.selection();
-		if (nouvelle === selection) return;
+		const nouveauCatalogue = audio.catalogueDeBase();
+		if (!nouvelle && !audio.etat().sonDebloque) return;
+		if (nouvelle === selection && nouveauCatalogue === bibliotheque) return;
 		selection = nouvelle;
+		bibliotheque = nouveauCatalogue;
 		const lecture = ++generation;
 		annulation?.abort();
 		annulation = envoi = catalogue = undefined;
 		audio.signalerInstrumentales(null);
-		if (!selection) return;
 		try {
-			const fiches = await lireInstrumentales(selection, { mesurer: audio.mesurerDuree });
+			const base = await lireInstrumentalesDeBase(nouveauCatalogue);
+			let dossierIllisible = false;
+			const lieu = nouvelle ? await lireInstrumentales(nouvelle, { mesurer: audio.mesurerDuree }).catch(() => {
+				dossierIllisible = true;
+				return [];
+			}) : [];
 			if (lecture !== generation) return;
-			catalogue = new Map(fiches.map(({ fiche, fichier }) => [fiche.instrumentaleId, fichier]));
-			envoi = { cle: creerUuid(), fiches: fiches.map(({ fiche }) => fiche), tentatives: 0 };
+			if (!base.length && (!nouvelle || dossierIllisible)) {
+				if (dossierIllisible) audio.signalerInstrumentales(null, true);
+				return;
+			}
+			const fiches = fusionnerInstrumentales(base, lieu).map(({ fiche }) => fiche);
+			// Un Passage déjà inscrit sur un titre de base garde son fichier même si le dossier propose un homonyme.
+			catalogue = new Map([...base, ...lieu].map(({ fiche, fichier }) => [fiche.instrumentaleId, fichier]));
+			envoi = { cle: creerUuid(), fiches, dossierIllisible, tentatives: 0 };
 			for (const rappel of abonnes) rappel();
 			void declarer();
 		} catch {

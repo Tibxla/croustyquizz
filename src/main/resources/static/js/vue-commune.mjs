@@ -4,7 +4,7 @@ const etats = { PREPARATION: 'En préparation', OUVERTE: 'Ouverte', EN_COURS: 'E
 const pilotages = { MANUEL: 'Pilotage manuel', AUTOMATIQUE: 'Pilotage automatique', LIBRE_SERVICE: 'Libre-service' };
 export const libellePilotage = pilotage => pilotages[pilotage] ?? pilotage;
 
-const pouvoirs = { FILE_ATTENTE: 'File d’attente', MUSIQUE_ATTENTE: 'Musique d’attente', PHOTOS: 'Photos' };
+const pouvoirs = { FILE_ATTENTE: 'File d’attente', MUSIQUE_ATTENTE: 'Musique d’attente', PHOTOS: 'Photos', EQUIPES: 'Équipes' };
 const libellePoints = points => `${points} ${points === 1 ? 'point' : 'points'}`;
 const decrireLigne = ligne => `${ligne.rang}. ${ligne.nom} · ${libellePoints(ligne.points)}`;
 const maximumParMarche = 3;
@@ -53,7 +53,17 @@ function decrireLignePalmares(ligne) {
 		texte: `${position} · ${titre} · ${pseudos} · ${resultat}` };
 }
 
-const decrirePalmares = vue => (vue.palmaresFreestyle ?? vue.palmaresKaraoke)?.map(decrireLignePalmares) ?? null;
+const soireeTerminee = vue => vue.soiree.etat === 'TERMINEE';
+
+function modeDuPalmares(vue, ecran) {
+	if (soireeTerminee(vue) && (ecran === 'ecran' || vue.palmaresKaraoke != null)) return 'karaoke';
+	return vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+}
+
+function decrirePalmares(vue, mode) {
+	const lignes = mode === 'freestyle' ? vue.palmaresFreestyle : vue.palmaresKaraoke;
+	return lignes?.map(decrireLignePalmares) ?? null;
+}
 
 // Le Karaoké et le Freestyle ne font marquer de points à personne : le rang n'a rien à dire pendant leurs Manches.
 const MODES_SANS_POINTS = new Set(['KARAOKE', 'FREESTYLE']);
@@ -72,26 +82,56 @@ export function decrireConnexion(etat) {
 	return { texte: etat === 'synchronisee' ? 'En direct' : 'Connexion…', coupure: false };
 }
 
+/**
+ * Lignes de la liste des Joueurs. En Format Équipe (vue.equipes présent, ADR 0015), une ligne par Équipe dans
+ * l'ordre de création, « Les Croustillants (3) : Léa, Tom, Nina », puis « Sans Équipe » s'il en reste ; la Console
+ * signale les Joueurs déconnectés. En Solo, une ligne par Joueur, comme avant. sansEquipeEnTete place « Sans
+ * Équipe » d'abord : l'Écran de salle n'a que quatre lignes, et ce groupe est celui qu'il faut encore inviter.
+ */
+export function decrireJoueurs(vue, { animateur = false, sansEquipeEnTete = false } = {}) {
+	const nommer = j => (animateur && !j.connecte ? `${j.pseudo} (déconnecté)` : j.pseudo);
+	if (!Array.isArray(vue.equipes)) {
+		return vue.joueurs.map(j => (animateur ? `${j.pseudo} · ${j.connecte ? 'connecté' : 'déconnecté'}` : j.pseudo));
+	}
+	const groupe = (nom, membres) => `${nom} (${membres.length})${membres.length ? ` : ${membres.map(nommer).join(', ')}` : ''}`;
+	const lignes = vue.equipes.map(equipe => groupe(equipe.nom, vue.joueurs.filter(j => j.equipeId === equipe.id)));
+	const connues = new Set(vue.equipes.map(equipe => equipe.id));
+	const sans = vue.joueurs.filter(j => !connues.has(j.equipeId));
+	if (sans.length) lignes[sansEquipeEnTete ? 'unshift' : 'push'](groupe('Sans Équipe', sans));
+	return lignes;
+}
+
+/** Joueurs de l'accueil de la salle (« Déjà là ») : en Format Équipe, chacun avec son Équipe. */
+export function joueursAvecEquipe(vue) {
+	if (!Array.isArray(vue.equipes)) return vue.joueurs;
+	const noms = new Map(vue.equipes.map(equipe => [equipe.id, equipe.nom]));
+	return vue.joueurs.map(j => (noms.has(j.equipeId) ? { ...j, pseudo: `${j.pseudo} · ${noms.get(j.equipeId)}` } : j));
+}
+
 // Aucune règle de jeu ici : l'éligibilité du retardataire vient du serveur (eligiblePourMancheActive).
 // Le Format et le Pilotage, comme la présence des Joueurs, ne servent qu'à l'Animateur (#279).
 export function decrireVue(vue, { ecran = 'console' } = {}) {
 	const animateur = ecran === 'console';
 	const joueur = vue.joueurs.find(j => j.id === vue.joueurId);
-	const terminee = vue.soiree.etat === 'TERMINEE';
-	const palmares = decrirePalmares(vue);
+	const fin = soireeTerminee(vue);
+	const modePalmares = modeDuPalmares(vue, ecran);
+	const palmares = decrirePalmares(vue, modePalmares);
 	const titreJoueurs = `Joueurs (${vue.joueurs.length})`;
 	return {
 		titre: vue.soiree.titre,
 		resume: !animateur ? '' : [etats[vue.soiree.etat] ?? vue.soiree.etat, vue.soiree.format === 'EQUIPE' ? 'Équipe' : 'Solo',
 			libellePilotage(vue.soiree.pilotage)].join(' · '),
-		manche: terminee ? 'Soirée terminée' :
+		fin,
+		manche: fin ? 'Soirée terminée' :
 			vue.mancheActive ? `${modes[vue.modeEnCours] ?? vue.modeEnCours} · Manche ${vue.mancheActive.ordre + 1} · ${etats[vue.mancheActive.etat] ?? vue.mancheActive.etat}` : 'En attente de la prochaine Manche',
-		attente: !terminee && vue.modeEnCours === null && palmares === null && !vue.transitionManche
+		attente: !fin && vue.modeEnCours === null && palmares === null && !vue.transitionManche
 			? 'La prochaine Manche s’affichera ici.' : '',
 		titreJoueurs: animateur ? `${titreJoueurs} · ${vue.joueurs.filter(j => j.connecte).length} en ligne` : titreJoueurs,
-		joueurs: vue.joueurs.map(j => animateur ? `${j.pseudo} · ${j.connecte ? 'connecté' : 'déconnecté'}` : j.pseudo),
+		joueurs: decrireJoueurs(vue, { animateur, sansEquipeEnTete: ecran === 'ecran' }),
 		classement: vue.classement.map(decrireLigne),
 		palmares,
+		modePalmares,
+		palmaresFreestyle: animateur && fin && modePalmares === 'karaoke' ? decrirePalmares(vue, 'freestyle') : null,
 		// Le Buzz ne sert qu'entre deux Manches : pendant une Manche, il se tait (#281).
 		buzz: vue.dernierBuzz && !vue.modeEnCours ? `Dernier Buzz : ${vue.dernierBuzz.pseudo}` : '',
 		programme: (vue.programme ?? []).map(decrireManche),
@@ -102,19 +142,17 @@ export function decrireVue(vue, { ecran = 'console' } = {}) {
 		personnel: joueur ? [decrireRangPersonnel(vue), vue.mancheActive && !vue.eligiblePourMancheActive ?
 			'Tu participeras à la prochaine Manche.' : '', vue.resultatPersonnel ?
 			`${vue.resultatPersonnel.pointsGagnes} points à la dernière correction` : ''].filter(Boolean).join(' · ') : '',
-		codeAcces: terminee ? null : vue.soiree.codeAcces,
+		codeAcces: fin ? null : vue.soiree.codeAcces,
 	};
 }
 
-// Sur la salle, le Podium final de la Soirée terminée passe avant le Palmarès (#224) ; la Console garde le Palmarès.
-const podiumFinal = vue => vue.soiree.etat === 'TERMINEE';
-export const decrirePalmaresDeSalle = vue => podiumFinal(vue) ? null : decrirePalmares(vue);
+export const decrirePalmaresDeSalle = vue => decrirePalmares(vue, modeDuPalmares(vue, 'ecran'));
 
 // Le Palmarès du Karaoké ou du Freestyle, quand il est présent, prend la place du Classement de salle (Q24, #123),
 // sauf devant le Podium final.
 // Pendant une transition, le Classement passe sous l'annonce : trois lignes, et rien s'il est vide.
 export function decrireClassementDeSalle(vue) {
-	if (podiumFinal(vue)) {
+	if (soireeTerminee(vue)) {
 		const marches = [1, 2, 3]
 			.map(rang => ({ rang, concurrents: vue.classement.filter(ligne => ligne.rang === rang) }))
 			.filter(marche => marche.concurrents.length > 0);

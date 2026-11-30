@@ -22,10 +22,12 @@ function credit(catalogue, morceau) {
 }
 
 // Chaque entrée devient un fichier lisible par son URL, comme un fichier du dossier l'est par son objet File.
+export function fichierDeLaBibliotheque(catalogue, morceau) {
+	return { ...fichierParUrl(`/bibliotheque/${morceau.fichier}`, morceau.tailleOctets), credit: credit(catalogue, morceau) };
+}
+
 export function morceauxDeLaBibliotheque(catalogue, type) {
-	return catalogue.entrees.filter(morceau => morceau.type === type).map(morceau => ({
-		...fichierParUrl(`/bibliotheque/${morceau.fichier}`, morceau.tailleOctets), credit: credit(catalogue, morceau),
-	}));
+	return catalogue.entrees.filter(morceau => morceau.type === type).map(morceau => fichierDeLaBibliotheque(catalogue, morceau));
 }
 
 const nomsPossibles = ({ name, credit: { titre, artiste } }) => new Set([normaliserNomAudio(name), normaliserNomAudio(titre),
@@ -47,6 +49,7 @@ export function decrireCredits(catalogue) {
 	return SECTIONS.map(([type, titre]) => ({ type, titre, entrees: catalogue.entrees.filter(m => m.type === type).map(morceau => {
 		const { licence, urlLicence } = credit(catalogue, morceau);
 		return { titre: morceau.titre, artiste: morceau.artiste, licence, urlLicence, source: morceau.source,
-			paroles: morceau.lrc ? `/bibliotheque/${morceau.lrc}` : null, parolesPartagees: /BY-SA/.test(morceau.licence) };
+			paroles: morceau.lrc ? `/bibliotheque/${morceau.lrc}` : null, parolesPartagees: /BY-SA/.test(morceau.licence),
+			...(type === 'instrumentale' ? { tempoBpm: morceau.tempoBpm, departBeatMs: morceau.departBeatMs } : {}) };
 	}) })).filter(section => section.entrees.length);
 }

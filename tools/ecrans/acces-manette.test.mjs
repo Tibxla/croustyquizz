@@ -316,3 +316,55 @@ test('sans accès gardé valable pour ce code, l’arrivée crée le Joueur', as
 		{ resultat: 'arrivee', arrivee: reponse });
 	assert.equal(acces.lire(soiree), null);
 });
+
+// Exclusion (#11) : 403 JOUEUR_EXCLU se distingue d'un jeton inconnu (401), qui serait oublié.
+const exclu = async () => ({ statut: 403, corps: { code: 'JOUEUR_EXCLU', detail: 'Tu ne fais plus partie de cette Soirée.' } });
+
+test('le jeton d’un Joueur exclu reste gardé, sans reprise de sa Soirée, même par son QR code', async () => {
+	const acces = creerAccesManette(stockageFactice());
+	acces.ranger(soiree, { jeton, joueurId: joueur, codeAcces: 'K7PQ2M' });
+
+	assert.deepEqual(await reprendreAcces(acces, { consulter: exclu }), { resultat: 'exclu', soireeId: soiree });
+	assert.equal(acces.lire(soiree).jeton, jeton, 'le jeton reste pour refuser une nouvelle arrivée');
+	assert.equal(acces.derniere(), null, 'la page ne reprend plus cette Soirée d’elle-même');
+	assert.deepEqual(await reprendreAcces(acces, { codeAcces: 'K7PQ2M', consulter: exclu }), { resultat: 'exclu', soireeId: soiree });
+	assert.equal(acces.lire(soiree).jeton, jeton);
+});
+
+test('un Joueur exclu ne revient pas par le formulaire ; une arrivée envoie le jeton qui était gardé pour ce code', async () => {
+	const acces = creerAccesManette(stockageFactice());
+	acces.ranger(soiree, { jeton, joueurId: joueur, codeAcces: 'K7PQ2M' });
+	assert.deepEqual(await arriver(acces, { codeAcces: 'K7PQ2M', consulter: exclu,
+		rejoindre: () => assert.fail('Un Joueur exclu ne doit pas être recréé.') }), { resultat: 'exclu', soireeId: soiree });
+
+	// Un jeton refusé comme inconnu part quand même : le serveur l'ignore, sauf s'il désigne un Joueur exclu.
+	const recus = [];
+	const rejoindre = async (jetonGarde) => { recus.push(jetonGarde); return { ok: true }; };
+	await arriver(acces, { codeAcces: 'K7PQ2M', consulter: async () => ({ statut: 401, corps: null }), rejoindre });
+	await arriver(acces, { codeAcces: 'ZZZZZZ', consulter: () => assert.fail('Aucun accès à consulter.'), rejoindre });
+	assert.deepEqual(recus, [jeton, null]);
+});
+
+test('au démarrage, un jeton exclu donne l’écran d’Exclusion ; un ancien accès d’onglet exclu ne fait pas boucler', async () => {
+	const envoyer = (statut, corps) => async () => ({ statut, corps });
+	assert.equal(await controlerJeton(envoyer(403, { code: 'JOUEUR_EXCLU' }), soiree), 'exclu');
+	assert.equal(await controlerJeton(envoyer(403, { code: 'ACCES_REFUSE' }), soiree), 'indetermine');
+
+	const ancienStockage = ancienOnglet();
+	assert.deepEqual(await reprendreAcces(creerAccesManette(stockageFactice()), { consulter: exclu, ancienStockage }),
+		{ resultat: 'aucune' });
+	assert.equal(ancienStockage.valeurs.get('croustyquizz.jeton'), jeton, 'le jeton exclu reste dans l’onglet');
+});
+
+test('le jeton exclu d’un ancien onglet part en Bearer à l’arrivée : le serveur refuse le retour sous un autre pseudo', async () => {
+	const recus = [];
+	const rejoindre = async (jetonGarde) => { recus.push(jetonGarde); return { ok: false, code: 'JOUEUR_EXCLU' }; };
+	const ancienStockage = ancienOnglet();
+
+	const issue = await arriver(creerAccesManette(stockageFactice()), { codeAcces: 'K7PQ2M', consulter: exclu, rejoindre,
+		ancienStockage });
+
+	assert.deepEqual(recus, [jeton]);
+	assert.equal(issue.arrivee.code, 'JOUEUR_EXCLU');
+	assert.equal(ancienStockage.valeurs.get('croustyquizz.jeton'), jeton);
+});

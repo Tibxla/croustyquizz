@@ -32,6 +32,59 @@ class JoueurTest {
 	}
 
 	@Test
+	void lExclusionEstDefinitiveEtNeSeRepetePas() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		assertThat(joueur.isExclu()).isFalse();
+
+		assertThat(joueur.exclure()).as("première Exclusion").isTrue();
+		assertThat(joueur.isExclu()).isTrue();
+		assertThat(joueur.exclure()).as("Exclusion répétée, sans changement").isFalse();
+		assertThat(joueur.isExclu()).isTrue();
+	}
+
+	@Test
+	void unJoueurExcluGardeLEquipeASesPoints() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		UUID croustillants = UUID.randomUUID();
+		joueur.rejoindre(croustillants);
+
+		joueur.exclure();
+
+		// Il disparaît des listes, mais ses Points restent comptés à son Équipe (#344).
+		assertThat(joueur.getEquipeId()).isEqualTo(croustillants);
+	}
+
+	@Test
+	void unJoueurRejointUneEquipePuisEnChangeSansDoublonDeChangement() {
+		Joueur joueur = new Joueur(SOIREE, "Léa", jeton, ARRIVEE);
+		UUID croustillants = UUID.randomUUID();
+		assertThat(joueur.getEquipeId()).isNull();
+
+		assertThat(joueur.rejoindre(croustillants)).isTrue();
+		assertThat(joueur.rejoindre(croustillants)).as("déjà membre").isFalse();
+		assertThat(joueur.rejoindre(UUID.randomUUID())).isTrue();
+		assertThat(joueur.getEquipeId()).isNotEqualTo(croustillants);
+	}
+
+	@Test
+	void leNomDUneEquipeSuitLesReglesDuPseudo() {
+		Equipe equipe = new Equipe(SOIREE, "  Les Crôustillants ", ARRIVEE);
+		assertThat(equipe.getNom()).isEqualTo("Les Crôustillants");
+		assertThat(equipe.getNomNormalise()).isEqualTo(new Equipe(SOIREE, "les croustillants", ARRIVEE).getNomNormalise());
+		assertThatThrownBy(() -> new Equipe(SOIREE, "a".repeat(31), ARRIVEE)).isInstanceOf(PseudoInvalide.class);
+	}
+
+	@Test
+	void renommerUneEquipeChangeSaCleEtNeChangeRienAvecLeMemeNom() {
+		Equipe equipe = new Equipe(SOIREE, "Les Gourmands", ARRIVEE);
+		assertThat(equipe.renommer(" Les Gourmands ")).as("même nom une fois nettoyé").isFalse();
+		assertThat(equipe.renommer("Les Gourmêts")).isTrue();
+		assertThat(equipe.getNom()).isEqualTo("Les Gourmêts");
+		assertThat(equipe.getNomNormalise()).isEqualTo("les gourmets");
+		assertThatThrownBy(() -> equipe.renommer("  ")).isInstanceOf(PseudoInvalide.class);
+	}
+
+	@Test
 	void unPseudoFaitDEspacesInsecablesEstVide() {
 		assertThatThrownBy(() -> new Joueur(SOIREE, "   ", jeton, ARRIVEE)).isInstanceOf(PseudoInvalide.class);
 		assertThat(new Joueur(SOIREE, " Léa ", jeton, ARRIVEE).getPseudo()).isEqualTo("Léa");

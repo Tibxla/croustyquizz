@@ -93,7 +93,7 @@ Ce parcours se joue sur `develop` déployée (recette Render) après chaque vagu
 4. **La Musique d’attente.** Avec le son autorisé à l’installation, un morceau de la Bibliothèque de base joue, avec son crédit en bas de l’Écran. Couper puis relancer la musique depuis la Console. Ouvrir un second onglet de l’Écran dans le même profil et vérifier qu’un seul onglet joue.
 5. **Le Karaoké.** Ajouter une Manche de Karaoké au programme et la lancer. Depuis une Manette, inscrire une Chanson de la Bibliothèque de base et inviter un autre Joueur. Accepter l’Invitation sur sa Manette, puis appeler le Passage depuis la Console. Un des deux Interprètes confirme « Je suis prêt ». Vérifier que la musique joue, que les paroles défilent en mesure et que le pied de l’Écran de salle affiche le crédit. Noter le Passage depuis la Manette du troisième Joueur, puis terminer la Manche et vérifier le Palmarès.
 6. **Le Freestyle.** Lancer une Manche de Freestyle à plusieurs, sur une Instrumentale, puis le vote du meilleur Interprète.
-7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Refaire l’essai juste après une Manche de Karaoké. Le Podium remplace le Palmarès sur l’Écran de salle et la Console garde le Palmarès.
+7. **La fin.** Terminer la Soirée et vérifier le Podium final sur l’Écran de salle. Si une Manche de Karaoké est terminée, le Palmarès du Karaoké apparaît à côté du Podium et la Console garde la liste complète.
 8. **Les coupures.** À n'importe quel moment, fermer puis rouvrir un téléphone : le Joueur passe hors ligne puis revient. Recharger l'Écran de salle : il retrouve son état.
 
 ### À vérifier à chaque étape
@@ -367,13 +367,16 @@ deux Manettes de la même Soirée de démonstration.
    la salle et de la Console à la réception de la nouvelle vue.
    Tant que le Palmarès est présent, il prend sur la salle la place du Classement général
    et de la note d’attente (Q24, #123) ; une photo à l’affiche le masque comme eux.
-   Une fois la Soirée terminée, le Podium final passe avant lui sur la salle (#224) :
-   la salle masque le Palmarès, la Console le garde.
 5. Terminer une Manche de Karaoké sans Passage terminé dans une Soirée neuve. Vérifier
    « Aucun Passage noté. » sur la salle et la Console.
-6. Terminer la Soirée juste après une Manche de Karaoké notée. Vérifier que la salle
-   affiche le « Podium final » sans le Palmarès, et que la Console affiche toujours
-   le Palmarès du Karaoké.
+
+### Recette du Palmarès du Karaoké en fin de Soirée (#118)
+
+1. Faire voter le public sur au moins quatre Passages, puis choisir « Terminer la Soirée » depuis la Console pendant le dernier vote. Vérifier que sa note entre dans le Palmarès final.
+2. Vérifier que l’Écran de salle montre le Podium final à gauche et les trois premiers Passages à droite, sans débordement ni commande à 1920 × 1080, 1280 × 720 et 1024 × 768. Recharger la page et vérifier que les deux résultats s’affichent. Sans Manche de Karaoké terminée, seul le Podium final s’affiche.
+3. Vérifier que la Console conserve tous les Passages aux votes clos, y compris si la dernière Manche terminée est d’un autre Mode. Comparer les lignes avec la réponse de `GET /api/soirees/{soireeId}/palmares-karaoke` depuis la session de l’Animateur.
+
+Recette du 30/11/2026 sur l’application réelle (PostgreSQL et STOMP), dans Chromium sans interface. Deux Joueurs ont noté chacun des quatre Passages. Le dernier vote, encore ouvert au clic sur « Terminer la Soirée », donne la première place au Passage avec 5,0 sur 5. Un jeu de Points fictifs permet d’afficher les trois marches du Podium. Le pied de salle reste visible et aucune commande n’est affichée aux trois résolutions vérifiées. À 900 × 600, les résultats s’empilent. La Console garde quatre lignes et conserve le Palmarès du Karaoké après une dernière Manche de Freestyle. Les captures locales figurent dans `target/captures-118/`. La lecture à cinq mètres reste à vérifier sur le matériel de salle.
 
 ### Recette des Passages à plusieurs (#66)
 
@@ -477,7 +480,11 @@ Préparer une Soirée de démonstration en `dev`, avec la Console, une Manette e
 2. **Sans dossier, Karaoké.** Créer et démarrer une Manche de Karaoké. Sur la Manette, rechercher le titre d'une Chanson du catalogue : elle apparaît en tête des résultats, devant un homonyme de LRCLIB, avec l'étiquette « Musique incluse », que sa fiche reprend. Une Chanson que LRCLIB marque sans voix s'affiche « Version instrumentale ». Pour juger le calage, prendre une Chanson de Law' ou de KPTN : les MP3 de Josh Woodward sont ses versions sans voix. Couper le réseau vers LRCLIB (ou arrêter la résolution de `lrclib.net`) et refaire la recherche : la Chanson libre reste proposée. L'inscrire, l'appeler depuis la Console et vérifier que la Console affiche « Fichier local » avec le nom du MP3 de la bibliothèque. Confirmer « Je suis prêt » : la Musique d'attente se tait, la Chanson joue, les paroles défilent en mesure avec la voix, et « Chanson : « Titre », Artiste · Licence » remplace le crédit de la Musique d'attente dans le pied jusqu'à la clôture, pause comprise, sans rien ajouter sous les paroles. Le crédit tient sur une seule ligne : un titre trop long s’abrège par des points de suspension. L’auteur et la licence restent entiers. Régler le calage d'un pas et vérifier qu'il est mémorisé au Passage suivant de la même Chanson.
 3. **Deux fenêtres sans dossier.** Mets en route deux Écrans avec le son autorisé. La fenêtre qui joue garde le Passage en cours. Ferme-la, recharge l’autre Écran avec le raccourci d’installation et vérifie que la Chanson se prépare de nouveau lors du prochain appel.
 4. **Avec un dossier.** Choisis à la mise en route un dossier dont `Attente` contient un homonyme d’un morceau de la bibliothèque et un autre morceau. Vérifie la source dans la Console, la priorité du dossier et l’absence de crédit pendant un morceau du Lieu. Avec un fichier « Artiste - Titre » pour une Chanson de la bibliothèque, la Console doit indiquer le fichier du Lieu lors de l’appel.
-5. **Page des crédits.** Depuis la Console puis depuis la Manette, suivre « Crédits musicaux » : la page s'ouvre dans un nouvel onglet sans quitter l'écran. Chaque entrée donne titre, auteur, licence avec son lien et source ; chaque Chanson donne le lien de ses paroles synchronisées, avec la mention de la même licence pour les titres sous BY-SA.
+5. **Page des crédits.** Depuis la Console puis depuis la Manette, suivre « Crédits musicaux » : la page s'ouvre dans un nouvel onglet sans quitter l'écran. Chaque entrée donne titre, auteur, licence avec son lien et source. Chaque Chanson donne le lien de ses paroles synchronisées, avec la mention de la même licence pour les titres sous BY-SA. Chaque Instrumentale indique son tempo et le départ du beat.
+6. **Freestyle sur un Écran installé.** Termine l’installation sans dossier et avec le son autorisé. Ouvre une Soirée dans la Salle. Dans le Programme de la Console, sélectionne « Freestyle » et vérifie les trois Instrumentales proposées. Prépare une Manche de huit mesures avec « Lueur de nuit » (95 BPM), puis joue un Passage depuis la Manette. Sur l’Écran, vérifie que la balle suit la lecture après le départ du beat à 375 ms et que le pied affiche « Lueur de nuit », CroustyQuizz et MIT pendant la lecture et en pause.
+7. **Priorité du dossier au Freestyle.** Installe l’Écran avec un dossier du Lieu qui contient `Instrumentales/Lueur de nuit [120 bpm].mp3`. Pour reproduire l’essai, utilise une copie de « Dernier métro » sous ce nom et indique `"departBeatMs": 500` dans `instrumentales.json`. Prépare une nouvelle Manche de huit mesures. Vérifie que la Console propose « Lueur de nuit » une seule fois, à 120 BPM, avec les deux autres Instrumentales de base. Joue un Passage sur « Lueur de nuit ». Le lecteur utilise le fichier du dossier, le pied affiche le crédit uniquement pour le MP3 de base et la Grille avance au tempo du fichier du Lieu. Utilise un Écran à 1920 × 1080 et une Console à 1440 × 900 pour comparer les deux Passages.
+
+Recette Freestyle exécutée le 30/11/2026 dans Chromium sur l’application et PostgreSQL. Deux installations ont joué « Lueur de nuit ». Sans dossier, le lecteur a chargé le MP3 du catalogue et la Grille a suivi six temps à 95 BPM, avec le crédit au pied pendant la lecture et en pause. Avec le dossier fourni par un handle de test, le lecteur a ouvert le fichier du Lieu et la Grille a suivi sept temps à 120 BPM. Le Programme de la Console a proposé les deux autres Instrumentales de base dans les deux cas. Captures sous `target/captures-270/`.
 
 Les tests Node couvrent la fusion du dossier et de la bibliothèque, l'ordre des sources d'une Chanson, la candidature et la désignation sans dossier, et les crédits affichés. Restent à vérifier dans le navigateur : la lecture réelle des MP3, le calage des LRC, la lisibilité du crédit à 5 m et le cache.
 
@@ -613,8 +620,9 @@ Vérification dans un navigateur à effectuer.
 
 ## Freestyle (#70)
 
-La Console prépare la Manche dans **Programme**. L’Écran de salle déclare les
-Instrumentales dès qu’il a un dossier choisi et une connexion synchronisée.
+La Console prépare la Manche dans **Programme**. Une fois synchronisé, l’Écran
+de salle déclare les Instrumentales dès qu’il a un dossier choisi ou que le
+son est autorisé et la Bibliothèque de base disponible.
 La lecture utilise le même lecteur local et le même déblocage du son que le
 Karaoké. La déclaration et les vues ne transportent que les fiches décrites
 dans l’[ADR 0010](adr/0010-source-des-instrumentales-du-freestyle.md).
@@ -739,7 +747,7 @@ Recette exécutée le 25/11/2026 sur l’application réelle (PostgreSQL), dans 
 
 ## Transition entre Manches (#123)
 
-En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (`croustyquizz.manche.dureeTransitionSecondes`). Les trois coquilles la rendent dans leur zone `data-zone-transition` par `js/transition.mjs`. Chaque rendu calcule le délai depuis `contexte.maintenantServeur()` et programme le suivant à la prochaine seconde du compte à rebours. La minuterie s’arrête à zéro, quand `transitionManche` redevient nul ou au départ de la page. Sur l’Écran de salle, l’annonce et le compte à rebours ouvrent la scène. Dessous, le Palmarès du Karaoké affiche jusqu’à trois Passages classés et, si nécessaire, le nombre d’autres Passages. Le Palmarès du Freestyle affiche jusqu’à trois Interprètes classés par victoires et trois Passages à un seul Interprète classés par note. En l’absence de Palmarès, la salle montre jusqu’à trois lignes du Classement général. À la fin de la Soirée, le Podium final prend la place de la transition et du Palmarès sur la salle. La Console affiche « Transition : Prochaine Manche : Karaoké dans 12 s » dans son panneau principal, la Manette « Prochaine Manche dans 12 s » ou « Fin de la Soirée dans 12 s ».
+En Pilotage Automatique, la fin d’une Manche ouvre une transition de quinze secondes (`croustyquizz.manche.dureeTransitionSecondes`). Les trois coquilles la rendent dans leur zone `data-zone-transition` par `js/transition.mjs`. Chaque rendu calcule le délai depuis `contexte.maintenantServeur()` et programme le suivant à la prochaine seconde du compte à rebours. La minuterie s’arrête à zéro, quand `transitionManche` redevient nul ou au départ de la page. Sur l’Écran de salle, l’annonce et le compte à rebours ouvrent la scène. Dessous, le Palmarès du Karaoké affiche jusqu’à trois Passages classés et, si nécessaire, le nombre d’autres Passages. Le Palmarès du Freestyle affiche jusqu’à trois Interprètes classés par victoires et trois Passages à un seul Interprète classés par note. En l’absence de Palmarès, la salle montre jusqu’à trois lignes du Classement général. À la fin de la Soirée, le Podium final prend la place de la transition sur la salle et le Palmarès du Karaoké s’affiche à côté si une Manche de Karaoké a été terminée. La Console affiche « Transition : Prochaine Manche : Karaoké dans 12 s » dans son panneau principal, la Manette « Prochaine Manche dans 12 s » ou « Fin de la Soirée dans 12 s ».
 
 1. En profil `dev`, se connecter au compte du Lieu et créer dans `/preparer-soiree.html` une Soirée en Pilotage Automatique. Ouvrir sa Console depuis la préparation et ajouter deux Manches de Karaoké. Ouvrir la Soirée aux Joueurs, ouvrir l’Écran de salle depuis la préparation, puis une Manette par le QR code ou `/rejoindre.html`.
 2. Lancer la Soirée. Inscrire un Passage depuis la Manette, le jouer et attendre la clôture du vote avec la File vide. Rejouer en cliquant sur « Terminer la Manche » pendant un Passage pour vérifier la transition après une intervention de l’Animateur.

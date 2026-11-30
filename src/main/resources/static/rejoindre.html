@@ -76,6 +76,8 @@
 			ACCES_REFUSE: 'Ton accès à cette Soirée n’est plus valable. Rejoins-la à nouveau avec un pseudo.',
 			STOCKAGE_INDISPONIBLE: 'Ton navigateur bloque l’enregistrement des données de ce site : sans elles, ta Manette ne te retrouverait pas. Quitte la navigation privée ou autorise les données du site, puis réessaie.',
 			CODE_INCOMPLET: 'Le code de la Soirée fait 6 caractères.',
+			// Exclusion (#11) : depuis cette Manette, le Joueur exclu ne revient pas, même sous un autre pseudo.
+			JOUEUR_EXCLU: 'Tu ne fais plus partie de cette Soirée. Tu peux en rejoindre une autre avec son code.',
 			// 429 de la limite de requêtes (#4) sans detail lisible ; sinon le detail du serveur donne l’attente réelle.
 			TROP_DE_REQUETES: 'Trop d’essais depuis ce réseau en peu de temps. Attends un peu, puis réessaie.',
 			ACCES_NON_GARDE: 'Ta place est créée, mais ce téléphone n’a pas pu la garder. Libère de l’espace ou quitte la navigation privée, puis rejoins avec un autre pseudo.',
@@ -145,8 +147,9 @@
 			const { resultat, soireeId } = await reprendreAcces(accesManette, { codeAcces: codeScanne || null, consulter, ancienStockage: memoireOnglet() });
 			if (resultat === 'reprise') {
 				allerALaManette(soireeId);
-			} else if (resultat === 'aucune') {
+			} else if (resultat === 'aucune' || resultat === 'exclu') {
 				retirerFragment();
+				if (resultat === 'exclu') afficherErreur(MESSAGES.JOUEUR_EXCLU);
 				afficherFormulaire();
 			} else {
 				verification.hidden = true;
@@ -175,12 +178,18 @@
 			bouton.disabled = true;
 			// Un code tapé à la main reprend le Joueur déjà gardé pour ce code au lieu d'en créer un second.
 			const issue = await arriver(accesManette, {
-				codeAcces: code, consulter,
-				rejoindre: () => appeler('POST', '/api/soirees/rejoindre', { corps: { codeAcces: code, pseudo: champPseudo.value } }),
+				codeAcces: code, consulter, ancienStockage: memoireOnglet(),
+				// Le jeton gardé pour ce code part en Bearer : le serveur refuse le retour d'un Joueur exclu (#11).
+				rejoindre: (jetonGarde) => appeler('POST', '/api/soirees/rejoindre',
+					{ corps: { codeAcces: code, pseudo: champPseudo.value }, ...(jetonGarde ? { secret: jetonGarde } : {}) }),
 			});
 			bouton.disabled = false;
 			if (issue.resultat === 'reprise') {
 				allerALaManette(issue.soireeId);
+				return;
+			}
+			if (issue.resultat === 'exclu') {
+				afficherErreur(MESSAGES.JOUEUR_EXCLU);
 				return;
 			}
 			if (issue.resultat === 'coupure') {

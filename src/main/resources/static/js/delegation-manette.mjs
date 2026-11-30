@@ -7,7 +7,8 @@ import { creerUuid } from './uuid.mjs';
 import { decrireMusique } from './pilotage-musique-attente.mjs';
 import { enumererInterpretes } from './vue-commune.mjs';
 
-const NOMS = { FILE_ATTENTE: 'la File d’attente', MUSIQUE_ATTENTE: 'la Musique d’attente', PHOTOS: 'les photos' };
+const NOMS = { FILE_ATTENTE: 'la File d’attente', MUSIQUE_ATTENTE: 'la Musique d’attente', PHOTOS: 'les photos',
+	EQUIPES: 'les Équipes' };
 
 /** Phrase qui nomme les pouvoirs reçus, dans l'ordre du serveur. */
 export function decrirePouvoirs(pouvoirs) {

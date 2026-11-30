@@ -58,6 +58,11 @@ class ErreursSoiree {
 		return refus(409, "PSEUDO_DEJA_PRIS", "Ce pseudo est déjà pris dans la Soirée.", requete);
 	}
 
+	@ExceptionHandler(JoueurExclu.class)
+	ResponseEntity<?> joueurExclu(HttpServletRequest requete) {
+		return refus(403, "JOUEUR_EXCLU", JoueurExclu.MOTIF, requete);
+	}
+
 	private static ResponseEntity<?> refus(int statut, String code, String detail, HttpServletRequest requete) {
 		return ReponsesDeCommande.http(new Refuse(statut, code, detail), requete.getRequestURI());
 	}

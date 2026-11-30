@@ -4,7 +4,8 @@ import { creerGestionnaireDeMode } from './modules-de-mode.mjs';
 import { creerContexte } from './contexte.mjs';
 import { lireAcces } from './identite.mjs';
 import { adresseRetourArrivee, controlerJeton, creerAccesManette } from './acces-manette.mjs';
-import { afficherClassementDeSalle, decrireBarre, decrireConnexion, decrirePalmaresDeSalle, decrireVue } from './vue-commune.mjs';
+import { afficherExclusion } from './exclusion-manette.mjs';
+import { afficherClassementDeSalle, decrireBarre, joueursAvecEquipe, decrireConnexion, decrireVue } from './vue-commune.mjs';
 import { monterMenu } from './menu.mjs';
 import { creerAnnonceBuzz, creerArrivees, estAccueil, placesArrivees } from './salle-accueil.mjs';
 import { creerAnnonceDeReconnexion, monterEcranInstalle, monterEcranParCle } from './ecran-installe.mjs';
@@ -14,9 +15,12 @@ import { monterMusiqueDAttenteConsole, monterMusiqueDAttenteSalle } from './pilo
 import { monterProgramme } from './programme-console.mjs';
 import { monterBuzz } from './buzz-manette.mjs';
 import { monterContactManette } from './contact-manette.mjs';
+import { monterEquipeManette } from './equipe-manette.mjs';
 import { monterEnregistrements } from './enregistrements.mjs';
 import { monterDelegation } from './delegation-manette.mjs';
 import { monterPilotage } from './pilotage-console.mjs';
+import { monterJoueursConsole } from './joueurs-console.mjs';
+import { monterEquipesConsole } from './equipes-console.mjs';
 import { monterTalonSalle } from './talon-salle.mjs';
 import { appeler, memoire } from './api.js';
 import { consulterSession, maintenirSession, renvoyerVersConnexion, ROUTE_SESSION, SOIREES_DU_LIEU } from './compte.mjs';
@@ -55,11 +59,10 @@ function lister(nom, valeurs, vide, maximum = Infinity) {
 		return li;
 	}));
 }
-function afficherPalmares(palmares, mode) {
-	const zone = element('zone-palmares');
+function afficherPalmares(zone, palmares, mode) {
 	if (!zone) return;
-	const liste = element('palmares');
-	const vide = element('palmares-vide');
+	const liste = zone.querySelector('[data-palmares]');
+	const vide = zone.querySelector('[data-palmares-vide]');
 	if (ecran === 'ecran') {
 		zone.dataset.mode = mode;
 		afficherPalmaresDeSalle(document, { zone, liste, suite: element('palmares-suite'), vide }, palmares, mode);
@@ -78,11 +81,17 @@ function afficherCommun(vue, origine) {
 	for (const nom of ['titre', 'resume', 'manche', 'buzz', 'personnel', 'pseudo']) texte(nom, description[nom]);
 	// Une ligne vide ne prend pas de place : le Buzz, le résumé ou le rang ne parlent que s'ils ont quelque chose à dire.
 	for (const nom of ['resume', 'buzz', 'personnel']) { const cible = element(nom); if (cible) cible.hidden = !description[nom]; }
-	lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
+	// La Console a sa propre liste, avec l'Exclusion (#11).
+	if (ecran !== 'console') lister('joueurs', description.joueurs, 'Aucun Joueur pour le moment.', ecran === 'ecran' ? 4 : Infinity);
 	lister('classement', description.classement, 'Aucun point attribué.');
-	const modePalmares = vue.palmaresFreestyle != null ? 'freestyle' : 'karaoke';
+	const { fin, modePalmares, palmares, palmaresFreestyle } = description;
 	texte('titre-palmares', modePalmares === 'freestyle' ? 'Palmarès du Freestyle' : 'Palmarès du Karaoké');
-	afficherPalmares(ecran === 'ecran' ? decrirePalmaresDeSalle(vue) : description.palmares, modePalmares);
+	afficherPalmares(element('zone-palmares'), palmares, modePalmares);
+	if (ecran === 'console') afficherPalmares(element('zone-palmares-freestyle'), palmaresFreestyle, 'freestyle');
+	if (ecran === 'ecran') {
+		document.body.classList.toggle('salle--fin', fin);
+		element('titre-fin').hidden = !fin;
+	}
 	const classementVisible = ecran === 'ecran' && afficherClassementDeSalle(element('classement-salle'), vue, origine);
 	texte('titre-pied', vue.soiree.titre);
 	texte('nombre-joueurs', description.titreJoueurs);
@@ -184,9 +193,20 @@ async function monterSoiree({ soireeId, installation }) {
 	}
 
 	// Un jeton que le serveur ne reconnaît plus renvoie à l'arrivée, au lieu de boucler en reconnexion.
-	if (accesManette && await controlerJeton(transport.envoyer, acces.soireeId) === 'refuse') {
+	const controleJeton = accesManette ? await controlerJeton(transport.envoyer, acces.soireeId) : null;
+	if (controleJeton === 'refuse') {
 		stockageManette.oublier(acces.soireeId);
 		location.replace(adresseRetourArrivee(accesManette.codeAcces));
+		return;
+	}
+	// Un Joueur exclu ne revient pas (#11) : son jeton reste gardé, sans reprise ni reconnexion.
+	const exclure = () => {
+		stockageManette.oublierReprise(acces.soireeId);
+		arreterTout?.();
+		afficherExclusion(document.querySelector('main'));
+	};
+	if (controleJeton === 'exclu') {
+		exclure();
 		return;
 	}
 	const zoneTalon = element('talon');
@@ -222,7 +242,7 @@ async function monterSoiree({ soireeId, installation }) {
 		if (zoneTalon.parentNode !== place) place.append(zoneTalon);
 		element('arrivees-vide').hidden = vue.joueurs.length > 0;
 		texte('arrivees-titre', vue.joueurs.length ? `Déjà là · ${vue.joueurs.length}` : 'Déjà là');
-		afficherArrivees(vue.joueurs, origine);
+		afficherArrivees(joueursAvecEquipe(vue), origine);
 		if (enAccueil) texte('attente', '');
 		annonceBuzz.afficher(vue, origine);
 	}
@@ -268,7 +288,7 @@ async function monterSoiree({ soireeId, installation }) {
 	let derniereVue;
 	// La place des arrivées change avec la fenêtre et avec les messages ou les crédits du pied de salle.
 	const suivrePlaceArrivees = listeArrivees ? new ResizeObserver(() => {
-		if (derniereVue && !accueil.hidden) afficherArrivees(derniereVue.joueurs, null);
+		if (derniereVue && !accueil.hidden) afficherArrivees(joueursAvecEquipe(derniereVue), null);
 	}) : null;
 	suivrePlaceArrivees?.observe(listeArrivees.parentNode);
 	// Une photo de la salle s'affiche une fois décodée, après la vue : l'accueil se réévalue à ce moment-là.
@@ -283,11 +303,25 @@ async function monterSoiree({ soireeId, installation }) {
 	const buzz = accesManette && boutonBuzz ? monterBuzz(boutonBuzz, contexte) : null;
 	const zoneContact = element('contact');
 	const contact = accesManette && zoneContact ? monterContactManette(zoneContact, contexte) : null;
+	// Format Équipe : le Joueur choisit son Équipe sur sa Manette (#342).
+	const zoneEquipe = element('equipe');
+	const equipe = accesManette && zoneEquipe ? monterEquipeManette(zoneEquipe, contexte) : null;
+	// Délégation EQUIPES (#343) : le même panneau que la Console, sans le réglage réservé à l'Animateur.
+	const zoneGestionEquipes = element('gestion-equipes');
+	const gestionEquipes = accesManette && zoneGestionEquipes
+		? monterEquipesConsole(zoneGestionEquipes, element('dialogue-suppression-equipe'), contexte,
+			{ visible: vue => Boolean(vue.delegation?.pouvoirs?.includes('EQUIPES')) }) : null;
 	// Hors module de Karaoké, la coquille garde « Tes Enregistrements » à portée ; aucun envoi ne lui est confié.
 	const zoneEnregistrements = element('enregistrements');
 	const enregistrements = zoneEnregistrements
 		? monterEnregistrements(zoneEnregistrements, { repli: () => element('menu-bouton') ?? element('titre') }) : null;
 	const pilotage = ecran === 'console' ? monterPilotage(element('pilotage-soiree'), contexte, { raison: element('raison-lancer') }) : null;
+	// Format Équipe : réglage de création et gestion des Équipes depuis la Console (#343).
+	const equipesConsole = ecran === 'console'
+		? monterEquipesConsole(element('equipes-console'), element('dialogue-suppression-equipe'), contexte) : null;
+	const joueursConsole = ecran === 'console'
+		? monterJoueursConsole(element('joueurs'), element('dialogue-exclusion'), contexte,
+			{ repli: element('nombre-joueurs') }) : null;
 	const menu = element('menu-bouton') ? monterMenu(element('menu-bouton'), element('menu')) : null;
 	const panneauLibreService = element('libre-service');
 	const libreService = panneauLibreService ? monterPilotageLibreService(panneauLibreService, contexte) : null;
@@ -316,11 +350,15 @@ async function monterSoiree({ soireeId, installation }) {
 			buzz?.afficher(vue);
 			boutonBuzz?.classList.toggle('bouton--action', !vue.libreService);
 			contact?.afficher(vue);
+			equipe?.afficher(vue);
+			gestionEquipes?.afficher(vue);
 			pilotage?.afficher(vue);
 			libreService?.afficher(vue);
 			annonce?.afficher(vue, origine);
 			avertissementFin?.afficher(vue);
 			heureDeFin?.afficher(vue);
+			joueursConsole?.afficher(vue);
+			equipesConsole?.afficher(vue);
 			const modeAffiche = gestionnaire.afficher(vue, origine);
 			musiqueConsole?.afficher(vue);
 			musiqueSalle?.afficher(vue, modeAffiche);
@@ -339,7 +377,8 @@ async function monterSoiree({ soireeId, installation }) {
 			afficherEtatConnexion(etat);
 		},
 		// Refus du serveur au CONNECT : pas de reconnexion automatique, le motif reste affiché.
-		surRefus(motif) {
+		surRefus(motif, code) {
+			if (stockageManette && code === 'JOUEUR_EXCLU') { exclure(); return; }
 			connexionRefusee = true;
 			if (annoncerReconnexion) {
 				annoncerReconnexion('synchronisee');
@@ -365,9 +404,11 @@ async function monterSoiree({ soireeId, installation }) {
 		if (colonneTalon && zoneTalon.parentNode !== colonneTalon) colonneTalon.append(zoneTalon);
 		suivi.arreter(); gestionnaire.demonter(); programme?.demonter(); buzz?.demonter(); photos?.demonter();
 		contact?.demonter();
+		equipe?.demonter();
+		gestionEquipes?.demonter();
 		delegation?.demonter();
 		enregistrements?.demonter();
-		pilotage?.demonter(); menu?.demonter();
+		pilotage?.demonter(); joueursConsole?.demonter(); equipesConsole?.demonter(); menu?.demonter();
 		transition?.demonter();
 		libreService?.demonter();
 		annonce?.demonter();

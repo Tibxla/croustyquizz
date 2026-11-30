@@ -166,7 +166,9 @@ class ReconnexionManetteTest {
 		jdbc.update("update joueur set exclu = true where id = ?::uuid", lea.at("/joueur/id").asString());
 		var apresExclusion = envoyer(HttpMethod.GET, route, null, lea.path("jetonReconnexion").asString());
 		ContratApi.verifier(CONTRAT, "retrouverEtatManette", apresExclusion);
-		assertThat(apresExclusion.getStatusCode().value()).isEqualTo(401);
+		// Refus propre à l’Exclusion (#11) : la Manette garde ce jeton au lieu de l’oublier comme un jeton inconnu.
+		assertThat(apresExclusion.getStatusCode().value()).isEqualTo(403);
+		assertThat(json.readTree(apresExclusion.getBody()).path("code").asString()).isEqualTo("JOUEUR_EXCLU");
 	}
 
 	/** Ce que fait PublicationDeVues pour une Manette : assembler sa vue complète, puis la diffuser. */

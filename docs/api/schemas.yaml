@@ -352,10 +352,30 @@ $defs:
           format: uuid
         - type: 'null'
         description: Salle du Lieu. Si le champ est absent ou null, le serveur choisit la Salle par défaut.
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+        description: En Format Équipe, qui crée les Équipes (ADR 0015) ; JOUEURS par défaut. Ignoré en Format Solo.
     required:
     - titre
     - format
     - pilotage
+  CreationEquipes:
+    type: string
+    enum:
+    - JOUEURS
+    - ANIMATEUR
+    description: 'Qui crée les Équipes en Format Équipe (ADR 0015). JOUEURS : chaque Joueur crée une Équipe ou en
+      rejoint une (creerEquipe). ANIMATEUR : l’Animateur, ou un Joueur délégué EQUIPES, prépare les Équipes sans en
+      être membre (creerEquipePreparee), et les Joueurs les rejoignent. Dans les deux cas, l’Animateur renomme et
+      supprime les Équipes.'
+  ReglageCreationEquipes:
+    type: object
+    additionalProperties: false
+    properties:
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+    required:
+    - creationEquipes
   ModificationSoiree:
     type: object
     additionalProperties: false
@@ -411,6 +431,9 @@ $defs:
         description: Heure de fin programmée, absente si aucune n’a été fixée.
         type: string
         format: date-time
+      creationEquipes:
+        $ref: '#/$defs/CreationEquipes'
+        description: En Format Équipe seulement, qui crée les Équipes ; absent en Format Solo.
     required:
     - id
     - titre
@@ -473,10 +496,59 @@ $defs:
           connexion STOMP de la Manette, jusqu’à son retour sur une connexion encore ouverte. Chaque changement
           est diffusé à la salle et à la Console. La Manette le lit dans sa prochaine vue publiée pour une autre cause.
           Le suivi cesse à la fin de la Soirée (README, « Vues par blocs »).
+      equipeId:
+        oneOf:
+        - type: string
+          format: uuid
+        - type: 'null'
+        description: Équipe du Joueur, en Format Équipe seulement (ADR 0015) ; null tant qu’il n’en a pas choisi.
+          Absent en Format Solo.
     required:
     - id
     - pseudo
     - connecte
+  Equipe:
+    type: object
+    additionalProperties: false
+    description: Équipe d’une Soirée en Format Équipe (ADR 0015). Ses membres sont les Joueurs dont l’equipeId la
+      désigne.
+    properties:
+      id:
+        type: string
+        format: uuid
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 30
+    required:
+    - id
+    - nom
+  Equipes:
+    type: array
+    description: Équipes de la Soirée, de la plus ancienne à la plus récente, en Format Équipe seulement ; absent en
+      Format Solo. Avant le lancement, une Équipe que son dernier membre quitte disparaît.
+    maxItems: 30
+    items:
+      $ref: '#/$defs/Equipe'
+  CreationEquipe:
+    type: object
+    additionalProperties: false
+    properties:
+      nom:
+        type: string
+        minLength: 1
+        maxLength: 30
+    required:
+    - nom
+  ChoixEquipe:
+    type: object
+    additionalProperties: false
+    properties:
+      equipeId:
+        type: string
+        format: uuid
+    required:
+    - equipeId
   AccesJoueur:
     type: object
     additionalProperties: false
@@ -1374,8 +1446,12 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
+        description: Palmarès complet à la fin d’une Manche de Karaoké. En fin de Soirée, jusqu’à trois Passages classés
+          si une Manche de Karaoké a été terminée, sinon null.
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
       palmaresFreestyle:
@@ -1448,8 +1524,12 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       palmaresKaraoke:
         type: [array, 'null']
+        description: Palmarès complet entre deux Manches si la dernière terminée est de Karaoké. En fin de Soirée,
+          Palmarès complet si une Manche de Karaoké a été terminée, sinon null.
         items:
           $ref: '#/$defs/LignePalmaresKaraoke'
       palmaresFreestyle:
@@ -1539,9 +1619,13 @@ $defs:
         type: array
         items:
           $ref: '#/$defs/JoueurPublic'
+      equipes:
+        $ref: '#/$defs/Equipes'
       classement:
         type: array
         description: Classement général complet par rang croissant. En Solo, le concurrentId du Joueur est son joueurId.
+          En Format Équipe (#344, ADR 0015), les lignes sont celles des Équipes, concurrentId leur identifiant et
+          nom leur nom ; les Points d’un Joueur vont à son Équipe, qui les garde s’il est exclu.
         items:
           $ref: '#/$defs/LigneClassement'
       transitionManche:
@@ -1912,6 +1996,10 @@ $defs:
         - SALLE_RETIREE
         - PSEUDO_REFUSE
         - PSEUDO_DEJA_PRIS
+        - JOUEUR_EXCLU
+        - NOM_REFUSE
+        - NOM_DEJA_PRIS
+        - EQUIPE_REQUISE
         - ETAT_INCOMPATIBLE
         - ETAPE_INACTIVE
         - COMMANDE_PERIMEE
@@ -2847,9 +2935,12 @@ $defs:
       properties:
         peutBuzzer:
           type: boolean
+          description: En Format Équipe, faux aussi pour toute l’Équipe dès qu’un de ses membres a été jugé sur ce
+            Morceau (ADR 0015, n° 346).
         bloque:
           type: boolean
           description: Vrai après une Proposition de titre avec un champ demandé faux ou vide, jusqu’au Morceau suivant.
+            En Format Équipe, vrai aussi pour les coéquipiers du Joueur bloqué (n° 346).
         aLaMain:
           type: boolean
         champsDemandes:
@@ -3967,6 +4058,18 @@ $defs:
         - type: 'null'
         description: Mode de jeu de la première Manche encore prête dans l’ordre du programme ; null si aucune ne reste.
     required: [finPrevueLe, modeSuivant]
+  PalmaresKaraoke:
+    type: object
+    additionalProperties: false
+    properties:
+      soireeId:
+        type: string
+        format: uuid
+      lignes:
+        type: array
+        items:
+          $ref: '#/$defs/LignePalmaresKaraoke'
+    required: [soireeId, lignes]
   LignePalmaresKaraoke:
     type: object
     additionalProperties: false
@@ -5159,7 +5262,7 @@ $defs:
         type: integer
         minimum: 1
         maximum: 9007199254740991
-        description: Durée du fichier mesurée par l’Écran de salle. Une Grille ne doit pas finir après elle.
+        description: Durée mesurée par l’Écran de salle pour un fichier du Lieu, ou inscrite au catalogue de base. Une Grille ne doit pas finir après elle.
     required: [instrumentaleId, titre, tempoBpm, departBeatMs, dureeMs]
   InstrumentalesDisponibles:
     type: object
@@ -5179,7 +5282,7 @@ $defs:
       lecteurId:
         type: string
         format: uuid
-        description: Fenêtre d’Écran de salle qui déclare son dossier. Elle devient le lecteur désigné du Freestyle dans la Soirée.
+        description: Fenêtre d’Écran de salle qui déclare ses Instrumentales. Elle devient le lecteur désigné du Freestyle dans la Soirée.
       instrumentales:
         type: array
         uniqueItems: true
@@ -5909,20 +6012,21 @@ $defs:
 
   Pouvoir:
     type: string
-    enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS]
+    enum: [FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS, EQUIPES]
     description: 'Pouvoir délégable, liste fermée (#67). FILE_ATTENTE : placer un Passage, définir la priorité,
       appeler le Passage en tête et passer le courant (PASSER_ETAPE) d’une Manche de Karaoké. MUSIQUE_ATTENTE :
-      couper ou relancer la Musique d’attente. PHOTOS : accepter ou refuser les photos en attente. Jamais
+      couper ou relancer la Musique d’attente. PHOTOS : accepter ou refuser les photos en attente. EQUIPES : créer,
+      renommer et supprimer les Équipes en Format Équipe, à la place de l’Animateur (ADR 0015). Jamais
       l’Exclusion, l’Avertissement, la fin d’une Manche, le pilotage de la Soirée, le programme, les réglages des
       photos ni l’invitation d’Animateurs.'
   PouvoirsDelegues:
     type: array
     minItems: 1
-    maxItems: 3
+    maxItems: 4
     uniqueItems: true
     items:
       $ref: '#/$defs/Pouvoir'
-    description: Ensemble de pouvoirs, dans l’ordre FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS côté serveur.
+    description: Ensemble de pouvoirs, dans l’ordre FILE_ATTENTE, MUSIQUE_ATTENTE, PHOTOS, EQUIPES côté serveur.
   AttributionDelegation:
     type: object
     additionalProperties: false

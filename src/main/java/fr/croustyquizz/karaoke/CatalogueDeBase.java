@@ -275,6 +275,7 @@ public final class CatalogueDeBase {
             licences.put("CC-BY-SA-" + version, URI.create("https://creativecommons.org/licenses/by-sa/" + version + "/deed.fr"));
         }
         licences.put("LAL-1.3", URI.create("https://artlibre.org/licence/lal/"));
+        licences.put("MIT", URI.create("https://github.com/Tibxla/croustyquizz/blob/main/LICENSE"));
         return Map.copyOf(licences);
     }
 }

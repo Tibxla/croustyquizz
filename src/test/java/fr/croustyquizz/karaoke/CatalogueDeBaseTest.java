@@ -36,10 +36,22 @@ class CatalogueDeBaseTest {
         var catalogue = CatalogueDeBase.charger(new DefaultResourceLoader(), "classpath:static/bibliotheque/", json);
         assertThat(catalogue.entrees()).allSatisfy(morceau ->
                 assertThat(CatalogueDeBase.LICENCES_ACCEPTEES).containsKey(morceau.licence()));
-        // Sans dossier, l'Écran de salle a toujours une Musique d'attente et des Chansons à proposer.
+        // Sans dossier, l'Écran de salle propose de la musique dans les trois catégories.
         assertThat(catalogue.entrees()).extracting(EntreeDeBibliotheque::type)
-                .contains(TypeDEntree.ATTENTE, TypeDEntree.CHANSON);
+                .contains(TypeDEntree.ATTENTE, TypeDEntree.INSTRUMENTALE, TypeDEntree.CHANSON);
         assertThat(catalogue.chansons()).allSatisfy(contenu -> assertThat(contenu.lignes()).isNotEmpty());
+    }
+
+    @Test
+    void lesTroisInstrumentalesLivreesOntLeursTemposEtTiennentDansLeBudget() {
+        var catalogue = CatalogueDeBase.charger(new DefaultResourceLoader(), "classpath:static/bibliotheque/", json);
+        var instrumentales = catalogue.entrees().stream().filter(m -> m.type() == TypeDEntree.INSTRUMENTALE).toList();
+        assertThat(instrumentales).extracting(EntreeDeBibliotheque::tempoBpm).containsExactlyInAnyOrder(85, 95, 120);
+        assertThat(instrumentales).allSatisfy(m -> {
+            assertThat(m.licence()).isEqualTo("MIT");
+            assertThat(m.dureeMs()).isBetween(60_000L, 90_000L);
+        });
+        assertThat(instrumentales.stream().mapToLong(EntreeDeBibliotheque::tailleOctets).sum()).isLessThan(3_000_000L);
     }
 
     @Test
@@ -57,7 +69,8 @@ class CatalogueDeBaseTest {
                 String etiquettes = new String(flux.readNBytes(taille), StandardCharsets.UTF_8);
                 assertThat(etiquettes).as(morceau.fichier()).contains(morceau.titre(), morceau.artiste(),
                         morceau.source().toString(), CatalogueDeBase.LICENCES_ACCEPTEES.get(morceau.licence()).toString(),
-                        "Recompression en MP3 et normalisation du volume");
+                        morceau.type() == TypeDEntree.INSTRUMENTALE ? "Composition originale, synthèse de batterie et de basse"
+                                : "Recompression en MP3 et normalisation du volume");
             }
         }
     }

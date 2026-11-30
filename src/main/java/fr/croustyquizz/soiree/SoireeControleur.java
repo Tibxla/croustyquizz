@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,8 +67,9 @@ class SoireeControleur {
 			throw new Refuse(400, "REQUETE_INVALIDE", "Le titre, le Format et le Pilotage sont obligatoires.").exception();
 		}
 		Instant heureFin = demande.heureFin() == null || demande.heureFin().isNull() ? null : lireHeureFin(demande.heureFin());
+		// En Format Équipe, le réglage de création des Équipes s'écrit avec la Soirée (#343).
 		Soiree soiree = echeances.creer(demande.titre(), demande.format(), demande.pilotage(), animateur.lieuId(),
-				demande.salleId(), heureFin);
+				demande.salleId(), heureFin, demande.creationEquipes());
 		return ResponseEntity.created(URI.create("/api/soirees/" + soiree.getId()))
 				.cacheControl(CacheControl.noStore())
 				.body(DescriptionSoiree.de(soiree));
@@ -94,8 +96,11 @@ class SoireeControleur {
 	}
 
 	@PostMapping("/api/soirees/rejoindre")
-	ResponseEntity<ProjectionAccesJoueur> rejoindre(@RequestBody DemandeArrivee demande) {
-		ArriveeDeJoueur arrivee = service.rejoindre(demande.codeAcces(), demande.pseudo());
+	ResponseEntity<ProjectionAccesJoueur> rejoindre(@RequestBody DemandeArrivee demande,
+			@RequestHeader(name = HttpHeaders.AUTHORIZATION, required = false) String autorisation) {
+		// Le jeton que la Manette garde pour cette Soirée ne rejoint jamais seul : il refuse seulement un Joueur exclu.
+		ArriveeDeJoueur arrivee = service.rejoindre(demande.codeAcces(), demande.pseudo(),
+				ResolveurDActeurSoiree.extraireSecret(autorisation));
 		UUID soireeId = arrivee.soiree().getId();
 		return ResponseEntity.created(URI.create("/api/soirees/" + soireeId + "/etat/manette"))
 				.cacheControl(CacheControl.noStore())
@@ -156,7 +161,8 @@ class SoireeControleur {
 	}
 
 	/** Corps de creerSoiree ({@code CreationSoiree} dans schemas.yaml). */
-	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin) {
+	record DemandeDeCreation(String titre, Format format, Pilotage pilotage, UUID salleId, JsonNode heureFin,
+			CreationEquipes creationEquipes) {
 	}
 
 	record ModificationHeureDeFin(@NotNull JsonNode heureFin) {

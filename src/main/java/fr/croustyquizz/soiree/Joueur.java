@@ -47,6 +47,9 @@ public class Joueur {
 
 	private boolean exclu;
 
+	/** Équipe du Joueur en Format Équipe (ADR 0015), nulle tant qu'il n'en a pas choisi. */
+	private UUID equipeId;
+
 	protected Joueur() {
 		// Pour JPA.
 	}
@@ -116,6 +119,39 @@ public class Joueur {
 
 	public boolean isExclu() {
 		return exclu;
+	}
+
+	/**
+	 * Exclusion décidée par l'Animateur (#11) : définitive pour la Soirée. Le pseudo reste pris, pour que personne
+	 * ne se fasse passer pour le Joueur exclu. Il disparaît des listes, donc de son Équipe, mais garde son equipeId :
+	 * l'Équipe garde ainsi ses Points au Classement (ADR 0015, #344).
+	 *
+	 * @return {@code true} si le Joueur vient d'être exclu, {@code false} s'il l'était déjà
+	 */
+	boolean exclure() {
+		if (exclu) {
+			return false;
+		}
+		exclu = true;
+		return true;
+	}
+
+	public UUID getEquipeId() {
+		return equipeId;
+	}
+
+	/**
+	 * Rejoint une Équipe et quitte la précédente (ADR 0015). Les règles de changement, figé une fois la Soirée
+	 * lancée, sont celles de {@link ServiceDesEquipes}.
+	 *
+	 * @return {@code true} si le Joueur change d'Équipe, {@code false} s'il en était déjà membre
+	 */
+	boolean rejoindre(UUID nouvelleEquipe) {
+		if (Objects.equals(equipeId, nouvelleEquipe)) {
+			return false;
+		}
+		equipeId = Objects.requireNonNull(nouvelleEquipe, "nouvelleEquipe");
+		return true;
 	}
 
 }

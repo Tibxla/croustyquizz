@@ -1,0 +1,159 @@
+description: "Toutes les données sont fictives. Contrat seul : aucun serveur exécuté. Format Équipe (#342,
+  ADR 0015) : à son arrivée, Léa crée « Les Croustillants » ; Tom les rejoint, puis change d’avis pour une Équipe
+  qu’il crée. Une fois la Soirée lancée, Tom ne change plus d’Équipe, et un Joueur sans Équipe ne buzze pas."
+parametresCommuns:
+  soireeId: &soireeId 34200000-0000-4000-8000-000000000001
+http:
+- nom: Léa crée « Les Croustillants » et en devient membre
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000003
+  parametres: {}
+  requete: &croustillants
+    nom: Les Croustillants
+  statut: 201
+  reponse: &equipeCroustillants
+    id: &idCroustillants 34200000-0000-4000-8000-000000000010
+    nom: Les Croustillants
+- nom: "Envoi répété par Léa : l’Équipe dont elle est membre est rendue telle quelle"
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000003
+  parametres: {}
+  requete: *croustillants
+  statut: 200
+  reponse: *equipeCroustillants
+- nom: "Tom tente le même nom, à la casse près : déjà pris"
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000004
+  parametres: {}
+  requete:
+    nom: les croustillants
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: NOM_DEJA_PRIS
+    detail: Ce nom d’Équipe est déjà pris dans la Soirée.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes
+- nom: Tom rejoint les Croustillants
+  operationId: choisirEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000004
+  parametres: {}
+  requete: { equipeId: *idCroustillants }
+  statut: 204
+- nom: "Tom crée « Les Fondants » avant le lancement : il quitte les Croustillants"
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000004
+  parametres: {}
+  requete:
+    nom: Les Fondants
+  statut: 201
+  reponse:
+    id: 34200000-0000-4000-8000-000000000011
+    nom: Les Fondants
+- nom: "Soirée lancée : l’Équipe de Tom est figée"
+  operationId: choisirEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000004
+  parametres: {}
+  requete: { equipeId: *idCroustillants }
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Ton Équipe est figée depuis le lancement de la Soirée.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipe
+- nom: "Nina, arrivée sans Équipe, ne buzze pas avant d’en choisir une"
+  operationId: envoyerBuzz
+  acteur: joueur:34200000-0000-4000-8000-000000000005
+  parametres: {}
+  requete: { envoiId: 34200000-0000-4000-8000-000000000101 }
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: EQUIPE_REQUISE
+    detail: Choisis une Équipe pour jouer.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/buzz
+- nom: "L’Animateur reprend la création des Équipes : les Joueurs ne font plus que rejoindre"
+  operationId: reglerCreationEquipes
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete: { creationEquipes: ANIMATEUR }
+  statut: 204
+- nom: L’Animateur prépare « Les Gourmands », sans membre
+  operationId: creerEquipePreparee
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    Idempotency-Key: 34200000-0000-4000-8000-000000000201
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete:
+    nom: Les Gourmands
+  statut: 201
+  reponse:
+    id: &idGourmands 34200000-0000-4000-8000-000000000012
+    nom: Les Gourmands
+- nom: "Réglage ANIMATEUR : Nina, sans Délégation EQUIPES, ne crée pas d’Équipe"
+  operationId: creerEquipe
+  acteur: joueur:34200000-0000-4000-8000-000000000005
+  parametres: {}
+  requete:
+    nom: Les Fougueux
+  statut: 403
+  reponse:
+    type: about:blank
+    title: Accès refusé
+    status: 403
+    code: ACCES_REFUSE
+    detail: L’Animateur prépare les Équipes de cette Soirée ; rejoins-en une.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes
+- nom: L’Animateur renomme « Les Gourmands »
+  operationId: renommerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: *idGourmands
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  requete:
+    nom: Les Gourmets
+  statut: 200
+  reponse:
+    id: *idGourmands
+    nom: Les Gourmets
+- nom: L’Animateur supprime « Les Gourmets » ; ses membres sont sans Équipe
+  operationId: supprimerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: *idGourmands
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  statut: 204
+- nom: "Soirée lancée : une Équipe qui a des Points ne se supprime pas"
+  operationId: supprimerEquipe
+  acteur: animateur:34200000-0000-4000-8000-000000000006
+  parametres:
+    equipeId: 34200000-0000-4000-8000-000000000010
+    X-CSRF-TOKEN: csrf_session_equipes_fictif_343
+  statut: 409
+  reponse:
+    type: about:blank
+    title: Commande refusée
+    status: 409
+    code: ETAT_INCOMPATIBLE
+    detail: Cette Équipe a des Points ; elle reste jusqu’à la fin de la Soirée.
+    instance: /api/soirees/34200000-0000-4000-8000-000000000001/equipes/34200000-0000-4000-8000-000000000010
+evenements: []
+cases:
+- nom: Un nom d’Équipe vide est refusé par le contrat
+  schema: CreationEquipe
+  valeur: { nom: '' }
+  valide: false
+- nom: Un nom d’Équipe de plus de 30 caractères est refusé par le contrat
+  schema: CreationEquipe
+  valeur: { nom: Les Croustillants du jeudi soir au bar }
+  valide: false
+- nom: Un Joueur sans Équipe porte equipeId null
+  schema: JoueurPublic
+  valeur: { id: 34200000-0000-4000-8000-000000000005, pseudo: Nina, connecte: true, equipeId: null }
+  valide: true

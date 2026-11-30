@@ -35,12 +35,14 @@ public final class ControleAccesStomp implements ChannelInterceptor {
 	private final ResolveurDActeur resolveur;
 	private final EtatDeSoiree soirees;
 	private final ConnexionsEcranDeSalle ecrans;
+	private final SocketsDesManettes manettes;
 	private final boolean prototype;
 	public ControleAccesStomp(ResolveurDActeur resolveur, Environment environnement, EtatDeSoiree soirees,
-			ConnexionsEcranDeSalle ecrans) {
+			ConnexionsEcranDeSalle ecrans, SocketsDesManettes manettes) {
 		this.resolveur = resolveur;
 		this.soirees = soirees;
 		this.ecrans = ecrans;
+		this.manettes = manettes;
 		prototype = environnement.acceptsProfiles(Profiles.of("dev", "recette"));
 	}
 	@Override
@@ -85,7 +87,13 @@ public final class ControleAccesStomp implements ChannelInterceptor {
 			entetes.setUser(new IdentiteEcranInstalle(acteur));
 			return;
 		}
-		entetes.setUser(new IdentiteStomp(resolveur.resoudre(entetes)));
+		Acteur acteur = resolveur.resoudre(entetes);
+		if (acteur.type() == Acteur.Type.JOUEUR) {
+			manettes.associer(entetes, acteur.identifiant());
+			// Une Exclusion validée avant l’inscription du socket ne l’a pas fermé : le jeton est relu après (#11).
+			resolveur.resoudre(entetes);
+		}
+		entetes.setUser(new IdentiteStomp(acteur));
 	}
 
 	private void autoriserAbonnement(SimpMessageHeaderAccessor entetes) {
