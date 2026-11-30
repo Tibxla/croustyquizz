@@ -38,6 +38,8 @@ import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import fr.croustyquizz.assistant.ClesDAssistantControleur;
+import fr.croustyquizz.assistant.ConfigurationAssistant;
 import fr.croustyquizz.campagne.CampagnesSmsControleur;
 import fr.croustyquizz.contact.ContactsControleur;
 import fr.croustyquizz.manche.Probleme;
@@ -83,6 +85,9 @@ class ConfigurationSecuriteAnimateur {
 		filtre.setUrlPatterns(List.of(AnimateurControleur.CSRF, AnimateurControleur.INSCRIPTION, AnimateurControleur.SESSION,
 				AnimateurControleur.INVITATIONS, AnimateurControleur.INVITATIONS + "/*",
 				CampagnesSmsControleur.ROUTE, CampagnesSmsControleur.ROUTE + "/*",
+				ClesDAssistantControleur.ROUTE, ClesDAssistantControleur.ROUTE + "/*",
+				// La chaîne de l'Assistant (ConfigurationAssistant) passe aussi par ce filtre.
+				ConfigurationAssistant.ROUTE_MCP, ConfigurationAssistant.ROUTE_MCP + "/*",
 				ContactsControleur.ROUTE, ContactsControleur.EXPORT,
 				"/api/soirees", "/api/soirees/*", "/api/test/soirees/*", "/api/salles", "/api/salles/*"));
 		return filtre;
@@ -100,7 +105,8 @@ class ConfigurationSecuriteAnimateur {
 			throws Exception {
 		var campagnes = CHEMINS.matcher(CampagnesSmsControleur.ROUTE + "/**");
 		var contacts = new OrRequestMatcher(CHEMINS.matcher(ContactsControleur.ROUTE), CHEMINS.matcher(ContactsControleur.EXPORT));
-		var compte = new OrRequestMatcher(campagnes, contacts, CHEMINS.matcher(AnimateurControleur.CSRF),
+		var clesAssistant = CHEMINS.matcher(ClesDAssistantControleur.ROUTE + "/**");
+		var compte = new OrRequestMatcher(campagnes, contacts, clesAssistant, CHEMINS.matcher(AnimateurControleur.CSRF),
 				CHEMINS.matcher(AnimateurControleur.INSCRIPTION), CHEMINS.matcher(AnimateurControleur.SESSION),
 				CHEMINS.matcher(AnimateurControleur.INVITATIONS), CHEMINS.matcher(AnimateurControleur.CONSULTATION_INVITATION),
 				CHEMINS.matcher(AnimateurControleur.ACCEPTATION_INVITATION));
@@ -114,7 +120,7 @@ class ConfigurationSecuriteAnimateur {
 				.authorizeHttpRequests(acces -> acces
 						.requestMatchers(AnimateurControleur.CSRF).permitAll()
 						.requestMatchers(new AndRequestMatcher(compte, AVEC_BEARER)).denyAll()
-						.requestMatchers(campagnes, contacts).authenticated()
+						.requestMatchers(campagnes, contacts, clesAssistant).authenticated()
 						.requestMatchers(AnimateurControleur.INVITATIONS).authenticated()
 						.requestMatchers(HttpMethod.POST, AnimateurControleur.SESSION).permitAll()
 						.requestMatchers(AnimateurControleur.SESSION).authenticated()

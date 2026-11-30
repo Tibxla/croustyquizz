@@ -36,6 +36,9 @@ server:
         same-site: lax
 
 croustyquizz:
+  assistant:
+    # Serveur MCP et Clés d'Assistant (#28, ADR 0016) : coupés en production (application-prod.yaml) jusqu'à #365.
+    actif: true
   contacts:
     adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
   campagnes:
