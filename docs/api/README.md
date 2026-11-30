@@ -196,6 +196,8 @@ Le Joueur change librement d’Équipe tant que la Soirée est `OUVERTE`. Une fo
 
 **Classement par Équipe (#344).** En Format Équipe, le Classement général classe les Équipes : chaque ligne porte l’identifiant de l’Équipe (`concurrentId`) et son nom. Les Modes de jeu attribuent leurs Points au Joueur, et le serveur les compte à l’Équipe dont il est membre : l’Équipe étant figée au lancement et un Joueur sans Équipe ne marquant rien, chaque Point a une seule Équipe. Un Joueur exclu disparaît des listes, mais son Équipe garde ses Points. Le Classement de la salle, de la Console et des Manettes, comme le Podium final, montrent donc les Équipes. Le départage reste celui du Solo (bonnes réponses, puis temps cumulé) ; le Quiz et le Blind test en Équipe (#345, #346) n’y comptent qu’une action par Équipe.
 
+**Blind test en Équipe (#346).** Le Buzz d’un membre donne la main à ce seul Joueur, qui saisit la Proposition ; ses coéquipiers voient « Tom a la main », comme les autres Joueurs. Une Proposition jugée vaut pour toute l’Équipe sur ce Morceau : si un champ demandé est faux ou vide, `bloque` passe à vrai pour chacun de ses membres, et dans tous les cas l’Équipe ne reprend plus la main (`peutBuzzer` faux, `409 BUZZ_NON_AUTORISE`). Un Morceau compte donc au plus une bonne réponse par Équipe (ADR 0009, point 12). Les Points vont au Joueur qui a proposé et comptent à son Équipe (#344) ; un arbitrage les rend ou les retire de la même façon. `joueursBloques` de la Console reste la liste des Joueurs jugés faux.
+
 ## Reconnexion sans fenêtre de perte
 
 Un simple « lire l’état puis s’abonner » peut perdre un événement entre les deux opérations. Le contrat utilise la séquence suivante pour chaque écran :

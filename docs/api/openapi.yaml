@@ -2563,7 +2563,9 @@ paths:
         un arbitrage), main déjà prise, Manche en
         pause, phase autre que EXTRAIT ou extrait arrivé à 30 s, même avant que le serveur ne le révèle :
         409 BUZZ_NON_AUTORISE. Le même envoi rend son reçu initial, même après la fin du Morceau.
-        En Format Équipe, un Joueur sans Équipe ne buzze pas : 409 EQUIPE_REQUISE (ADR 0015).
+        En Format Équipe, un Joueur sans Équipe ne buzze pas : 409 EQUIPE_REQUISE (ADR 0015). Au Blind test, une
+        Équipe dont un membre est bloqué ou déjà jugé sur ce Morceau ne buzze plus : 409 BUZZ_NON_AUTORISE pour
+        chacun de ses membres (n° 346).
         Au-delà de la limite des Buzz par jeton, 429 TROP_DE_REQUETES avec Retry-After (README.md, « Limite de requêtes »).
       tags:
       - Socle

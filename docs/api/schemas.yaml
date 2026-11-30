@@ -2931,9 +2931,12 @@ $defs:
       properties:
         peutBuzzer:
           type: boolean
+          description: En Format Équipe, faux aussi pour toute l’Équipe dès qu’un de ses membres a été jugé sur ce
+            Morceau (ADR 0015, n° 346).
         bloque:
           type: boolean
           description: Vrai après une Proposition de titre avec un champ demandé faux ou vide, jusqu’au Morceau suivant.
+            En Format Équipe, vrai aussi pour les coéquipiers du Joueur bloqué (n° 346).
         aLaMain:
           type: boolean
         champsDemandes:
