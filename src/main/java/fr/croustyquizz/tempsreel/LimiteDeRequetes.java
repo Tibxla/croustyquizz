@@ -94,6 +94,7 @@ public final class LimiteDeRequetes extends OncePerRequestFilter {
 	private final JsonMapper json;
 	private final List<Regle> regles;
 	private final TableDeSeaux connexionEmail;
+	private final TableDeSeaux assistant;
 	private final List<TableDeSeaux> tables;
 	private final AtomicLong dernierePurge;
 
@@ -121,7 +122,8 @@ public final class LimiteDeRequetes extends OncePerRequestFilter {
 				new Regle("qr-code", "GET", soiree + "/qrcode", Cle.JETON, false, reglages.qrCode()),
 				new Regle("inscription-contact", POST, soiree + "/contact", Cle.ADRESSE, false, reglages.inscriptionContact()));
 		this.connexionEmail = new TableDeSeaux("connexion-email", reglages.connexionEmail(), false);
-		this.tables = Stream.concat(regles.stream().map(Regle::table), Stream.of(connexionEmail)).toList();
+		this.assistant = new TableDeSeaux("assistant", reglages.assistant(), false);
+		this.tables = Stream.concat(regles.stream().map(Regle::table), Stream.of(connexionEmail, assistant)).toList();
 	}
 
 	@Override
@@ -158,6 +160,22 @@ public final class LimiteDeRequetes extends OncePerRequestFilter {
 		} else {
 			filtrerLesCodesInconnus(requete, reponse, chaine, codesInconnus);
 		}
+	}
+
+	/**
+	 * Compte une requête du serveur MCP par adresse IP, avant toute recherche de Clé d'Assistant en base (#363) : la
+	 * chaîne de sécurité de {@code /mcp} passe avant ce filtre. Au-delà du seuil, écrit le 429 et rend {@code false}.
+	 */
+	public boolean admettreAssistant(HttpServletRequest requete, HttpServletResponse reponse) throws IOException {
+		if (!actif) {
+			return true;
+		}
+		long attente = prendre(new CleDeSeau(assistant, adresse(requete)), nanos(horloge.maintenant()));
+		if (attente > 0) {
+			refuser(requete, reponse, attente);
+			return false;
+		}
+		return true;
 	}
 
 	/** Vérifie le seuil du couple avant l'identification, sans créer de seau ni prendre de jeton. */

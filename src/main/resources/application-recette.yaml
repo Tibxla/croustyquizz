@@ -1,0 +1,5 @@
+# Profil ajouté à prod sur la recette (docs/deploiement.md) : on y essaie ce qui n'est pas encore livré en production.
+croustyquizz:
+  assistant:
+    # Assistant de l'Animateur (#28) : actif en recette, coupé en production jusqu'à sa livraison complète (#365).
+    actif: true

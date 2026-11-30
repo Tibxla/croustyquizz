@@ -10,6 +10,23 @@ spring:
     # l'ordre de leurs horodatages : une migration plus ancienne que la dernière appliquée
     # doit passer partout, recette et production comprises (CONTRIBUTING.md, « Base de données »).
     out-of-order: true
+  ai:
+    mcp:
+      server:
+        # Serveur MCP de l'Assistant (ADR 0002 et 0016) : présent seulement avec l'Assistant, sans état, sous /mcp.
+        enabled: ${croustyquizz.assistant.actif:false}
+        name: croustyquizz
+        version: 1.0.0
+        protocol: STATELESS
+        type: SYNC
+        instructions: >-
+          Prépare les Soirées du Lieu de ta Clé d'Assistant : crée des Soirées, ajoute leurs Manches et compose les
+          Blind tests. Tu ne peux ni modifier ni supprimer : renvoie l'Animateur vers sa Console pour ça. Relis une
+          Soirée avec consulter_soiree avant de réessayer un ajout.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
   jpa:
     open-in-view: false
     hibernate:
@@ -36,6 +53,10 @@ server:
         same-site: lax
 
 croustyquizz:
+  assistant:
+    # Serveur MCP et Clés d'Assistant (#28, ADR 0016) : coupés par défaut, activés en dev (application-dev.yaml)
+    # et en recette (application-recette.yaml) jusqu'à leur livraison complète (#365).
+    actif: false
   contacts:
     adresse-publique: ${CROUSTYQUIZZ_CONTACTS_ADRESSE_PUBLIQUE:${RENDER_EXTERNAL_URL:http://localhost:${server.port:8080}${server.servlet.context-path:}}}
   campagnes:
@@ -90,6 +111,10 @@ croustyquizz:
     inscription-contact:
       rafale: 60
       intervalle: 6s
+    # Par adresse IP, avant toute recherche de Clé d'Assistant : un Assistant enchaîne quelques dizaines d'appels.
+    assistant:
+      rafale: 120
+      intervalle: 500ms
   manche:
     # Transition du Pilotage Automatique entre deux Manches (#123).
     dureeTransitionSecondes: 15

@@ -1,0 +1,70 @@
+description: Un Animateur relie Claude à son Lieu, un autre Animateur du Lieu révoque la Clé (ADR 0016).
+parametresCommuns:
+  X-CSRF-TOKEN: exemple-csrf-assistant-fictif
+http:
+- nom: Aucune Clé pour l’instant
+  operationId: listerClesDAssistant
+  statut: 200
+  reponse: { cles: [] }
+- nom: Un nom vide est refusé
+  operationId: genererCleDAssistant
+  requete: { nom: '   ' }
+  statut: 422
+  reponse:
+    type: about:blank
+    title: Traitement impossible
+    status: 422
+    instance: /api/assistant/cles
+    detail: Donne un nom de Clé de 1 à 60 caractères.
+    code: DONNEES_INVALIDES
+- nom: Rayen génère une Clé pour Claude
+  operationId: genererCleDAssistant
+  requete: { nom: Claude de Rayen }
+  statut: 201
+  reponse:
+    cle: AbCdEf0000000000000000000000000000000000000
+    fiche: &fiche
+      id: &cleId 36300000-0000-4000-8000-000000000001
+      nom: Claude de Rayen
+      prefixe: AbCdEf
+      creePar: Rayen
+      creeeLe: '2026-11-30T18:00:00Z'
+      derniereUtilisation: null
+- nom: Tom voit la Clé de Rayen, utilisée par Claude, sans son secret
+  operationId: listerClesDAssistant
+  statut: 200
+  reponse:
+    cles:
+    - <<: *fiche
+      derniereUtilisation: '2026-11-30T18:12:00Z'
+- nom: Tom révoque la Clé
+  operationId: revoquerCleDAssistant
+  parametres: { cleId: *cleId }
+  statut: 204
+- nom: Une Clé déjà révoquée est introuvable
+  operationId: revoquerCleDAssistant
+  parametres: { cleId: *cleId }
+  statut: 404
+  reponse:
+    type: about:blank
+    title: Ressource introuvable
+    status: 404
+    instance: /api/assistant/cles/36300000-0000-4000-8000-000000000001
+    detail: Cette Clé d’Assistant n’existe pas ou a déjà été révoquée.
+    code: RESSOURCE_INTROUVABLE
+evenements: []
+cases:
+- nom: La liste des Clés ne divulgue jamais leur secret
+  schema: CleDAssistant
+  valeur: { id: 36300000-0000-4000-8000-000000000001, nom: Claude de Rayen, prefixe: AbCdEf, creePar: Rayen,
+    creeeLe: '2026-11-30T18:00:00Z', derniereUtilisation: null, cle: AbCdEf0000000000000000000000000000000000000 }
+  valide: false
+- nom: Le préfixe ne révèle que six caractères
+  schema: CleDAssistant
+  valeur: { id: 36300000-0000-4000-8000-000000000001, nom: Claude de Rayen, prefixe: AbCdEf0000, creePar: Rayen,
+    creeeLe: '2026-11-30T18:00:00Z', derniereUtilisation: null }
+  valide: false
+- nom: Un nom de plus de 60 caractères est refusé
+  schema: NomDeCleDAssistant
+  valeur: { nom: Claude de Rayen pour préparer toutes les Soirées du Balcon de Nanterre }
+  valide: false

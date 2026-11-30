@@ -16,7 +16,20 @@
 	<url>https://github.com/Tibxla/croustyquizz</url>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Spring AI 2.0.x vise Spring Boot 4.1 ; la 2.1 exige Boot 4.2 (#364). -->
+		<spring-ai.version>2.0.3</spring-ai.version>
 	</properties>
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.springframework.ai</groupId>
+				<artifactId>spring-ai-bom</artifactId>
+				<version>${spring-ai.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -37,6 +50,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Serveur MCP de l'Assistant (ADR 0002 et 0016), transport HTTP sans état. -->
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.security</groupId>
