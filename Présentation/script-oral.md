@@ -116,8 +116,6 @@ Sur la capture du bas, le Joueur s’est inscrit pour un Passage de Freestyle et
 
 Chaque ligne du tableau correspond à un auteur. La colonne centrale reprend les demandes de fusion intégrées à la livraison. Rayen a porté le Blind test et le jeu en Équipe. Harris a travaillé sur les Questions et les variantes du Quiz, encore sur ses branches. J’ai porté le socle des Manches, le temps réel, le pilotage, le Karaoké et le Freestyle. Les références sont dans le dossier.
 
-J’ai construit l’essentiel de ma part avec des agents. Je fixe les priorités, je tranche sur le produit et l’architecture, et je suis le seul à donner le feu vert pour livrer sur main. Claude Code découpe les issues, écrit les consignes, relit les changements et les captures, intègre les demandes de fusion et prépare la relecture de celles de l’équipe. Codex écrit l’essentiel du code, des tests et des textes de ces lots. Je lui confie aussi une deuxième lecture des changements importants. Tout ce travail est sous mon compte et j’en suis responsable.
-
-On a préparé les supports de cette façon, puis on les a relus en équipe. Rayen et Harris ont les mêmes consignes pour Claude Code, Codex ou Antigravity. Chacun reste l’auteur et le responsable du travail fusionné sous son compte.
+Pour l’IA, on a tous les trois travaillé avec des assistants de code : Claude Code, Codex ou Antigravity, avec les mêmes consignes partagées dans le dépôt. Ils ont écrit une grande partie du code et des tests. Chacun décide, relit le résultat et répond de ce qu’il fusionne, et chaque demande de fusion est relue par un autre membre. Ces supports aussi ont été préparés comme ça.
 
 Jeudi soir, le gérant peut donc passer du Blind test au micro, et ses clients restent dans la partie. Merci.

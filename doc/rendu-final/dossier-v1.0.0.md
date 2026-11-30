@@ -78,7 +78,7 @@ Chaque issue a une branche de travail. Le tourniquet désigne le premier relecte
 
 ## Usage déclaré de l’IA
 
-Le dépôt donne les mêmes consignes aux assistants de code (`AGENTS.md`, skills partagés de `.agents/skills`), qu'ils s'appellent Claude Code, Codex ou Antigravity. Thibaud a construit l'essentiel de sa part avec des agents. Il fixe les priorités, tranche les décisions de produit et d'architecture, et donne seul son accord pour livrer sur `main`. Claude Code orchestre le travail : il découpe les issues, rédige les consignes de chaque lot, relit les modifications et les captures d'écran, intègre les PR et prépare les relectures de celles de l'équipe. Codex écrit l'essentiel du code, des tests et des textes de ces lots, et contre-relit les modifications importantes. Tout est committé sous le compte de Thibaud, qui en reste responsable. Les supports de cette soutenance ont été préparés de la même manière, puis relus par l'équipe. Rayen et Harris disposent des mêmes consignes ; chacun reste l'auteur et le responsable de ce qui est fusionné sous son compte.
+Toute l'équipe a travaillé avec des assistants de code (Claude Code, Codex, Antigravity), guidés par les mêmes consignes du dépôt (`AGENTS.md` et skills partagés). Ils ont écrit une grande partie du code, des tests et de la documentation. Chacun décide, relit le résultat et répond de ce qu'il fusionne sous son compte, et chaque PR est relue par un autre membre. Les supports de la soutenance ont été préparés de la même façon.
 
 <!-- page -->
 
