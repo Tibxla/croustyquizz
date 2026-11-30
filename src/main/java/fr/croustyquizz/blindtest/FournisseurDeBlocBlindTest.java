@@ -16,10 +16,13 @@ public final class FournisseurDeBlocBlindTest implements FournisseurDeBloc {
 
 	private final DepotDeManches depot;
 	private final ObjectProvider<ServiceBlindTest> service;
+	private final EquipesDesJoueurs equipes;
 
-	public FournisseurDeBlocBlindTest(DepotDeManches depot, ObjectProvider<ServiceBlindTest> service) {
+	public FournisseurDeBlocBlindTest(DepotDeManches depot, ObjectProvider<ServiceBlindTest> service,
+			EquipesDesJoueurs equipes) {
 		this.depot = depot;
 		this.service = service;
+		this.equipes = equipes;
 	}
 
 	@Override
@@ -41,7 +44,8 @@ public final class FournisseurDeBlocBlindTest implements FournisseurDeBloc {
 		}
 		UUID mancheId = active.get().getMancheId();
 		var instantane = (InstantaneBlindTest) service.getObject().instantane(soireeId, mancheId);
-		return destination -> VuesBlindTest.projeter(mancheId, instantane, destination);
+		var equipeParJoueur = equipes.equipeParJoueur(soireeId);
+		return destination -> VuesBlindTest.projeter(mancheId, instantane, destination, equipeParJoueur);
 	}
 
 }

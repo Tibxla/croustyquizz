@@ -617,6 +617,35 @@ class BlindTestHttpTest {
 	}
 
 	@Test
+	void enFormatEquipeUneMauvaiseReponseBloqueToutLEquipeMaisPasLesAutres() throws Exception {
+		Soiree soiree = ouvrirSoiree("MANUEL", "EQUIPE");
+		Joueur lea = rejoindre(soiree, "Léa");
+		Joueur sam = rejoindre(soiree, "Sam");
+		Joueur noe = rejoindre(soiree, "Noé");
+		String equipes = soiree.route() + "/equipes";
+		String croustillants = verifier("creerEquipe", envoyer(HttpMethod.POST, equipes, lea.jeton(),
+				Map.of("nom", "Les Croustillants"), null), 201).path("id").asString();
+		verifier("choisirEquipe", envoyer(HttpMethod.PUT, soiree.route() + "/equipe", sam.jeton(),
+				Map.of("equipeId", croustillants), null), 204);
+		verifier("creerEquipe", envoyer(HttpMethod.POST, equipes, noe.jeton(), Map.of("nom", "Les Fondants"), null), 201);
+		String mancheId = ajouterBlindTest(soiree);
+		lancer(soiree);
+		String etape = attendrePhase(soiree, "EXTRAIT", 1).path("etapeId").asString();
+
+		verifier("envoyerBuzz", buzzer(soiree, lea, mancheId, etape, UUID.randomUUID()), 200);
+		String proposition = soiree.route() + "/manches/" + mancheId + "/morceaux/" + etape + "/proposition";
+		verifier("validerProposition", envoyer(HttpMethod.POST, proposition, lea.jeton(),
+				Map.of("envoiId", UUID.randomUUID(), "titre", "rien", "artistes", List.of("")), null), 200);
+
+		// Sam, coéquipier de Léa, ne buzze plus sur ce Morceau ; Noé, d'une autre Équipe, le peut.
+		verifierRefus("envoyerBuzz", buzzer(soiree, sam, mancheId, etape, UUID.randomUUID()), 409, "BUZZ_NON_AUTORISE");
+		JsonNode manetteSam = capture(soiree, "manette", sam.jeton()).path("vue").path("blindtest");
+		assertThat(manetteSam.path("bloque").asBoolean()).isTrue();
+		assertThat(manetteSam.path("peutBuzzer").asBoolean()).isFalse();
+		verifier("envoyerBuzz", buzzer(soiree, noe, mancheId, etape, UUID.randomUUID()), 200);
+	}
+
+	@Test
 	void pendantLaPauseLaSaisieDuJoueurQuiALaMainEstFigee() throws Exception {
 		Soiree soiree = ouvrirSoiree("MANUEL");
 		Joueur lea = rejoindre(soiree, "Léa");
@@ -791,8 +820,12 @@ class BlindTestHttpTest {
 	}
 
 	private Soiree ouvrirSoiree(String pilotage) throws Exception {
+		return ouvrirSoiree(pilotage, "SOLO");
+	}
+
+	private Soiree ouvrirSoiree(String pilotage, String format) throws Exception {
 		JsonNode creation = verifier("creerSoiree", envoyer(HttpMethod.POST, "/api/soirees", null,
-				Map.of("titre", "Blind test du mardi", "format", "SOLO", "pilotage", pilotage), null), 201);
+				Map.of("titre", "Blind test du mardi", "format", format, "pilotage", pilotage), null), 201);
 		UUID id = UUID.fromString(creation.path("id").asString());
 		String animateur = null; // la session du propriétaire, pas de Bearer de démonstration
 		String route = "/api/soirees/" + id;
