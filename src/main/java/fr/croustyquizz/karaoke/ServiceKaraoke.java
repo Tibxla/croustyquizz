@@ -374,6 +374,10 @@ public class ServiceKaraoke extends ServiceDePassages<ReglagesKaraoke, EtatKarao
         if (manche.getEtat() != EtatManche.EN_COURS && manche.getEtat() != EtatManche.EN_PAUSE) { throw inactive().exception(); }
         verifierActivite(soireeId, mancheId);
     }
+    public List<VuesKaraoke.LignePalmaresKaraoke> palmaresKaraoke(UUID soireeId) {
+        return lecture(soireeId, () -> composerPalmares(soireeId, socle.depot().deLaSoiree(soireeId)));
+    }
+
     List<VuesKaraoke.LignePalmaresKaraoke> composerPalmares(UUID soireeId, List<ManchePersistante> manches) {
         var manchesKaraoke = manches.stream().filter(manche -> manche.getMode() == mode())
                 .map(ManchePersistante::getMancheId).toList();

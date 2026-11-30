@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import fr.croustyquizz.manche.DepotDeManches;
 import fr.croustyquizz.manche.Destination;
+import fr.croustyquizz.manche.EtatDeSoiree;
 import fr.croustyquizz.manche.EtatManche;
 import fr.croustyquizz.manche.ManchePersistante;
 import fr.croustyquizz.manche.ModeDeJeu;
@@ -31,7 +32,7 @@ class FournisseurPalmaresKaraokeCalculTest {
     FournisseurPalmaresKaraokeCalculTest() {
         var beans = new StaticListableBeanFactory();
         beans.addBean("serviceKaraoke", service);
-        fournisseur = new FournisseurPalmaresKaraoke(depot, beans.getBeanProvider(ServiceKaraoke.class));
+        fournisseur = new FournisseurPalmaresKaraoke(depot, beans.getBeanProvider(ServiceKaraoke.class), mock(EtatDeSoiree.class));
     }
 
     @Test void calculeLePalmaresUneSeuleFoisPourLaSalleEtLaConsole() {
