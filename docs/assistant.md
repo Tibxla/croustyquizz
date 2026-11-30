@@ -15,6 +15,8 @@ La gestion des Clés, elle, est une API HTTP décrite dans `docs/api/` (ADR 0003
 - **Authentification** : en-tête `Authorization: Bearer <Clé d'Assistant>`. La Clé se génère dans la Console, page
   « Assistant du Lieu » (`/assistant.html`), et n'est affichée qu'une fois.
 - Sans Clé, avec une Clé inconnue ou révoquée : `401 AUTHENTIFICATION_REQUISE` avec `WWW-Authenticate: Bearer`.
+- Un en-tête `Origin` doit désigner l'adresse publique du serveur, sinon `403 ACCES_REFUSE`, même avec une Clé valide
+  (Streamable HTTP, protection contre le DNS rebinding). Un client MCP n'en envoie pas.
   Au-delà de 120 requêtes puis 2 par seconde depuis une adresse IP : `429 TROP_DE_REQUETES`
   (`docs/api/README.md`, « Limite de requêtes »).
 - Le serveur n'existe que si `croustyquizz.assistant.actif` vaut `true` (dev et recette jusqu'à #365) ; sinon `/mcp`
@@ -32,14 +34,23 @@ Soirée qui n'existe pas.
 | `lister_soirees` | aucun | `{ soirees: [...] }`, les Soirées du Lieu de la plus récente à la plus ancienne, comme `listerSoirees` |
 | `consulter_soiree` | `soireeId` | `{ soiree, manches: [...] }` : la Soirée comme `consulterSoiree`, ses Manches dans l'ordre du programme (`id`, `ordre`, `mode`, `etat`, `reglages`) et, pour un Blind test sur une Sélection composée, ses `morceaux` |
 | `creer_soiree` | `titre`, `format` (`SOLO` ou `EQUIPE`, `SOLO` par défaut), `pilotage` (`MANUEL`, `AUTOMATIQUE` ou `LIBRE_SERVICE`, `MANUEL` par défaut) | la Soirée créée, en Préparation, dans la Salle par défaut |
-| `ajouter_manche` | `soireeId`, `mode` (`QUIZ`, `BLIND_TEST`, `KARAOKE` ou `FREESTYLE`), `reglages` (objet, facultatif sauf pour le Quiz) | la Manche ajoutée à la fin du programme, avec les réglages de `ajouterManche` (`docs/api/schemas.yaml`, `CreationManche`) |
+| `ajouter_manche` | `soireeId`, `mode` (`BLIND_TEST`, `KARAOKE` ou `FREESTYLE`), `reglages` (objet, facultatif sauf pour le Freestyle) | la Manche ajoutée à la fin du programme, avec les réglages de `ajouterManche` (`docs/api/schemas.yaml`, `CreationManche`) |
 | `chercher_morceaux` | `soireeId`, `mancheId`, `recherche` | `{ morceaux: [...] }`, au plus 20 Morceaux du catalogue qui ont un extrait, comme `rechercherMorceaux` |
 | `ajouter_morceaux` | `soireeId`, `mancheId`, `idsDeezer` (liste) | `{ morceaux: [...] }`, la Sélection complète : les Morceaux ajoutés à la fin, ceux déjà présents ignorés |
 | `consulter_classement` | `soireeId` | `{ classement: [...] }`, le Classement général d'une Soirée Terminée |
 
-Pour composer un Blind test Morceau par Morceau, l'Assistant ajoute la Manche avec
-`reglages: { "source": { "type": "SELECTION" } }`, cherche des Morceaux puis les ajoute. Un Blind test sur une playlist
-ou un genre Deezer prend `{ "nombreMorceaux": 10, "source": { "type": "PLAYLIST", "idDeezer": 908622995 } }`.
+Les réglages sont ceux de `CreationManche` :
+
+- **Blind test**, facultatifs : `{ "source": { "type": "SELECTION" } }` pour composer Morceau par Morceau (chercher
+  des Morceaux puis les ajouter, 50 au plus), ou `{ "nombreMorceaux": 10, "source": { "type": "PLAYLIST", "idDeezer": 908622995 } }`
+  pour une playlist ou un genre Deezer. Sans réglages : 10 Morceaux du genre 132.
+- **Karaoké**, facultatifs : `{ "limitePassagesEnAttente": 1 }` (de 1 à 20).
+- **Freestyle**, obligatoires : `theme` (`SOIREE`, `VILLE` ou `SPORT`), `schemaDeRimes` (`AABB`, `ABAB` ou `AAAA`),
+  `difficulte` (`TOUS`, `PREMIER`, `DERNIER` ou `AUCUN`), `nombreMesures` (8, 16 ou 32), `mesuresParCouplet` (2, 4 ou 8,
+  facultatif) et `instrumentaleIds`. Les Instrumentales sont déclarées par l'Écran de salle et ne se consultent que
+  dans la Console : sans leurs identifiants, l'Assistant laisse l'Animateur ajouter le Freestyle depuis sa Console.
+- **Quiz** : refusé (`ETAT_INCOMPATIBLE`) tant que son déroulement n'est pas livré, pour que la Soirée préparée se
+  lance. La Console peut, elle, préparer un Quiz à l'avance.
 
 Il n'existe aucun outil de modification ni de suppression : retirer une Manche, réordonner le programme ou retirer un
 Morceau se fait dans la Console. Les Questions de Quiz rédigées par l'Assistant arrivent avec #365.
@@ -52,11 +63,14 @@ puis le détail lisible : `ETAT_INCOMPATIBLE : La Soirée a commencé. Sa Sélec
 | Code | Quand |
 |---|---|
 | `RESSOURCE_INTROUVABLE` | Soirée ou Manche inconnue, ou d'un autre Lieu |
-| `REQUETE_INVALIDE` | paramètre absent ou mal formé, réglages de Manche invalides |
+| `REQUETE_INVALIDE` | paramètre absent ou mal formé, réglages de Manche invalides ou absents pour le Freestyle |
 | `DONNEES_INVALIDES` | titre de Soirée vide ou trop long |
-| `ETAT_INCOMPATIBLE` | Soirée En cours ou Terminée (préparation), Soirée pas encore Terminée (classement), Manche qui n'est pas un Blind test composé |
-| `SELECTION_INVALIDE` | Morceau inconnu du catalogue ou Sélection trop longue |
+| `ETAT_INCOMPATIBLE` | Soirée En cours ou Terminée (préparation), Soirée pas encore Terminée (classement), Manche qui n'est pas un Blind test composé, Mode de jeu dont le déroulement n'est pas livré (Quiz) |
+| `SELECTION_INVALIDE` | Morceau inconnu du catalogue, ou plus de 50 Morceaux : la Sélection ne change pas |
 | `SOURCE_MUSICALE_INDISPONIBLE` | catalogue Deezer injoignable |
+
+`consulter_soiree` lit la Soirée, son programme et ses Sélections d'un seul tenant, sous le verrou de la Soirée : une
+composition ou un retrait fait depuis la Console au même moment n'y apparaît pas à moitié.
 
 Pas d'idempotence (ADR 0016) : la description de chaque outil de création demande à l'Assistant de relire les Soirées
 avec `lister_soirees` ou `consulter_soiree` avant de réessayer après une erreur de réseau.
