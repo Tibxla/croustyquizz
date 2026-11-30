@@ -10,4 +10,4 @@ CroustyQuizz n'appelle aucun modèle de langage. Pour préparer une Soirée ou o
 ## Conséquences
 
 - Les Questions rédigées par un Assistant portent la source « Assistant » et restent modifiables dans la Console avant la Soirée.
-- Une Clé d'Assistant ne donne accès qu'aux Soirées de son Lieu, et jamais à une Soirée en cours.
+- Une Clé d'Assistant ne donne accès qu'aux Soirées de son Lieu, et jamais à une Soirée en cours : l'ADR 0016 précise qu'il prépare une Soirée en Préparation ou Ouverte, et le reste de son périmètre.

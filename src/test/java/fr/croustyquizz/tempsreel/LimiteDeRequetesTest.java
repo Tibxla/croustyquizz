@@ -467,7 +467,7 @@ class LimiteDeRequetesTest {
 		return new ReglagesDesLimites(actif, plafond, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE,
 				new ReglagesDesLimites.Seuil(2, Duration.ofSeconds(3)), arrivees,
 				new ReglagesDesLimites.Seuil(2, Duration.ofSeconds(6)), DEUX_PAR_SECONDE,
-				DEUX_PAR_SECONDE, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE);
+				DEUX_PAR_SECONDE, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE, DEUX_PAR_SECONDE);
 	}
 
 }

@@ -246,7 +246,7 @@ La pause gèle le temps restant ; la reprise crée une nouvelle échéance serve
 
 ## Limite de requêtes
 
-Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, la connexion et l’inscription de l’Animateur (#238) et l’inscription comme Contact du Lieu (#32). Au-delà du seuil, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. Le refus ne crée aucun reçu ni mutation. La Manette affiche le `detail` et attend une nouvelle action du Joueur.
+Avant toute exposition publique (#4), le serveur limite le Buzz, les Réponses, l’accès à une Soirée, la connexion et l’inscription de l’Animateur (#238), l’inscription comme Contact du Lieu (#32) et le serveur MCP de l’Assistant (#363). Au-delà du seuil, il répond `429 TROP_DE_REQUETES` au format `Probleme` (réponse réutilisable `Erreur429`), avec `Cache-Control: no-store` et `Retry-After` en secondes. Le refus ne crée aucun reçu ni mutation. La Manette affiche le `detail` et attend une nouvelle action du Joueur.
 
 Chaque seuil a un compteur par clé. Les routes limitées par jeton donnent à chaque Manette son propre compteur. Sur les routes limitées par adresse IP, les appareils qui partagent une adresse utilisent la même rafale. Le tableau donne les seuils par défaut, réglables comme décrit dans [le guide de déploiement](../deploiement.md#limite-de-requêtes).
 
@@ -263,6 +263,7 @@ Chaque seuil a un compteur par clé. Les routes limitées par jeton donnent à c
 | `connecterAnimateur`, échecs d’identification (`401 IDENTIFIANTS_INVALIDES`) | couple e-mail normalisé et adresse IP | 5, puis 1 toutes les 30 s |
 | `inscrireAnimateur` | adresse IP | 20, puis 1 toutes les 30 s |
 | `inscrireContact` | adresse IP, toutes Soirées confondues | 60, puis 1 toutes les 6 s |
+| serveur MCP de l’Assistant (`/mcp`, schéma `cleDAssistant`), avant toute recherche de la Clé | adresse IP | 120, puis 2 par seconde |
 
 Le seuil par adresse IP borne les vérifications BCrypt, y compris quand les e-mails diffèrent. Après validation de la saisie, un couple e-mail et adresse IP qui a épuisé ses essais reçoit `429` avant la vérification du mot de passe. Sur le même réseau, les variantes de casse d’un e-mail partagent ce seau, même si le compte est inconnu. Une autre adresse IP a son propre seau pour le même e-mail. Seul un échec d’identification crée ou débite un seau pour ce couple. La rafale de 20 inscriptions permet à plusieurs Animateurs de créer leur compte en même temps derrière un NAT commun.
 

@@ -208,7 +208,7 @@ IA conversationnelle de l'Animateur (Claude, ChatGPT ou autre) connectée à Cro
 _Éviter_ : bot, agent, chatbot, IA
 
 **Clé d'Assistant** :
-Secret propre à un Lieu, généré par un Animateur, qui autorise un Assistant à agir pour ce Lieu.
+Secret nommé, généré par un Animateur, qui autorise un Assistant à agir pour le Lieu, et non pour cet Animateur. Un Lieu peut en avoir plusieurs ; elle reste valable jusqu'à ce qu'un Animateur du Lieu la révoque.
 _Éviter_ : token, clé API, jeton
 
 **Vue synchronisée** :

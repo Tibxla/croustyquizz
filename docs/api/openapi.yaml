@@ -24,6 +24,7 @@ tags:
 - name: Contact du Lieu
 - name: Freestyle
 - name: Délégation
+- name: Assistant
 paths:
   /api/csrf:
     get:
@@ -672,6 +673,126 @@ paths:
           $ref: '#/components/responses/Erreur404'
         '503':
           $ref: '#/components/responses/Erreur503'
+  /api/assistant/cles:
+    get:
+      operationId: listerClesDAssistant
+      summary: Lister les Clés d’Assistant du Lieu
+      description: >-
+        Le Lieu vient de la session. Tout Animateur du Lieu voit toutes ses Clés, de la plus récente à la plus
+        ancienne, sans jamais leur secret : le préfixe suffit à les reconnaître. Absente (404) tant que l’Assistant
+        n’est pas activé sur le serveur (croustyquizz.assistant.actif, ADR 0016).
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      responses:
+        '200':
+          description: Opération réussie.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/ListeClesDAssistant
+        '401':
+          $ref: '#/components/responses/Erreur401'
+    post:
+      operationId: genererCleDAssistant
+      summary: Générer une Clé d’Assistant pour le Lieu
+      description: >-
+        Le Lieu vient de la session, et l’Animateur connecté en devient le créateur. Le secret n’est rendu
+        qu’ici, une seule fois : le serveur n’en garde que l’empreinte. Le nom est nettoyé de ses espaces de bordure ;
+        vide ou trop long, 422 DONNEES_INVALIDES. Vingt Clés au plus par Lieu, au-delà 409 LIMITE_ATTEINTE.
+        La Clé n’expire pas : elle vaut jusqu’à sa révocation.
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./schemas.yaml#/$defs/NomDeCleDAssistant
+      responses:
+        '201':
+          description: Clé générée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            Location:
+              description: URI de la Clé générée.
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: ./schemas.yaml#/$defs/CleDAssistantGeneree
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '409':
+          $ref: '#/components/responses/Erreur409'
+        '422':
+          $ref: '#/components/responses/Erreur422'
+  /api/assistant/cles/{cleId}:
+    delete:
+      operationId: revoquerCleDAssistant
+      summary: Révoquer une Clé d’Assistant du Lieu
+      description: >-
+        Tout Animateur du Lieu révoque n’importe quelle Clé du Lieu. Dès la réponse, la Clé est refusée par le
+        serveur MCP. Une Clé inconnue, déjà révoquée ou d’un autre Lieu donne 404 RESSOURCE_INTROUVABLE.
+      tags:
+      - Assistant
+      security:
+      - sessionAnimateur: []
+      parameters:
+      - name: cleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        description: Jeton obtenu par GET /api/csrf dans cette session.
+        schema:
+          type: string
+          minLength: 16
+      responses:
+        '204':
+          description: Clé révoquée.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        '400':
+          $ref: '#/components/responses/Erreur400'
+        '401':
+          $ref: '#/components/responses/Erreur401'
+        '403':
+          $ref: '#/components/responses/Erreur403'
+        '404':
+          $ref: '#/components/responses/Erreur404'
   /api/salles:
     get:
       operationId: listerSalles
@@ -5941,6 +6062,13 @@ components:
       scheme: bearer
       bearerFormat: opaque
       description: Jeton durable révocable de l’Écran installé. Limité à la vue de salle de la Soirée affichée dans sa Salle, à ses médias publics et aux commandes de son lecteur.
+    cleDAssistant:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Clé d’Assistant d’un Lieu (ADR 0002 et 0016), réservée au serveur MCP sous /mcp. Elle ne vaut
+        pour aucune opération de ce contrat ; une Clé absente, inconnue ou révoquée y donne 401 AUTHENTIFICATION_REQUISE.
+        Les requêtes sous /mcp sont limitées par adresse IP avant la recherche de la Clé (README.md, « Limite de requêtes »).
     cleEcran:
       type: http
       scheme: bearer
